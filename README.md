@@ -70,6 +70,19 @@ on USB, set `transport = "serial"` and the port in
 **Anyone who can push to this repository can run code on the PC.** Keep the
 repository private, and never forward these ports from the internet.
 
+## Check the radio
+
+Before the chat is built, this shows whether the PC can talk to the radio. Run it
+in a copy of this repository on the PC next to the radio, after the steps in
+*Run it for development*. Disconnect the MeshCore phone app first.
+
+    python tools\radio_check.py                  over Bluetooth
+    python tools\radio_check.py --serial COM3    over USB
+
+It lists the radio's name, firmware, contacts and channels. It then asks before
+reading messages, because reading removes them from the radio. They are saved in
+`data\radio-check-messages.jsonl`, which is never committed.
+
 ## Look after the PC
 
     set M=C:\ProgramData\Meshy\host.py
