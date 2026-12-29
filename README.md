@@ -42,7 +42,8 @@ old one is put back and the workflow fails. Settings and message history are
 never touched.
 
 The PC needs internet during a deployment and at no other time. If the PC is
-off, the deployment waits up to 24 hours. After that, use *Re-run failed jobs*.
+off, the deployment waits up to 24 hours. After that, use *Re-run failed jobs*, or
+*Run workflow* on the Actions page.
 
 ## Set up the PC
 

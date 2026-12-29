@@ -12,6 +12,7 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -23,7 +24,7 @@ jobs:
   deploy:
     name: Deploy to production
     needs: check
-    if: github.event_name == 'push'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     # Only pushes reach the PC, never code from an unmerged pull request.
     runs-on: [self-hosted, meshy-pc]
     concurrency:
