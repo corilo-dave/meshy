@@ -1,0 +1,2 @@
+:root { color-scheme: light dark; font: 1rem/1.5 system-ui, sans-serif; }
+main { max-width: 32rem; margin: 0 auto; padding: 2rem max(1rem, env(safe-area-inset-left)); }

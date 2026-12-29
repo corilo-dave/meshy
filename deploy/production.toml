@@ -1,0 +1,16 @@
+# First settings for production on the PC. Setup copies this once to
+# C:\ProgramData\Meshy\production\config.toml; change that copy afterwards.
+environment = "production"
+
+[radio]
+transport = "ble"          # or "serial" for a radio on USB
+ble_address = ""
+serial_port = "COM3"
+serial_baud = 115200
+
+[web]
+host = "0.0.0.0"
+port = 8000
+
+[data]
+path = "data/meshy.db"  # relative to the production folder

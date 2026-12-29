@@ -1,0 +1,16 @@
+# Copy to config.toml for development: cp config.example.toml config.toml
+environment = "development"
+
+[radio]
+transport = "fake"         # "ble", "serial" or "fake"
+ble_address = ""           # empty = first device whose name starts with "MeshCore"
+serial_port = "COM3"
+serial_baud = 115200
+
+[web]
+host = "127.0.0.1"
+port = 8080
+access_code = ""           # empty = generate six digits on first run and save them
+
+[data]
+path = "data/meshy.db"

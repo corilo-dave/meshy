@@ -1,0 +1,41 @@
+name: Meshy production
+
+# Deploys the main branch to the production copy on the PC next to the radio
+# (port 8000, real radio). Pull requests to main are only checked: try changes
+# on staging first.
+#
+# The deployment waits for the PC. If the PC stays off for 24 hours, GitHub
+# gives up: use "Re-run failed jobs" when it is back.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    uses: ./.github/workflows/check.yml
+
+  deploy:
+    name: Deploy to production
+    needs: check
+    if: github.event_name == 'push'
+    # Only pushes reach the PC, never code from an unmerged pull request.
+    runs-on: [self-hosted, meshy-pc]
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      # cmd, because Windows blocks PowerShell scripts by default.
+      - name: Deploy
+        shell: cmd
+        run: |
+          set /p PYTHON=<"%ProgramData%\Meshy\python.txt"
+          "%PYTHON%" deploy\host.py deploy production --version %GITHUB_SHA%

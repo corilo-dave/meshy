@@ -1,0 +1,92 @@
+# Meshy
+
+A simple chat app for a [MeshCore](https://github.com/meshcore-dev/MeshCore)
+radio. A small server runs on the Windows PC next to the radio, and a phone uses
+it in the browser over the local network. Once installed, it needs no internet.
+
+**State:** the pipeline, the deployments and an empty server are in place. The
+chat itself is not built yet. [docs/spec.md](docs/spec.md) says what to build and
+in what order.
+
+## Run it for development
+
+Needs Python 3.11 or newer.
+
+    python -m venv .venv
+    .venv\Scripts\activate          (on Mac or Linux: source .venv/bin/activate)
+    pip install -r requirements-dev.txt
+    copy config.example.toml config.toml
+    python -m meshy
+
+Then open http://localhost:8080/. It uses a simulated radio setting, so no
+hardware is needed.
+
+    ruff check .          code style
+    python -m pytest      all tests, including real deployments to a temporary folder
+
+## How changes go live
+
+| Branch | Goes to | Radio | Address |
+| --- | --- | --- | --- |
+| `staging` | staging | simulated | `http://<PC address>:8001` |
+| `main` | production | the real one | `http://<PC address>:8000` |
+
+1. Push to `staging`, or merge a pull request into it. The checks run, then it
+   deploys. Try it on the phone.
+2. Open a pull request from `staging` to `main`. It is checked, not deployed.
+3. Merge it. The checks run again, then production is updated.
+
+Each deployment is installed beside the running copy and started once on a spare
+port. Only then does the PC switch to it. If the new copy does not come up, the
+old one is put back and the workflow fails. Settings and message history are
+never touched.
+
+The PC needs internet during a deployment and at no other time. If the PC is
+off, the deployment waits up to 24 hours. After that, use *Re-run failed jobs*.
+
+## Set up the PC
+
+Once, on the PC that sits next to the radio. Get a copy of this repository there,
+open PowerShell with *Run as administrator* in its folder, and run:
+
+    powershell -ExecutionPolicy Bypass -File deploy\setup-pc.ps1
+
+It opens a GitHub page and asks for the token shown there. It then:
+
+- installs Python for all users, if it is missing;
+- creates `C:\ProgramData\Meshy`, with one folder each for staging and production;
+- starts both copies whenever you sign in to Windows;
+- lets devices on the same network reach ports 8000 and 8001;
+- installs a GitHub Actions runner, a service that waits for deployments.
+
+Run it again after a change to `deploy/host.py` or `deploy/setup-pc.ps1`. Those
+two are not updated by a deployment.
+
+Then turn off sleep in Windows, and pair the radio in Windows Settings. If it is
+on USB, set `transport = "serial"` and the port in
+`C:\ProgramData\Meshy\production\config.toml`.
+
+**Anyone who can push to this repository can run code on the PC.** Keep the
+repository private, and never forward these ports from the internet.
+
+## Look after the PC
+
+    set M=C:\ProgramData\Meshy\host.py
+    py %M% status
+    py %M% rollback production      go back to the release before this one
+    py %M% pause production         stop it and free the radio
+    py %M% resume production
+
+These are for a Command Prompt. The radio accepts one owner at a time. To try the
+real radio on staging, pause production, change `transport` in
+`C:\ProgramData\Meshy\staging\config.toml`, then pause and resume staging.
+Undo all three afterwards.
+
+Each copy writes to `server.log` in its folder.
+
+## Change a dependency
+
+Edit `requirements.in` or `requirements-dev.in`, then:
+
+    uv pip compile --universal --python-version 3.11 requirements.in -o requirements.txt
+    uv pip compile --universal --python-version 3.11 -c requirements.txt requirements-dev.in -o requirements-dev.txt

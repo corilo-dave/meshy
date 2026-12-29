@@ -1,0 +1,5 @@
+# LF everywhere, so Windows and the pipeline see the same bytes.
+* text=auto eol=lf
+*.ps1 text eol=crlf
+*.bat text eol=crlf
+*.png binary

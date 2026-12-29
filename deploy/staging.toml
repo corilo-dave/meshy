@@ -1,0 +1,13 @@
+# First settings for staging on the PC. Setup copies this once to
+# C:\ProgramData\Meshy\staging\config.toml; change that copy afterwards.
+environment = "staging"
+
+[radio]
+transport = "fake"         # staging never takes the real radio from production
+
+[web]
+host = "0.0.0.0"
+port = 8001
+
+[data]
+path = "data/meshy.db"  # relative to the staging folder
