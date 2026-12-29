@@ -2,8 +2,9 @@
 
 - `docs/spec.md` is the plan. Follow its build order. The current code is only an
   empty server with a health check.
-- Work on a branch from `staging` and open pull requests into `staging`. `main` is
-  production: it only receives merges from `staging`.
+- Commit and push to `staging` freely; it deploys to staging. Merge to `main`
+  (production) only when the owner asks, through a pull request with a merge
+  commit, then watch the deployment.
 - Before pushing, run `ruff check .` and `python -m pytest`.
 - Deployments rely on these, so keep them working:
   - `python -m meshy --config FILE [--host H] [--port P] [--fake-radio]`
@@ -13,3 +14,12 @@
   - relative paths in the config are relative to the working directory
 - The page may not load anything from another host. It must work with no internet.
 - Never commit an access code, a channel key or a message database.
+
+## How the owner likes to work
+
+- A short plan first for anything new, then move quickly to something on staging
+  they can look at. Not a stop at every step.
+- Check a page change in a real browser at desktop and phone (about 390 px) widths
+  before calling it done.
+- Report in plain language for a non-developer.
+- Push back where a spec or request would lead somewhere poor, and say why.
