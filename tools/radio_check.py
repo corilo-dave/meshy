@@ -51,6 +51,13 @@ def clean(text: str) -> str:
     return "".join(c if c.isprintable() else " " for c in text)
 
 
+def add_link_options(parser: argparse.ArgumentParser) -> None:
+    link = parser.add_mutually_exclusive_group()
+    link.add_argument("--serial", metavar="PORT", help="use USB on this port, such as COM3")
+    link.add_argument("--address", help="Bluetooth address, if more than one radio is near")
+    parser.add_argument("--baud", type=int, default=115200, help="USB speed (default 115200)")
+
+
 async def connect(args: argparse.Namespace) -> MeshCore:
     try:
         if args.serial:
@@ -196,10 +203,7 @@ async def check(args: argparse.Namespace, read_messages: bool) -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Check the connection to the MeshCore radio.")
-    link = parser.add_mutually_exclusive_group()
-    link.add_argument("--serial", metavar="PORT", help="use USB on this port, such as COM3")
-    link.add_argument("--address", help="Bluetooth address, if more than one radio is near")
-    parser.add_argument("--baud", type=int, default=115200, help="USB speed (default 115200)")
+    add_link_options(parser)
     parser.add_argument(
         "--file",
         type=Path,

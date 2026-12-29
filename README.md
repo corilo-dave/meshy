@@ -83,6 +83,17 @@ It lists the radio's name, firmware, contacts and channels. It then asks before
 reading messages, because reading removes them from the radio. They are saved in
 `data\radio-check-messages.jsonl`, which is never committed.
 
+## Say hello to another radio
+
+Both people announce their radio while the other one is on. After that, either
+can send:
+
+    python -m tools.hello --serial COM3 --announce
+    python -m tools.hello --serial COM3 --to "Friend's radio name"
+
+Leave out `--serial COM3` to use Bluetooth. It prints *Delivered* once the other
+radio confirms the message.
+
 ## Look after the PC
 
     set M=C:\ProgramData\Meshy\host.py
