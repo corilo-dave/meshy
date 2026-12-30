@@ -916,8 +916,17 @@ function drawFacts() {
   $("announced").textContent = radio.announced_at ? `Last announced ${ago(radio.announced_at)}.` : "Not announced from Meshy yet.";
 }
 
+// A wide screen shows the panel until it is closed, and remembers that. A smaller one
+// shows it only when asked. The width matches app.css.
+const wide = matchMedia("(min-width: 72rem)");
+$("app").classList.toggle("radio-closed", localStorage.getItem("radio-closed") === "yes");
+
 function showRadio(open) {
-  $("app").classList.toggle("radio-open", open);
+  if (wide.matches) {
+    $("app").classList.toggle("radio-closed", !open);
+    localStorage.setItem("radio-closed", open ? "no" : "yes");
+  }
+  $("app").classList.toggle("radio-open", open && !wide.matches);
   (open ? $("close-radio") : $("open-radio")).focus();
   if (open) reload().catch(() => {}); // the last check for messages is not sent live
 }

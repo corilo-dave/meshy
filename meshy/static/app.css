@@ -254,5 +254,7 @@ dd { margin: 0; overflow-wrap: anywhere; }
 @media (min-width: 72rem) {
   #app { grid-template-columns: 20rem minmax(0, 1fr) 21rem; }
   #radio { display: flex; grid-column: 3; width: auto; justify-self: stretch; }
-  #open-radio, #close-radio { display: none; }
+  #app:not(.radio-closed) #open-radio { display: none; }
+  #app.radio-closed { grid-template-columns: 20rem minmax(0, 1fr); }
+  #app.radio-closed #radio { display: none; }
 }
