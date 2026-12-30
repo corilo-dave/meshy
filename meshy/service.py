@@ -371,6 +371,7 @@ class ChatService:
             except RadioFull:
                 message = "Your radio’s contact list is full. Remove someone first."
                 raise Refused("full", message, 409) from None
+            self.db.set(f"added {person.public_key}", str(int(time.time())))
             await self._reload_contacts()
         return self._known(person.public_key)
 

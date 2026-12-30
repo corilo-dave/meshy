@@ -780,18 +780,57 @@ $("show-map").onclick = () => {
 
 const shortKey = (p) => p.public_key.slice(0, 8);
 
+const DAY = 86400;
+const now = () => Date.now() / 1000 + clockGap;
+
+/** MeshCore has no "online". This is the last sign of their radio, whatever it was. */
+function heardWords(p) {
+  if (!p.last_heard) return "Not heard yet";
+  const days = (now() - p.last_heard) / DAY;
+  if (days < 1) return `Heard ${ago(p.last_heard)}`;
+  if (days < 45) return `Heard ${Math.max(1, Math.round(days))} day${days < 1.5 ? "" : "s"} ago`;
+  return `Not heard for ${Math.round(days / 30.4)} months`;
+}
+
 function personRow(p) {
-  return make(
-    "li",
-    {},
-    make(
-      "button",
-      { className: "conversation", onclick: () => startDirect(p) },
-      make("span", { className: "name", textContent: p.name || "No name" }),
-      make("span", { className: "when" }, ...route(p.hops)),
-      // The time comes from their radio, whose clock can be wrong.
-      make("span", { className: "last", textContent: (p.name === p.radio_name ? "" : `${p.radio_name} · `) + (p.last_advert ? `Last announced ${dayName(p.last_advert)}` : "Added by link") }),
-    ),
+  const recent = p.last_heard && now() - p.last_heard < DAY;
+  const row = make(
+    "button",
+    { className: "conversation", onclick: () => startDirect(p) },
+    make("span", { className: "name", textContent: p.name || "No name" }),
+    make("span", { className: "when" }, ...(p.hops === null ? [] : route(p.hops))),
+    make("span", { className: `last${recent ? " recent" : ""}`, textContent: heardWords(p) + (p.name === p.radio_name ? "" : ` · ${p.radio_name}`) }),
+  );
+  const about = make("button", { type: "button", className: "icon", ariaLabel: `About ${p.name}`, onclick: () => showPerson(p) });
+  about.append(draw("svg", { viewBox: "0 0 24 24", "aria-hidden": "true" }, draw("path", { d: "M12 11v6M12 7.5h.01M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z" })));
+  return make("li", { className: "person" }, row, about);
+}
+
+function showPerson(p) {
+  const home = me();
+  const facts = [
+    ["Last heard", p.last_heard ? (now() - p.last_heard < DAY ? ago(p.last_heard) : `${dayName(p.last_heard)} at ${clock(p.last_heard)}`) : "Never"],
+    ["Route", p.hops === null ? "Not known yet" : hopWords(p.hops)],
+  ];
+  if (home && p.lat !== null) facts.push(["Distance", `${kilometres(distance(home, p))} ${compass(bearing(home, p))}, from the position they share`]);
+  facts.push(["Radio name", p.radio_name], ["Key", shortKey(p)]);
+  const list = make("dl");
+  for (const [name, value] of facts) list.append(make("dt", { textContent: name }), make("dd", { textContent: value }));
+  const why = p.added_at
+    ? `You added them in Meshy on ${dayName(p.added_at)}.`
+    : "They were already saved on your radio. Either you added them in the MeshCore app, or your radio saved them by itself when it heard them announce. It does not record which.";
+  const chat = { id: `dm-${p.public_key}`, public_key: p.public_key, title: p.name, radio_name: p.radio_name };
+  openSheet(
+    p.name,
+    make("h3", { textContent: "Why are they here?" }),
+    quiet(why),
+    make("h3", { textContent: "Are they there now?" }),
+    quiet(p.last_heard
+      ? "Nobody can tell for sure. Radios say nothing while they are idle. Send a message: Delivered means their radio is on and in reach."
+      : "Your radio has never heard them. They may be out of reach, or have not announced or written yet."),
+    list,
+    make("button", { type: "button", className: "primary", textContent: "Message", onclick: () => startDirect(p) }),
+    make("div", {}, choice("Change name", "Your own name for them, which only you see", () => showRename(chat)), choice("Remove from contacts", "You can add them again later", () => showRemove(chat))),
   );
 }
 
@@ -815,7 +854,12 @@ function foundRow(p) {
 function drawPeople() {
   const { contacts, found, others } = state.people;
   $("show-people").textContent = contacts.length ? `People (${contacts.length})` : "People";
-  $("people-list").replaceChildren(...contacts.map(personRow));
+  // Anyone silent for over a month goes under a heading of their own.
+  const silent = contacts.filter((p) => now() - p.last_heard > 30 * DAY);
+  $("people-list").replaceChildren(...contacts.filter((p) => !silent.includes(p)).map(personRow));
+  $("silent-list").replaceChildren(...silent.map(personRow));
+  $("silent-title").hidden = !silent.length;
+  $("contacts-title").hidden = Boolean(contacts.length) && silent.length === contacts.length;
   const count = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
   const machines = others.repeaters || others.rooms;
   $("people-note").textContent =
@@ -1017,7 +1061,9 @@ $("open-channel").onclick = () => {
   if (c.kind === "dm") {
     const remove = choice("Remove from contacts", "Your messages stay here to read", () => showRemove(c));
     const rename = choice("Change name", "Your own name for them, which only you see", () => showRename(c));
-    return openSheet(c.title, make("div", {}, rename, choice("Send them my card", "They need it to read your messages", () => showCard()), remove));
+    const person = state.people.contacts.find((p) => p.public_key === c.public_key);
+    const about = choice("About them", "When they were last heard, and why they are here", () => showPerson(person));
+    return openSheet(c.title, make("div", {}, ...(person ? [about] : []), rename, choice("Send them my card", "They need it to read your messages", () => showCard()), remove));
   }
   if (c.channel_kind === "private") rows.push(choice("Invite someone", "Shows its QR code, link and key", () => showKey(c)));
   rows.push(choice("Leave this channel", "Its messages stay here to read", () => showLeave(c)));

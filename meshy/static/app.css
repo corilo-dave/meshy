@@ -104,6 +104,15 @@ nav button:focus-visible { outline-offset: -3px; }
 .pair { display: flex; gap: .6rem; padding: .8rem 1rem 0; }
 .pair > button { flex: 1; }
 .secondary { border: 1px solid var(--line); color: var(--accent); font-weight: 600; padding: 0 .8rem; }
+.person { display: flex; align-items: center; border-bottom: 1px solid var(--line); }
+.person .conversation { flex: 1; min-width: 0; border-bottom: 0; padding-right: .25rem; }
+.person .icon { margin-right: .5rem; }
+.last.recent::before { content: ""; display: inline-block; width: .5rem; height: .5rem; margin-right: .4rem; background: var(--good); }
+#explain { border-top: 1px solid var(--line); padding: 0 1rem 1.5rem; font-size: .9375rem; }
+#explain summary { color: var(--accent); min-height: 2.75rem; line-height: 2.75rem; cursor: pointer; font-weight: 600; }
+#explain h3 { margin: .8rem 0 .2rem; font-size: .875rem; }
+#explain p { color: var(--quiet); }
+#sheet-body h3 { font-size: .875rem; margin-bottom: -.5rem; }
 .found { display: flex; align-items: center; border-bottom: 1px solid var(--line); padding: .5rem 1rem; gap: .75rem; }
 .found div { flex: 1; min-width: 0; }
 .found b { display: block; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

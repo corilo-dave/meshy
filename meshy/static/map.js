@@ -450,7 +450,7 @@ function choosePlace(key, centre = false) {
       const degrees = bearing(home, p);
       facts.push(`${kilometres(distance(home, p))} ${compass(degrees)} (${degrees}°)`);
     }
-    if (p.last_advert) facts.push(`announced ${dayName(p.last_advert)}`);
+    if (p.last_advert) facts.push(`last announced ${dayName(p.last_advert)}`);
     const card = [make("b", { textContent: p.name || "No name" }), make("p", { textContent: facts.join(" · ") }), make("p", {}, ...route(p.hops))];
     if (p.type === 1) card.push(make("button", { type: "button", className: "primary", textContent: "Message", onclick: () => startDirect(p) }));
     $("map-card").replaceChildren(...card);

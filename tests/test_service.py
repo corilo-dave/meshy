@@ -493,6 +493,29 @@ async def test_adding_by_link_and_removing(chat):
 
 
 @scenario
+async def test_when_someone_was_last_heard(chat):
+    chat.radio.people = [
+        Contact(ALICE, "Alice", 1, 1000),
+        Contact(BOB, "Bob", 1, 2**32 - 1),  # a clock far in the future
+        Contact("c3" * 32, "Cy", 1),
+    ]
+    async with chat.running():
+        people = {p["name"]: p for p in chat.service.people()["contacts"]}
+        assert list(people) == ["Bob", "Alice", "Cy"]
+        assert people["Bob"]["last_heard"] < 2**32 - 1
+        assert (people["Alice"]["last_heard"], people["Cy"]["last_heard"]) == (1000, 0)
+        assert people["Alice"]["added_at"] is None
+        chat.radio.acks.append(None)
+        id = chat.send()
+        await until(lambda: chat.status(id) == "sent")
+        assert chat.service._known(ALICE)["last_heard"] == 1000  # sent is not heard
+        await until(lambda: chat.status(id) == "delivered")
+        assert chat.service._known(ALICE)["last_heard"] > 1000
+        dee = "d4" * 32
+        assert (await chat.service.open_link(link("Dee", dee)))["person"]["added_at"]
+
+
+@scenario
 async def test_your_own_name_for_someone(chat):
     async with chat.running():
         chat.service.contacts_interval = 0

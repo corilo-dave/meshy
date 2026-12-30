@@ -158,9 +158,21 @@ class Database:
         return self.sql  # commits, or rolls back on an exception
 
     def people(self) -> list[dict]:
-        return self._named(
-            self._all("SELECT * FROM contacts WHERE type = 1 ORDER BY last_advert DESC, name")
+        """`last_heard` is the latest sign of their radio: an announcement, a message from
+        them, or a message to them that their radio confirmed. 0 means never."""
+        now = int(time.time())
+        rows = self._all(
+            "SELECT c.*, (SELECT value FROM meta WHERE key = 'added ' || c.public_key)"
+            " AS added_at, (SELECT max(created_at) FROM messages m WHERE"
+            " m.conversation_id = 'dm-' || c.public_key AND"
+            " (m.direction = 'in' OR m.status = 'delivered')) AS last_message_at"
+            " FROM contacts c WHERE type = 1 ORDER BY name"
         )
+        for row in rows:
+            # An announcement carries the time of their clock, which can be wrong.
+            row["last_heard"] = max(min(row["last_advert"], now), row.pop("last_message_at") or 0)
+            row["added_at"] = int(row["added_at"]) if row["added_at"] else None
+        return self._named(sorted(rows, key=lambda row: -row["last_heard"]))
 
     def set_nickname(self, key: str, name: str) -> None:
         """The owner's own name for someone. The radio cannot keep it: each announcement
