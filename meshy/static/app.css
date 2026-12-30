@@ -639,6 +639,10 @@ dd { margin: 0; overflow-wrap: anywhere; }
 .bulletin small.good { color: var(--good); }
 .bulletin small.late { color: var(--warn); font-weight: 600; }
 .bulletin > .plain { flex: none; padding: 0 .6rem; font-size: .875rem; font-weight: 600; }
+.fold-foot { padding: .6rem 1rem; }
+.fold-foot button { width: 100%; }
+.neighbours li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 .8rem; padding: .45rem 0; border-bottom: 1px solid var(--line); }
+.neighbours small { color: var(--quiet); }
 .bulletin.ended { opacity: .6; }
 .show-removed label { display: flex; align-items: center; gap: .6rem; min-height: var(--tap); font-size: .9375rem; cursor: pointer; }
 .show-removed .late { color: var(--warn); font-weight: 600; }

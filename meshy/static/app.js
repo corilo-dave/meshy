@@ -1443,6 +1443,7 @@ $("filter").onkeydown = (event) => {
   event.stopPropagation();
   closeFilter();
 };
+$("add-repeater").onclick = chooseRepeater;
 $("report-something").onclick = () => showReportSheet();
 $("bulletins-help").onclick = showAboutBulletins;
 $("show-chats").onclick = () => showList("chats");

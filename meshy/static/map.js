@@ -754,6 +754,7 @@ function drawMapCard() {
     if (p.last_advert) facts.push(`last announced ${dayName(p.last_advert)}`);
     card.push(make("b", { textContent: p.name || "No name" }), make("p", { textContent: facts.join(" · ") }), make("p", {}, ...route(p.hops)));
     if (p.type === 1) card.push(make("button", { type: "button", className: "primary", textContent: "Message", onclick: () => startDirect(p) }));
+    if (p.type === 2 && !deviceBy(p.public_key) && state.people.manageable.some((r) => r.public_key === p.public_key)) card.push(make("button", { type: "button", className: "secondary", textContent: "Manage it", onclick: () => showDevice(p.public_key) }));
     if (deviceBy(p.public_key)) card.push(make("button", { type: "button", className: "primary", textContent: "Open", onclick: () => showDevice(p.public_key) }));
   }
   $("map-card").hidden = !card.length;

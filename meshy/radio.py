@@ -6,10 +6,12 @@ simulated radio is in fake_radio.py.
 
 import asyncio
 import logging
+import os
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import Any, Protocol
 
+from Crypto.Cipher import AES
 from meshcore import EventType, MeshCore
 from meshcore.packets import BinaryReqType
 
@@ -112,9 +114,18 @@ class Telemetry:
     readings: tuple[dict, ...]  # each with channel, type and value
 
 
+@dataclass(frozen=True)
+class Answer:
+    """What a repeater says about itself, or whom it hears."""
+
+    tag: str
+    facts: dict
+
+
 # Called with "waiting", "contacts" or "lost" and None, "ack" and a code, "heard" and
 # a Heard, "found" and the Contact of someone new who announced themselves, or "group"
-# and a GroupPacket. "login" and "telemetry" bring the answers of rooms and sensors.
+# and a GroupPacket. "login" and "telemetry" bring the answers of rooms and sensors,
+# and "answer" the Answer of a repeater.
 EventHandler = Callable[[str, Any], None]
 
 
@@ -141,6 +152,9 @@ class Radio(Protocol):
     async def advertise(self) -> None: ...
     async def login(self, key: str, password: str) -> Sent: ...
     async def request_telemetry(self, key: str) -> Sent: ...
+    async def request_status(self, key: str) -> Sent: ...
+    async def request_neighbours(self, key: str) -> Sent: ...
+    async def send_command(self, key: str, text: str, timestamp: int) -> Sent: ...
 
 
 class Session(Protocol):
@@ -241,6 +255,17 @@ def to_login(payload: dict, accepted: bool) -> Login:
     return Login(prefix, {1: 3, 2: 0}.get(payload.get("permissions", 0), 2))
 
 
+def can_unseal() -> bool:
+    """Windows' Smart App Control can block the part that the library needs for this. Then the
+    routes of channel messages are not known, but everything else works."""
+    try:
+        AES.new(bytes(16), AES.MODE_ECB)
+    except OSError:
+        log.warning("Windows blocked a part, so routes in channels are not shown.")
+        return False
+    return True
+
+
 class MeshCoreRadio:
     """The real radio, over Bluetooth or USB. See `Radio` for what each command does."""
 
@@ -276,7 +301,8 @@ class MeshCoreRadio:
             raise RadioLost("The radio did not answer. Does it run companion firmware?")
         self._device = device
         # This adds the path to channel messages. It stays inside the library's memory.
-        device.set_decrypt_channel_logs(True)
+        if can_unseal():
+            device.set_decrypt_channel_logs(True)
 
         for event_type, kind in self.EVENTS.items():
             device.subscribe(event_type, lambda event, kind=kind: on_event(kind, None))
@@ -303,6 +329,13 @@ class MeshCoreRadio:
                 "telemetry", Telemetry(event.payload.get("tag", ""), tuple(event.payload["lpp"]))
             ),
         )
+        for kind in (EventType.STATUS_RESPONSE, EventType.NEIGHBOURS_RESPONSE):
+            device.subscribe(
+                kind,
+                lambda event: on_event(
+                    "answer", Answer(event.attributes.get("tag", ""), dict(event.payload))
+                ),
+            )
         device.subscribe(
             EventType.NEW_CONTACT, lambda event: on_event("found", to_contact(event.payload))
         )
@@ -436,8 +469,28 @@ class MeshCoreRadio:
         return Sent("", sent["suggested_timeout"] / 1000, flood=sent["type"] == 1)
 
     async def request_telemetry(self, key: str) -> Sent:
+        return await self._request(key, BinaryReqType.TELEMETRY)
+
+    async def request_status(self, key: str) -> Sent:
+        return await self._request(key, BinaryReqType.STATUS)
+
+    async def request_neighbours(self, key: str) -> Sent:
+        """The latest that it heard directly, as many as fit in one answer."""
+        newest, prefix = 0, 4
+        data = bytes([0, 255, 0, 0, newest, prefix]) + os.urandom(4)
+        context = {"pubkey_prefix_length": prefix}
+        return await self._request(key, BinaryReqType.NEIGHBOURS, data=data, context=context)
+
+    async def send_command(self, key: str, text: str, timestamp: int) -> Sent:
+        """To a repeater that this radio logged in to. The answer comes as a message."""
         sent = await self._ask(
-            self._device.commands.send_binary_req(key, BinaryReqType.TELEMETRY, min_timeout=120)
+            self._device.commands.send_cmd(key, text, timestamp=timestamp, dst_type=2)
+        )
+        return Sent("", sent["suggested_timeout"] / 1000, flood=sent["type"] == 1)
+
+    async def _request(self, key: str, what: BinaryReqType, **more) -> Sent:
+        sent = await self._ask(
+            self._device.commands.send_binary_req(key, what, min_timeout=120, **more)
         )
         timeout = sent["suggested_timeout"] / 1000
         return Sent(sent["expected_ack"].hex(), timeout, flood=sent["type"] == 1)

@@ -187,6 +187,17 @@ readings*. The password is kept in the database on your PC. No answer can mean a
 password or too great a distance: the radio cannot tell which. A room keeps its latest 32
 posts.
 
+## A repeater you look after
+
+At the *Advanced* level, open *People*, *Repeaters you manage*, *Manage a repeater*, and log in
+with its admin password. Then you can check its battery, noise and traffic, see whom it hears,
+make it announce itself, set its clock, change its name, place and transmit power, stop or start
+repeating, and restart it. It all goes over the air, so your radio must be able to reach it, and
+each request can take a minute.
+
+Meshy leaves out what could put it out of reach for good: its frequency, its password and
+switching it off. Do those with a cable. This has only been tried with the simulated radio.
+
 ## Bulletins
 
 People can report the power, water, roads, phones, shelters and the weather. Open

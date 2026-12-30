@@ -70,6 +70,10 @@ CREATE TABLE IF NOT EXISTS logins (
     public_key TEXT PRIMARY KEY, password TEXT NOT NULL, role INTEGER NOT NULL,
     at INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS repeater_facts (
+    public_key TEXT NOT NULL, what TEXT NOT NULL, facts TEXT NOT NULL, at INTEGER NOT NULL,
+    PRIMARY KEY (public_key, what)
+);
 CREATE TABLE IF NOT EXISTS readings (
     id INTEGER PRIMARY KEY, public_key TEXT NOT NULL, at INTEGER NOT NULL,
     channel INTEGER NOT NULL, type TEXT NOT NULL, value TEXT NOT NULL
@@ -324,14 +328,34 @@ class Database:
     # Rooms and sensors
 
     def devices(self) -> list[dict]:
-        """Without their passwords, which never leave this PC's own database."""
+        """Without their passwords, which never leave this PC's own database. Repeaters are
+        only here once the owner logged in to them."""
         rows = self._all(
             "SELECT c.*, l.role, l.at AS logged_in_at FROM contacts c LEFT JOIN logins l"
-            " ON l.public_key = c.public_key WHERE c.type IN (3, 4) ORDER BY c.type, c.name"
+            " ON l.public_key = c.public_key WHERE c.type IN (3, 4)"
+            " OR (c.type = 2 AND l.at IS NOT NULL) ORDER BY c.type, c.name"
         )
         for row in rows:
             row["latest"] = self._latest_readings(row["public_key"])
+            row["facts"] = self.repeater_facts(row["public_key"]) if row["type"] == 2 else {}
         return rows
+
+    def repeater_facts(self, key: str) -> dict:
+        rows = self._all("SELECT * FROM repeater_facts WHERE public_key = ?", key)
+        return {row["what"]: {**json.loads(row["facts"]), "at": row["at"]} for row in rows}
+
+    def save_repeater_facts(self, key: str, what: str, facts: dict) -> None:
+        self.sql.execute(
+            "INSERT OR REPLACE INTO repeater_facts VALUES (?, ?, ?, ?)",
+            (key, what, json.dumps(facts), int(time.time())),
+        )
+
+    def manageable(self) -> list[dict]:
+        """The repeaters that this radio has the full key of."""
+        return self._all(
+            "SELECT public_key, name, lat, lon, hops, last_advert FROM contacts"
+            " WHERE type = 2 ORDER BY name"
+        )
 
     def login(self, key: str) -> dict | None:
         return self._one("SELECT * FROM logins WHERE public_key = ?", key)
@@ -342,6 +366,7 @@ class Database:
 
     def forget_login(self, key: str) -> None:
         self.sql.execute("DELETE FROM logins WHERE public_key = ?", (key,))
+        self.sql.execute("DELETE FROM repeater_facts WHERE public_key = ?", (key,))
 
     def save_readings(self, key: str, readings: Iterable[dict]) -> None:
         now = int(time.time())

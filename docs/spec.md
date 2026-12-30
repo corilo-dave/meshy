@@ -28,7 +28,7 @@ This began as the spec for version 1, a simple chat app, and has grown with the 
 ### Out of scope
 
 - Native apps, app stores, cloud services and user accounts.
-- Bots, repeater, room-server or sensor administration, and saved packet logs. The page does show this radio’s own statistics, the signal and hops of recent transmissions, and an offline street map of radios that share their position.
+- Bots, room-server or sensor administration, and saved packet logs. (Repeater administration was added on 30 December 2026, at the owner’s request.) The page does show this radio’s own statistics, the signal and hops of recent transmissions, and an offline street map of radios that share their position.
 - Radio setup such as firmware, region, frequency and node name. Do that once with the official MeshCore tools. The guide says so, because a radio with another region setting hears nobody.
 - Push notifications. See the limits below.
 
@@ -323,6 +323,17 @@ By hand, with the second radio and the official MeshCore app:
 - [ ] Scanning Meshy’s group QR code joins the group, and messages go both ways.
 - [ ] An invite sent as a direct message arrives. Note whether the app lets the person tap it. If it does not, tell the owner in the invite page that they must copy the link.
 - [ ] A group shared from the official app can be joined in Meshy.
+
+### Repeaters
+
+Added 30 December 2026 (`devices.py`, `devices.js`), for a repeater that the owner looks after. Only repeaters with a saved login are listed.
+
+- Login, status and neighbours are the same kind of requests as for rooms and sensors. Everything else is a text command (`send_command`), which only an admin’s radio may send. The answer is a message of type 1 from the repeater.
+- Every command starts with two characters and `|`, which the repeater repeats, so that an answer is matched to its question. It ignores a command whose time is not later than the last, so `_next_stamp` always counts up.
+- `change()` in `devices.py` is the whole list of what can be changed. Never pass on free text. Left out on purpose: frequency, password, switching off, updates and erasing. A mistake there means a trip to the repeater.
+- `reboot` gets no answer. Send it once.
+- Each change is asked once more, with what it means for the people around.
+- [ ] By hand, with the owner’s repeater: log in, status, neighbours, announce, clock, and one harmless change.
 
 ### Services
 

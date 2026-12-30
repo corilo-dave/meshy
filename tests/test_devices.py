@@ -6,6 +6,7 @@ import time
 import pytest
 from helpers import ALICE, scenario, until
 
+from meshy.devices import change
 from meshy.fake_radio import fake_key
 from meshy.radio import Contact, Incoming, Login, to_login
 from meshy.service import Refused
@@ -170,3 +171,108 @@ async def test_finding_and_removing_a_room(chat):
         assert chat.service.devices.overview() == [] and chat.db.login(ROOM) is None
         with pytest.raises(Refused):
             chat.service.devices.login(ALICE, "hello")
+
+
+HILL = fake_key("Hill")
+
+
+async def managed(chat, role=3):
+    """A repeater that we are logged in to."""
+    chat.radio.people += [Contact(HILL, "Hill", 2, 1000, 1)]
+    chat.radio.passwords = {HILL: ("secret", role)}
+    chat.radio.emit("contacts", None)
+    await until(lambda: chat.db.contact(HILL))
+    chat.service.devices.login(HILL, "secret")
+    return await finished(chat, HILL)
+
+
+def told(chat):
+    return [call[2][3:] for call in chat.radio.calls("send_command")]
+
+
+@scenario
+async def test_a_repeater_is_listed_once_logged_in(chat):
+    async with chat.running():
+        assert await managed(chat)
+        hill = device(chat, HILL)
+        assert (hill["kind"], hill["role"]) == ("repeater", 3)
+        assert "secret" not in str(chat.service.devices.overview()) + str(chat.events)
+        assert f"dm-{HILL}" not in [c["id"] for c in chat.service.conversations()]
+        chat.service.devices.forget(HILL)
+        assert HILL not in [d["public_key"] for d in chat.service.devices.overview()]
+
+
+@scenario
+async def test_what_a_repeater_says(chat):
+    async with chat.running():
+        await managed(chat)
+        for job in ("status", "neighbours", "settings"):
+            chat.service.devices.manage(HILL, job, "")
+            assert not (await finished(chat, HILL))["problem"]
+        facts = device(chat, HILL)["facts"]
+        assert facts["status"]["bat"] == 4110 and len(facts["neighbours"]["neighbours"]) == 3
+        assert facts["settings"]["tx"] == "20" and facts["settings"]["version"].startswith("v1")
+        assert told(chat) == ["get name", "get repeat", "get tx", "get radio", "ver"]
+        stamps = [call[3] for call in chat.radio.calls("send_command")]
+        assert stamps == sorted(set(stamps))  # it ignores a command that is not newer
+
+
+@scenario
+async def test_changing_a_repeater(chat):
+    async with chat.running():
+        await managed(chat)
+        chat.service.devices.manage(HILL, "settings", "")
+        await finished(chat, HILL)
+        before = len(told(chat))
+        for job, value in (("announce", ""), ("tx", "14"), ("position", "49.3,-123.1")):
+            chat.service.devices.manage(HILL, job, value)
+            assert (await finished(chat, HILL))["news"]
+        assert told(chat)[before:] == [
+            "advert",
+            "set tx 14",
+            "set lat 49.30000",
+            "set lon -123.10000",
+        ]
+        assert device(chat, HILL)["facts"]["settings"]["tx"] == "14"
+        chat.radio.settings[HILL]["ahead"] = True
+        chat.service.devices.manage(HILL, "clock", "")
+        assert "ahead" in (await finished(chat, HILL))["problem"]
+
+
+@scenario
+async def test_a_restart_is_sent_once(chat):
+    async with chat.running():
+        await managed(chat)
+        chat.service.devices.manage(HILL, "restart", "")
+        assert "minute" in (await finished(chat, HILL))["news"]
+        assert [call[2] for call in chat.radio.calls("send_command")] == ["reboot"]
+
+
+@scenario
+async def test_only_an_admin_changes_a_repeater(chat):
+    async with chat.running():
+        await managed(chat, role=0)
+        with pytest.raises(Refused, match="admin"):
+            chat.service.devices.manage(HILL, "announce", "")
+        chat.service.devices.manage(HILL, "status", "")
+        assert (await finished(chat, HILL))["facts"]["status"]
+
+
+@pytest.mark.parametrize(
+    ("job", "value"),
+    [
+        ("name", "a:b"),
+        ("name", "x" * 24),
+        ("name", "two\nlines"),
+        ("tx", "23"),
+        ("tx", "-1"),
+        ("repeat", "off; reboot"),
+        ("position", "91,0"),
+        ("position", "49.3,-123.1 erase"),
+        ("set freq", "915"),
+        ("poweroff", ""),
+    ],
+)
+def test_nothing_else_reaches_a_repeater(job, value):
+    with pytest.raises(Refused):
+        change(job, value)

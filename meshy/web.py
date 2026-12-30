@@ -209,6 +209,11 @@ class Pairing(BaseModel):
     pin: str = Field(max_length=20)
 
 
+class RepeaterJob(BaseModel):
+    job: str = Field(max_length=20)
+    value: str = Field(default="", max_length=60)
+
+
 class EndReport(BaseModel):
     """Also for saying that you got one."""
 
@@ -519,6 +524,15 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
     async def device_readings(key: str) -> dict:
         chat().devices.ask_readings(key)
         return {}
+
+    @api.post("/devices/{key}/manage", status_code=202)
+    async def manage_repeater(key: str, body: RepeaterJob) -> dict:
+        chat().devices.manage(key, body.job, body.value)
+        return {}
+
+    @api.delete("/devices/{key}/login", status_code=204)
+    async def forget_login(key: str) -> None:
+        chat().devices.forget(key)
 
     @api.put("/contacts/{key}/nickname")
     async def rename(key: str, body: Nickname) -> dict:

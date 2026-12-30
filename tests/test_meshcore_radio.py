@@ -227,3 +227,42 @@ def test_unreachable(monkeypatch):
     monkeypatch.setattr(MeshCore, "create_ble", fails)
     with pytest.raises(RadioLost, match="over Bluetooth"):
         asyncio.run(MeshCoreRadio(RadioConfig()).connect(lambda *event: None))
+
+
+def test_asking_a_repeater(monkeypatch):
+    events = []
+
+    async def script(radio, device):
+        payload = {"expected_ack": b"\x01\x02\x03\x04", "suggested_timeout": 2000, "type": 0}
+        device.answer = Event(EventType.MSG_SENT, payload)
+        assert (await radio.request_status(KEY)).ack == "01020304"
+        assert (await radio.request_neighbours(KEY)).timeout == 2
+        await radio.send_command(KEY, "ab|advert", 1000)
+        name, values, named = device.called[-1]
+        assert (name, values) == ("send_cmd", (KEY, "ab|advert"))
+        assert named == {"timestamp": 1000, "dst_type": 2}
+        _, _, named = device.called[-2]
+        assert len(named["data"]) == 10 and named["context"] == {"pubkey_prefix_length": 4}
+        status = Event(EventType.STATUS_RESPONSE, {"bat": 4100}, {"tag": "01020304"})
+        device.handlers[EventType.STATUS_RESPONSE](status)
+
+    use(monkeypatch, script, events)
+    assert [(kind, value.tag, value.facts) for kind, value in events if kind == "answer"] == [
+        ("answer", "01020304", {"bat": 4100})
+    ]
+
+
+def test_a_part_that_windows_blocks(monkeypatch):
+    """Smart App Control can block one file of the encryption library."""
+
+    def blocked(*_):
+        raise OSError("An Application Control policy has blocked this file")
+
+    monkeypatch.setattr("meshy.radio.AES.new", blocked)
+    asked = []
+    monkeypatch.setattr(Device, "set_decrypt_channel_logs", lambda self, on: asked.append(on))
+
+    async def script(radio, device):
+        assert not asked
+
+    use(monkeypatch, script)

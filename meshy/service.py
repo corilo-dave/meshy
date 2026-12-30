@@ -14,7 +14,7 @@ from . import bulletins
 from .automatic import Automatic
 from .cards import LINK, BadLink, ChannelLink, channel_link, read_link, short_name
 from .db import Database
-from .devices import KINDS, ROOM, ROOM_TEXT_BYTES, SENSOR, Devices
+from .devices import KINDS, REPEATER, ROOM, ROOM_TEXT_BYTES, SENSOR, Devices
 from .errors import Refused
 from .nearby import Nearby, hashtag_secret
 from .radio import (
@@ -176,7 +176,7 @@ class ChatService:
             self.db.save_found(person)
             self.publish("contacts", self.people())
             return
-        if person.type in KINDS and short_name(person.name):
+        if person.type in (ROOM, SENSOR) and short_name(person.name):
             self.db.save_found(person)
             self.publish("contacts", self.people())
         if person.type in (2, 3):
@@ -190,6 +190,7 @@ class ChatService:
             "others": self.db.other_contacts(),
             "places": self.db.places(),
             "repeaters": self.db.repeaters(),
+            "manageable": self.db.manageable(),
         }
 
     @property
@@ -234,6 +235,8 @@ class ChatService:
             self.devices.on_login(value)
         elif kind == "telemetry":
             self.devices.on_telemetry(value)
+        elif kind == "answer":
+            self.devices.on_answer(value)
         elif kind == "group":
             self._on_group_packet(value)
         elif kind == "lost":
@@ -362,7 +365,9 @@ class ChatService:
         contact = self.db.contact_by_prefix(message.sender) if message.kind == "dm" else None
         kind = contact["type"] if contact else 1
         expected = 2 if kind == ROOM else 0
-        # Repeaters only answer commands, and Meshy sends them none.
+        if kind == REPEATER and message.text_type == 1:
+            self.devices.on_reply(contact["public_key"], message.text)
+            return
         readable = kind in (1, ROOM, SENSOR) and message.text_type == expected
         if message.kind == "other" or not readable:
             log.warning(

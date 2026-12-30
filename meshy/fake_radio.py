@@ -12,6 +12,7 @@ from . import bulletins
 from .cards import channel_link
 from .nearby import each_block, hashtag_secret
 from .radio import (
+    Answer,
     Contact,
     EventHandler,
     GroupPacket,
@@ -69,6 +70,7 @@ class FakeRadio:
         self.sent_codes: list[str] = []
         self.passwords: dict[str, tuple[str, int]] = {}  # by key: its password and role
         self.readings: dict[str, tuple[dict, ...]] = {}
+        self.settings: dict[str, dict] = {}  # of repeaters, by key
         self._busy = False
         self._handler: EventHandler = lambda kind, value: None
 
@@ -203,6 +205,46 @@ class FakeRadio:
             self._soon("telemetry", Telemetry(tag, self.readings[key]))
         return Sent(tag, self.ack_timeout, flood=True)
 
+    async def request_status(self, key: str) -> Sent:
+        await self._command("request_status", key)
+        status = {"bat": 4110, "uptime": 266_400, "noise_floor": -114, "last_snr": 6.25}
+        status |= {"nb_recv": 48_211, "nb_sent": 20_954, "airtime": 5120, "rx_airtime": 17_300}
+        return self._answers(key, status | {"tx_queue_len": 0, "last_rssi": -92})
+
+    async def request_neighbours(self, key: str) -> Sent:
+        await self._command("request_neighbours", key)
+        heard = [("Seymour", 140, 7.5), ("Burnaby", 2900, -3.25), ("Alice", 86_000, 11)]
+        near = [{"pubkey": fake_key(n)[:8], "secs_ago": s, "snr": snr} for n, s, snr in heard]
+        return self._answers(key, {"neighbours_count": 3, "neighbours": near})
+
+    def _answers(self, key: str, facts: dict) -> Sent:
+        tag = f"tag {len(self.log)}"
+        if key in self.passwords:
+            self._soon("answer", Answer(tag, facts))
+        return Sent(tag, self.ack_timeout, flood=True)
+
+    async def send_command(self, key: str, text: str, timestamp: int) -> Sent:
+        """A repeater repeats the mark before the command in its answer."""
+        await self._command("send_command", key, text, timestamp)
+        mark, command = text[:3], text[3:]
+        config = self.settings.setdefault(key, {"name": "Hill", "repeat": "on", "tx": "20"})
+        config.setdefault("radio", "910.525,62.5,7,5")
+        reply = "OK"
+        if command.startswith("get "):
+            reply = f"> {config[command[4:]]}"
+        elif command.startswith("set "):
+            name, _, value = command[4:].partition(" ")
+            config[name] = value
+        elif command == "ver":
+            reply = "v1.14.1 (Build: 02-Dec-2026)"
+        elif command == "clock sync" and config.get("ahead"):
+            reply = "ERR: clock cannot go backwards"
+        if self.passwords.get(key, (None, 0))[1] == 3 and command != "reboot":
+            answer = Incoming("dm", mark + reply, timestamp, sender=key[:12], text_type=1)
+            wait = self.ack_timeout * 0.4
+            asyncio.get_running_loop().call_later(wait, self.deliver, answer)
+        return Sent("", self.ack_timeout, flood=True)
+
     def _soon(self, kind: str, value) -> None:
         asyncio.get_running_loop().call_later(self.ack_timeout * 0.4, self.emit, kind, value)
 
@@ -243,6 +285,7 @@ class DemoRadio(FakeRadio):
         self.passwords = {
             fake_key("Ridge room"): ("hello", 2),
             fake_key("Creek sensor"): ("hello", 0),
+            fake_key("Hilltop"): ("hello", 3),
         }
         far = tuple(fake_key(name)[:4] for name in ("Surrey", "Burnaby", "Seymour", "Hilltop"))
         self.far = (*far[:2], "0000", *far[2:])
