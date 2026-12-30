@@ -634,6 +634,24 @@ class ChatService:
             raise Refused("bad_report", "Say where it is, and what you see.")
         return self.send(conversation, client_id, text)
 
+    def end_report(self, id: int, client_id: str) -> dict:
+        """Tell everyone who got a report of ours that it is over."""
+        message = self._outgoing(id)
+        report = message["service"]
+        if not report or report["withdrawn"]:
+            raise Refused("not_found", "That is not a report.", 404)
+        text = bulletins.write_end(report["kind"], report["place"])
+        return self.send(message["conversation_id"], client_id, text)
+
+    def hide_report(self, id: int) -> None:
+        """Take a report off this household's screens. Nothing is sent. A newer one from the
+        same sender is shown again."""
+        message = self.db.message(id)
+        if not message or not message["service"]:
+            raise Refused("not_found", "That is not a report.", 404)
+        self.db.hide_report(id)
+        self.publish("services", {})
+
     def _outgoing(self, id: int) -> dict:
         message = self.db.message(id)
         if not message or message["direction"] != "out":

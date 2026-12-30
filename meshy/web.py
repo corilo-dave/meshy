@@ -182,7 +182,7 @@ class Report(BaseModel):
     kind: Literal["weather", "power", "water", "road", "phones", "shelter"]
     place: str = Field(max_length=30)
     values: ReportValues
-    valid: int = Field(ge=1, le=240)  # hours
+    valid: int | None = Field(default=None, ge=1, le=240)  # hours, or None if not known
     every: int | None = Field(default=None, ge=1, le=240)
     position: tuple[float, float] | None = None
     # Without these it only shows the text it would send.
@@ -206,6 +206,10 @@ class RadioChoice(BaseModel):
 class Pairing(BaseModel):
     address: str = Field(pattern=r"^([0-9A-F]{2}:){5}[0-9A-F]{2}$")
     pin: str = Field(max_length=20)
+
+
+class EndReport(BaseModel):
+    client_id: str = Field(min_length=8, max_length=64)
 
 
 def database_path(config: Config) -> Path:
@@ -562,6 +566,14 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
             "summary": bulletins.summary(found),
             "automatic": chat().automatic.overview(),
         }
+
+    @api.post("/services/{id}/end")
+    async def end_report(id: int, body: EndReport) -> dict:
+        return {"message": chat().end_report(id, body.client_id)}
+
+    @api.post("/services/{id}/hide", status_code=204)
+    async def hide_report(id: int) -> None:
+        chat().hide_report(id)
 
     @api.post("/automatic", status_code=204)
     async def start_automatic(body: AutomaticReport) -> None:

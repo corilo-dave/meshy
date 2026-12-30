@@ -340,7 +340,9 @@ The first word says what it is. Then come the place, the values, how long it hol
 - **It must read as a sentence** in the official app. Do not send anything only Meshy can read.
 - **The type decides the drawing.** Do not send drawing instructions: a message holds about 150 bytes.
 - **Never change what an existing shape means.** Other households may run an older Meshy. Add a new word instead. Unknown words stay ordinary messages.
+- How long it holds can be unknown, which is what the form starts with: `| for now`. It counts as old news after a day without an update.
 - A report leaves the map when it ends. It is *late* once the next one is half as long again overdue. The latest of each sender, place and chat counts, and earlier ones make its small chart.
+- **Taking one back.** A message cannot be unsent, so the sender’s Meshy sends `POWER - Lynn Valley: no longer applies | ended`, and every Meshy that hears it drops the report. It counts only from the same sender, in the same conversation, about the same place. A private message and a room prove the sender; in a group or channel it is only a name. If the removal is not confirmed, the report stays on the sender’s own screen too. Anyone can hide a report in their own home, which sends nothing.
 - Nothing proves who sent a report. Always show the sender.
 - Reporting, cards and the list are at both levels. The map is at the advanced level.
 - Warn before a report goes where strangers can read it: a place can give away a home.

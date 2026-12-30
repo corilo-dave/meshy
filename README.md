@@ -169,11 +169,14 @@ something* on the home page (*Advanced*), or *Help me*, *I want to report what's
 (*Simple*). Others with Meshy see a card, and a sign on the map until the report ends. In
 the MeshCore app it is a normal sentence:
 
-    POWER - Lynn Valley: out, since noon | 12h
+    POWER - Lynn Valley: out, since noon | for now
     WEATHER - Deep Cove: 8C, rain, wind SW 20 | 6h, every 3h @49.328,-122.953
 
 Anyone can also type one by hand. The shape is described in `meshy/bulletins.py`. Nothing
 proves who sent a report, so Meshy always shows the name.
+
+*Remove it*, on your own report, tells everyone that it no longer applies. You can *Hide*
+someone else's on your own screens, but only they can remove it for everyone.
 
 When several people report the same place, Meshy adds them up. *Same here* agrees with
 someone's report in a few seconds.

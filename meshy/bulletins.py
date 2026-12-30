@@ -2,6 +2,8 @@
 
     WEATHER - Deep Cove: 8C, rain, wind SW 20, river rising | 6h, every 3h @49.328,-122.953
     POWER - Lynn Valley: out, since noon | 12h
+    POWER - Lynn Valley: out | for now
+    POWER - Lynn Valley: no longer applies | ended
 
 The first word says what it is, and so how to draw it. After the bar come how long it holds,
 when to expect the next one, and where it is about. All but the place, one value and the
@@ -29,14 +31,19 @@ STATES = {
     "SHELTER": {"closed": "bad", "full": "poor", "open": "good"},
 }
 WINDS = ("N", "NE", "E", "SE", "S", "SW", "W", "NW")
+OPEN_END = 24  # hours: "for now" is old news after this long without an update
 KEPT = 24 * 3600  # an ended report stays listed this long
 LOOK_BACK = 14 * 24 * 3600
 
 SHAPE = re.compile(
     r"(?P<kind>[A-Z]+) - (?P<place>[^:|@]{1,30}): (?P<body>[^|]{1,140})"
-    r"\| (?P<valid>\d{1,3})h(?:, every (?P<every>\d{1,3})h)?"
+    r"\| (?:(?P<valid>\d{1,3})h|for now)(?:, every (?P<every>\d{1,3})h)?"
     r"(?: @(?P<lat>-?\d{1,2}(?:\.\d{1,5})?),(?P<lon>-?\d{1,3}(?:\.\d{1,5})?))?"
 )
+
+
+# A message cannot be unsent, so the sender says that their report is over.
+END = re.compile(r"(?P<kind>[A-Z]+) - (?P<place>[^:|@]{1,30}): no longer applies \| ended")
 
 
 @dataclass(frozen=True)
@@ -121,10 +128,14 @@ def _clean(text: str) -> str:
 
 def read(text: str) -> dict | None:
     """What a message reports, or None if it is an ordinary message."""
+    over = END.fullmatch(text.strip())
+    if over and over["kind"] in KINDS:
+        return {"kind": over["kind"].lower(), "place": over["place"].strip(), "withdrawn": True}
     found = SHAPE.fullmatch(text.strip())
     kind = KINDS.get(found["kind"]) if found else None
     values = kind.read(found["body"]) if kind else None
-    if not values or not 1 <= int(found["valid"]) <= 240:
+    valid = int(found["valid"]) if found and found["valid"] else None
+    if not values or (valid is not None and not 1 <= valid <= 240):
         return None
     position = None
     if found["lat"]:
@@ -135,9 +146,10 @@ def read(text: str) -> dict | None:
         "kind": found["kind"].lower(),
         "place": found["place"].strip(),
         "values": values,
-        "valid": int(found["valid"]),
+        "valid": valid,  # hours, or None if nobody knows how long it will last
         "every": int(found["every"]) or None if found["every"] else None,
         "position": position,
+        "withdrawn": False,
     }
 
 
@@ -145,12 +157,13 @@ def write(
     kind: str,
     place: str,
     values: dict,
-    valid: int,
+    valid: int | None,
     every: int | None,
     position: tuple[float, float] | None,
 ) -> str:
     place = _clean(place.replace(":", " "))
-    text = f"{kind.upper()} - {place}: {KINDS[kind.upper()].write(values)} | {valid}h"
+    text = f"{kind.upper()} - {place}: {KINDS[kind.upper()].write(values)} | "
+    text += f"{valid}h" if valid else "for now"
     if every:
         text += f", every {every}h"
     if position:
@@ -158,9 +171,19 @@ def write(
     return text
 
 
+def write_end(kind: str, place: str) -> str:
+    return f"{kind.upper()} - {place}: no longer applies | ended"
+
+
 def overview(db: "Database") -> list[dict]:
-    """The latest report of each service, the newest first, with how its value changed."""
+    """The latest report of each service, the newest first, with how its value changed.
+
+    Only the sender can take a report back, so the same sender, conversation and place have
+    to match. A private message and a room prove who that is. In a group or channel it is only
+    a name, and somebody could use another's."""
     now = int(time.time())
+    hidden = db.hidden_reports()
+    withdrawn = set()
     services: dict[tuple, dict] = {}
     words = [f"{word} - " for word in KINDS]
     for message in db.starting_with(words, now - LOOK_BACK):  # the newest first
@@ -171,13 +194,17 @@ def overview(db: "Database") -> list[dict]:
         author = "" if mine else message["sender_name"]
         chat = message["conversation_id"]
         key = (chat, mine, author, report["kind"], report["place"].casefold())
+        if report["withdrawn"] and key not in services:
+            withdrawn.add(key)
+        if key in withdrawn or report["withdrawn"]:
+            continue
         chart = KINDS[report["kind"].upper()].chart
         value = report["values"].get(chart) if chart else None
         point = {"at": message["created_at"], "value": value}
         if key in services:
             services[key]["history"].insert(0, point)
             continue
-        until = message["created_at"] + report["valid"] * 3600
+        until = message["created_at"] + (report["valid"] or OPEN_END) * 3600
         every = report["every"] and report["every"] * 3600
         due = message["created_at"] + every if every else None
         services[key] = {
@@ -194,7 +221,8 @@ def overview(db: "Database") -> list[dict]:
             "late": bool(due) and now > due + every / 2,
             "history": [point],
         }
-    return [s for s in services.values() if now < max(s["until"], s["due"] or 0) + KEPT]
+    shown = [s for s in services.values() if s["id"] not in hidden]
+    return [s for s in shown if now < max(s["until"], s["due"] or 0) + KEPT]
 
 
 def same_place(place: str) -> str:

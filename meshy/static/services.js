@@ -30,12 +30,12 @@ const THERMOMETER = "M12 3a2 2 0 0 0-2 2v8.5a4 4 0 1 0 4 0V5a2 2 0 0 0-2-2zM12 9
 /** The questions and drawings of each kind. Its states and how good they are must match
  *  STATES in bulletins.py. */
 const REPORTS = {
-  power: { title: "Power", ask: "Out, or back on", question: "How is the power?", valid: 12, hint: "Since noon, the whole street", icon: "M13 2.5 5 13.5h6l-1 8 8-11h-6z", states: [["out", "It’s out", "bad"], ["flickering", "It comes and goes", "poor"], ["on", "It’s on", "good"]] },
-  water: { title: "Water", ask: "Running, or safe to drink", question: "How is the water?", valid: 12, hint: "Pressure is low", icon: "M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z", states: [["out", "Nothing comes out", "bad"], ["boil first", "Boil it first", "poor"], ["on", "It’s fine", "good"]] },
-  road: { title: "Road", ask: "Closed, or open again", question: "How is the road?", valid: 24, hint: "Tree down at the bridge", icon: "M8 3 4 21M16 3l4 18M12 4v3M12 10.5v3M12 17v3", states: [["closed", "It’s closed", "bad"], ["difficult", "It’s difficult", "poor"], ["open", "It’s open", "good"]] },
-  phones: { title: "Phones", ask: "Whether calls get through", question: "Do phones work?", valid: 12, hint: "Texts work, calls don’t", icon: "M7 2.5h10v19H7zM11 18.5h2", states: [["out", "Not at all", "bad"], ["weak", "Now and then", "poor"], ["working", "They work", "good"]] },
-  shelter: { title: "Shelter", ask: "Where people can go", question: "How is the shelter?", valid: 24, hint: "Warm food, bring blankets", icon: "M3 11.5 12 4l9 7.5M6 9.5V20h12V9.5M12 20v-6", states: [["open", "It’s open", "good"], ["full", "It’s full", "poor"], ["closed", "It’s closed", "bad"]] },
-  weather: { title: "Weather", ask: "What it’s like where you are", question: "What’s the weather?", valid: 6, hint: "River rising" },
+  power: { title: "Power", ask: "Out, or back on", question: "How is the power?", hint: "Since noon, the whole street", icon: "M13 2.5 5 13.5h6l-1 8 8-11h-6z", states: [["out", "It’s out", "bad"], ["flickering", "It comes and goes", "poor"], ["on", "It’s on", "good"]] },
+  water: { title: "Water", ask: "Running, or safe to drink", question: "How is the water?", hint: "Pressure is low", icon: "M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z", states: [["out", "Nothing comes out", "bad"], ["boil first", "Boil it first", "poor"], ["on", "It’s fine", "good"]] },
+  road: { title: "Road", ask: "Closed, or open again", question: "How is the road?", hint: "Tree down at the bridge", icon: "M8 3 4 21M16 3l4 18M12 4v3M12 10.5v3M12 17v3", states: [["closed", "It’s closed", "bad"], ["difficult", "It’s difficult", "poor"], ["open", "It’s open", "good"]] },
+  phones: { title: "Phones", ask: "Whether calls get through", question: "Do phones work?", hint: "Texts work, calls don’t", icon: "M7 2.5h10v19H7zM11 18.5h2", states: [["out", "Not at all", "bad"], ["weak", "Now and then", "poor"], ["working", "They work", "good"]] },
+  shelter: { title: "Shelter", ask: "Where people can go", question: "How is the shelter?", hint: "Warm food, bring blankets", icon: "M3 11.5 12 4l9 7.5M6 9.5V20h12V9.5M12 20v-6", states: [["open", "It’s open", "good"], ["full", "It’s full", "poor"], ["closed", "It’s closed", "bad"]] },
+  weather: { title: "Weather", ask: "What it’s like where you are", question: "What’s the weather?", hint: "River rising" },
 };
 const LEVEL_COLOR = { bad: "--bad", poor: "--due", good: "--good" };
 const stateWords = { power: { out: "Power is out", flickering: "Power comes and goes", on: "Power is on" }, water: { out: "No water", "boil first": "Boil water first", on: "Water is fine" }, road: { closed: "Road closed", difficult: "Road is difficult", open: "Road is open" }, phones: { out: "Phones are out", weak: "Phones are weak", working: "Phones work" }, shelter: { open: "Shelter is open", full: "Shelter is full", closed: "Shelter is closed" } };
@@ -54,7 +54,8 @@ function weatherFacts(v) {
 }
 
 /** One line, such as "Weather in Hope: 8°C, rain". */
-function reportWords({ kind, place, values }) {
+function reportWords({ kind, place, values, withdrawn }) {
+  if (withdrawn) return `${REPORTS[kind].title} in ${place}: no longer applies`;
   if (kind !== "weather") return `${stateWords[kind][values.state]}: ${place}`;
   const main = [values.temperature === undefined ? "" : degrees(values.temperature), values.sky].filter(Boolean).join(", ");
   return `Weather in ${place}: ${main || weatherFacts(values)}`;
@@ -67,9 +68,10 @@ function windArrow(from) {
 
 /** `at` is when it was written, in Unix seconds. */
 function reportCard(report, at, ...more) {
+  if (report.withdrawn) return make("div", { className: "bubble", textContent: reportWords(report) });
   const { kind, place, values, valid, every } = report;
   const weather = kind === "weather";
-  const until = at + valid * 3600;
+  const until = at + (valid ?? OPEN_END) * 3600;
   const ended = now() > until;
   const facts = weather ? weatherFacts(values) : "";
   const card = make(
@@ -81,7 +83,7 @@ function reportCard(report, at, ...more) {
   );
   if (facts) card.append(make("p", { className: "report-wind" }, ...(values.wind_from && values.wind ? [windArrow(values.wind_from)] : []), capital(facts)));
   if (values.note) card.append(make("p", { className: "report-note", textContent: capital(values.note) }));
-  card.append(make("small", { textContent: ended ? `This was until ${when(until)}` : `Until ${when(until)}${every ? ` · next about ${when(at + every * 3600)}` : ""}` }), ...more);
+  card.append(make("small", { textContent: ended ? (valid ? `This was until ${when(until)}` : "Not confirmed for a day, so it may have changed") : `${valid ? `Until ${when(until)}` : "End not known"}${every ? ` · next about ${when(at + every * 3600)}` : ""}` }), ...more);
   if (ADVANCED && report.position && !ended) card.append(make("button", { type: "button", className: "plain", textContent: "Show on the map", onclick: () => showReportOnMap(report) }));
   return card;
 }
@@ -111,10 +113,48 @@ function reportRow(s, open) {
     ...(s.history.filter((point) => typeof point.value === "number").length > 1 ? [historyLine(s)] : []),
     make("small", {}, `${s.mine ? "Yours" : `From ${s.from || "an unknown sender"}`}, ${ago(s.at)}${chat ? ` · ${chat.title}` : ""}`, ...(news ? [" · ", make("b", { className: s.late ? "late" : "", textContent: news })] : []))));
   const button = (words, before, className = "secondary") => make("button", { type: "button", className, textContent: words, data: { focus: `${words} ${s.id}` }, onclick: () => open(before) });
-  if (s.mine) row.append(button("Update it", fromService(s), s.late || s.ended ? "primary" : "secondary"));
+  const actions = make("div", { className: "report-actions" });
+  if (s.mine) actions.append(button("Update it", fromService(s), s.late || s.ended ? "primary" : "secondary"));
   // Their note is their own. Yours goes to the same people.
-  else if (s.kind !== "weather" && !s.ended) row.append(button("Same here", { kind: s.kind, place: s.place, state: s.values.state, valid: s.valid, conversation_id: chat?.can_send ? s.conversation_id : undefined }));
+  else if (s.kind !== "weather" && !s.ended) actions.append(button("Same here", { kind: s.kind, place: s.place, state: s.values.state, valid: s.valid, conversation_id: chat?.can_send ? s.conversation_id : undefined }));
+  actions.append(make("button", { type: "button", className: "plain", textContent: s.mine && !s.ended ? "Remove it" : "Hide", data: { focus: `remove ${s.id}` }, onclick: () => showRemoveReport(s, chat) }));
+  row.append(actions);
   return row;
+}
+
+/** Your own report goes for everyone, with a message. Someone else's only goes from here. */
+function showRemoveReport(s, chat) {
+  const done = () => {
+    $("sheet").close();
+    refreshServices(0);
+  };
+  const clientId = uuid();
+  if (s.mine && !s.ended) {
+    return openSheet(
+      "Remove your report?",
+      make("p", { textContent: reportWords(s) }),
+      quiet(`A sent message can’t be taken back. So Meshy tells ${chat?.title ?? "them"} that this no longer applies, and it disappears from every Meshy that hears it.`),
+      ...(chat?.can_send
+        ? [sheetForm("Remove it for everyone", [], () => api("POST", `/services/${s.id}/end`, { client_id: clientId }), done)]
+        : [quiet("You can’t write there any more, so you can only hide it here.")]),
+      doing(other("Only hide it here"), async () => {
+        await api("POST", `/services/${s.id}/hide`);
+        done();
+      }),
+    );
+  }
+  openSheet(
+    s.mine ? "Hide this report?" : `Hide ${s.from || "this"}${s.from ? "’s report" : " report"}?`,
+    make("p", { textContent: reportWords(s) }),
+    quiet(s.mine ? "It has ended. This takes it off your screens." : "Only its sender can remove it for everyone. This takes it off the screens in your home, and nobody is told. If they send a newer one, you see that."),
+    sheetForm("Hide it here", [], () => api("POST", `/services/${s.id}/hide`), done),
+    ...(s.mine || s.kind === "weather" || !chat?.can_send ? [] : [quiet("Is it wrong? Then tell others what you see:"), other("It’s different here", () => {
+      const before = { kind: s.kind, place: s.place, conversation_id: s.conversation_id };
+      if (ADVANCED) return showReportSheet(before);
+      $("sheet").close();
+      showGuide("reportOne", before);
+    })]),
+  );
 }
 
 /** What several people say about one place, as shares of one bar. Their reports open below. */
@@ -201,6 +241,7 @@ function historyLine({ history }) {
 // questions: in the guide at the simple level, and in a sheet at the advanced one.
 
 const fromService = (s) => ({ kind: s.kind, place: s.place, ...s.values, valid: s.valid, every: s.every ?? "", position: s.position, conversation_id: s.conversation_id });
+const OPEN_END = 24; // hours, as in bulletins.py
 const HOURS = [[1, "1 hour"], [3, "3 hours"], [6, "6 hours"], [12, "12 hours"], [24, "1 day"], [48, "2 days"], [96, "4 days"]];
 
 /** The first question. `then` gets the kind of report. */
@@ -258,7 +299,7 @@ function reportForm(before, done) {
   const wind = number("Wind, km/h", before.wind, { min: 0, max: 400 });
   const from = select("From", [["", "Not said"], ...WINDS.map((w) => [w, w])], before.wind_from);
   const note = field("Anything else?", { value: before.note ?? "", placeholder: about.hint, maxLength: 80, autocapitalize: "sentences" });
-  const valid = select("How long is this likely to hold?", HOURS, before.valid ?? about.valid);
+  const valid = select("How long is this likely to hold?", [["", "Unknown"], ...HOURS], before.valid ?? "");
   const every = select("You will share again", [["", "Not planned"], ...HOURS.map(([n, words]) => [n, `Every ${words.replace(/^1 /, "")}`])], before.every);
   let position = before.position ?? null;
   const clientId = uuid();
@@ -269,7 +310,7 @@ function reportForm(before, done) {
     values: weather
       ? { temperature: filled(temperature.input), sky: sky.input.value || null, wind: filled(wind.input), wind_from: from.input.value || null, gusts: before.gusts ?? null, humidity: before.humidity ?? null, note: note.input.value }
       : { state: chosen, note: note.input.value },
-    valid: Number(valid.input.value),
+    valid: Number(valid.input.value) || null,
     every: Number(every.input.value) || null,
     position,
   });

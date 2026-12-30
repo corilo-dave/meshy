@@ -73,6 +73,7 @@ CREATE TABLE IF NOT EXISTS readings (
     id INTEGER PRIMARY KEY, public_key TEXT NOT NULL, at INTEGER NOT NULL,
     channel INTEGER NOT NULL, type TEXT NOT NULL, value TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS hidden_reports (message_id INTEGER PRIMARY KEY);
 CREATE TABLE IF NOT EXISTS automatic (
     id INTEGER PRIMARY KEY AUTOINCREMENT, public_key TEXT NOT NULL,
     conversation_id TEXT NOT NULL, place TEXT NOT NULL, every INTEGER NOT NULL,
@@ -672,6 +673,13 @@ class Database:
             message["sent_at"],
             latest,
         )
+
+    def hidden_reports(self) -> frozenset[int]:
+        rows = self._all("SELECT message_id FROM hidden_reports")
+        return frozenset(row["message_id"] for row in rows)
+
+    def hide_report(self, message_id: int) -> None:
+        self.sql.execute("INSERT OR IGNORE INTO hidden_reports VALUES (?)", (message_id,))
 
     def count_sent(self, status: str, since: int) -> int:
         row = self._one(

@@ -5,7 +5,7 @@ import time
 from pathlib import Path
 
 import pytest
-from helpers import ALICE, PUBLIC, scenario, until
+from helpers import ALICE, DM, PUBLIC, scenario, until
 
 from meshy import bulletins
 from meshy.radio import Incoming
@@ -28,6 +28,7 @@ def test_the_documented_example():
         "valid": 6,
         "every": 3,
         "position": [49.328, -122.953],
+        "withdrawn": False,
     }
 
 
@@ -68,6 +69,75 @@ def test_what_is_written_reads_back():
     report = bulletins.read(text)
     assert report["place"] == "Deep Cove" and report["position"] == [49.328, -122.953]
     assert report["values"] == {**values, "temperature": 8, "note": "road closed km 4"}
+
+
+@scenario
+async def test_only_the_sender_takes_a_report_back(chat):
+    async with chat.running():
+        power, over = "POWER - Hope: out | for now", "POWER - Hope: no longer applies | ended"
+        chat.radio.deliver(said(power, 1), said(power, 2, "Bob"), said(over, 3, "Cy"))
+        await until(lambda: len(chat.texts(PUBLIC)) == 3)
+        assert {s["from"] for s in bulletins.overview(chat.db)} == {"Alice", "Bob"}
+        chat.radio.deliver(said(over, 4, "Bob"))
+        await until(lambda: len(chat.texts(PUBLIC)) == 4)
+        assert [s["from"] for s in bulletins.overview(chat.db)] == ["Alice"]
+        # They can report again afterwards.
+        chat.radio.deliver(said("POWER - Hope: flickering | for now", 5, "Bob"))
+        await until(lambda: len(chat.texts(PUBLIC)) == 5)
+        assert [s["from"] for s in bulletins.overview(chat.db)] == ["Bob", "Alice"]
+
+
+@scenario
+async def test_removing_and_hiding(chat):
+    async with chat.running():
+        mine = chat.service.report(PUBLIC, "client-mine", "POWER - Hope: out | for now")["id"]
+        chat.radio.deliver(said("ROAD - Hope: closed | for now", 1))
+        await until(lambda: len(bulletins.overview(chat.db)) == 2)
+        theirs = next(s["id"] for s in bulletins.overview(chat.db) if not s["mine"])
+        with pytest.raises(Refused):
+            chat.service.end_report(theirs, "client-theirs")
+        chat.service.hide_report(theirs)
+        assert [s["id"] for s in bulletins.overview(chat.db)] == [mine]
+        assert len(chat.radio.calls("send_channel")) == 1  # hiding tells nobody
+        chat.radio.deliver(said("ROAD - Hope: open | for now", 2))
+        await until(lambda: len(bulletins.overview(chat.db)) == 2)
+        ended = chat.service.end_report(mine, "client-end")["id"]
+        await until(lambda: chat.status(ended) == "sent")
+        sent = chat.radio.calls("send_channel")[-1][2]
+        assert sent == "POWER - Hope: no longer applies | ended"
+        assert [s["mine"] for s in bulletins.overview(chat.db)] == [False]
+
+
+@scenario
+async def test_a_removal_that_did_not_arrive_leaves_the_report(chat):
+    async with chat.running():
+        text = "POWER - Hope: out | for now"
+        id = chat.service.report(DM, "client-dm", text)["id"]
+        await until(lambda: chat.status(id) == "delivered")
+        chat.radio.acks.extend([None, None, None])
+        ended = chat.service.end_report(id, "client-end")["id"]
+        await until(lambda: chat.status(ended) == "failed")
+        assert len(bulletins.overview(chat.db)) == 1  # it is still on their screen
+
+
+def test_nobody_knows_how_long():
+    text = bulletins.write("power", "Oak St", {"state": "out", "note": ""}, None, None, None)
+    assert text == "POWER - Oak St: out | for now"
+    assert bulletins.read(text)["valid"] is None
+    later = bulletins.write("power", "Oak St", {"state": "out"}, None, 3, (49.3, -123.1))
+    assert later == "POWER - Oak St: out | for now, every 3h @49.300,-123.100"
+    assert (bulletins.read(later)["valid"], bulletins.read(later)["every"]) == (None, 3)
+
+
+@scenario
+async def test_an_open_end_is_old_news_after_a_day(chat):
+    async with chat.running():
+        chat.radio.deliver(said("POWER - Hope: out | for now", 1))
+        await until(lambda: chat.texts(PUBLIC))
+        for hours, ended in ((23, False), (25, True)):
+            at = int(time.time()) - hours * 3600
+            chat.db.sql.execute("UPDATE messages SET created_at = ?", (at,))
+            assert bulletins.overview(chat.db)[0]["ended"] is ended
 
 
 @pytest.mark.parametrize("word", bulletins.STATES)

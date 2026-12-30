@@ -550,3 +550,5 @@ dd { margin: 0; overflow-wrap: anywhere; }
 .automatic { display: flex; align-items: center; gap: .8rem; padding: .7rem .9rem; border-radius: var(--round); background: var(--raised); }
 .automatic div { flex: 1; min-width: 0; display: grid; }
 .automatic small { color: var(--quiet); font-size: .875rem; }
+.report-actions { display: flex; gap: .5rem; }
+.report-actions .secondary, .report-actions .primary { flex: 1; }
