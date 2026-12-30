@@ -436,6 +436,7 @@ Interface rules:
 
 - Reopening Safari must restore the live connection by itself. When the page becomes visible, reconnect the WebSocket, then reload the state and the open chat.
 - If the PC cannot be reached, show “Can’t reach the PC. Check your Wi-Fi.” and keep the draft text.
+- The check-in buttons are large but quiet: a swatch and coloured words, round and green for OK, square and red for help. The owner found solid colour too heavy.
 - The home page says at both levels that this does not reach 911 or emergency responders, is a community messaging platform, and that a message must be acknowledged. The advice to call 911 first is on the form that asks for help, on the printed sheet and in `help.txt`.
 - What was new when a chat was opened stays marked, below a “New” line, until the chat is left or answered. The count goes after ten seconds of looking, or on leaving.
 - Follow new messages only when the reader is already at the bottom. Otherwise show a “New messages” button.

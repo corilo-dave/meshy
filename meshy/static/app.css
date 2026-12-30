@@ -321,8 +321,12 @@ nav button:focus-visible { outline-offset: -3px; }
 #home-body, #home-body section { display: grid; gap: .7rem; }
 #home-body { gap: .8rem; }
 .check-in { min-height: 4.4rem; border-radius: var(--round-large); font: 700 1.75rem/1.1 var(--label); }
-.check-in.ok { background: var(--ok); color: #fff; }
-.check-in.help { background: var(--alert); color: #fff; }
+/* A swatch and coloured words. The shapes differ too, for people who do not see the colours. */
+.check-in { display: flex; align-items: center; justify-content: center; gap: .7rem; border: 1.5px solid var(--edge); background: var(--panel); }
+.check-in::before { content: ""; flex: none; width: .75em; height: .75em; background: currentcolor; }
+.check-in.ok { color: var(--good); }
+.check-in.ok::before { border-radius: 50%; }
+.check-in.help { color: var(--bad); }
 .goes-to { display: flex; flex-wrap: wrap; align-items: center; gap: 0 .35rem; overflow-wrap: anywhere; }
 .said { overflow-wrap: anywhere; }
 #home .good { color: var(--good); font-weight: 600; }
