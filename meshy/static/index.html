@@ -4,22 +4,52 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <title>Meshy</title>
-<meta name="theme-color" content="#14171a">
+<meta name="theme-color" content="#ffffff">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Meshy">
+<meta name="application-name" content="Meshy">
 <link rel="icon" href="/static/icon.png">
 <link rel="apple-touch-icon" href="/static/icon.png">
 <link rel="stylesheet" href="/static/app.css">
+<link rel="stylesheet" href="/static/advanced.css">
+<link rel="stylesheet" href="/static/simple.css">
+<script src="/static/theme.js"></script>
 <script src="/static/qr.js" defer></script>
 <script src="/static/map.js" defer></script>
+<script src="/static/groups.js" defer></script>
+<script src="/static/home.js" defer></script>
+<script src="/static/devices.js" defer></script>
+<script src="/static/services.js" defer></script>
+<script src="/static/simple.js" defer></script>
+<script src="/static/guide.js" defer></script>
 <script src="/static/app.js" defer></script>
 </head>
 <body>
 <noscript>Meshy needs JavaScript.</noscript>
 
+<!-- The homing pigeon: it carried messages when nothing else worked. It sleeps when the
+     radio is not connected. Never put it beside a call for help. -->
+<svg id="drawings" width="0" height="0" aria-hidden="true">
+  <symbol id="pigeon" viewBox="0 0 132 100">
+    <path fill="#6f957c" d="M36 56 8 66c-4 2-4 9 0 11l34 3z"/>
+    <path fill="none" stroke="#d9728f" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" d="M57 82v13m-5 3 5-3 7 2M69 82v13m-5 3 5-3 7 2"/>
+    <path fill="#9dbda4" d="M27 60c0-20 18-29 38-28 2-19 12-26 23-24 11 2 15 12 13 24-1 9-5 17-7 27-4 19-20 28-37 28-18 0-30-11-30-27z"/>
+    <path fill="#e896ae" d="M66 34c8 8 22 9 34 3-1 8-4 14-6 22-10 3-23-2-30-13z"/>
+    <path fill="#f6c9d5" d="M64 46c7 9 19 13 30 11l-1 5c-12 2-24-2-31-10z"/>
+    <path fill="#6f957c" d="M33 57c8-12 30-12 43 5-9 13-29 16-42 9-4-3-4-9-1-14z"/>
+    <path fill="none" stroke="#dcebdd" stroke-width="2.4" stroke-linecap="round" d="M45 66c7 1 14-1 19-5M42 59c6 1 11 0 15-2"/>
+    <path fill="#e0a043" d="M101 20c5 0 9 2 11 5-3 3-7 4-12 4z"/>
+    <g class="awake">
+      <circle cx="89" cy="20" r="4" fill="#25332c"/><circle cx="90.4" cy="18.6" r="1.3" fill="#fff"/>
+      <g transform="rotate(9 114 34)"><rect x="101" y="26" width="25" height="17" rx="2.5" fill="#fff" stroke="#a8345f" stroke-width="2"/><path fill="none" stroke="#a8345f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="m102.5 28 11 8.5 11-8.5"/></g>
+    </g>
+    <path class="shut" fill="none" stroke="#25332c" stroke-width="2.4" stroke-linecap="round" d="M84.5 20c2.5 3 6.5 3 9 0"/>
+  </symbol>
+</svg>
+
 <main id="login" hidden>
   <form id="login-form">
-    <img src="/static/icon.png" alt="" width="72" height="72">
+    <svg class="pigeon" viewBox="0 0 132 100" aria-hidden="true"><use href="#pigeon"/></svg>
     <h1>Meshy</h1>
     <label for="code">Access code</label>
     <input id="code" inputmode="numeric" autocomplete="one-time-code" required>
@@ -33,19 +63,20 @@
   <p id="banner" role="status" hidden></p>
   <section id="list" aria-label="Conversations">
     <header>
-      <div class="titles">
-        <h1 id="radio-name">Meshy</h1>
+      <div id="go-home" class="titles">
+        <h1><button type="button" title="Home"><span id="radio-name">Meshy</span></button></h1>
         <p id="radio-status" role="status"></p>
       </div>
+      <span data-view-switch></span>
+    </header>
+    <div id="finder">
+      <input id="find" type="search" aria-label="Find a person or channel, or paste a link" placeholder="Find a name" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
       <button id="open-radio" class="icon" aria-label="Radio status">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 13v8M12 10h.01M8.5 13.5a5 5 0 1 1 7 0M5.6 16.4a9 9 0 1 1 12.8 0"/></svg>
       </button>
       <button id="open-new" class="icon" aria-label="New conversation">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
       </button>
-    </header>
-    <div id="finder">
-      <input id="find" type="search" aria-label="Find a person or channel, or paste a link" placeholder="Find a name, or paste a link" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
     </div>
     <div id="results" hidden></div>
     <nav id="tabs" aria-label="Lists">
@@ -66,6 +97,10 @@
       <ul id="people-list"></ul>
       <h2 id="silent-title" class="section" hidden>Contacts not heard for over a month</h2>
       <ul id="silent-list"></ul>
+      <h2 id="room-title" class="section" hidden>Rooms</h2>
+      <ul id="room-list"></ul>
+      <h2 id="sensor-title" class="section" hidden>Sensors</h2>
+      <ul id="sensor-list"></ul>
       <p id="people-note" class="note"></p>
       <h2 class="section">Heard, not added yet</h2>
       <ul id="found-list"></ul>
@@ -75,15 +110,35 @@
         <h3>What is a contact?</h3>
         <p>Someone whose key is saved on your radio, so you can write to each other privately. It does not mean that you know them, or that they are nearby.</p>
         <h3>What is announcing?</h3>
-        <p>Your radio calls out “I’m here” with its name and key, and its position if you share that. Others who hear it can add you. It happens only when someone taps Announce, and only radios that are on at that moment hear it.</p>
+        <p>Your radio calls out “I’m here” with its name and key, and its position if you share that. Others who hear it can add you. Radios that people chat from do it only when someone taps Announce, and only radios that are on at that moment hear it.</p>
         <h3>Who is online?</h3>
         <p>MeshCore can’t say. Radios stay silent when idle, so Meshy shows when it last heard from each person: an announcement, a message, or a delivery confirmation. Hearing from someone in a channel does not count, because names there can’t be verified.</p>
+        <button id="more-primer" type="button" class="secondary">How MeshCore works</button>
       </details>
     </div>
   </section>
 
+  <section id="plain" aria-label="Your people, groups and channels">
+    <div id="plain-status"></div>
+    <div id="plain-list"></div>
+    <div id="plain-foot">
+      <button id="plain-ok" type="button" class="check-in ok">I’m OK</button>
+      <button id="plain-help" type="button" class="check-in help">I need help</button>
+      <p id="plain-goes"><span id="plain-to"></span> <button id="plain-change" type="button" class="plain" aria-label="Change who your check-ins go to">Change</button></p>
+      <p><b>This does not reach 911.</b></p>
+      <button id="open-guide" type="button" class="secondary">Help me get set up</button>
+    </div>
+  </section>
+
+  <section id="plain-home" aria-label="Home">
+    <div>
+      <h2>Let your people know</h2>
+      <div id="plain-news"></div>
+    </div>
+  </section>
+
   <section id="chat" aria-label="Chat">
-    <p id="no-chat" class="empty">Choose a conversation.</p>
+    <div id="no-chat" class="empty"><svg class="pigeon" viewBox="0 0 132 100" aria-hidden="true"><use href="#pigeon"/></svg><p>Choose who to read or write to.</p></div>
     <div id="open-chat" hidden>
       <header>
         <button id="back" class="icon" aria-label="Back to conversations">
@@ -92,6 +147,10 @@
         <div class="titles">
           <h2 id="chat-title"></h2>
           <button id="edit-name" type="button" hidden></button>
+          <button id="open-group" type="button" class="edit-name" hidden>
+            <span></span>
+            <svg class="pencil" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20a6.5 6.5 0 0 1 13 0M16 4.3a3.5 3.5 0 0 1 0 6.4M18 14a6.5 6.5 0 0 1 3.5 6"/></svg>
+          </button>
           <div id="name-edit" hidden></div>
           <p id="chat-about"></p>
         </div>
@@ -116,6 +175,41 @@
         <p id="counter" role="status" hidden></p>
       </form>
       <p id="read-only" hidden></p>
+      <button id="device-login" type="button" class="primary" hidden>Log in</button>
+    </div>
+  </section>
+
+  <section id="settings" aria-labelledby="settings-title">
+    <header>
+      <h2 id="settings-title">Settings</h2>
+      <button id="close-settings" class="icon" aria-label="Close">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </header>
+    <div id="settings-body"></div>
+  </section>
+
+  <section id="guide" aria-labelledby="guide-title">
+    <header>
+      <h2 id="guide-title"></h2>
+      <button id="close-guide" class="icon" aria-label="Close">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </header>
+    <div id="guide-body"></div>
+  </section>
+
+  <section id="home" aria-label="Emergency check-in">
+    <div id="home-page">
+      <header>
+        <h2>Emergency check-in</h2>
+        <span data-view-switch></span>
+      </header>
+      <div id="home-status" role="status"></div>
+      <div id="telemetry"></div>
+      <p class="no-911"><b>This does not reach 911.</b> If any phone works, call 911 first.</p>
+      <div id="home-body"></div>
+      <button id="leave-home" type="button" class="secondary">Messages</button>
     </div>
   </section>
 
@@ -194,5 +288,63 @@
   </header>
   <div id="sheet-body"></div>
 </dialog>
+
+<template id="primer">
+  <div class="primer">
+    <p>Your <b>two-way radio</b>, or transceiver, sends and receives short text messages. It isn’t for listening to stations, and it needs no phone network or internet. MeshCore is the software inside it, and Meshy is this app.</p>
+    <p>MeshCore doesn’t really know about people or groups. It only knows <b>radios</b> and <b>keys</b>, and everything else is built from those. “Ann” on the mesh is really Ann’s radio.</p>
+
+    <h3>One message, start to finish</h3>
+    <ol class="route">
+      <li class="stop end">Your radio</li>
+      <li class="leg"><b>sends</b>&nbsp;a message to a contact</li>
+      <li class="stop">A repeater</li>
+      <li class="leg"><b>repeats</b>&nbsp;it</li>
+      <li class="stop">Another repeater</li>
+      <li class="leg"><b>repeats</b>&nbsp;it</li>
+      <li class="stop end">Ann’s radio</li>
+    </ol>
+    <p>Ann’s radio then <b>acknowledges</b> it, and you see <i>Delivered</i>. That means it reached the radio, not that Ann has read it.</p>
+
+    <h3>The things</h3>
+    <dl>
+      <dt>Radio</dt><dd>A small two-way radio with a name and its own key. MeshCore also calls it a node. The name can be anything, so only the key proves which radio it is.</dd>
+      <dt>Companion</dt><dd>The kind of radio you chat from, like yours.</dd>
+      <dt>Repeater</dt><dd>A radio that passes messages along, so they reach further. Companions normally don’t. If the repeaters near you lose power, you only reach radios within your own range.</dd>
+      <dt>Contact</dt><dd>A radio whose key is saved on yours.</dd>
+      <dt>Channel</dt><dd>A shared key with a name. Whoever has the key can read and write, and there is no list of who that is.</dd>
+      <dt>Message</dt><dd>Goes either to one contact or to a channel.</dd>
+      <dt>Path</dt><dd>The repeaters a message passes through. Each one is a hop. No hops means that two radios heard each other directly.</dd>
+    </dl>
+
+    <h3>What they do</h3>
+    <dl>
+      <dt>Announce</dt><dd>A radio calls out its name and key, so others can add it. MeshCore calls this an advert. Yours does it only when you tap <i>Announce me</i>.</dd>
+      <dt>Add</dt><dd>Save someone’s key as a contact. They need yours too before they can read your messages.</dd>
+      <dt>Join</dt><dd>Save the key of a channel or group on your radio.</dd>
+      <dt>Invite</dt><dd>Give someone a group’s key. They can pass it on.</dd>
+      <dt>Send</dt><dd>To a contact or a channel.</dd>
+      <dt>Repeat</dt><dd>Pass on someone else’s message. Repeaters do this by themselves.</dd>
+      <dt>Acknowledge</dt><dd>Confirm that a message to a contact arrived. Channel messages never get this, so they stop at <i>Sent</i>.</dd>
+    </dl>
+
+    <h3>Three kinds of channel</h3>
+    <dl>
+      <dt>Public</dt><dd>Its key is published, so anyone can read it.</dd>
+      <dt>Hashtag, like #hiking</dt><dd>The key is made from the name, so anyone who knows the name can read it.</dd>
+      <dt>Private, which Meshy calls a group</dt><dd>The key is random, so only people who were given it can read it. Nobody can be removed, only left out of a new group.</dd>
+    </dl>
+
+    <h3>Radios that run by themselves</h3>
+    <dl>
+      <dt>Room server</dt><dd>Keeps its latest messages for people who log in, and sends them what they missed.</dd>
+      <dt>Sensor</dt><dd>Measures something, such as the temperature, and answers people who log in.</dd>
+    </dl>
+    <p>Meshy shows both on its advanced screen.</p>
+
+    <h3>What it can’t do</h3>
+    <p>It doesn’t reach 911. Messages are short, and can get lost. Anyone listening can tell that radios are sending, though not what private messages say.</p>
+  </div>
+</template>
 </body>
 </html>

@@ -10,7 +10,7 @@ from starlette.websockets import WebSocketDisconnect
 from meshy.config import Config, DataConfig, RadioConfig, WebConfig
 from meshy.fake_radio import FakeRadio, fake_key
 from meshy.radio import Incoming
-from meshy.web import create_app, database_path
+from meshy.web import STATIC, create_app, database_path, phone_addresses
 
 DM = f"dm-{fake_key('Alice')}"
 SCRIPT = "<script>alert(1)</script>"
@@ -179,3 +179,84 @@ def test_page_never_builds_html_from_text():
     script = "".join(file.read_text(encoding="utf-8") for file in sorted(STATIC.glob("*.js")))
     for unsafe in ("innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "randomUUID"):
         assert unsafe not in script.replace("crypto.randomUUID() needs", "")
+
+
+def test_printed_instructions(client, site):
+    assert client.get("/card").status_code == 200
+    card = client.get("/api/card").json()
+    assert card["access_code"] == "123456" and card["usb"] is False
+    assert card["address"] == "http://localhost:8000"
+    assert card["phones"] and all(a.endswith(":8000") for a in card["phones"])
+    assert not any(part in str(card["phones"]) for part in ("127.0.0.1", "169.254.", "localhost"))
+    assert phone_addresses("127.0.0.1", 8000) == []
+    client.cookies.clear()
+    assert client.get("/api/card").status_code == 401
+    # The page itself holds nothing of this household. It is filled in after logging in.
+    assert client.get("/card").text == (STATIC / "card.html").read_text(encoding="utf-8")
+
+
+def test_photo_of_the_radio(client, site):
+    assert client.get("/api/card/photo").status_code == 404
+    jpeg = b"\xff\xd8\xff\xe0 a picture"
+    assert client.put("/api/card/photo", content=jpeg).status_code == 204
+    assert client.get("/api/card").json()["photo"] is True
+    assert client.get("/api/card/photo").content == jpeg
+    for bad, status in ((b"<svg onload=x>", 400), (jpeg + bytes(3_000_000), 413)):
+        assert client.put("/api/card/photo", content=bad).status_code == status
+    assert client.get("/api/card/photo").content == jpeg
+    assert client.delete("/api/card/photo").status_code == 204
+    assert client.get("/api/card").json()["photo"] is False
+    client.cookies.clear()
+    assert client.get("/api/card/photo").status_code == 401
+
+
+def test_inviting(client, site):
+    made = client.post("/api/channels", json={"kind": "private", "name": "Family"}).json()
+    path = f"/api/channels/{made['id']}/invites"
+    alice = fake_key("Alice")
+    body = {"public_key": alice, "how": "message", "client_id": "an-invite"}
+    sent = client.post(path, json=body).json()
+    assert sent["message"]["invite_to"] == made["id"]
+    assert sent["conversation"]["id"] == DM
+    assert client.post(path, json={"public_key": alice, "how": "qr"}).status_code == 200
+    assert client.post(path, json={"public_key": alice, "how": "message"}).status_code == 422
+    link = f"meshcore://channel/add?name=Hikers&secret={'ab' * 16}"
+    client.portal.call(site.radio.deliver, Incoming("dm", link, 9, sender=alice[:12]))
+    for _ in range(200):
+        history = client.get(f"/api/conversations/{DM}/messages").json()["messages"]
+        if history[-1]["invite"]:
+            break
+        time.sleep(0.01)
+    assert history[-1]["invite"]["name"] == "Hikers"
+    assert "ab" * 16 not in str(history)
+    joined = client.post(f"/api/messages/{history[-1]['id']}/join").json()
+    assert joined["title"] == "Hikers" and joined["can_send"]
+
+
+def test_people_in_a_group(client):
+    made = client.post("/api/channels", json={"kind": "private", "name": "Family"}).json()
+    path, alice = f"/api/channels/{made['id']}", fake_key("Alice")
+    client.post(f"{path}/invites", json={"public_key": alice, "how": "qr"})
+    assert client.put(f"{path}/people/{alice}", json={"marked": True}).status_code == 204
+    view = client.get(f"{path}/people").json()
+    assert view["invited"][0]["marked_at"] and view["heard"] == []
+    body = {"name": "Nobody", "public_key": alice}
+    assert client.put(f"{path}/names", json=body).status_code == 404
+    assert client.delete(f"{path}/people/{alice}").status_code == 204
+    assert client.get(f"{path}/people").json()["invited"] == []
+
+
+def test_sharing_weather(client):
+    body = {"kind": "weather", "place": "Hope", "values": {"temperature": 8}, "valid": 6}
+    shown = client.post("/api/services", json=body).json()
+    assert shown == {"text": "WEATHER - Hope: 8C | 6h", "bytes": 23, "ok": True}
+    assert client.get("/api/services").json()["services"] == []  # only shown, not sent
+    public = next(
+        c for c in client.get("/api/state").json()["conversations"] if c["title"] == "Public"
+    )
+    body |= {"conversation_id": public["id"], "client_id": "a-report"}
+    assert client.post("/api/services", json=body).json()["message"]["service"]["place"] == "Hope"
+    body |= {"kind": "power", "values": {"state": "out", "note": "since noon"}, "client_id": None}
+    assert client.post("/api/services", json=body).json()["text"].startswith("POWER - Hope: out,")
+    body["values"] = {"sky": "raining frogs"}
+    assert client.post("/api/services", json=body).status_code == 422

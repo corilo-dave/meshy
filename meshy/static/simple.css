@@ -1,0 +1,139 @@
+/* The simple level: one screen, and the guide. */
+[data-level=simple] :is(#list, #home, #radio, #map) { display: none !important; }
+[data-level=advanced] #plain { display: none !important; }
+/* In a chat, only the way back and the words. The guide does the rest. */
+[data-level=simple] :is(#open-channel, #edit-name, #open-group) { display: none !important; }
+[data-level=simple] #chat-title.only-heard { display: block; }
+
+#plain { grid-row: 2; grid-column: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--page); }
+.chatting #plain { display: none; }
+#plain-status { flex: none; position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: .3rem 1rem; padding: calc(var(--top, env(safe-area-inset-top)) + .55rem) 1.1rem .55rem; background: var(--honey); }
+#plain-status.ready { background: var(--sky); }
+#plain-status .go-home { flex: 1; min-width: 0; padding: 0; border-radius: .5rem; text-align: left; }
+#plain-status .go-home span { display: block; }
+#plain-status .go-home span span { font-size: .9375rem; overflow-wrap: anywhere; }
+#plain-status b { font: 700 1.5rem/1.1 var(--label); }
+#plain-status > .secondary { flex: 1 0 100%; margin-bottom: .3rem; }
+#plain-status .pigeon { flex: none; width: 4.2rem; margin-bottom: -.55rem; align-self: end; }
+#plain-home { display: none; }
+#plain-list { flex: 1; min-height: 0; overflow-y: auto; display: grid; align-content: start; gap: 1.1rem; padding: 1rem max(1rem, env(safe-area-inset-right)) 1rem max(1rem, env(safe-area-inset-left)); }
+#plain-list h2 { margin-bottom: .4rem; font-size: 1.15rem; }
+#plain-list section > .plain { width: 100%; }
+#plain-list ul { overflow: hidden; border: 1px solid var(--line); border-radius: var(--round-large); background: var(--panel); }
+#plain-list li + li { border-top: 1px solid var(--line); }
+.who { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 0 .8rem; width: 100%; padding: .6rem .9rem; border-radius: 0; text-align: left; }
+.who:focus-visible { outline-offset: -3px; }
+.who.current { background: var(--raised); }
+.who b, .who .news { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.who b { font-size: 1.0625rem; }
+.who small { color: var(--quiet); font-size: .8125rem; }
+.who .news { grid-column: 2; color: var(--quiet); font-size: .9375rem; }
+.who.unread .news { color: var(--ink); font-weight: 600; }
+.who .new { grid-area: 2 / 3; justify-self: end; width: .8rem; height: .8rem; border-radius: 50%; background: var(--rose); }
+.face { grid-row: span 2; display: grid; place-items: center; width: 2.7rem; height: 2.7rem; border-radius: 50%; font: 700 1.05rem/1 var(--label); background: var(--sky); color: var(--ink); }
+.face.many { border-radius: .9rem; }
+.face.hash { background: var(--raised); color: var(--quiet); font-size: 1.3rem; }
+.face.tint1 { background: var(--blush); }
+.face.tint2 { background: var(--honey); }
+.face.tint3 { background: var(--tint); }
+#plain-foot { flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; padding: .7rem 1rem calc(.7rem + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: var(--panel); }
+#plain-foot .check-in { min-height: 4rem; font-size: 1.4rem; }
+#plain-foot p { grid-column: 1 / -1; font-size: .8125rem; color: var(--quiet); text-align: center; }
+#open-guide { grid-column: 1 / -1; }
+#open-guide.start { border-color: transparent; background: var(--honey); color: var(--warn); font-weight: 700; }
+
+/* The guide, where a chat would be */
+#guide { display: none; grid-row: 2; grid-column: 1; min-width: 0; min-height: 0; flex-direction: column; background: var(--page); }
+.guiding #guide { display: flex; }
+.guiding #chat { display: none; }
+@media (max-width: 47.99rem) { .guiding :is(#plain, #list) { display: none; } }
+#guide h2 { flex: 1; min-width: 0; font-size: 1.5rem; line-height: 1.15; }
+#guide-body { flex: 1; min-height: 0; overflow-y: auto; padding: 1.1rem max(1rem, env(safe-area-inset-right)) calc(1.5rem + env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left)); }
+#guide-body > .guide { max-width: 34rem; margin: 0 auto; }
+#guide-body form { display: grid; gap: .8rem; }
+#guide-body label { display: grid; gap: .3rem; font-weight: 600; }
+#guide-body h3 { font-size: 1.0625rem; }
+
+/* The icons beside "Ready", and the menu under the cog */
+.header-icons { flex: none; display: flex; gap: .15rem; align-self: center; color: var(--quiet); }
+.header-icons button { position: relative; display: grid; place-items: center; width: var(--tap); height: var(--tap); border-radius: var(--round); }
+.header-icons svg { width: 1.35rem; height: 1.35rem; stroke-width: 1.8; }
+.header-icons [aria-current] { background: var(--accent); color: var(--on-accent); }
+@media (pointer: fine) { .header-icons button { width: 2.4rem; height: 2.4rem; min-height: 0; } }
+@media (hover: hover) { .header-icons button:not([aria-current]):hover { color: var(--ink); background: var(--shadow); } }
+/* Left out where home is already open and nothing else can be */
+#home .header-icons .home { display: none; }
+@media (max-width: 47.99rem) { [data-level=simple] .header-icons .home { display: none; } }
+.menu { position: fixed; z-index: 5; display: grid; gap: .7rem; width: 17rem; padding: .9rem; border: 1px solid var(--line); border-radius: var(--round-large); background: var(--panel); box-shadow: 0 8px 30px var(--shadow); }
+.menu-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 0; }
+.menu-pair span { grid-column: 1 / -1; margin-bottom: .25rem; font-size: .875rem; color: var(--quiet); }
+.menu-pair button { border: 1.5px solid var(--edge); font-weight: 600; }
+.menu-pair button:first-of-type { border-radius: var(--round) 0 0 var(--round); border-right: 0; }
+.menu-pair button:last-of-type { border-radius: 0 var(--round) var(--round) 0; }
+.menu-pair [aria-pressed=true] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.menu-page { border-top: 1px solid var(--line); border-radius: 0; padding-top: .3rem; color: var(--accent); font-weight: 600; text-align: left; }
+
+/* The settings page, at both levels */
+#settings { display: none; grid-row: 2; grid-column: 1; min-width: 0; min-height: 0; flex-direction: column; background: var(--page); }
+.setting #settings { display: flex; }
+.setting #chat { display: none; }
+@media (max-width: 47.99rem) { .setting :is(#plain, #list) { display: none; } }
+#settings h2 { flex: 1; font-size: 1.5rem; line-height: 1.15; }
+#settings-body { flex: 1; min-height: 0; overflow-y: auto; padding: 1.1rem max(1rem, env(safe-area-inset-right)) calc(1.5rem + env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left)); }
+#settings-body > div { display: grid; gap: .8rem; max-width: 34rem; margin: 0 auto; }
+/* The setting that a link elsewhere led to */
+#settings-body .pointed { margin: 0 -.8rem; padding: 0 .8rem; border-radius: var(--round); outline: 3px solid var(--rose); background: var(--blush); }
+#settings-body .pointed .choice:focus-visible { outline: 0; }
+#plain-goes { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; }
+#plain-goes .plain { margin: -.5rem 0; padding: 0 .6rem; font-weight: 600; }
+#settings-body h3 { margin-top: .8rem; font-size: 1.0625rem; }
+
+.guide, .guide .live { display: grid; gap: .9rem; }
+.guide .live:empty { display: none; }
+.guide .choice { font-size: 1.0625rem; font-weight: 600; }
+.guide .choice small { font-weight: 400; }
+.guide .found { padding: .5rem 0; }
+.guide .found .doing { flex: none; max-width: 50%; }
+.guide details summary { min-height: var(--tap); line-height: var(--tap); color: var(--accent); font-weight: 600; cursor: pointer; }
+.doing { display: grid; gap: .4rem; }
+.guide-nav { display: flex; justify-content: space-between; border-top: 1px solid var(--line); padding-top: .4rem; }
+.guide-nav button:only-child { margin-inline: 0 auto; }
+.progress { display: flex; align-items: center; gap: .35rem; font-size: .875rem; color: var(--quiet); }
+.progress i { flex: 1; height: .4rem; border-radius: 1rem; background: var(--line); }
+.progress i.past { background: var(--hill); }
+.progress i.now { background: var(--pink); }
+.progress span { margin-left: .4rem; }
+.looking::before { content: ""; display: inline-block; width: 1rem; height: 1rem; margin-right: .6rem; vertical-align: -.15rem; border: 3px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: turn 1s linear infinite; }
+@keyframes turn { to { transform: rotate(1turn); } }
+@media (prefers-reduced-motion: reduce) { .looking::before { animation: none; } }
+.worked { display: flex; align-items: center; gap: 1rem; padding: .8rem 1rem; border-radius: var(--round-large); background: var(--sky); }
+.worked b { font: 700 1.35rem/1.2 var(--label); }
+.worked .pigeon { flex: none; width: 5rem; }
+
+.checks li { display: flex; align-items: center; gap: .8rem; padding: .6rem 0; border-bottom: 1px solid var(--line); }
+.checks div { flex: 1; min-width: 0; }
+.checks p { color: var(--quiet); font-size: .9375rem; }
+.checks i { flex: none; width: 1.1rem; height: 1.1rem; border-radius: 50%; background: var(--good); }
+.checks i.poor { border-radius: 3px; background: var(--due); }
+.checks i.bad { border-radius: 0; background: var(--bad); }
+.checks button { flex: none; }
+.count { font-weight: 600; }
+
+/* Last, so that it wins over the rules above */
+@media (min-width: 48rem) {
+  [data-level=simple] #app { grid-template-columns: 24rem minmax(0, 1fr); }
+  :is(.chatting, .guiding) #plain { display: flex; }
+  #guide, #settings { grid-column: 2; }
+  /* The main area holds the home page, a chat or the guide. */
+  [data-level=simple] #app:not(.chatting) #chat { display: none; }
+  [data-level=simple] #app:not(.chatting, .guiding, .setting) #plain-home { display: grid; grid-row: 2; grid-column: 2; min-height: 0; overflow-y: auto; padding: 2rem; }
+  #plain-home > div { display: grid; gap: 1.1rem; width: 100%; max-width: 34rem; margin: auto; }
+  #plain-home h2 { font-size: 2rem; line-height: 1.1; text-align: center; }
+  #plain-news { display: grid; gap: .6rem; }
+  #plain-news:empty { display: none; }
+  #plain-home #plain-foot { gap: .8rem; padding: 0; border: 0; background: none; }
+  #plain-home #plain-foot .check-in { min-height: 6.5rem; font-size: 1.9rem; }
+  #plain-home #plain-foot p { font-size: .9375rem; }
+  #guide-body { padding-top: 1.8rem; }
+  #plain { border-right: 1px solid var(--line); }
+}

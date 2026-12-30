@@ -1,0 +1,64 @@
+HELP FOR MESHY - for when nothing else works
+============================================
+
+If any phone works and someone is in danger, call 911. Meshy cannot reach 911.
+
+
+THE MESHY WINDOW CLOSES, OR SHOWS AN ERROR
+
+1. Is another black window called Meshy open already? Use that one, and go to
+   http://localhost:8080 in a web browser.
+2. Restart the computer. Then double-click the Meshy icon, or start.bat in this
+   folder, and wait two minutes.
+3. Does it say that config.toml has a mistake? Rename config.toml to
+   config-old.toml and start again. Meshy makes a new one, and your messages stay.
+4. Does it say that the history is damaged? Open the folder "data" and rename
+   meshy.db to meshy-old.db, and do the same with meshy.db-wal and meshy.db-shm
+   if they are there. Start again. Old messages are gone from the screen, but the
+   radio still has your people and groups. The access code will be a new one.
+5. Does it say that it could not be installed? That needs the internet, once.
+   Until then, use a phone. See below.
+
+
+THE PAGE DOES NOT OPEN
+
+- On this computer, type this in a web browser: http://localhost:8080
+- The access code is in the black window.
+- On a phone: join the home Wi-Fi, and stay connected if it says there is no
+  internet. Type the address that starts with http://192.168. or http://10. from
+  the black window. If that fails, double-click allow-phones.bat in this folder.
+
+
+THE RADIO DOES NOT CONNECT
+
+1. Give it power. Try another USB cable.
+2. Turn off Bluetooth on every phone nearby. The radio talks to one thing at a time.
+3. Put it beside the computer. Press its small RST button once. Wait a minute.
+4. Turn Bluetooth on this computer off and on again.
+5. Restart the computer.
+
+
+USE A PHONE INSTEAD, WITHOUT THIS COMPUTER
+
+You need the MeshCore app. It must be on the phone already.
+1. Close the Meshy window, or turn this computer off.
+2. On the phone, turn Bluetooth on and open the MeshCore app.
+3. Connect to the radio whose name starts with MeshCore. The number is on the
+   screen of the radio. If it has no screen, try 123456.
+4. Your people and groups are there. Write who you are, where you are, and what
+   you need.
+
+
+NOBODY ANSWERS
+
+- Is the antenna screwed on? Never use the radio without it.
+- Take the radio higher: upstairs, by a window, or outside. This often helps most.
+- In a power cut, the repeaters between you may be off. Then only radios nearby hear
+  you. Ask someone in between to pass messages on.
+- Try at the full hour. Others may switch on only now and then.
+
+
+MAKE THE POWER LAST
+
+- The computer uses far more power than the radio. Turn it off and use a phone.
+- Agree on times to switch on, such as every three hours, and say so in a message.

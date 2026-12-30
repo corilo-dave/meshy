@@ -1,89 +1,16 @@
 """The chat rules, against the simulated radio."""
 
 import asyncio
-import contextlib
 import hashlib
 
 import pytest
+from helpers import ALICE, BOB, DM, PUBLIC, dm, group, scenario, until
 
 from meshy.db import Database
 from meshy.fake_radio import FakeRadio, fake_key
-from meshy.radio import Contact, Heard, Incoming, supervise
-from meshy.service import ChatService, Refused, channel_id
-
-ALICE = fake_key("Alice")
-DM = f"dm-{ALICE}"
-PUBLIC = channel_id(bytes.fromhex("8b3387e9c5cdea6ac9e5edbaa115cd72"))
-
-
-def dm(text, second=1, sender=ALICE[:12], **more):
-    return Incoming("dm", text, second, sender=sender, **more)
-
-
-async def until(condition):
-    async with asyncio.timeout(5):
-        while not condition():
-            await asyncio.sleep(0.002)
-
-
-class Chat:
-    """A running service with a simulated radio and a real database file."""
-
-    def __init__(self, folder):
-        self.path = folder / "chat.db"
-        self.radio = FakeRadio()
-        self.events = []
-        self.ids = 0
-        self.battery_interval = 60
-
-    @contextlib.asynccontextmanager
-    async def running(self, connected=True):
-        self.db = Database(self.path)
-        self.service = ChatService(self.db, lambda kind, body: self.events.append((kind, body)))
-        self.service.read_retry_delay = 0
-        self.service.battery_interval = self.battery_interval
-        task = asyncio.create_task(
-            supervise(lambda: self.radio, self.service, delays=(0.01,))
-        )
-        try:
-            if connected:
-                await until(lambda: self.service.connected)
-            yield self
-            assert not task.done(), "the supervisor must never end"
-        finally:
-            task.cancel()
-            await asyncio.gather(task, return_exceptions=True)
-            self.db.close()
-
-    def send(self, text="hello", conversation=DM):
-        self.ids += 1
-        return self.service.send(conversation, f"client-{self.ids}", text)["id"]
-
-    def status(self, id):
-        return self.db.message(id)["status"]
-
-    def texts(self, conversation=DM):
-        return [m["text"] for m in self.db.messages(conversation, None, 100)]
-
-    def statuses(self, id):
-        """Every status the page was told about, in order."""
-        return [b["status"] for k, b in self.events if k == "message_status" and b["id"] == id]
-
-
-@pytest.fixture
-def chat(tmp_path):
-    return Chat(tmp_path)
-
-
-def scenario(function):
-    """Run an async test."""
-
-    def wrapper(chat):
-        asyncio.run(function(chat))
-
-    wrapper.__name__ = function.__name__
-    return wrapper
-
+from meshy.groups import Groups
+from meshy.radio import Contact, Heard, Incoming
+from meshy.service import Refused, channel_id, take_invite
 
 # Receiving
 
@@ -460,7 +387,6 @@ async def test_places_are_only_those_shared(chat):
 
 # Finding and adding people
 
-BOB = fake_key("Bob")
 
 
 def link(name="Bob", key=BOB, kind=1):
@@ -635,3 +561,186 @@ async def test_no_free_channel(chat):
         with pytest.raises(Refused, match="no free"):
             await chat.service.join_channel("hashtag", "more")
         assert chat.radio.calls("set_channel") == []
+
+
+# Invites to private groups
+
+
+@scenario
+async def test_an_invite_is_the_documented_link_and_its_key_is_not_kept(chat):
+    async with chat.running():
+        id, key = await group(chat, "Our family")
+        sent = Groups(chat.service).invite(id, ALICE, "message", "client-invite")["message"]
+        await until(lambda: chat.status(sent["id"]) == "delivered")
+        link = f"meshcore://channel/add?name=Our%20family&secret={key}"
+        assert [call[2] for call in chat.radio.calls("send_direct")] == [link]
+        assert chat.texts() == ["Invitation to Our family"]
+        assert key not in "\n".join(chat.db.sql.iterdump()) + str(chat.events)
+        again = Groups(chat.service).invite(id, ALICE, "message", "client-invite")["message"]
+        assert again["id"] == sent["id"] and len(chat.radio.calls("send_direct")) == 1
+        (person,) = chat.db.invited(id)
+        assert (person["how"], person["message_id"]) == ("message", sent["id"])
+        Groups(chat.service).invite(id, ALICE, "qr")
+        assert [p["how"] for p in chat.db.invited(id)] == ["qr"]
+
+
+def test_the_key_of_an_invite_is_not_logged(chat, caplog):
+    async def run():
+        async with chat.running():
+            id, key = await group(chat)
+            chat.radio.errors["send_direct"] = 1
+            sent = Groups(chat.service).invite(id, ALICE, "message", "client-invite")["message"]
+            await until(lambda: chat.status(sent["id"]) == "failed")
+            assert key not in caplog.text
+
+    caplog.set_level("DEBUG")
+    asyncio.run(run())
+
+
+@scenario
+async def test_retrying_an_invite(chat):
+    async with chat.running():
+        id, _ = await group(chat)
+        chat.radio.errors["send_direct"] = 1
+        sent = Groups(chat.service).invite(id, ALICE, "message", "client-invite")["message"]["id"]
+        await until(lambda: chat.status(sent) == "failed")
+        chat.radio.acks.extend([None, None, None])
+        chat.service.retry(sent)
+        await until(lambda: chat.status(sent) == "failed")
+        links = {call[2] for call in chat.radio.calls("send_direct")}
+        assert len(links) == 1 and links.pop().startswith("meshcore://channel/add?name=Family&")
+        await chat.service.leave_channel(id)
+        before = len(chat.radio.calls("send_direct"))
+        chat.service.retry(sent)
+        await until(lambda: chat.status(sent) == "failed")
+        assert "no longer in that group" in chat.db.message(sent)["error"]
+        assert len(chat.radio.calls("send_direct")) == before
+
+
+@scenario
+async def test_an_invite_waits_for_the_radio_and_can_be_cancelled(chat):
+    async with chat.running():
+        id, _ = await group(chat)
+        chat.radio.reachable = False
+        chat.radio.drop()
+        await until(lambda: not chat.service.connected)
+        sent = Groups(chat.service).invite(id, ALICE, "message", "client-invite")["message"]["id"]
+        assert chat.status(sent) == "queued"
+        chat.service.cancel(sent)
+        assert chat.db.invited(id) == []
+
+
+@scenario
+async def test_an_invite_must_fit(chat):
+    async with chat.running():
+        long, _ = await group(chat, "a" + "é" * 15)
+        sent = Groups(chat.service).invite(long, ALICE, "message", "client-long")["message"]["id"]
+        await until(lambda: chat.status(sent) == "delivered")
+        assert len(chat.radio.calls("send_direct")[0][2].encode()) == 159
+        # 31 bytes that all need encoding
+        over, _ = await group(chat, "é" * 14 + "字")
+        assert not chat.service.conversation(over)["invite_fits"]
+        with pytest.raises(Refused, match="QR code"):
+            Groups(chat.service).invite(over, ALICE, "message", "client-over")
+        assert chat.db.invited(over) == []
+        Groups(chat.service).invite(over, ALICE, "qr")
+
+
+KEY = "ab" * 16
+INVITE = f"meshcore://channel/add?name=Hike+club&secret={KEY}"
+
+
+def everything(chat):
+    """All that is saved, including what is only in the files, and all that pages were told."""
+    files = [f for f in chat.path.parent.iterdir() if f.name.startswith("chat.db")]
+    return "\n".join(chat.db.sql.iterdump()) + str(chat.events), b"".join(
+        f.read_bytes() for f in files
+    )
+
+
+@scenario
+async def test_a_received_invite_joins_nothing_by_itself(chat):
+    async with chat.running():
+        again = dm(f"Join us {INVITE}&region_scope=bc")
+        chat.radio.deliver(again, again)
+        await until(lambda: chat.texts() and not chat.radio.inbox)
+        assert chat.radio.calls("set_channel") == []
+        invite = next(b["invite"] for k, b in chat.events if k == "message")
+        id = channel_id(bytes.fromhex(KEY))
+        assert invite == {"group": id, "name": "Hike club", "kind": "private", "region": True}
+        assert chat.service.conversation(DM)["last_message"]["invite"] == invite
+        assert chat.texts() == [f"Join us meshcore://channel/{id}"]  # once, without the key
+        assert KEY not in str(chat.events)
+
+        message = chat.db.messages(DM, None, 1)[0]["id"]
+        chat.radio.errors["set_channel"] = 1
+        with pytest.raises(Refused):
+            await chat.service.accept(message)
+        joined = await chat.service.accept(message)  # the key was kept for another try
+        assert (joined["id"], joined["title"]) == (id, "Hike club")
+        assert (await chat.service.accept(message))["id"] == id
+        chat.radio.deliver(again)  # a late repeat must not bring the key back
+        await until(lambda: not chat.radio.inbox)
+        chat.db.sql.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+        told, stored = everything(chat)
+        assert KEY not in told and KEY.encode() not in stored
+        assert await chat.service.channel_key(id) == KEY  # only the radio has it
+
+        await chat.service.leave_channel(id)
+        with pytest.raises(Refused, match="new one"):
+            await chat.service.accept(message)
+
+
+@scenario
+async def test_invites_to_open_channels(chat):
+    async with chat.running():
+        secret = hashlib.sha256(b"#hikers").digest()[:16].hex()
+        chat.radio.deliver(dm(f"meshcore://channel/add?name=%23hikers&secret={secret}"))
+        await until(chat.texts)
+        joined = await chat.service.accept(chat.db.messages(DM, None, 1)[0]["id"])
+        assert joined["channel_kind"] == "hashtag"
+        with pytest.raises(Refused, match="not an invite"):
+            await chat.service.accept(999)
+
+
+@scenario
+async def test_keys_saved_by_an_earlier_version_are_taken_out(chat):
+    async with chat.running():
+        pass
+    old = Database(chat.path)
+    old.open_dm(old.contact(ALICE))
+    old.add_incoming(DM, "", f"Join {INVITE}", 5)
+    old.close()
+    async with chat.running():
+        (message,) = chat.db.messages(DM, None, 10)
+        assert KEY not in message["text"] and message["invite"]["name"] == "Hike club"
+        assert (await chat.service.accept(message["id"]))["title"] == "Hike club"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "hello",
+        "meshcore://[",
+        "meshcore://channel/add?name=A&secret=abc",
+        f"meshcore://channel/add?name=A&secret={'0' * 32}",
+        f"meshcore://channel/add?name=&secret={'ab' * 16}",
+        f"meshcore://channel/add?name=%23hike&secret={'ab' * 16}",
+        f"meshcore://channel/add?name={'x' * 32}&secret={'ab' * 16}",
+    ],
+)
+def test_a_broken_invite_is_plain_text(text):
+    assert take_invite(text) == (text, None, "")
+
+
+@scenario
+async def test_only_private_groups_have_invites(chat):
+    async with chat.running():
+        hashtag = (await chat.service.join_channel("hashtag", "hikers"))["id"]
+        for id in (PUBLIC, hashtag, DM):
+            with pytest.raises(Refused):
+                Groups(chat.service).invite(id, ALICE, "message", "client-invite")
+        id, _ = await group(chat)
+        with pytest.raises(Refused, match="contacts"):
+            Groups(chat.service).invite(id, BOB, "message", "client-invite")
+        assert chat.radio.calls("send_direct") == []

@@ -3,12 +3,16 @@
 // The map: a canvas with the shoreline, drawn without the internet. Loaded before
 // app.js, which calls startMap() and provides $, make, draw and state.
 
+const NIGHT = THEME === "dark";
+const COLOR = NIGHT
+  ? { person: "#dba23f", repeater: "#5f9fe0", room: "#e6e5dc", sensor: "#86c98f", water: "#0c1824", land: "#191c1e", shore: "#4a555d", grid: "rgb(160 165 163 / .1)", ring: "rgb(219 162 63 / .3)", pulse: "219 162 63", quiet: "#a0a5a3", ink: "#e6e5dc", halo: "#0c0e10", route: "#f07866" }
+  : { person: "#a8345f", repeater: "#2f6f9f", room: "#25332c", sensor: "#2f7d4f", water: "#c7dde2", land: "#f6f5f0", shore: "#8fa9a6", grid: "rgb(37 51 44 / .07)", ring: "rgb(168 52 95 / .35)", pulse: "168 52 95", quiet: "#4f6057", ink: "#25332c", halo: "#ffffff", route: "#5b3f8c" };
 const KINDS = {
-  1: { name: "Person", plural: "People", color: "#dba23f" },
-  2: { name: "Repeater", plural: "Repeaters", color: "#5f9fe0" },
-  3: { name: "Room", plural: "Rooms", color: "#e6e5dc" },
+  1: { name: "Person", plural: "People", color: COLOR.person },
+  2: { name: "Repeater", plural: "Repeaters", color: COLOR.repeater },
+  3: { name: "Room", plural: "Rooms", color: COLOR.room },
+  4: { name: "Sensor", plural: "Sensors", color: COLOR.sensor },
 };
-const COLOR = { water: "#0c1824", land: "#191c1e", shore: "#4a555d", grid: "rgb(160 165 163 / .1)", ring: "rgb(219 162 63 / .3)", quiet: "#a0a5a3", ink: "#e6e5dc", halo: "#0c0e10", route: "#f07866" };
 const EARTH_KM = 40075; // around the equator
 
 let land = null; // {fill, water, shore} once loaded
@@ -152,23 +156,34 @@ function zoom(factor, x = $("map-canvas").clientWidth / 2, y = $("map-canvas").c
 
 // The street map, for when its files are on the PC. Without them, the shoreline is used.
 
-const LAND_COLORS = {
-  background: COLOR.water, earth: "#16191b", water: COLOR.water, glacier: "#22272a",
-  park_a: "#1a201d", park_b: "#1a201d", wood_a: "#191f1c", wood_b: "#191f1c", scrub_a: "#191e1c", scrub_b: "#191e1c",
-  hospital: "#231c1c", industrial: "#1b1e20", school: "#1d1f22", pedestrian: "#1e2224", sand: "#222220", beach: "#222220",
-  aerodrome: "#1c2024", zoo: "#1a201d", military: "#231d1c", runway: "#30363b", buildings: "#1f2426", pier: "#272c2f",
-  railway: "#3a4046", boundaries: "#7a6a62",
-};
+const LAND_COLORS = NIGHT
+  ? {
+      background: COLOR.water, earth: "#16191b", water: COLOR.water, glacier: "#22272a",
+      park_a: "#1a201d", park_b: "#1a201d", wood_a: "#191f1c", wood_b: "#191f1c", scrub_a: "#191e1c", scrub_b: "#191e1c",
+      hospital: "#231c1c", industrial: "#1b1e20", school: "#1d1f22", pedestrian: "#1e2224", sand: "#222220", beach: "#222220",
+      aerodrome: "#1c2024", zoo: "#1a201d", military: "#231d1c", runway: "#30363b", buildings: "#1f2426", pier: "#272c2f",
+      railway: "#3a4046", boundaries: "#7a6a62",
+    }
+  : {
+      background: COLOR.water, earth: COLOR.land, water: COLOR.water, glacier: "#ffffff",
+      park_a: "#dbe8d6", park_b: "#dbe8d6", wood_a: "#e1ebdc", wood_b: "#e1ebdc", scrub_a: "#e8eee2", scrub_b: "#e8eee2",
+      hospital: "#f8e4e8", industrial: "#eceae6", school: "#f3ecdf", pedestrian: "#f1eeea", sand: "#f5eeda", beach: "#f5eeda",
+      aerodrome: "#e9ebee", zoo: "#dbe8d6", military: "#efe6e2", runway: "#d9dcdf", buildings: "#e6e2db", pier: "#e6e2db",
+      railway: "#c2c7c0", boundaries: "#a98f98",
+    };
+const ROAD_COLORS = NIGHT
+  ? { town: "#a0a5a3", label: "#80888a", casing: "#101315", highway: "#5a5a50", major: "#464d52", minor: "#2f363a" }
+  : { town: "#3d4d44", label: "#5f6e65", casing: "#dcd9d0", highway: "#f0c3cf", major: "#f8e6c4", minor: "#ffffff" };
 
 function streetFlavor() {
-  const flavor = { ...basemaps.namedFlavor("black"), ...LAND_COLORS };
+  const flavor = { ...basemaps.namedFlavor(NIGHT ? "black" : "light"), ...LAND_COLORS };
   for (const key of Object.keys(flavor)) {
     if (/_halo$/.test(key)) flavor[key] = COLOR.halo;
-    else if (/_label/.test(key)) flavor[key] = /city|country/.test(key) ? "#a0a5a3" : "#80888a";
-    else if (/casing/.test(key)) flavor[key] = "#101315";
-    else if (/highway/.test(key)) flavor[key] = "#5a5a50";
-    else if (/major/.test(key)) flavor[key] = "#464d52";
-    else if (/^(tunnel|bridges|minor|link|other)/.test(key)) flavor[key] = "#2f363a";
+    else if (/_label/.test(key)) flavor[key] = /city|country/.test(key) ? ROAD_COLORS.town : ROAD_COLORS.label;
+    else if (/casing/.test(key)) flavor[key] = ROAD_COLORS.casing;
+    else if (/highway/.test(key)) flavor[key] = ROAD_COLORS.highway;
+    else if (/major/.test(key)) flavor[key] = ROAD_COLORS.major;
+    else if (/^(tunnel|bridges|minor|link|other)/.test(key)) flavor[key] = ROAD_COLORS.minor;
   }
   return flavor;
 }
@@ -291,9 +306,10 @@ function paint(now) {
   }
 
   if (mapRoute) drawRoute(c);
+  drawReports(c, font, taken);
 
   // Bigger things to tap and read come last, so they are on top.
-  const order = [2, 3, 1];
+  const order = [2, 4, 3, 1];
   const shownPlaces = places().sort((a, b) => order.indexOf(a.type) - order.indexOf(b.type));
   for (const p of shownPlaces) {
     const [x, y] = toScreen(p);
@@ -303,7 +319,7 @@ function paint(now) {
   }
   if (home) {
     const [x, y] = toScreen(home);
-    drawHome(c, x, y, now);
+    drawMyMarker(c, x, y, now);
     label(c, "You", x, y, taken, font, true);
   }
   if (target) {
@@ -422,6 +438,11 @@ function markerPath(c, type, x, y) {
     c.lineTo(x, y + 6);
     c.lineTo(x - 6, y);
     c.closePath();
+  } else if (type === 4) {
+    c.moveTo(x, y - 7);
+    c.lineTo(x + 7, y + 5);
+    c.lineTo(x - 7, y + 5);
+    c.closePath();
   } else c.rect(x - 5, y - 5, 10, 10);
 }
 
@@ -434,10 +455,10 @@ function drawMarker(c, type, x, y) {
   c.fill();
 }
 
-function drawHome(c, x, y, now) {
+function drawMyMarker(c, x, y, now) {
   const age = (now - pulse) / 1400;
   if (pulse && age < 1 && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
-    c.strokeStyle = `rgb(219 162 63 / ${1 - age})`;
+    c.strokeStyle = `rgb(${COLOR.pulse} / ${1 - age})`;
     c.lineWidth = 2;
     c.beginPath();
     c.arc(x, y, 12 + Math.max(0, age) * 45, 0, Math.PI * 2);
@@ -481,6 +502,7 @@ function label(c, name, x, y, taken, font, always) {
 // Choosing a place
 
 function choosePlace(key, centre = false) {
+  if (mapPicker && !key) return; // its question stays until it is answered
   chosen = key;
   const p = state.people.places.find((place) => place.public_key === key);
   $("map-find").value = p ? key : "";
@@ -504,6 +526,7 @@ function choosePlace(key, centre = false) {
     if (p.last_advert) facts.push(`last announced ${dayName(p.last_advert)}`);
     const card = [make("b", { textContent: p.name || "No name" }), make("p", { textContent: facts.join(" · ") }), make("p", {}, ...route(p.hops))];
     if (p.type === 1) card.push(make("button", { type: "button", className: "primary", textContent: "Message", onclick: () => startDirect(p) }));
+    if (deviceBy(p.public_key)) card.push(make("button", { type: "button", className: "primary", textContent: "Open", onclick: () => showDevice(p.public_key) }));
     $("map-card").replaceChildren(...card);
     if (centre) {
       view = { x: worldX(p.lon), y: worldY(p.lat), size: Math.max(view.size, 1000000) };
@@ -514,6 +537,7 @@ function choosePlace(key, centre = false) {
 }
 
 function tapMap(x, y) {
+  if (tapReport(x, y)) return;
   const near = places()
     .map((p) => ({ p, d: Math.hypot(toScreen(p)[0] - x, toScreen(p)[1] - y) }))
     .filter(({ d }) => d < 24)
@@ -544,7 +568,7 @@ function updateMap() {
     ...Object.entries(KINDS).map(([type, kind]) => {
       const icon = draw("svg", { viewBox: "-8 -8 16 16", "aria-hidden": "true" });
       Object.assign(icon.style, { fill: kind.color, stroke: "none" });
-      icon.append({ 1: () => draw("circle", { r: 6 }), 2: () => draw("path", { d: "M0-7 7 0 0 7-7 0z" }), 3: () => draw("rect", { x: -5.5, y: -5.5, width: 11, height: 11 }) }[type]());
+      icon.append({ 1: () => draw("circle", { r: 6 }), 2: () => draw("path", { d: "M0-7 7 0 0 7-7 0z" }), 3: () => draw("rect", { x: -5.5, y: -5.5, width: 11, height: 11 }), 4: () => draw("path", { d: "M0-7 7 5-7 5z" }) }[type]());
       const count = all.filter((p) => p.type === Number(type)).length;
       const button = make("button", { type: "button", ariaPressed: String(!hiddenKinds.has(Number(type))) }, icon, `${kind.plural} ${count}`);
       button.onclick = () => {

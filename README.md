@@ -1,84 +1,105 @@
 # Meshy
 
-A simple chat app for a [MeshCore](https://github.com/meshcore-dev/MeshCore)
-radio. A small server runs on the Windows PC next to the radio, and a phone uses
-it in the browser over the local network. Once installed, it needs no internet.
+An app for keeping in touch when phones and the internet are down. It uses a
+[MeshCore](https://github.com/meshcore-dev/MeshCore) two-way radio (a transceiver), which
+sends and receives short text messages with no network. Meshy runs on a PC beside the
+radio, and phones at home open it in their browser over Wi-Fi. Once installed, it needs no
+internet.
 
-**State:** the chat works with the real radio over Bluetooth or USB, and with a
-simulated one whose pretend people answer you. The setup guide and the tests by
-hand in [docs/spec.md](docs/spec.md) are still to do.
+- **Check in:** *I'm OK* and *I need help* reach your people at once.
+- **Practise:** Meshy checks that it works, and reminds you to try again.
+- **Report** power, water, roads, phones, shelters and the weather, on a map.
+- **Two screens:** *Simple*, with a guide for everything, and *Advanced*, with radio figures.
 
-## Run it for development
+**It does not reach 911 or any emergency service.** Messages can get lost, and depend on
+other people's radios and repeaters having power. Practise before you need it.
 
-Needs Python 3.11 or newer.
+**State:** in use with one real radio, over Bluetooth. Messages both ways with a second
+radio, and the other tests by hand in [docs/spec.md](docs/spec.md), are still to do.
 
+## Run it
+
+**On Windows, the short way:** install [Python](https://www.python.org/downloads/) 3.11 or
+newer, get this repository, and double-click `start.bat`. The first time, it installs what
+Meshy needs from the internet. After that it starts Meshy and opens the page, with no
+internet needed. For an icon on the desktop, right-click `start.bat`, choose *Show more
+options*, *Send to*, *Desktop (create shortcut)*, and name it Meshy.
+
+**For the rest of the household,** open *Settings*, under the cog, and choose
+*Print emergency instructions*. That is one sheet, filled in with your own radio, address
+and access code, for someone who has never used it. You can add a photo of your radio to it.
+The photo stays in `data` on your PC.
+
+**By hand:**
+
+Needs [Git](https://git-scm.com) and Python 3.11 or newer. In PowerShell, once, while online:
+
+    git clone https://github.com/corilo-dave/meshy.git
+    cd meshy
     python -m venv .venv
-    .venv\Scripts\activate          (on Mac or Linux: source .venv/bin/activate)
-    pip install -r requirements-dev.txt
+    .venv\Scripts\pip install -r requirements.txt
     copy config.example.toml config.toml
-    python -m meshy
 
-Then open http://localhost:8080/ and enter the access code that the server
-prints. The radio is simulated, so no hardware is needed.
+Then, each time, with no internet needed:
 
-For the real radio, set `transport` in `config.toml` to `"ble"` or `"serial"`.
-Pair it in Windows Settings first, and disconnect the MeshCore phone app. Meshy
-takes waiting messages off the radio, so they no longer reach the phone app.
+    .venv\Scripts\python -m meshy
 
+Open http://localhost:8080/ and enter the access code that it prints. Press Ctrl+C to
+stop it. On Mac or Linux, use `.venv/bin/` in place of `.venv\Scripts\`.
+
+**Your radio.** It needs MeshCore's *companion* firmware, and the same region setting as
+the people you want to reach. Do both once, with the
+[flasher](https://flasher.meshcore.io) and the MeshCore app. Then close that app: a radio
+talks to one thing at a time. Meshy asks for the radio when it first opens, finds it, and
+pairs it with the number on its screen. If that fails, it opens the Bluetooth settings of
+Windows. You can change the radio later under *Settings*.
+
+Firmware for Bluetooth and for USB is not the same. With the Bluetooth one, a cable only
+gives power. Meshy takes waiting messages off the radio, so they no longer reach the phone
+app.
+
+To look around without a radio, add `--fake-radio` to the command. It simulates one, with
+pretend people and its own history.
+
+`config.toml` can also name the radio, for special cases. What is chosen in Meshy comes first.
+
+**Phones at home.** Anyone on your network with the access code can use Meshy in their
+browser, several at once. Double-click `allow-phones.bat` once and choose *Yes*
+(`start.bat` does this when it installs). Then open *Settings*, choose *Connect a phone*, and point the
+phone's camera at the code: it opens Meshy and signs in. Everyone writes as the same radio,
+so sign your messages. On the phone, *Settings* also shows how to put an icon on the home
+screen.
+
+An older `config.toml` may say `host = "127.0.0.1"`, which keeps Meshy to this PC. Change
+it to `"0.0.0.0"`. Turn off sleep in Windows while you use it. If the router gives the PC
+a new address, printed codes stop working, so reserve its address in the router if you
+can. Never forward this port from the internet.
+
+**Update it.** Stop Meshy, then:
+
+    git pull
+    .venv\Scripts\pip install -r requirements.txt
+
+Your settings (`config.toml`) and history (`data`) stay on your PC and are never committed.
+
+## Change it
+
+    .venv\Scripts\activate
+    pip install -r requirements-dev.txt
     ruff check .          code style
-    python -m pytest      all tests, including real deployments to a temporary folder
+    python -m pytest      all tests
 
-## How changes go live
+Work goes to the `staging` branch, and to `main` through a pull request. GitHub checks
+both, but installs nothing: each person updates their own copy as above.
 
-| Branch | Goes to | Radio | Address |
-| --- | --- | --- | --- |
-| `staging` | staging | simulated | `http://<PC address>:8001` |
-| `main` | production | the real one | `http://<PC address>:8000` |
-
-1. Push to `staging`, or merge a pull request into it. The checks run, then it
-   deploys. Try it on the phone.
-2. Open a pull request from `staging` to `main`. It is checked, not deployed.
-3. Merge it. The checks run again, then production is updated.
-
-Each deployment is installed beside the running copy and started once on a spare
-port. Only then does the PC switch to it. If the new copy does not come up, the
-old one is put back and the workflow fails. Settings and message history are
-never touched.
-
-The PC needs internet during a deployment and at no other time. If the PC is
-off, the deployment waits up to 24 hours. After that, use *Re-run failed jobs*, or
-*Run workflow* on the Actions page.
-
-## Set up the PC
-
-Once, on the PC that sits next to the radio. Get a copy of this repository there,
-open PowerShell with *Run as administrator* in its folder, and run:
-
-    powershell -ExecutionPolicy Bypass -File deploy\setup-pc.ps1
-
-It opens a GitHub page and asks for the token shown there. It then:
-
-- installs Python for all users, if it is missing;
-- creates `C:\ProgramData\Meshy`, with one folder each for staging and production;
-- starts both copies whenever you sign in to Windows;
-- lets devices on the same network reach ports 8000 and 8001;
-- installs a GitHub Actions runner, a service that waits for deployments.
-
-Run it again after a change to `deploy/host.py` or `deploy/setup-pc.ps1`. Those
-two are not updated by a deployment.
-
-Then turn off sleep in Windows, and pair the radio in Windows Settings. If it is
-on USB, set `transport = "serial"` and the port in
-`C:\ProgramData\Meshy\production\config.toml`.
-
-**Anyone who can push to this repository can run code on the PC.** Keep the
-repository private, and never forward these ports from the internet.
+**Never connect a self-hosted GitHub Actions runner to this repository.** It is public,
+so a stranger's pull request could then run code on that PC.
 
 ## Check the radio
 
 This shows whether the PC can talk to the radio, without starting the chat. Run it
 in a copy of this repository on the PC next to the radio, after the steps in
-*Run it for development*. Disconnect the MeshCore phone app first.
+*Run it*. Disconnect the MeshCore phone app first.
 
     python tools\radio_check.py                  over Bluetooth
     python tools\radio_check.py --serial COM3    over USB
@@ -98,32 +119,68 @@ can send:
 Leave out `--serial COM3` to use Bluetooth. It prints *Delivered* once the other
 radio confirms the message.
 
-## Look after the PC
+## When something is wrong
 
-    set M=C:\ProgramData\Meshy\host.py
-    py %M% status
-    py %M% rollback production      go back to the release before this one
-    py %M% pause production         stop it and free the radio
-    py %M% resume production
-
-These are for a Command Prompt. The radio accepts one owner at a time. To try the
-real radio on staging, pause production, change `transport` in
-`C:\ProgramData\Meshy\staging\config.toml`, then pause and resume staging.
-Undo all three afterwards.
-
-Each copy writes to `server.log` in its folder.
+All help works without the internet. In Meshy, *Settings* has *Check everything*, which
+tests the radio, the PC and your setup, and *Get help*. If Meshy does not start, read
+`help.txt`: `start.bat` opens it by itself after a problem. The printed sheet has the most
+important parts.
 
 ## Finding people
 
 MeshCore has no directory and no way to ask the mesh for a name. Meshy finds people in
 two ways: it remembers everyone whose announcement the radio hears, and it reads the
 `meshcore://` links that the MeshCore apps share. Both people need each other as a
-contact before direct messages work.
+contact before direct messages work. People's radios announce themselves only when asked to.
 
 Click a person's name to give them your own. Undo appears for ten seconds, and the
 history of names is under *About this person*. Your name is kept in Meshy, tied to their
 key, because the radio replaces stored names with each announcement. In channels,
 the sender's name is only text that they chose, so your names are not used there.
+
+## Display
+
+There are two separate choices, kept on each device: *Simple* or *Advanced*, and *Light* or
+*Dark*. They are in the menu under the cog, beside *Ready*. Simple is one screen and a
+guide. Advanced adds the map, signal strength, hops, routes, rooms, sensors and live radio
+figures, in a compact layout.
+
+## Finding channels
+
+MeshCore has no list of channels. The key of a `#` channel is made from its name, so Meshy
+tries likely names on the channel messages the radio overhears. Those that fit are listed
+under *Join a channel* as *Active near you*. It only listens, and keeps the name, the time
+and a count, never the text. The names are in `meshy/channel_names.txt`, and anyone can add
+more in the app. Private groups have random keys, so they cannot be found.
+
+## Rooms and sensors
+
+At the *Advanced* level, *People* also lists the room servers and sensors your radio knows.
+Open one and log in with the password from its owner. A room then sends the posts you
+missed; press *Log in* again later to catch up. A sensor answers when you press *Get
+readings*. The password is kept in the database on your PC. No answer can mean a wrong
+password or too great a distance: the radio cannot tell which. A room keeps its latest 32
+posts.
+
+## Reports
+
+People can report the power, water, roads, phones, shelters and the weather. Press *Report
+something* on the home page (*Advanced*), or *Help me*, *I want to report what's happening*
+(*Simple*). Others with Meshy see a card, and a sign on the map until the report ends. In
+the MeshCore app it is a normal sentence:
+
+    POWER - Lynn Valley: out, since noon | 12h
+    WEATHER - Deep Cove: 8C, rain, wind SW 20 | 6h, every 3h @49.328,-122.953
+
+Anyone can also type one by hand. The shape is described in `meshy/bulletins.py`. Nothing
+proves who sent a report, so Meshy always shows the name.
+
+When several people report the same place, Meshy adds them up. *Same here* agrees with
+someone's report in a few seconds.
+
+A sensor can share its temperature and humidity by itself. Log in to it, press *Share its
+weather by itself*, and choose how often: once an hour at most, because everyone shares the
+airtime. *Stop* is on the home page.
 
 ## The map
 
@@ -134,8 +191,7 @@ maps once, while online:
 
 This puts about 500 MB in `data/maps`: the whole world in little detail, and every
 street from Tacoma to Whistler. Add `--box west,south,east,north` for another region.
-The files are not committed. For staging or production, copy the `maps` folder into that
-copy's `data` folder, such as `C:\ProgramData\Meshy\production\data`. The maps are made by
+The files are not committed. The maps are made by
 [Protomaps](https://protomaps.com) from OpenStreetMap data, and the page must keep the
 credit it shows.
 
@@ -150,7 +206,8 @@ not made for navigation, and it leaves out some narrow inlets and rivers.
 Channel messages carry the start of the key of every repeater they passed. Meshy looks
 these up among the repeaters the radio knows or has heard announce, and measures between
 the positions they share. The rest are drawn dashed. More can be matched over time,
-because repeaters announce themselves about twice a day. Private messages do not carry
+because repeaters announce themselves every so often: by default every 12 to 47 hours,
+depending on their firmware. Private messages do not carry
 this list, so they show at most a count.
 
 ## Choices the spec left open
@@ -159,11 +216,16 @@ this list, so they show at most a count.
   radio can read at its spreading factor: 4, 9 and 14 dB start fair, good and strong.
   For a message that came through repeaters, it is the last leg only.
 - The access code and the logins are kept in the database, in two extra tables.
-  Logins are stored as hashes. Channel keys are never stored: they are read from
-  the radio when someone asks to see one.
+  Logins are stored as hashes. Keys of the groups you are in are not stored: they are
+  read from the radio when needed. The key in an invite you receive is taken out of the
+  message. It is kept until you join, because the radio no longer has the message, and
+  is then deleted. To come back after leaving, you need a new invite. A link that
+  someone types into a channel, or that you type yourself, stays as it was written.
+- Meshy writes connection problems and skipped messages, with the time, to the window
+  it runs in. It does not write message texts or keys.
 - The simulated radio uses its own file: `meshy.db` becomes `meshy-fake.db`.
-- The login cookie is named after the environment, because browsers share cookies
-  between staging and production on the same PC.
+- The login cookie is named after `environment` in the config. To run two copies on
+  one PC, give them different names there, because browsers share cookies between ports.
 - Cancelling a queued message deletes it. Open pages are told with the status
   `cancelled`.
 - A message cut off by a lost connection is marked as not confirmed, never resent

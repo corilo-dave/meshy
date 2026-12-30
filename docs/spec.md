@@ -4,13 +4,13 @@ Dec 29, 2026 · @Dave.
 
 ## Goal
 
-Build a simple chat app for a MeshCore radio. A small server runs on a PC next to the radio, and an iPhone uses it from Safari over local Wi-Fi. Once installed, nothing may need the internet.
+Keep people in touch when phones and the internet are down, with a MeshCore two-way radio (a transceiver). A small server runs on a PC next to the radio, and phones use it from their browser over local Wi-Fi. Once installed, nothing may need the internet.
 
 ```text
-iPhone (Safari)  --local Wi-Fi, HTTP + WebSocket-->  PC server (Python)  --Bluetooth or USB-->  MeshCore radio  --LoRa-->  mesh
+phone (browser)  --local Wi-Fi, HTTP + WebSocket-->  PC server (Python)  --Bluetooth or USB-->  MeshCore radio  --LoRa-->  mesh
 ```
 
-This spec is written for a coding agent. **Must** marks a requirement. Where the spec is silent, choose the simplest option that passes the acceptance tests, and record the choice in the README.
+This began as the spec for version 1, a simple chat app, and has grown with the owner’s decisions, which are dated. Where an older part disagrees with a dated one, the dated one is right. It is written for a coding agent. **Must** marks a requirement. Where the spec is silent, choose the simplest option that passes the acceptance tests, and record the choice in the README.
 
 ### In scope for version 1
 
@@ -19,22 +19,30 @@ This spec is written for a coding agent. **Must** marks a requirement. Where the
 - Starting a direct message with any person the radio already knows.
 - Finding people by name, and adding those the radio has heard or who shared a MeshCore link. Showing the owner’s own contact card as a link and QR code. (Added December 2026.)
 - Joining a hashtag channel, and creating, joining or leaving a private channel.
+- “Active near you”: open `#` channels found by trying likely names on overheard messages (`nearby.py`). It never transmits, and never keeps the text. (Added 30 December 2026.)
 - Inviting people to a private group, and seeing who was invited and who has been heard in it. See [Private groups](#private-groups). (Added December 2026.)
+- “How MeshCore works”, a primer on MeshCore’s words, opened from *Settings*. Use its words on screen, and change it when a screen or feature it describes changes. (Added December 2026.)
 - An “Announce me” button, so other people’s radios can discover this one.
 - Message history kept on the PC, and automatic recovery when the radio or phone drops off.
 
 ### Out of scope
 
 - Native apps, app stores, cloud services and user accounts.
-- Telemetry from other nodes, bots, repeater or room-server administration, and saved packet logs. The page does show this radio’s own statistics, the signal and hops of recent transmissions, and an offline street map of radios that share their position.
-- Radio setup such as firmware, region, frequency and node name. Do that once with the official MeshCore tools.
+- Bots, repeater, room-server or sensor administration, and saved packet logs. The page does show this radio’s own statistics, the signal and hops of recent transmissions, and an offline street map of radios that share their position.
+- Radio setup such as firmware, region, frequency and node name. Do that once with the official MeshCore tools. The guide says so, because a radio with another region setting hears nobody.
 - Push notifications. See the limits below.
+
+### Who it is for
+
+Emergency preparedness. Most people will open it rarely, and only when other communications are down. Each household has its own radio and usually one operator, but anyone at home may have to connect it and use it. So the simplest path comes first: am I connected, who can I reach, tell them. `start.bat` starts it with a double-click, and `/card` prints one sheet of instructions with the household’s own details. Keep that sheet right when a screen or word it mentions changes. (Added 30 December 2026.)
+
+**The emergency page** opens first (`emergency.py`, `home.js`). It shows whether the radio is ready, two buttons that send a signed check-in to one chosen group or person, the latest from each person with calls for help first, and practice. A check-in is an ordinary message that starts with `OK - `, `NEED HELP - ` or `TEST - `, then the writer’s name, so other MeshCore apps can read and write it. A practice succeeds when the person’s radio confirms it, or when someone writes back in the group within a day of it really being sent. Another practice, a call for help, or a message with this radio’s own name is not an answer. A real check-in is only answered by an ordinary message, because someone else’s check-in may be their own call for help. The owner chooses after how long to be reminded (one month at first). Reminders step aside for two days after a real check-in. Nothing is ever sent without someone pressing Send, except the weather from a sensor, once someone has turned that on. (Added 30 December 2026.)
 
 ### Limits the owner should expect
 
 - The phone works only while it can reach the PC over Wi-Fi. The radio stays with the PC.
 - The phone gets no alert while it is locked or the page is closed. Background push needs a service worker, which [needs HTTPS](https://developer.mozilla.org/en-US/docs/Web/API/Service_Worker_API), and this app uses plain local HTTP.
-- The PC must stay awake. While it is off, the radio holds a limited queue of messages and drops the oldest channel messages first when the queue fills.
+- The PC must stay awake. While it is off, the radio holds a limited queue of messages (256 on a Heltec V3, and as few as 16 on others) and drops the oldest channel messages first when the queue fills.
 
 ## Assumptions
 
@@ -42,7 +50,7 @@ This spec is written for a coding agent. **Must** marks a requirement. Where the
 | --- | --- | --- |
 | PC | Windows 11, 64-bit | The Python code stays the same. The firewall and start-up steps change. |
 | Radio | Any board running MeshCore *companion* firmware | Repeater or room-server firmware will not work. Flash companion firmware first. |
-| Radio link | Bluetooth, with USB as a configuration option | Change one setting. USB and Bluetooth are usually separate firmware builds for the same board. |
+| Radio link | Bluetooth or USB, chosen on the page | Choose again under *Settings*. USB and Bluetooth are usually separate firmware builds for the same board. |
 | Network | A Wi-Fi router with no internet, or a hotspot run by the PC | Only the address the phone opens changes. |
 | Users | One owner, perhaps with several phones or browsers | All browsers share one identity: the radio’s. |
 
@@ -55,7 +63,7 @@ Prefer a small router over the PC hotspot. Users [report mixed results](https://
 - Python 3.11 or later, with FastAPI and Uvicorn, running as **one process with one worker**. The radio accepts one owner.
 - The [`meshcore`](https://github.com/meshcore-dev/meshcore_py) library, pinned to `2.3.25`. Pin every other dependency too.
 - SQLite through the standard library, in WAL mode.
-- Plain HTML, CSS and JavaScript served by the same process. No Node, no build step, no CDN, no web fonts.
+- Plain HTML, CSS and JavaScript served by the same process. No Node, no build step, no CDN. The one typeface, Gabarito, is served from the PC.
 - Disable FastAPI’s `/docs` and `/redoc` pages, because they load files from a CDN.
 
 ### Files
@@ -98,7 +106,7 @@ path = "data/meshy.db"
 
 ## Radio facts to build on
 
-These were checked on 29 December 2026 against `meshcore` 2.3.25 from PyPI and the current [MeshCore firmware source](https://github.com/meshcore-dev/MeshCore). They have not been tried on the owner’s radio. The library’s GitHub branch already differs from 2.3.25, so read the installed package, not GitHub.
+These were checked on 29 December 2026 against `meshcore` 2.3.25 from PyPI and the current [MeshCore firmware source](https://github.com/meshcore-dev/MeshCore). Since then, connecting, reading, contacts, channels and statistics have been used on the owner’s Heltec V3 with firmware 1.14. Delivery to a second radio, rooms, sensors and pairing by Meshy have not. The library’s GitHub branch already differs from 2.3.25, so read the installed package, not GitHub.
 
 ### Library calls
 
@@ -132,7 +140,7 @@ Push events to subscribe to: `MESSAGES_WAITING`, `ACK`, `ADVERTISEMENT`, `NEW_CO
 7. **Channel senders are only text.** Received channel text looks like `Alice: hello`. Split on the first `": "`. The name is not verified, so never link it to a contact. The one exception is a match the owner makes by hand in [Private groups](#private-groups).
 8. **Direct messages identify the sender by a 6-byte key prefix** (`pubkey_prefix`, 12 hex characters). Match it to a contact’s `public_key`.
 9. **The clock only moves forward.** `set_time` returns `ERROR` if the radio is already ahead of the PC. Log it and carry on.
-10. **On Windows, pair the radio in Windows Settings first.** The firmware requires PIN-authenticated pairing, but the Bluetooth library’s Windows pairing only confirms and cannot supply a PIN. Leave out the `pin` argument. The FAQ gives `123456` as the default PIN; a radio with a screen may show its own.
+10. **On Windows, the radio must be paired before connecting.** The firmware requires PIN-authenticated pairing, but the Bluetooth library’s Windows pairing only confirms and cannot supply a PIN. So `radio_setup.py` asks Windows itself, and the Windows settings are the fallback. Leave out the `pin` argument. The FAQ gives `123456` as the default PIN; a radio with a screen may show its own.
 11. **Plan for one Bluetooth client.** Tell the owner to disconnect the official phone app before starting the server.
 
 ### Similar projects
@@ -237,7 +245,7 @@ Replace the page behind *Invite someone*. The owner first picks who it is for, t
 
 Before either one, say: “Anyone with this invite can read and write in the group, and can pass it on.”
 
-**Receiving.** When a direct message contains a channel link, show a card with the group’s name and a *Join* button instead of the raw link. Never join by itself. `POST /api/contacts` already accepts such a link. If the link has a `region_scope`, join, but say that Meshy does not use regions and some repeaters may not pass its messages on.
+**Receiving.** (Built: the server gives such a message an `invite`, with the group’s ID and name, so the page can say *Open* when the owner is already in it. It takes a private group’s key out of the text and keeps it in `invite_keys` until the owner joins.) When a direct message contains a channel link, show a card with the group’s name and a *Join* button instead of the raw link. Never join by itself. `POST /api/messages/{id}/join` joins. If the link has a `region_scope`, join, but say that Meshy does not use regions and some repeaters may not pass its messages on.
 
 ### People in this group
 
@@ -249,7 +257,7 @@ Open it from the group’s menu and by tapping its title. The heading reads like
 | **Invited by you** | Contacts the owner invited | Your name for them and their radio’s name; how and when invited; for a direct message, its status; whether you marked them as in the group; when their radio was last heard; last known hops; whether they share a position, with a link to the map |
 | **Names heard here** | Sender names in this group’s received messages | The name; number of messages; first and last heard; hops and signal of the latest; “Name not verified” |
 
-- Tapping a contact opens the existing *About them* page. Add the first and last 4 characters of their key there, so two people with the same name can be told apart.
+- Tapping a contact opens the existing *About them* page. It shows the first 8 and last 4 characters of their key, so two people with the same name can be told apart.
 - **Mark as in the group** is a switch the owner sets, for example after seeing them join. Show it as “You marked them as in the group”.
 - **Match a name.** The owner can say that a heard name is a certain contact. Show it on both rows as “Matched by you”. When the name equals the radio name of exactly one contact, offer “Is this Ann?”, but never match by itself.
 - A match is only a label in this view. It must not change *last heard*, contacts, nicknames in the chat, or who a message is shown as coming from.
@@ -280,7 +288,7 @@ Work out heard names from `messages`, not from a second copy. Add the two column
 | Method and path | Purpose |
 | --- | --- |
 | `GET /api/channels/{id}/people` | The three sections above |
-| `POST /api/channels/{id}/invites` | `{public_key, how, client_id?}`: send the message, or record that the code was shown |
+| `POST /api/channels/{id}/invites` | `{public_key, how, client_id?}`: send the message, or record that the code was shown. Returns `message` and `conversation`, both empty for a code |
 | `PUT /api/channels/{id}/people/{key}` | `{marked}` |
 | `DELETE /api/channels/{id}/people/{key}` | Remove the owner’s note |
 | `PUT /api/channels/{id}/names` | `{name, public_key}`; an empty key removes the match |
@@ -292,8 +300,8 @@ All of them refuse anything but a private channel. Send a `group` WebSocket even
 
 Put each step on staging before the next.
 
-1. Invites by direct message, and the *Join* card.
-2. The people view, with marking and matching.
+1. Invites by direct message, and the *Join* card. (Built. Invites are already noted in `group_people`, ready for step 2.)
+2. The people view, with marking and matching. (Built, in `groups.py` and `groups.js`.)
 3. *Start again with a new key*.
 
 ### Tests for groups
@@ -316,9 +324,45 @@ By hand, with the second radio and the official MeshCore app:
 - [ ] An invite sent as a direct message arrives. Note whether the app lets the person tap it. If it does not, tell the owner in the invite page that they must copy the link.
 - [ ] A group shared from the official app can be joined in Meshy.
 
+### Services
+
+Added 30 December 2026, at the owner’s request (`bulletins.py`, `services.js`). A service is a report in a fixed shape, sent as an ordinary message to a group, channel or room. Meshy draws it, and anyone else can still read it:
+
+```text
+WEATHER - Deep Cove: 8C, rain, wind SW 20, river rising | 6h, every 3h @49.328,-122.953
+POWER - Lynn Valley: out, since noon | 12h
+```
+
+Sensors measure by themselves, and reports come from people. **Report** asks what is happening (power, water, road, phones, shelter or weather), then for the details, and sends it to a person, group, channel or room. It is in the guide at the simple level, and on the home page at the advanced one. The states of each kind are in `STATES` in `bulletins.py`, and the page must offer the same ones.
+
+The first word says what it is. Then come the place, the values, how long it holds, when to expect the next one, and where it is about.
+
+- **It must read as a sentence** in the official app. Do not send anything only Meshy can read.
+- **The type decides the drawing.** Do not send drawing instructions: a message holds about 150 bytes.
+- **Never change what an existing shape means.** Other households may run an older Meshy. Add a new word instead. Unknown words stay ordinary messages.
+- A report leaves the map when it ends. It is *late* once the next one is half as long again overdue. The latest of each sender, place and chat counts, and earlier ones make its small chart.
+- Nothing proves who sent a report. Always show the sender.
+- Reporting, cards and the list are at both levels. The map is at the advanced level.
+- Warn before a report goes where strangers can read it: a place can give away a home.
+
+- **Several reports about one place** are added up, such as “2 say out, 1 say on”. Each sender counts once, with their latest. Places match by name, whatever the capitals and punctuation, and the form offers names already in use. *Same here* fills in the form from someone else’s report, without their note.
+- **A sensor can share the weather by itself** (`automatic.py`), only after the owner turns it on, at most once an hour. If it does not answer, wait for the next turn. A sensor’s channel 1 is the radio’s own chip, so its temperature is never reported as the weather.
+
+Build order: (1) reports by hand (built); (2) summaries, and weather from a sensor (built); (3) a weather station that is not on the mesh, once the owner has chosen one; (4) more kinds, when people ask for them.
+
+### Rooms and sensors
+
+Added 30 December 2026, for the advanced level only (`devices.py`, `devices.js`). Never show them at the simple level, or count them there.
+
+- A room or sensor only talks to radios that logged in. A wrong password gets no answer, so say that it may be the password or the distance. Requests run in the background: the radio must stay free for messages while an answer is on its way.
+- Never log in or ask for readings without the owner pressing a button. Each request can cross many repeaters. The last password is kept in the database, and never sent to a page.
+- A room’s post names its author by 8 characters of their key, and can be up to 32 posts old. Show it with the time it was written. A post holds 150 bytes. *Posted* means that the room confirmed it.
+- A sensor’s alerts are plain messages and appear in its chat, which is read-only. Readings are kept, the latest 2,000 for each, and drawn as small charts.
+- Not built: administration, posting to a read-only room, subscriptions to a sensor, and automatic polling.
+
 ### Later, if a real member list matters
 
-A MeshCore *room server* is a separate radio that keeps a list of who has logged in, stores history, and attaches the author’s key to each post. It would also take away the second radio used for testing. Meshy does not support rooms, so this would be a separate project.
+A MeshCore *room server* is a separate radio that keeps a list of who has logged in, stores history, and attaches the author’s key to each post. Meshy can use a room, but does not manage one.
 
 ## Data model
 
@@ -382,7 +426,9 @@ Interface rules:
 - Reopening Safari must restore the live connection by itself. When the page becomes visible, reconnect the WebSocket, then reload the state and the open chat.
 - If the PC cannot be reached, show “Can’t reach the PC. Check your Wi-Fi.” and keep the draft text.
 - Follow new messages only when the reader is already at the bottom. Otherwise show a “New messages” button.
-- Use 16-pixel or larger text in inputs so iOS does not zoom, tap targets of at least 44 pixels, safe-area padding, and one dark, military-style theme (the owner’s choice, December 2026).
+- Use 16-pixel or larger text in inputs so iOS does not zoom, tap targets of at least 44 pixels, safe-area padding, and one light theme (the owner’s choice, 30 December 2026; it replaced a dark military one). Sage green is for what can be pressed, pink is for warmth, and red is only for “help” and problems. Charts use blue and rose, because sage and pink look alike to people who are red-green colour-blind. The homing pigeon is the one whimsical touch: it sleeps when the radio is not connected, and never appears beside a call for help. There are two separate choices, kept on each device. **Light or dark** only changes colours; dark is graphite, amber and blue. **Simple or advanced** changes what is shown. Simple is the first choice. Advanced is compact and square, and shows all of them, plus live figures on the emergency page. Never hide a problem, a warning or the check-in buttons at either level. **Help must work with no outside help.** The typical user is alone with a problem, with no internet and nobody to call. So: (1) *Check everything* (`checkup` in `guide.js`, `health.py`) tests what it can and names the next step for each problem; (2) the guide has a page for each likely problem, and they still work on a phone that lost the PC; (3) if Meshy cannot start, it says why in plain words, `start.bat` opens `help.txt`, and the printed sheet covers the rest. Never send people to a website for help. Keep all of these true together.
+
+**The simple level is one screen** (`simple.js`). On a phone, everything is on it. On a wide screen, the list is on the left, and the main area holds the home page with the buttons, a chat or the guide; “Ready” leads home, and calls for help stay in the list. It has: the status, the people, groups and channels, the two check-in buttons, and one button for everything else. Two icons beside “Ready”, at both levels, are lit while their page is open: home, and a cog. The cog opens a small menu, which changes the theme and the level without leaving the page, and leads to the settings page. The last button opens **the guide** (`guide.js`) in the place of a chat, which asks one question at a time instead of showing menus. It walks through setting up (name, people, group, who hears from you, practice, phones, paper), and helps with changes and problems later. Add new jobs as steps of the guide, not as buttons on the screen. There is no third level: a middle one would have to be explained. In the advanced level, anything set once belongs in *Settings*, behind the cog. There is no Home tab and no help button: the home icon leads home, with a dot when someone needs help or it is time to practise, and all help is in *Settings*. Say “two-way radio” where someone new first meets it, then “the radio”.
 - Do not use browser features that need HTTPS, including service workers, `crypto.randomUUID()` and the async clipboard API. Build the UUID from `crypto.getRandomValues()`.
 
 ## Build order
@@ -400,15 +446,15 @@ Finish and test each step before starting the next.
 ### Windows setup to document
 
 - Install Python and the pinned packages once, while online. Include the steps for installing from a folder of downloaded wheels.
-- Pair the radio in Windows Settings, or find its COM port in Device Manager.
+- Meshy finds and pairs the radio.
 - Allow the phone through the firewall, from an administrator PowerShell window:
 
 ```powershell
-New-NetFirewallRule -DisplayName "Meshy" -Direction Inbound -Protocol TCP -LocalPort 8000 -RemoteAddress LocalSubnet -Action Allow
+New-NetFirewallRule -DisplayName "Meshy phones" -Direction Inbound -Protocol TCP -LocalPort 8080 -RemoteAddress LocalSubnet -Action Allow
 ```
 
-- Turn off sleep while the server runs, and start `start.bat` at sign-in.
-- On start-up, print the access code and one `http://<address>:8000` line for each local network address.
+- Turn off sleep while the server runs.
+- On start-up, print the access code and one `http://<address>:8080` line for each local network address.
 - In Safari, use *Share*, then *Add to Home Screen* for an icon. The access code may be needed again there.
 
 ## Acceptance tests
@@ -440,10 +486,8 @@ New-NetFirewallRule -DisplayName "Meshy" -Direction Inbound -Protocol TCP -Local
 
 Version 1 is done when every test passes and the owner can set up the app from the README alone.
 
-## Questions for the owner
+## Answers from the owner
 
-None of these block steps 2 and 3.
-
-1. Which radio is it, and does it run the Bluetooth or the USB companion firmware?
-2. Will the phone and PC share a router, or will the PC run a hotspot?
-3. Is there a second MeshCore radio in range for the hardware tests?
+- The radio is a Heltec V3 with the Bluetooth companion firmware.
+- Phones and the PC share the home router. The owner has not decided how the PC and router get power in an outage.
+- A friend nearby has a second radio. The tests with it are still to do.

@@ -9,13 +9,16 @@ from meshcore.events import Event
 from meshy.config import RadioConfig
 from meshy.radio import (
     Contact,
+    GroupPacket,
     Heard,
     Incoming,
+    Login,
     MeshCoreRadio,
     RadioError,
     RadioFull,
     RadioLost,
     Sent,
+    Telemetry,
     position,
     split_path,
 )
@@ -62,7 +65,7 @@ def use(monkeypatch, script, events=None):
 
     async def run():
         radio = MeshCoreRadio(RadioConfig(transport="ble"))
-        info = await radio.connect(lambda *event: (events or []).append(event))
+        info = await radio.connect(lambda *event: events is None or events.append(event))
         assert (info.name, info.max_channels, info.manual_add_contacts) == ("Base", 40, True)
         # An empty address must mean "any", and only the supervisor reconnects.
         assert options == {"address": None, "auto_reconnect": False}
@@ -113,6 +116,29 @@ def test_sending(monkeypatch):
     assert use(monkeypatch, script) == Sent("01020304", 2.5, flood=True)
 
 
+def test_rooms_and_sensors(monkeypatch):
+    async def script(radio, device):
+        payload = {"expected_ack": b"\x01\x02\x03\x04", "suggested_timeout": 9000, "type": 0}
+        device.answer = Event(EventType.MSG_SENT, payload)
+        assert await radio.login(KEY, "hello") == Sent("", 9.0, flood=False)
+        assert device.called[-1][:2] == ("send_login", (KEY, "hello"))
+        assert (await radio.request_telemetry(KEY)).ack == "01020304"
+        said = {"pubkey_prefix": KEY[:12], "permissions": 0, "acl_permissions": 2}
+        device.handlers[EventType.LOGIN_SUCCESS](Event(EventType.LOGIN_SUCCESS, said))
+        device.handlers[EventType.LOGIN_FAILED](Event(EventType.LOGIN_FAILED, {}))
+        readings = [{"channel": 1, "type": "voltage", "value": 3.9}]
+        answer = {"tag": "01020304", "lpp": readings}
+        device.handlers[EventType.TELEMETRY_RESPONSE](Event(EventType.TELEMETRY_RESPONSE, answer))
+
+    events = []
+    use(monkeypatch, script, events)
+    assert events[-3:] == [
+        ("login", Login(KEY[:12], 2)),
+        ("login", Login("", None)),
+        ("telemetry", Telemetry("01020304", ({"channel": 1, "type": "voltage", "value": 3.9},))),
+    ]
+
+
 def test_refusal_is_not_a_lost_connection(monkeypatch):
     async def script(radio, device):
         device.answer = Event(EventType.ERROR, {"error_code": 6, "code_string": "ILLEGAL"})
@@ -153,6 +179,9 @@ def test_events(monkeypatch):
         for route in (1, 2):
             packet = {"snr": 1.5, "rssi": -99, "path_len": 3, "route_type": route}
             device.handlers[EventType.RX_LOG_DATA](Event(EventType.RX_LOG_DATA, packet))
+        group = {"payload_type": 5, "pkt_payload": b"sealed", "path_len": 0, "route_type": 1}
+        for more in ({}, {"chan_name": "Family"}):
+            device.handlers[EventType.RX_LOG_DATA](Event(EventType.RX_LOG_DATA, group | more))
         device.handlers[EventType.DISCONNECTED](Event(EventType.DISCONNECTED, {}))
 
     use(monkeypatch, script, events)
@@ -161,6 +190,10 @@ def test_events(monkeypatch):
         ("waiting", None),
         ("heard", Heard(1.5, -99, 3)),
         ("heard", Heard(1.5, -99, None)),  # its list is of repeaters still to come
+        ("heard", Heard(None, None, 0)),
+        ("group", GroupPacket(b"sealed", joined=False)),
+        ("heard", Heard(None, None, 0)),
+        ("group", GroupPacket(b"sealed", joined=True)),
         ("lost", None),
     ]
 

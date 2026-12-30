@@ -6,11 +6,12 @@ card", which is a whole announcement written as hexadecimal.
 
 import re
 from dataclasses import dataclass
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs, quote, urlsplit
 
 from .radio import Contact
 
 NAME_BYTES = 31
+LINK = re.compile(r"meshcore://\S+", re.IGNORECASE)
 
 
 class BadLink(ValueError):
@@ -21,6 +22,11 @@ class BadLink(ValueError):
 class ChannelLink:
     name: str
     key: str
+    region: str = ""  # some repeaters only pass on messages marked with theirs
+
+
+def channel_link(name: str, key: str) -> str:
+    return f"meshcore://channel/add?name={quote(name, safe='')}&secret={key}"
 
 
 def short_name(name: str) -> str:
@@ -31,27 +37,32 @@ def short_name(name: str) -> str:
 
 def read_link(text: str) -> Contact | ChannelLink:
     # People paste whole messages, so find the link among other words.
-    found = re.search(r"meshcore://\S+", text.strip(), re.IGNORECASE)
+    found = LINK.search(text)
     if not found:
         raise BadLink("That is not a MeshCore link. It should start with meshcore://")
     link = found.group()
-    parts = urlsplit(link)
+    try:
+        parts = urlsplit(link)
+    except ValueError:
+        raise BadLink("That MeshCore link cannot be read. Ask for a new one.") from None
     values = {key: value[0] for key, value in parse_qs(parts.query).items()}
     kind = (parts.netloc.lower(), parts.path.rstrip("/").lower())
     if kind == ("channel", "/add"):
-        return ChannelLink(values.get("name", ""), values.get("secret", ""))
+        return ChannelLink(
+            values.get("name", ""), values.get("secret", ""), values.get("region_scope", "")
+        )
     if kind == ("contact", "/add"):
         contact = Contact(
             public_key=values.get("public_key", "").lower(),
             name=short_name(values.get("name", "")),
-            type={"1": 1, "": 1}.get(values.get("type", ""), 0),
+            type={"1": 1, "": 1, "3": 3, "4": 4}.get(values.get("type", ""), 0),
         )
     else:
         contact = _business_card(link[len("meshcore://") :])
     if not re.fullmatch(r"[0-9a-f]{64}", contact.public_key):
         raise BadLink("That link is not complete. Copy all of it and try again.")
-    if contact.type != 1:
-        raise BadLink("That link is for a repeater or a room, not a person.")
+    if contact.type not in (1, 3, 4):
+        raise BadLink("That link is for a repeater, which nobody can write to.")
     if not contact.name:
         raise BadLink("That link has no name in it.")
     return contact

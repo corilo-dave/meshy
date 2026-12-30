@@ -1,0 +1,428 @@
+"use strict";
+
+// Services: reports that Meshy draws, such as the weather or a power cut. The shape of the
+// message is in bulletins.py. Only the map is kept for the advanced level.
+// Loaded before app.js, which provides the helpers used here.
+
+let services = [];
+let summaries = []; // what several people say about one place
+let automatic = []; // sensors whose weather is shared by itself
+let servicesTimer = 0;
+let mapPicker = null; // called with the place that is tapped on the map
+
+const SKIES = ["clear", "partly cloudy", "cloudy", "fog", "drizzle", "rain", "heavy rain", "snow", "storm", "smoke"];
+const WINDS = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
+const CLOUD = "M7 15.5a3.8 3.8 0 0 1 .3-7.5 5 5 0 0 1 9.5 1.2 3.2 3.2 0 0 1 .4 6.3z";
+const SKY_PATHS = {
+  clear: "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4",
+  "partly cloudy": "M9 4.5a4 4 0 0 0-3.8 5.3M9 1.5v1M3.2 4l.7.7M14.5 4l-.7.7M1.5 9.5h1M8.5 19.5a3.5 3.5 0 0 1 .3-7 4.7 4.7 0 0 1 9 1.2 3 3 0 0 1 .3 5.8z",
+  cloudy: CLOUD,
+  fog: "M5 7h14M3 11h13M7 15h14M4 19h12",
+  drizzle: `${CLOUD}M9 18.5v.01M12 20.5v.01M15 18.5v.01`,
+  rain: `${CLOUD}M9 18l-1 3M13 18l-1 3M17 18l-1 3`,
+  "heavy rain": `${CLOUD}M8 17.5l-2 5M12 17.5l-2 5M16 17.5l-2 5M20 17.5l-2 5`,
+  snow: `${CLOUD}M8.5 19v3M7 20.5h3M15.5 19v3M14 20.5h3`,
+  storm: `${CLOUD}M13 16.5l-3 3.5h3.5l-2 3`,
+  smoke: "M4 19c3-3-1-5 2-8s-1-4 1-7M11 19c3-3-1-5 2-8s-1-4 1-7M18 19c3-3-1-5 2-8s-1-4 1-7",
+};
+const THERMOMETER = "M12 3a2 2 0 0 0-2 2v8.5a4 4 0 1 0 4 0V5a2 2 0 0 0-2-2zM12 9v7";
+
+/** The questions and drawings of each kind. Its states and how good they are must match
+ *  STATES in bulletins.py. */
+const REPORTS = {
+  power: { title: "Power", ask: "Out, or back on", question: "How is the power?", valid: 12, hint: "Since noon, the whole street", icon: "M13 2.5 5 13.5h6l-1 8 8-11h-6z", states: [["out", "It’s out", "bad"], ["flickering", "It comes and goes", "poor"], ["on", "It’s on", "good"]] },
+  water: { title: "Water", ask: "Running, or safe to drink", question: "How is the water?", valid: 12, hint: "Pressure is low", icon: "M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z", states: [["out", "Nothing comes out", "bad"], ["boil first", "Boil it first", "poor"], ["on", "It’s fine", "good"]] },
+  road: { title: "Road", ask: "Closed, or open again", question: "How is the road?", valid: 24, hint: "Tree down at the bridge", icon: "M8 3 4 21M16 3l4 18M12 4v3M12 10.5v3M12 17v3", states: [["closed", "It’s closed", "bad"], ["difficult", "It’s difficult", "poor"], ["open", "It’s open", "good"]] },
+  phones: { title: "Phones", ask: "Whether calls get through", question: "Do phones work?", valid: 12, hint: "Texts work, calls don’t", icon: "M7 2.5h10v19H7zM11 18.5h2", states: [["out", "Not at all", "bad"], ["weak", "Now and then", "poor"], ["working", "They work", "good"]] },
+  shelter: { title: "Shelter", ask: "Where people can go", question: "How is the shelter?", valid: 24, hint: "Warm food, bring blankets", icon: "M3 11.5 12 4l9 7.5M6 9.5V20h12V9.5M12 20v-6", states: [["open", "It’s open", "good"], ["full", "It’s full", "poor"], ["closed", "It’s closed", "bad"]] },
+  weather: { title: "Weather", ask: "What it’s like where you are", question: "What’s the weather?", valid: 6, hint: "River rising" },
+};
+const LEVEL_COLOR = { bad: "--bad", poor: "--due", good: "--good" };
+const stateWords = { power: { out: "Power is out", flickering: "Power comes and goes", on: "Power is on" }, water: { out: "No water", "boil first": "Boil water first", on: "Water is fine" }, road: { closed: "Road closed", difficult: "Road is difficult", open: "Road is open" }, phones: { out: "Phones are out", weak: "Phones are weak", working: "Phones work" }, shelter: { open: "Shelter is open", full: "Shelter is full", closed: "Shelter is closed" } };
+
+const reportPath = (kind, values = {}) => REPORTS[kind].icon ?? SKY_PATHS[values.sky] ?? (values.temperature === undefined ? SKY_PATHS["partly cloudy"] : THERMOMETER);
+const reportIcon = (kind, values) => draw("svg", { viewBox: "0 0 24 24", class: `sky ${values?.level ?? ""}`, "aria-hidden": "true" }, draw("path", { d: reportPath(kind, values) }));
+const degrees = (value) => `${String(value).replace("-", "−")}°C`;
+const capital = (words) => words[0].toUpperCase() + words.slice(1);
+
+function weatherFacts(v) {
+  return [
+    v.wind === undefined ? "" : v.wind === 0 ? "No wind" : `Wind ${v.wind_from ? `from ${v.wind_from}, ` : ""}${v.wind} km/h`,
+    v.gusts === undefined ? "" : `gusts ${v.gusts}`,
+    v.humidity === undefined ? "" : `humidity ${v.humidity}%`,
+  ].filter(Boolean).join(" · ");
+}
+
+/** One line, such as "Weather in Hope: 8°C, rain". */
+function reportWords({ kind, place, values }) {
+  if (kind !== "weather") return `${stateWords[kind][values.state]}: ${place}`;
+  const main = [values.temperature === undefined ? "" : degrees(values.temperature), values.sky].filter(Boolean).join(", ");
+  return `Weather in ${place}: ${main || weatherFacts(values)}`;
+}
+
+function windArrow(from) {
+  // It points where the wind is going.
+  return draw("svg", { viewBox: "0 0 24 24", class: "wind", "aria-hidden": "true" }, draw("path", { d: "M12 20V4M6 10l6-6 6 6", transform: `rotate(${WINDS.indexOf(from) * 45 + 180} 12 12)` }));
+}
+
+/** `at` is when it was written, in Unix seconds. */
+function reportCard(report, at, ...more) {
+  const { kind, place, values, valid, every } = report;
+  const weather = kind === "weather";
+  const until = at + valid * 3600;
+  const ended = now() > until;
+  const facts = weather ? weatherFacts(values) : "";
+  const card = make(
+    "div",
+    { className: `bubble report${ended ? " ended" : ""}` },
+    make("div", { className: "report-main" },
+      reportIcon(kind, values),
+      make("div", {}, make("small", { textContent: `${REPORTS[kind].title} · ${place}` }), make("b", { className: weather ? "" : "words", textContent: !weather ? stateWords[kind][values.state] : values.temperature === undefined ? capital(values.sky ?? "Report") : degrees(values.temperature) }), ...(values.temperature !== undefined && values.sky ? [make("span", { textContent: capital(values.sky) })] : []))),
+  );
+  if (facts) card.append(make("p", { className: "report-wind" }, ...(values.wind_from && values.wind ? [windArrow(values.wind_from)] : []), capital(facts)));
+  if (values.note) card.append(make("p", { className: "report-note", textContent: capital(values.note) }));
+  card.append(make("small", { textContent: ended ? `This was until ${when(until)}` : `Until ${when(until)}${every ? ` · next about ${when(at + every * 3600)}` : ""}` }), ...more);
+  if (ADVANCED && report.position && !ended) card.append(make("button", { type: "button", className: "plain", textContent: "Show on the map", onclick: () => showReportOnMap(report) }));
+  return card;
+}
+
+const when = (seconds) => (dayName(seconds) === "Today" ? clock(seconds) : `${dayName(seconds)} at ${clock(seconds)}`);
+
+function refreshServices(wait = 300) {
+  clearTimeout(servicesTimer);
+  servicesTimer = setTimeout(async () => {
+    const fresh = await api("GET", "/services").catch(() => null);
+    if (!fresh) return;
+    services = fresh.services;
+    summaries = fresh.summary ?? [];
+    automatic = fresh.automatic ?? [];
+    drawHome();
+    redraw();
+  }, wait);
+}
+
+// The advanced level: a list on the home page
+
+/** One report, with who sent it. `open` shows the form, filled in. */
+function reportRow(s, open) {
+  const chat = state.conversations.find((c) => c.id === s.conversation_id);
+  const news = s.late ? "The next one is late" : s.ended ? "Ended" : "";
+  const row = make("li", { className: s.ended ? "ended" : "" }, reportCard(s, s.at,
+    ...(s.history.filter((point) => typeof point.value === "number").length > 1 ? [historyLine(s)] : []),
+    make("small", {}, `${s.mine ? "Yours" : `From ${s.from || "an unknown sender"}`}, ${ago(s.at)}${chat ? ` · ${chat.title}` : ""}`, ...(news ? [" · ", make("b", { className: s.late ? "late" : "", textContent: news })] : []))));
+  const button = (words, before, className = "secondary") => make("button", { type: "button", className, textContent: words, data: { focus: `${words} ${s.id}` }, onclick: () => open(before) });
+  if (s.mine) row.append(button("Update it", fromService(s), s.late || s.ended ? "primary" : "secondary"));
+  // Their note is their own. Yours goes to the same people.
+  else if (s.kind !== "weather" && !s.ended) row.append(button("Same here", { kind: s.kind, place: s.place, state: s.values.state, valid: s.valid, conversation_id: chat?.can_send ? s.conversation_id : undefined }));
+  return row;
+}
+
+/** What several people say about one place, as shares of one bar. Their reports open below. */
+function summaryRow(group, open) {
+  const reports = group.ids.map((id) => services.find((s) => s.id === id)).filter(Boolean);
+  const total = group.counts.reduce((sum, c) => sum + c.count, 0);
+  const words = group.counts.map((c) => `${c.count} say ${c.state}`).join(", ");
+  const most = group.counts.reduce((a, b) => (b.count > a.count ? b : a));
+  const bar = make("div", { className: "shares", role: "img", ariaLabel: words }, ...group.counts.map((c) => {
+    const part = make("i", { className: c.level, textContent: c.count });
+    part.style.flexGrow = c.count;
+    return part;
+  }));
+  const card = make("div", { className: "bubble report" },
+    make("div", { className: "report-main" }, reportIcon(group.kind, most), make("div", {}, make("small", { textContent: `${REPORTS[group.kind].title} · ${group.place}` }), make("b", { className: "words", textContent: `${total} reports` }))),
+    bar, make("p", { textContent: capital(words) }), make("small", { textContent: `Latest ${ago(group.at)}` }));
+  const details = make("details", { data: { group: `${group.kind} ${group.place}` } }, make("summary", { textContent: "Who said what" }), make("ul", { className: "services" }, ...reports.map((s) => reportRow(s, open))));
+  details.open = openGroups.has(details.dataset.group);
+  details.ontoggle = () => (details.open ? openGroups.add(details.dataset.group) : openGroups.delete(details.dataset.group));
+  return make("li", {}, card, details);
+}
+const openGroups = new Set(); // so that news does not close what is being read
+
+/** Places with several reports first, then every other report. */
+function reportRows(open) {
+  const grouped = new Set(summaries.flatMap((group) => group.ids));
+  return [...summaries.map((group) => summaryRow(group, open)), ...services.filter((s) => !grouped.has(s.id)).map((s) => reportRow(s, open))];
+}
+
+function servicesBlock() {
+  const rows = reportRows(showReportSheet);
+  const box = block(
+    "Reports",
+    ...automatic.map(automaticRow),
+    ...(rows.length ? [make("ul", { className: "services" }, ...rows)] : [quiet("What people report, such as a power cut or the weather, is shown here and on the map.")]),
+    make("button", { type: "button", className: "secondary", textContent: "Report something", data: { focus: "share" }, onclick: () => showReportSheet() }),
+  );
+  box.classList.add("all-services");
+  return box;
+}
+
+// Weather that a sensor shares by itself
+
+function automaticRow(job) {
+  const stop = make("button", { type: "button", className: "secondary", textContent: "Stop", ariaLabel: `Stop sharing from ${job.sensor}`, data: { focus: `stop ${job.id}` } });
+  stop.onclick = async () => {
+    stop.disabled = true;
+    await api("DELETE", `/automatic/${job.id}`).catch((error) => toast(error.message));
+    refreshServices(0);
+  };
+  const news = job.problem ? `Last time: ${job.problem}` : `Next about ${when(job.next_at)}`;
+  return make("div", { className: "automatic" }, make("div", {}, make("b", { textContent: `${job.sensor} shares the weather by itself` }), make("small", { textContent: `${job.place}, in ${job.chat}, every ${job.every === 1 ? "hour" : `${job.every} hours`}. ${news}` })), stop);
+}
+
+function showAutomatic(device, before = {}) {
+  const to = whereToSend(before);
+  if (!to) return openSheet("Share its weather", quiet("Make a group or join a channel first."));
+  const place = field("Where is it?", { value: before.place ?? device.name, required: true, maxLength: 30, autocapitalize: "words" });
+  const every = select("How often?", [[1, "Every hour"], [3, "Every 3 hours"], [6, "Every 6 hours"], [12, "Twice a day"], [24, "Once a day"]], before.every ?? 3);
+  const position = device.lat === null ? null : [device.lat, device.lon];
+  openSheet(
+    "Share its weather by itself",
+    say(`Meshy asks ${device.name} for its temperature and humidity, and sends them as a weather report.`),
+    quiet("Every report uses airtime that everyone nearby shares, so choose the longest time that is still useful. It works while Meshy is running, and you can stop it on the home page."),
+    sheetForm("Start", [place.row, every.row, to.row], () => api("POST", "/automatic", { public_key: device.public_key, conversation_id: to.input.value, place: place.input.value, every: Number(every.input.value), position }), () => {
+      $("sheet").close();
+      refreshServices(0);
+      toast("Started. The first report goes out within a minute or two.");
+    }),
+  );
+}
+
+function historyLine({ history }) {
+  const values = history.map((point) => point.value).filter((value) => typeof value === "number");
+  const [low, high] = [Math.min(...values), Math.max(...values)];
+  const y = (value) => (high === low ? 14 : 26 - ((value - low) / (high - low)) * 24);
+  const points = values.map((value, i) => `${(i / (values.length - 1)) * 100},${y(value).toFixed(1)}`).join(" ");
+  return make("div", { className: "history-line" },
+    draw("svg", { viewBox: "0 0 100 28", preserveAspectRatio: "none", class: "spark", role: "img", "aria-label": `Temperature from ${low} to ${high} degrees` }, draw("polyline", { points, "vector-effect": "non-scaling-stroke" })),
+    make("small", { textContent: `${degrees(values[0])} to ${degrees(values.at(-1))}, ${values.length} reports` }));
+}
+
+// Reporting. Meshy asks what is happening, then for the details. Both levels use the same
+// questions: in the guide at the simple level, and in a sheet at the advanced one.
+
+const fromService = (s) => ({ kind: s.kind, place: s.place, ...s.values, valid: s.valid, every: s.every ?? "", position: s.position, conversation_id: s.conversation_id });
+const HOURS = [[1, "1 hour"], [3, "3 hours"], [6, "6 hours"], [12, "12 hours"], [24, "1 day"], [48, "2 days"], [96, "4 days"]];
+
+/** The first question. `then` gets the kind of report. */
+const reportKinds = (then) => [
+  make("div", { className: "kinds" }, ...Object.entries(REPORTS).map(([kind, about]) => make("button", { type: "button", onclick: () => then(kind) }, reportIcon(kind), make("b", { textContent: about.title }), make("small", { textContent: about.ask })))),
+];
+
+function showReportSheet(before) {
+  if (before) return openSheet(REPORTS[before.kind].question, ...reportForm(before, () => $("sheet").close()));
+  openSheet("What’s happening?", ...reportKinds((kind) => showReportSheet({ kind })));
+}
+
+function select(label, options, value) {
+  const input = make("select", {}, ...options.map(([v, words]) => make("option", { value: v, textContent: words })));
+  input.value = value ?? options[0][0];
+  if (input.selectedIndex < 0) input.selectedIndex = 0;
+  return { input, row: make("label", {}, label, input) };
+}
+
+/** Groups first, then people, then what strangers can read. */
+function whereToSend(before) {
+  const chats = state.conversations.filter((c) => c.can_send && (ADVANCED || !c.device));
+  const groups = chats.filter((c) => c.channel_kind === "private" || c.device);
+  const open = chats.filter((c) => c.kind === "channel" && c.channel_kind !== "private");
+  const options = [
+    ...groups.map((c) => [c.id, c.title]),
+    ...state.people.contacts.map((p) => [`dm-${p.public_key}`, p.name]),
+    ...open.map((c) => [c.id, `${c.title}, which anyone can read`]),
+  ];
+  return options.length ? select("Who should know?", options, before.conversation_id ?? localStorage.getItem("report to") ?? emergency?.target?.id) : null;
+}
+
+/** The details of one report. `before` holds what is known already, such as the last one. */
+function reportForm(before, done) {
+  const about = REPORTS[before.kind];
+  const weather = before.kind === "weather";
+  const to = whereToSend(before);
+  if (!to) return [quiet("Add someone, make a group or join a channel first, so that there is somebody to tell.")];
+  const number = (label, value, props) => field(label, { type: "number", inputMode: "decimal", value: value ?? "", ...props });
+  let chosen = before.state ?? null;
+  const states = make("div", { className: "states", role: "group", ariaLabel: about.question });
+  const drawStates = () => states.replaceChildren(...(about.states ?? []).map(([key, words, level]) => make("button", { type: "button", className: level, textContent: words, ariaPressed: String(key === chosen), onclick: () => {
+    // "Since noon" was about the power being out, not about it being back.
+    if (chosen && key !== chosen && note.input.value === (before.note ?? "")) note.input.value = "";
+    chosen = key;
+    drawStates();
+    preview();
+  } })));
+  // Offering names that are in use puts reports about one place together.
+  const names = make("datalist", { id: "places" }, ...[...new Set(services.filter((s) => !s.ended).map((s) => s.place))].map((name) => make("option", { value: name })));
+  const place = field("Where?", { value: before.place ?? localStorage.getItem("my area") ?? "", placeholder: "Your area or street", required: true, maxLength: 30, autocapitalize: "words" });
+  place.input.setAttribute("list", "places");
+  const temperature = number("Temperature, °C", before.temperature, { min: -60, max: 60, step: 0.5 });
+  const sky = select("Sky", [["", "Not said"], ...SKIES.map((s) => [s, capital(s)])], before.sky);
+  const wind = number("Wind, km/h", before.wind, { min: 0, max: 400 });
+  const from = select("From", [["", "Not said"], ...WINDS.map((w) => [w, w])], before.wind_from);
+  const note = field("Anything else?", { value: before.note ?? "", placeholder: about.hint, maxLength: 80, autocapitalize: "sentences" });
+  const valid = select("How long is this likely to hold?", HOURS, before.valid ?? about.valid);
+  const every = select("You will share again", [["", "Not planned"], ...HOURS.map(([n, words]) => [n, `Every ${words.replace(/^1 /, "")}`])], before.every);
+  let position = before.position ?? null;
+  const clientId = uuid();
+  const filled = (input) => (input.value === "" ? null : Number(input.value));
+  const values = () => ({
+    kind: before.kind,
+    place: place.input.value,
+    values: weather
+      ? { temperature: filled(temperature.input), sky: sky.input.value || null, wind: filled(wind.input), wind_from: from.input.value || null, gusts: before.gusts ?? null, humidity: before.humidity ?? null, note: note.input.value }
+      : { state: chosen, note: note.input.value },
+    valid: Number(valid.input.value),
+    every: Number(every.input.value) || null,
+    position,
+  });
+  const draft = () => {
+    const v = values();
+    const known = Object.fromEntries(Object.entries(v.values).filter(([, value]) => value !== null));
+    return { kind: v.kind, ...known, place: v.place, valid: v.valid, every: v.every ?? "", position, conversation_id: to.input.value };
+  };
+  const spot = make("div", { className: "spot" });
+  const drawSpot = () => {
+    const home = me();
+    const set = (value) => () => {
+      position = value;
+      drawSpot();
+      preview();
+    };
+    const buttons = [
+      ...(home && !position ? [other("Put it where my radio is", set([home.lat, home.lon]))] : []),
+      ...(ADVANCED ? [other(position ? "Move it" : "Choose on the map", () => pickOnMap((p) => showReportSheet({ ...draft(), position: [p.lat, p.lon] }), () => showReportSheet(draft())))] : []),
+      ...(position ? [other("Take it off the map", set(null))] : []),
+    ];
+    spot.hidden = !buttons.length;
+    spot.replaceChildren(make("span", { textContent: position ? `On the map, at ${position.map((n) => n.toFixed(3)).join(", ")}` : "Not on the map" }), ...buttons);
+  };
+  const text = make("p", { className: "key" });
+  const room = make("p", { className: "quiet" });
+  const strangers = make("p", { className: "warning", textContent: "Strangers can read this. Give your area or street, not your exact address." });
+  let turn = 0;
+  const preview = async () => {
+    const chat = state.conversations.find((c) => c.id === to.input.value);
+    strangers.hidden = chat?.kind !== "channel" || chat.channel_kind === "private";
+    const mine = ++turn;
+    const shown = await api("POST", "/services", values()).catch(() => null);
+    if (mine !== turn || !shown) return;
+    const left = (state.conversations.find((c) => c.id === to.input.value)?.limit ?? 150) - shown.bytes;
+    text.textContent = shown.ok ? shown.text : weather ? "Say where, and at least the temperature, the sky or the wind." : "Choose what you see, and say where.";
+    room.textContent = left < 0 ? `${-left} characters too long. Write less in “Anything else?”.` : "";
+    room.classList.toggle("error", left < 0);
+  };
+  const form = sheetForm(
+    "Send this report",
+    [
+      ...(weather ? [make("div", { className: "two" }, temperature.row, sky.row), make("div", { className: "two" }, wind.row, from.row)] : [states]),
+      place.row,
+      names,
+      note.row,
+      spot,
+      valid.row,
+      ...(ADVANCED ? [every.row] : []),
+      to.row,
+      strangers,
+      make("div", {}, quiet("They will see:"), text, room),
+    ],
+    () => api("POST", "/services", { ...values(), conversation_id: to.input.value, client_id: clientId }),
+    () => {
+      localStorage.setItem("report to", to.input.value);
+      localStorage.setItem("my area", place.input.value.trim());
+      refreshServices(0);
+      toast("Your report is on its way.");
+      done();
+    },
+  );
+  form.oninput = preview;
+  drawStates();
+  drawSpot();
+  preview();
+  return [form];
+}
+
+// On the map
+
+const onMap = () => services.filter((s) => s.position && !s.ended).map((s) => ({ ...s, lat: s.position[0], lon: s.position[1] }));
+
+function pickOnMap(done, cancel) {
+  $("sheet").close();
+  if (!mapOpen()) $("show-map").onclick();
+  mapPicker = (p) => {
+    mapPicker = null;
+    choosePlace(null);
+    done(p);
+  };
+  $("map-card").hidden = false;
+  $("map-card").replaceChildren(make("b", { textContent: "Tap the place" }), make("p", { textContent: "Drag and zoom first if you need to." }), other("Cancel", () => {
+    mapPicker = null;
+    choosePlace(null);
+    cancel();
+  }));
+}
+
+function showReportOnMap({ position: [lat, lon] }) {
+  if ($("sheet").open) $("sheet").close();
+  if (!mapOpen()) $("show-map").onclick();
+  if (!view) fitMap();
+  view = { x: worldX(lon), y: worldY(lat), size: Math.max(view.size, 400000) };
+  limitView();
+  redraw();
+  const service = onMap().find((s) => s.lat === lat && s.lon === lon);
+  if (service) showMapReport(service);
+}
+
+function showMapReport(s) {
+  choosePlace(null);
+  $("map-card").hidden = false;
+  const card = reportCard({ ...s, position: null }, s.at);
+  $("map-card").replaceChildren(card, make("p", { textContent: `${s.mine ? "Yours" : `From ${s.from}`}, ${ago(s.at)}` }));
+}
+
+/** A small sign with the sky and the temperature. */
+function drawReports(c, font, taken) {
+  for (const s of onMap()) {
+    const [x, y] = toScreen(s);
+    if (x < -60 || y < -40 || x > c.canvas.clientWidth + 60 || y > c.canvas.clientHeight + 40) continue;
+    const words = s.kind !== "weather" ? capital(s.values.state) : s.values.temperature === undefined ? "" : degrees(s.values.temperature).replace("C", "");
+    const color = s.values.level ? getComputedStyle(document.documentElement).getPropertyValue(LEVEL_COLOR[s.values.level]) : COLOR.ink;
+    c.font = `bold 15px ${font}`;
+    const width = 30 + (words ? c.measureText(words).width + 8 : 0);
+    const [left, top] = [x - width / 2, y - 42];
+    c.beginPath();
+    c.roundRect(left, top, width, 30, ADVANCED ? 3 : 10);
+    c.moveTo(x - 6, top + 30);
+    c.lineTo(x, y - 4);
+    c.lineTo(x + 6, top + 30);
+    c.fillStyle = COLOR.halo;
+    c.fill();
+    c.strokeStyle = s.late ? COLOR.quiet : color;
+    c.lineWidth = 1.5;
+    c.setLineDash(s.late ? [4, 3] : []);
+    c.stroke();
+    c.setLineDash([]);
+    c.save();
+    c.translate(left + 5, top + 5);
+    c.scale(20 / 24, 20 / 24);
+    c.lineWidth = 2;
+    c.lineCap = c.lineJoin = "round";
+    c.stroke(new Path2D(reportPath(s.kind, s.values)));
+    c.restore();
+    c.fillStyle = COLOR.ink;
+    c.textBaseline = "middle";
+    if (words) c.fillText(words, left + 29, top + 16);
+    taken.push([left, top, left + width, y]);
+  }
+}
+
+/** Returns true if a tap was meant for a report, or for choosing a place. */
+function tapReport(x, y) {
+  if (mapPicker) {
+    mapPicker(toPlace(x, y));
+    return true;
+  }
+  const hit = onMap().find((s) => {
+    const [sx, sy] = toScreen(s);
+    return Math.abs(sx - x) < 36 && y > sy - 46 && y < sy + 4;
+  });
+  if (hit) showMapReport(hit);
+  return Boolean(hit);
+}

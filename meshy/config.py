@@ -4,7 +4,7 @@ import tomllib
 from dataclasses import dataclass, field, fields
 from pathlib import Path
 
-TRANSPORTS = ("ble", "serial", "fake")
+TRANSPORTS = ("ask", "ble", "serial", "fake")
 
 
 @dataclass(frozen=True)

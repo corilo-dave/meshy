@@ -2,10 +2,10 @@
 
 import asyncio
 import contextlib
+import hashlib
 import hmac
 import logging
 import mimetypes
-import os
 import re
 import secrets
 import socket
@@ -15,16 +15,25 @@ from typing import Literal
 from urllib.parse import urlsplit
 
 import anyio
-from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request, WebSocket
+from fastapi import (
+    APIRouter,
+    Depends,
+    FastAPI,
+    Request,
+    WebSocket,
+    WebSocketDisconnect,
+)
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, Response
-from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import radio
+from . import bulletins, health, radio
 from .config import Config
 from .db import SESSION_SECONDS, Database
+from .emergency import Emergency
 from .fake_radio import DemoRadio
+from .groups import Groups
+from .radio_setup import RadioSetup, open_windows_settings
 from .service import ChatService, Refused
 
 log = logging.getLogger("meshy")
@@ -35,12 +44,31 @@ mimetypes.add_type("text/javascript", ".js")
 mimetypes.add_type("text/javascript", ".mjs")
 LOGIN_TRIES = 5
 LOGIN_WAIT = 60
+PHOTO_BYTES = 3_000_000
 
 
-def version() -> str:
-    """The commit this copy was deployed from, or "dev" in a checkout."""
-    file = Path(__file__).parent.parent / "VERSION"
-    return file.read_text(encoding="utf-8").strip() if file.exists() else "dev"
+class Pages:
+    """The page's files as they were when Meshy started. An update changes the files on disk
+    under a running copy, and a new page does not fit an old server."""
+
+    def __init__(self, folder: Path):
+        self.files = {
+            file.relative_to(folder).as_posix(): file.read_bytes()
+            for file in sorted(folder.rglob("*"))
+            if file.is_file()
+        }
+        self.tags = {name: hashlib.sha256(data).hexdigest() for name, data in self.files.items()}
+        # Changes when any file does, so that an open page knows to load again.
+        self.version = hashlib.sha256("".join(self.tags.values()).encode()).hexdigest()[:12]
+
+    def answer(self, name: str, request: Request) -> Response:
+        if name not in self.files:
+            return Response(status_code=404)
+        tag = f'"{self.tags[name]}"'
+        if request.headers.get("if-none-match") == tag:
+            return Response(status_code=304, headers={"ETag": tag})
+        kind = mimetypes.guess_type(name)[0] or "application/octet-stream"
+        return Response(self.files[name], media_type=kind, headers={"ETag": tag})
 
 
 class Hub:
@@ -90,6 +118,12 @@ class NewContact(BaseModel):
     link: str | None = Field(default=None, max_length=2000)
 
 
+class DeviceLogin(BaseModel):
+    """Without a password, the one that worked last time is used."""
+
+    password: str | None = Field(default=None, max_length=100)
+
+
 class Nickname(BaseModel):
     name: str = Field(max_length=200)
 
@@ -100,6 +134,80 @@ class NewChannel(BaseModel):
     key: str | None = Field(default=None, max_length=200)
 
 
+class Invite(BaseModel):
+    public_key: str = Field(max_length=64)
+    how: Literal["message", "qr"]
+    client_id: str | None = Field(default=None, min_length=8, max_length=64)
+
+
+class Marked(BaseModel):
+    marked: bool
+
+
+class NameMatch(BaseModel):
+    """An empty key removes the match."""
+
+    name: str = Field(max_length=200)
+    public_key: str = Field(max_length=64)
+
+
+class CheckIn(BaseModel):
+    kind: Literal["ok", "help", "test"]
+    name: str = Field(max_length=100)
+    note: str = Field(max_length=500)
+    client_id: str = Field(min_length=8, max_length=64)
+
+
+class EmergencySettings(BaseModel):
+    """Who check-ins go to, and after how many days to ask for another practice."""
+
+    target: str | None = Field(default=None, max_length=80)
+    days: int | None = Field(default=None, ge=1, le=366)
+
+
+class ReportValues(BaseModel):
+    """`state` is for everything but the weather."""
+
+    state: str | None = Field(default=None, max_length=20)
+    temperature: float | None = Field(default=None, ge=-60, le=60)
+    sky: Literal[bulletins.SKIES] | None = None
+    wind: int | None = Field(default=None, ge=0, le=400)
+    wind_from: Literal[bulletins.WINDS] | None = None
+    gusts: int | None = Field(default=None, ge=0, le=400)
+    humidity: int | None = Field(default=None, ge=0, le=100)
+    note: str = Field(default="", max_length=140)
+
+
+class Report(BaseModel):
+    kind: Literal["weather", "power", "water", "road", "phones", "shelter"]
+    place: str = Field(max_length=30)
+    values: ReportValues
+    valid: int = Field(ge=1, le=240)  # hours
+    every: int | None = Field(default=None, ge=1, le=240)
+    position: tuple[float, float] | None = None
+    # Without these it only shows the text it would send.
+    conversation_id: str | None = Field(default=None, max_length=80)
+    client_id: str | None = Field(default=None, min_length=8, max_length=64)
+
+
+class AutomaticReport(BaseModel):
+    public_key: str = Field(max_length=64)
+    conversation_id: str = Field(max_length=80)
+    place: str = Field(max_length=30)
+    every: int = Field(ge=1, le=48)  # hours: never more often than that
+    position: tuple[float, float] | None = None
+
+
+class RadioChoice(BaseModel):
+    transport: Literal["ble", "serial"]
+    where: str = Field(min_length=1, max_length=100)  # a Bluetooth address, or a port
+
+
+class Pairing(BaseModel):
+    address: str = Field(pattern=r"^([0-9A-F]{2}:){5}[0-9A-F]{2}$")
+    pin: str = Field(max_length=20)
+
+
 def database_path(config: Config) -> Path:
     """The simulated radio has its own file, so it never mixes with real history."""
     path = Path(config.data.path)
@@ -107,16 +215,29 @@ def database_path(config: Config) -> Path:
     return path.with_name(f"{path.stem}-fake{path.suffix}") if fake else path
 
 
+def photo_path(config: Config) -> Path:
+    """A photo of the owner's radio, for the printed instructions."""
+    database = database_path(config)
+    return database.with_name(f"{database.stem}-radio.jpg")
+
+
 def maps_path(config: Config) -> Path:
     """Where tools/get_maps.py puts the offline maps: beside the database."""
     return Path(config.data.path).parent / "maps"
 
 
-def make_radio_factory(config: Config):
-    if config.radio.transport == "fake":
+def make_radio_factory(setup: RadioSetup):
+    if setup.fake:
         demo = DemoRadio()
         return lambda: demo
-    return lambda: radio.MeshCoreRadio(config.radio)
+
+    def make() -> radio.Radio:
+        chosen = setup.current()
+        if chosen is None:
+            raise radio.RadioLost("No radio has been chosen yet.")
+        return radio.MeshCoreRadio(chosen)
+
+    return make
 
 
 def access_code(config: Config, db: Database) -> str:
@@ -127,16 +248,34 @@ def access_code(config: Config, db: Database) -> str:
     return code
 
 
-def print_welcome(config: Config, code: str, host: str, port: int) -> None:
-    addresses = ["localhost"]
-    if host == "0.0.0.0":
-        with contextlib.suppress(OSError):
-            found = socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET)
-            addresses = sorted({str(entry[4][0]) for entry in found}) or addresses
+def phone_addresses(host: str, port: int) -> list[str]:
+    """Where other devices on the network find Meshy, the likeliest first. Empty if the
+    config keeps it to this PC."""
+    if host != "0.0.0.0":
+        return []
+    names = []
+    with contextlib.suppress(OSError), socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as trial:
+        trial.connect(("192.0.2.1", 9))  # sends nothing, but shows which network is in use
+        names.append(trial.getsockname()[0])
+    with contextlib.suppress(OSError):
+        found = socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET)
+        names += sorted({str(entry[4][0]) for entry in found})
+    usable = [n for n in dict.fromkeys(names) if not n.startswith(("127.", "169.254.", "0."))]
+    # This name stays the same when the router hands out another address. Most phones
+    # understand it, but not all.
+    return [f"http://{name}:{port}" for name in [*usable, f"{socket.gethostname().lower()}.local"]]
+
+
+def print_welcome(code: str, host: str, port: int) -> None:
     print("\nOpen Meshy in a browser:")
-    for address in addresses:
-        print(f"  http://{address}:{port}")
+    for address in [f"http://localhost:{port}", *phone_addresses(host, port)]:
+        print(f"  {address}")
     print(f"Access code: {code}\n", flush=True)
+
+
+def _on_this_pc(request: Request) -> bool:
+    """Whether the page is open on the PC that Meshy runs on, and not on a phone."""
+    return request.client is not None and request.client.host in ("127.0.0.1", "::1")
 
 
 def same_origin(headers) -> bool:
@@ -157,11 +296,13 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
         db = Database(database_path(config))
         app.state.db = db
         app.state.code = access_code(config, db)
-        app.state.service = ChatService(db, hub.publish)
+        app.state.service = service = ChatService(db, hub.publish)
+        app.state.setup = setup = RadioSetup(config.radio, db)
+        service.radio_chosen = lambda: setup.current() is not None
         if welcome:
-            print_welcome(config, app.state.code, *welcome)
+            print_welcome(app.state.code, *welcome)
         radio_task = asyncio.create_task(
-            radio.supervise(make_radio or make_radio_factory(config), app.state.service)
+            radio.supervise(make_radio or make_radio_factory(setup), service, sleep=service.nap)
         )
         yield
         radio_task.cancel()
@@ -171,9 +312,10 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
     # The docs pages load files from a CDN, and this app must work offline.
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
     hub = app.state.hub = Hub()
-    running = version()
     maps = maps_path(config)
-    # Browsers share cookies between ports, and staging and production are on one PC.
+    pages = Pages(STATIC)
+    started = int(time.time())
+    # Browsers share cookies between ports, and one PC can run two copies.
     cookie = f"meshy_{re.sub('[^a-z0-9]', '_', config.environment.lower())}"
     wrong_codes: dict[str, list[float]] = {}
 
@@ -210,22 +352,17 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
     async def invalid(request: Request, error: RequestValidationError):
         return failure(422, "invalid", "That request is not valid.")
 
-    @app.get("/healthz")
-    def healthz(request: Request) -> dict:
-        """Tells the deployment which copy is running. Only for this PC."""
-        if request.client is None or request.client.host != "127.0.0.1":
-            raise HTTPException(status_code=404)
-        return {
-            "status": "ok",
-            "version": running,
-            "environment": config.environment,
-            "transport": config.radio.transport,
-            "pid": os.getpid(),
-        }
-
     @app.get("/")
-    def index() -> FileResponse:
-        return FileResponse(STATIC / "index.html")
+    def index(request: Request) -> Response:
+        return pages.answer("index.html", request)
+
+    @app.get("/static/{name:path}")
+    def page_file(name: str, request: Request) -> Response:
+        return pages.answer(name, request)
+
+    @app.get("/card")
+    def card_page(request: Request) -> Response:
+        return pages.answer("card.html", request)
 
     @app.post("/api/login")
     async def login(body: Login, request: Request) -> Response:
@@ -250,13 +387,16 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
     def chat() -> ChatService:
         return app.state.service
 
+    def groups() -> Groups:
+        return Groups(chat())
+
     @api.get("/state")
     async def state() -> dict:
         return {
             "radio": chat().radio_state(),
             "environment": config.environment,
+            "page": pages.version,
             "simulated": config.radio.transport == "fake",
-            "version": running,
             "conversations": chat().conversations(),
             "people": chat().people(),
             "signals": list(chat().signals),
@@ -267,6 +407,87 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
             },
         }
 
+    @api.get("/health")
+    async def check() -> dict:
+        phones = phone_addresses(*(welcome or (config.web.host, config.web.port)))
+        return health.overview(app.state.db, database_path(config).parent, started, phones)
+
+    # Choosing the radio
+    @api.get("/radio")
+    async def radio_setup(request: Request) -> dict:
+        return {**app.state.setup.overview(), "here": _on_this_pc(request)}
+
+    @api.post("/radio/find")
+    async def find_radios() -> dict:
+        return await app.state.setup.find()
+
+    @api.post("/radio/pair", status_code=204)
+    async def pair_radio(body: Pairing) -> None:
+        await app.state.setup.pair(body.address, body.pin.replace(" ", ""))
+
+    @api.put("/radio", status_code=204)
+    async def choose_radio(body: RadioChoice) -> None:
+        app.state.setup.choose(body.transport, body.where)
+        if not app.state.setup.fake:
+            chat().radio_changed()
+
+    @api.post("/radio/windows", status_code=204)
+    async def windows_settings(request: Request) -> None:
+        if not _on_this_pc(request):
+            raise Refused("elsewhere", "Do this at the computer.", 409)
+        if not app.state.setup.fake:
+            open_windows_settings()
+
+    def emergency() -> Emergency:
+        return Emergency(chat())
+
+    @api.get("/emergency")
+    async def overview() -> dict:
+        return emergency().overview()
+
+    @api.put("/emergency")
+    async def configure(body: EmergencySettings) -> dict:
+        emergency().configure(body.target, body.days)
+        return emergency().overview()
+
+    @api.post("/emergency/check-in", status_code=202)
+    async def check_in(body: CheckIn) -> dict:
+        return emergency().check_in(body.kind, body.name, body.note, body.client_id)
+
+    @api.get("/card")
+    async def card() -> dict:
+        """For letting someone in. This shows the access code on purpose."""
+        host, port = welcome or (config.web.host, config.web.port)
+        return {
+            "address": f"http://localhost:{port}",
+            "phones": phone_addresses(host, port),
+            "access_code": app.state.code,
+            "usb": config.radio.transport == "serial",
+            "photo": photo_path(config).is_file(),
+        }
+
+    @api.get("/card/photo")
+    async def photo() -> FileResponse:
+        if not photo_path(config).is_file():
+            raise Refused("not_found", "There is no photo yet.", 404)
+        return FileResponse(photo_path(config), media_type="image/jpeg")
+
+    @api.put("/card/photo", status_code=204)
+    async def save_photo(request: Request) -> None:
+        """The page makes it a small JPEG first, which also drops the place it was taken."""
+        data = bytearray()
+        async for part in request.stream():
+            data += part
+            if len(data) > PHOTO_BYTES:
+                raise Refused("too_large", "That photo is too large.", 413)
+        if not data.startswith(b"\xff\xd8\xff"):
+            raise Refused("bad_photo", "That is not a photo Meshy can use.")
+        photo_path(config).write_bytes(data)
+
+    @api.delete("/card/photo", status_code=204)
+    async def remove_photo() -> None:
+        photo_path(config).unlink(missing_ok=True)
+
     @api.get("/contacts")
     async def contacts() -> dict:
         return chat().people()
@@ -276,6 +497,21 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
         if body.public_key:
             return {"person": await chat().add_found(body.public_key)}
         return await chat().open_link(body.link or "")
+
+    # Rooms and sensors. The answers come later, as a "devices" update.
+    @api.get("/devices/{key}")
+    async def device(key: str) -> dict:
+        return chat().devices.history(key)
+
+    @api.post("/devices/{key}/login", status_code=202)
+    async def device_login(key: str, body: DeviceLogin) -> dict:
+        chat().devices.login(key, body.password)
+        return {}
+
+    @api.post("/devices/{key}/readings", status_code=202)
+    async def device_readings(key: str) -> dict:
+        chat().devices.ask_readings(key)
+        return {}
 
     @api.put("/contacts/{key}/nickname")
     async def rename(key: str, body: Nickname) -> dict:
@@ -306,6 +542,10 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
     async def retry(id: int) -> dict:
         return chat().retry(id)
 
+    @api.post("/messages/{id}/join")
+    async def accept(id: int) -> dict:
+        return await chat().accept(id)
+
     @api.delete("/messages/{id}", status_code=204)
     async def cancel(id: int) -> None:
         chat().cancel(id)
@@ -314,6 +554,43 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
     async def join(body: NewChannel) -> dict:
         return await chat().join_channel(body.kind, body.name, body.key)
 
+    @api.get("/services")
+    async def services() -> dict:
+        found = bulletins.overview(app.state.db)
+        return {
+            "services": found,
+            "summary": bulletins.summary(found),
+            "automatic": chat().automatic.overview(),
+        }
+
+    @api.post("/automatic", status_code=204)
+    async def start_automatic(body: AutomaticReport) -> None:
+        chat().automatic.start(
+            body.public_key, body.conversation_id, body.place, body.every, body.position
+        )
+
+    @api.delete("/automatic/{id}", status_code=204)
+    async def stop_automatic(id: int) -> None:
+        chat().automatic.stop(id)
+
+    @api.post("/services")
+    async def report(body: Report) -> dict:
+        values = body.values.model_dump()
+        text = bulletins.write(
+            body.kind, body.place, values, body.valid, body.every, body.position
+        )
+        if not body.conversation_id or not body.client_id:
+            return {"text": text, "bytes": len(text.encode()), "ok": bool(bulletins.read(text))}
+        return {"message": chat().report(body.conversation_id, body.client_id, text)}
+
+    @api.get("/nearby")
+    async def nearby() -> dict:
+        return chat().nearby.overview()
+
+    @api.post("/nearby")
+    async def listen_for(body: Nickname) -> dict:
+        return chat().listen_for(body.name)
+
     @api.delete("/channels/{id}", status_code=204)
     async def leave(id: str) -> None:
         await chat().leave_channel(id)
@@ -321,6 +598,26 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
     @api.get("/channels/{id}/key")
     async def key(id: str) -> dict:
         return {"key": await chat().channel_key(id)}
+
+    @api.post("/channels/{id}/invites")
+    async def invite(id: str, body: Invite) -> dict:
+        return groups().invite(id, body.public_key, body.how, body.client_id)
+
+    @api.get("/channels/{id}/people")
+    async def group_people(id: str) -> dict:
+        return groups().people(id)
+
+    @api.put("/channels/{id}/people/{key}", status_code=204)
+    async def mark(id: str, key: str, body: Marked) -> None:
+        groups().mark(id, key, body.marked)
+
+    @api.delete("/channels/{id}/people/{key}", status_code=204)
+    async def forget(id: str, key: str) -> None:
+        groups().forget(id, key)
+
+    @api.put("/channels/{id}/names", status_code=204)
+    async def match(id: str, body: NameMatch) -> None:
+        groups().match(id, body.name, body.public_key)
 
     @api.post("/advert", status_code=204)
     async def advert() -> None:
@@ -356,8 +653,10 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
             async with anyio.create_task_group() as tasks:
 
                 async def forward() -> None:
-                    while (update := await queue.get()) is not None:
-                        await page.send_json(update)
+                    # The browser can vanish while an update is on its way to it.
+                    with contextlib.suppress(WebSocketDisconnect):
+                        while (update := await queue.get()) is not None:
+                            await page.send_json(update)
                     tasks.cancel_scope.cancel()
 
                 async def until_closed() -> None:
@@ -367,8 +666,7 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
 
                 tasks.start_soon(forward)
                 tasks.start_soon(until_closed)
-        with contextlib.suppress(RuntimeError):
+        with contextlib.suppress(RuntimeError, WebSocketDisconnect):
             await page.close()
 
-    app.mount("/static", StaticFiles(directory=STATIC), name="static")
     return app

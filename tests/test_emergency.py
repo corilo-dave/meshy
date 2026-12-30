@@ -1,0 +1,203 @@
+"""Check-ins and practice, against the simulated radio."""
+
+import asyncio
+
+import pytest
+from helpers import ALICE, BOB, DM, group, scenario, until
+
+from meshy.emergency import DAY, Emergency, read_check_in
+from meshy.radio import Incoming
+from meshy.service import Refused
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("OK - Sam: all 3 fine", ("ok", "Sam")),
+        ("NEED HELP - Ann", ("help", "Ann")),
+        ("TEST - Bob Lee: practice", ("test", "Bob Lee")),
+        ("OK", None),
+        ("ok then - see you", None),
+        ("We NEED HELP - Ann", None),
+    ],
+)
+def test_reading_check_ins(text, expected):
+    assert read_check_in(text) == expected
+
+
+def age(chat, id, seconds):
+    """Make a sent message older, and everything after it stay as it is."""
+    chat.db.sql.execute(
+        "UPDATE messages SET created_at = created_at - ?, sent_at = sent_at - ?,"
+        " delivered_at = delivered_at - ? WHERE id = ?",
+        (seconds, seconds, seconds, id),
+    )
+
+
+async def hear(chat, *messages):
+    chat.radio.deliver(*messages)
+    await until(lambda: not chat.radio.inbox)
+    await asyncio.sleep(0.02)
+
+
+def said(name, text, second=1):
+    return Incoming("channel", f"{name}: {text}", second, slot=1)
+
+
+async def ready(chat):
+    id, _ = await group(chat)
+    emergency = Emergency(chat.service)
+    emergency.configure(id, None)
+    return id, emergency
+
+
+async def check(chat, emergency, kind="test", name="Sam", note=""):
+    chat.ids += 1
+    id = emergency.check_in(kind, name, note, f"check-in-{chat.ids}")["id"]
+    await until(lambda: chat.status(id) in ("sent", "delivered", "failed"))
+    return id
+
+
+@scenario
+async def test_choosing_who_to_tell(chat):
+    async with chat.running():
+        emergency = Emergency(chat.service)
+        assert emergency.overview()["target"] is None
+        with pytest.raises(Refused, match="choose who"):
+            emergency.check_in("ok", "Sam", "", "client-1")
+        emergency.configure(DM, None)  # someone never written to before
+        assert emergency.overview()["target"]["title"] == "Alice"
+        for bad in (f"dm-{BOB}", "ch-none", ""):
+            with pytest.raises(Refused):
+                emergency.configure(bad, None)
+        assert emergency.overview()["target"]["id"] == DM
+
+
+@scenario
+async def test_a_check_in_is_a_plain_signed_message(chat):
+    async with chat.running():
+        id, emergency = await ready(chat)
+        with pytest.raises(Refused, match="your name"):
+            emergency.check_in("ok", "  ", "", "client-1")
+        await check(chat, emergency, "help", "Sam: Lee", "  no water\n at home ")
+        assert chat.texts(id) == ["NEED HELP - Sam Lee: no water at home"]
+        view = emergency.overview()
+        assert (view["mine"]["status"], view["active"]) == ("waiting", True)
+        with pytest.raises(Refused, match="too long"):
+            emergency.check_in("ok", "Sam", "x" * 160, "client-2")
+
+
+@scenario
+async def test_a_practice_with_a_group_needs_an_answer(chat):
+    async with chat.running():
+        id, emergency = await ready(chat)
+        assert emergency.overview()["practice"]["due"]
+        sent = await check(chat, emergency)
+        age(chat, sent, 60)
+        practice = emergency.overview()["practice"]
+        assert practice["last_try"]["status"] == "waiting" and practice["last_success"] is None
+        # Neither a practice of theirs nor this radio's own name is an answer.
+        await hear(chat, said("Bob", "TEST - Bob: practice"), said("Test radio", "hi", 2))
+        assert emergency.overview()["practice"]["last_success"] is None
+        await hear(chat, said("Bob", "Got it", 3))
+        practice = emergency.overview()["practice"]
+        assert practice["last_success"]["by"] == "Bob" and not practice["due"]
+        assert practice["last_try"]["status"] == "answered"
+        assert not emergency.overview()["active"]  # practising is not an emergency
+
+
+@scenario
+async def test_what_came_before_it_was_sent_is_no_answer(chat):
+    async with chat.running():
+        id, emergency = await ready(chat)
+        chat.radio.reachable = False
+        chat.radio.drop()
+        await until(lambda: not chat.service.connected)
+        sent = emergency.check_in("test", "Sam", "", "client-1")["id"]
+        chat.db.sql.execute("UPDATE messages SET created_at = created_at - 60")
+        assert emergency.overview()["practice"]["last_try"]["status"] == "queued"
+        chat.radio.inbox.append(said("Bob", "earlier news"))
+        chat.radio.reachable = True
+        await until(lambda: chat.status(sent) == "sent")
+        assert "earlier news" in chat.texts(id)
+        assert emergency.overview()["practice"]["last_success"] is None
+
+
+@scenario
+async def test_a_practice_with_one_person_needs_their_radio(chat):
+    async with chat.running():
+        emergency = Emergency(chat.service)
+        emergency.configure(DM, None)
+        chat.radio.acks.extend([None, None, None])
+        sent = await check(chat, emergency)
+        await until(lambda: chat.status(sent) == "failed")
+        assert emergency.overview()["practice"]["last_try"]["status"] == "failed"
+        sent = await check(chat, emergency)
+        await until(lambda: chat.status(sent) == "delivered")
+        practice = emergency.overview()["practice"]
+        assert practice["last_success"]["by"] == "Alice" and not practice["due"]
+
+
+@scenario
+async def test_reminder_after_the_chosen_time(chat):
+    async with chat.running():
+        emergency = Emergency(chat.service)
+        emergency.configure(DM, None)
+        sent = await check(chat, emergency)
+        await until(lambda: chat.status(sent) == "delivered")
+        age(chat, sent, 29 * DAY)
+        assert emergency.overview()["practice"]["days"] == 30
+        assert not emergency.overview()["practice"]["due"]
+        emergency.configure(None, 14)
+        assert emergency.overview()["practice"]["due"]
+        # A later try that failed does not hide the last one that worked.
+        chat.radio.acks.extend([None, None, None])
+        failed = await check(chat, emergency)
+        await until(lambda: chat.status(failed) == "failed")
+        assert emergency.overview()["practice"]["last_success"]["by"] == "Alice"
+        assert emergency.overview()["target"]["id"] == DM  # kept
+
+
+@scenario
+async def test_someone_elses_check_in_does_not_answer_a_call_for_help(chat):
+    async with chat.running():
+        _, emergency = await ready(chat)
+        age(chat, await check(chat, emergency, "help"), 60)
+        await hear(chat, said("Zed", "NEED HELP - Zed"), said("Bob", "OK - Bob", 2))
+        assert emergency.overview()["mine"]["status"] == "waiting"
+        await hear(chat, said("Bob", "Coming to you now", 3))
+        assert emergency.overview()["mine"]["answer"]["by"] == "Bob"
+
+
+@scenario
+async def test_an_answer_days_later_does_not_count(chat):
+    async with chat.running():
+        _, emergency = await ready(chat)
+        age(chat, await check(chat, emergency), 3 * DAY)
+        await hear(chat, said("Bob", "hello"))
+        practice = emergency.overview()["practice"]
+        assert practice["last_success"] is None
+        assert practice["last_try"]["status"] == "unanswered"
+
+
+@scenario
+async def test_calls_for_help_stay_until_that_person_is_ok(chat):
+    async with chat.running():
+        _, emergency = await ready(chat)
+        await hear(chat, said("Zed", "hello"), said("Oak St", "NEED HELP - Ann: hurt leg", 2))
+        await hear(chat, said("Oak St", "OK - Sam: fine", 3), said("Zed", "TEST - Zed", 4))
+        first, second = emergency.overview()["people"]
+        assert first["name"] == "Oak St" and first["help"]["text"].endswith("hurt leg")
+        assert first["kind"] == "ok"  # their latest, from someone else in the house
+        assert second["name"] == "Zed" and second["help"] is None
+        await hear(chat, said("Oak St", "OK - ann: better now", 5))
+        assert all(person["help"] is None for person in emergency.overview()["people"])
+
+
+def test_nobody_else_is_told_who_was_chosen(chat):
+    async def run():
+        async with chat.running():
+            Emergency(chat.service).configure(f"dm-{ALICE}", 7)
+            assert chat.radio.calls("send_direct") == []
+
+    asyncio.run(run())

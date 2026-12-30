@@ -2,21 +2,29 @@
 
 import asyncio
 import hashlib
+import hmac
 import random
 from collections import deque
 from collections.abc import Iterable
 from dataclasses import replace
 
+from Crypto.Cipher import AES
+
+from .cards import channel_link
+from .nearby import hashtag_secret
 from .radio import (
     Contact,
     EventHandler,
+    GroupPacket,
     Heard,
     Incoming,
+    Login,
     RadioError,
     RadioFull,
     RadioInfo,
     RadioLost,
     Sent,
+    Telemetry,
 )
 
 PUBLIC_SECRET = bytes.fromhex("8b3387e9c5cdea6ac9e5edbaa115cd72")
@@ -24,6 +32,15 @@ PUBLIC_SECRET = bytes.fromhex("8b3387e9c5cdea6ac9e5edbaa115cd72")
 
 def fake_key(name: str) -> str:
     return hashlib.sha256(f"fake {name}".encode()).hexdigest()
+
+
+def group_packet(channel: str, text: str, timestamp: int = 1_767_000_000) -> bytes:
+    """What the air carries for a message to a "#" channel."""
+    secret = hashtag_secret(channel)
+    plain = timestamp.to_bytes(4, "little") + b"\0" + text.encode()
+    sealed = AES.new(secret, AES.MODE_ECB).encrypt(plain + bytes(-len(plain) % 16))
+    check = hmac.new(secret, sealed, hashlib.sha256).digest()[:2]
+    return hashlib.sha256(secret).digest()[:1] + check + sealed
 
 
 class FakeRadio:
@@ -51,6 +68,8 @@ class FakeRadio:
         self.online = False
         self.log: list[tuple] = []
         self.sent_codes: list[str] = []
+        self.passwords: dict[str, tuple[str, int]] = {}  # by key: its password and role
+        self.readings: dict[str, tuple[dict, ...]] = {}
         self._busy = False
         self._handler: EventHandler = lambda kind, value: None
 
@@ -171,6 +190,23 @@ class FakeRadio:
     async def advertise(self) -> None:
         await self._command("advertise")
 
+    async def login(self, key: str, password: str) -> Sent:
+        await self._command("login", key)
+        right, role = self.passwords.get(key, (None, 0))
+        if password == right:  # a wrong one gets no answer
+            self._soon("login", Login(key[:12], role))
+        return Sent("", self.ack_timeout, flood=True)
+
+    async def request_telemetry(self, key: str) -> Sent:
+        await self._command("request_telemetry", key)
+        tag = f"tag {len(self.log)}"
+        if key in self.readings:
+            self._soon("telemetry", Telemetry(tag, self.readings[key]))
+        return Sent(tag, self.ack_timeout, flood=True)
+
+    def _soon(self, kind: str, value) -> None:
+        asyncio.get_running_loop().call_later(self.ack_timeout * 0.4, self.emit, kind, value)
+
 
 class DemoRadio(FakeRadio):
     """A small pretend neighbourhood that answers, for trying the screens."""
@@ -203,13 +239,32 @@ class DemoRadio(FakeRadio):
         ]
         hill = Contact(fake_key("Hilltop"), "Hilltop repeater", 2, 1_767_000_000, 1)
         self.people.append(replace(hill, position=(49.37, -123.08)))
+        for kind, name, spot in ((3, "Ridge room", (49.35, -123.1)), (4, "Creek sensor", None)):
+            self.people.append(Contact(fake_key(name), name, kind, 1_767_000_000, 2, spot))
+        self.passwords = {
+            fake_key("Ridge room"): ("hello", 2),
+            fake_key("Creek sensor"): ("hello", 0),
+        }
         far = tuple(fake_key(name)[:4] for name in ("Surrey", "Burnaby", "Seymour", "Hilltop"))
         self.far = (*far[:2], "0000", *far[2:])
         self.channels[1] = ("#weather", hashlib.sha256(b"#weather").digest()[:16])
         # Fixed times, so a restart does not add these again.
         hello, weather = "Bob: Good morning, mesh 👋", "Alice: Clear skies on the ridge"
+        group = channel_link("Ridge hikers", fake_key("Ridge hikers")[:32])
+        for second, report in ((5, "9C, cloudy, wind W 8"), (6, "7C, rain, wind SW 15, gusts 40")):
+            text = f"Alice: WEATHER - Lynn Valley: {report} | 6h, every 3h @49.337,-123.040"
+            when = 1_767_000_000 + second
+            self.inbox.append(Incoming("channel", text, when, slot=1, snr=4, hops=1))
+        for second, text in (
+            (7, "Bob: POWER - Kitsilano: out, since noon | 12h @49.268,-123.160"),
+            (8, "Priya: POWER - kitsilano: out | 12h"),
+            (9, "Kit house: POWER - Kitsilano: on, back at 2 | 12h"),
+        ):
+            when = 1_767_000_000 + second
+            self.inbox.append(Incoming("channel", text, when, slot=0, snr=2, hops=2))
         self.inbox.extend(
             [
+                self._from("Bob", f"Come and join us {group}", 4),
                 self._from("Alice", "Hi! This is a simulated radio. Send me something.", 1),
                 Incoming("channel", hello, 1_767_000_002, slot=0, snr=2.25, hops=2, path=far[2:]),
                 Incoming("channel", weather, 1_767_000_003, slot=1, snr=-5, hops=5, path=self.far),
@@ -222,6 +277,9 @@ class DemoRadio(FakeRadio):
             self._overhear()
         for name in ("Tyson", "Priya"):
             self.emit("found", Contact(fake_key(name), name, 1, 1_767_000_010))
+        for channel in ("#hiking", "#hiking", "#northshore", "#secret-picnic"):
+            words = f"Dana: message {self.random.random()}"
+            self.emit("group", GroupPacket(group_packet(channel, words), False))
         self._chatter = asyncio.create_task(self._keep_overhearing())
         return info
 
@@ -248,12 +306,37 @@ class DemoRadio(FakeRadio):
     def _later(self, seconds: float, messages: Iterable[Incoming]) -> None:
         asyncio.get_running_loop().call_later(seconds, self.deliver, *messages)
 
+    async def login(self, key: str, password: str) -> Sent:
+        sent = await super().login(key, password)
+        if key == fake_key("Ridge room") and password == "hello":
+            posts = (("Alice", "Trail is clear up to the lookout"), ("Zoe", "Bridge out at km 4"))
+            self._later(
+                2,
+                [
+                    Incoming("dm", text, 1_767_000_100 + i, 2, key[:12], author=fake_key(who)[:8])
+                    for i, (who, text) in enumerate(posts)
+                ],
+            )
+        return sent
+
+    async def request_telemetry(self, key: str) -> Sent:
+        some = self.random.uniform
+        self.readings[key] = (
+            {"channel": 1, "type": "voltage", "value": round(some(3.7, 4.1), 2)},
+            {"channel": 2, "type": "temperature", "value": round(some(2, 9), 1)},
+            {"channel": 2, "type": "humidity", "value": round(some(60, 95), 1)},
+        )
+        return await super().request_telemetry(key)
+
     async def send_direct(self, key: str, text: str, timestamp: int, attempt: int) -> Sent:
         name = next((c.name for c in self.people if c.public_key == key), "")
         self.default_ack = None if name == self.OUT_OF_RANGE else "late"
         sent = await super().send_direct(key, text, timestamp, attempt)
-        if self.default_ack:
-            reply = Incoming("dm", f"You said: {text}"[:120], timestamp, sender=key[:12], snr=8)
+        if self.default_ack and key != fake_key("Ridge room"):
+            answer = f"You said: {text}"[:120]
+            if text.startswith("meshcore://channel/"):
+                answer = "Thanks for the invite!"  # never repeat a key
+            reply = Incoming("dm", answer, timestamp, sender=key[:12], snr=8)
             self._later(2.5, [reply])
         return sent
 

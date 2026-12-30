@@ -76,6 +76,7 @@ async function api(method, path, body) {
 function setReachable(yes) {
   $("banner").hidden = yes;
   $("banner").textContent = yes ? "" : "Can’t reach the PC. Check your Wi-Fi.";
+  drawHomeStatus();
 }
 
 function connect() {
@@ -86,11 +87,12 @@ function connect() {
   }
   const ws = (socket = new WebSocket(`ws://${location.host}/ws`));
   ws.onopen = async () => {
-    retryDelay = 1000;
     // Load after the live updates have started, so nothing falls in between.
     try {
       await reload();
-    } catch {
+      retryDelay = 1000;
+    } catch (error) {
+      if (!(error instanceof Unreachable)) console.error(error); // a fault in the page itself
       ws.close();
     }
   };
@@ -119,6 +121,7 @@ const onUpdate = {
     Object.assign(state.radio, { heard_at: signal.at, heard_count });
     drawRadio();
     drawSignals();
+    drawTelemetry();
     heardOnMap();
   },
   conversation(conversation) {
@@ -132,13 +135,38 @@ const onUpdate = {
     }
   },
   message(message) {
+    refreshHome();
     if (message.conversation_id === current) addMessages([message]);
   },
   message_status(message) {
+    refreshHome();
     if (message.conversation_id !== current || !shown.has(message.id)) return;
     if (message.status === "cancelled") shown.delete(message.id);
     else shown.set(message.id, message);
     drawMessages();
+  },
+  // An open channel was heard in use.
+  nearby() {
+    refreshNearby();
+  },
+  // Someone shared a report, such as the weather.
+  services() {
+    refreshServices();
+  },
+  // A room or sensor answered, or did not.
+  devices({ devices }) {
+    if (!state) return;
+    state.people.devices = devices;
+    drawDevices();
+    if (conversation()?.device) drawChatFrame();
+  },
+  // Someone was invited to a group, or a name was heard there.
+  group({ id }) {
+    refreshGroup(id);
+    if (guide?.data.id === id) api("GET", `/channels/${id}/people`).then((people) => {
+      guide.data.people = people;
+      refreshGuide();
+    }, () => {});
   },
   // A name may have changed, or an unknown sender may now be a known person.
   contacts() {
@@ -147,10 +175,14 @@ const onUpdate = {
 };
 
 let reloads = 0;
+let pageVersion = null;
 async function reload() {
   const turn = ++reloads;
   const fresh = await api("GET", "/state");
   if (turn !== reloads) return;
+  // Meshy was updated while this page was open. Drafts are saved, so start afresh.
+  pageVersion ??= fresh.page;
+  if (fresh.page !== pageVersion) return location.reload();
   // Keep a chat that was opened but has no messages yet: the PC has not heard of it.
   const fresher = new Set(fresh.conversations.map((c) => c.id));
   const unsent = state?.conversations.filter((c) => c.unsaved && c.id === current && !fresher.has(c.id)) ?? [];
@@ -161,9 +193,13 @@ async function reload() {
   setRadio(state.radio);
   drawList();
   drawPeople();
+  drawDevices();
   drawResults();
   drawSignals();
   updateMap();
+  refreshGroup();
+  refreshHome(0);
+  refreshServices(0);
   if (current) await loadChat();
 }
 
@@ -213,8 +249,13 @@ function dayName(seconds) {
 
 let clockGap = 0; // how far this device's clock is behind the PC's
 
+/** Nobody has said which radio is theirs. Never true while one is connected. */
+const noRadio = () => state.radio.chosen === false && state.radio.status !== "connected";
+
 function setRadio(radio) {
   state.radio = radio;
+  drawSettings();
+  refreshGuide();
   clockGap = radio.now - Date.now() / 1000;
   drawRadio();
 }
@@ -231,12 +272,13 @@ function drawRadio() {
   const { name, status, heard_at } = state.radio;
   let line = RADIO[status];
   if (state.simulated) line += " · simulated";
-  if (status === "connected") line += heard_at ? ` · heard ${ago(heard_at)}` : " · listening";
+  if (status === "connected" && ADVANCED) line += heard_at ? ` · heard ${ago(heard_at)}` : " · listening";
   $("radio-name").textContent = name || "Meshy";
   $("radio-status").replaceChildren(line);
   $("radio-status").dataset.status = status;
   drawListening();
   drawFacts();
+  drawHomeStatus();
 }
 setInterval(() => {
   if (state && !document.hidden) drawRadio();
@@ -255,11 +297,25 @@ function drawListening() {
   if ($("listening").textContent !== text) $("listening").textContent = text;
 }
 
+/** A private channel is a "group" on screen. */
+const groupWord = (c) => (c.channel_kind === "private" || c.kind === "private" ? "group" : "channel");
+
 function preview(conversation) {
   const last = conversation.last_message;
-  if (!last) return conversation.active ? "No messages yet" : "You left this channel";
+  if (!last) return conversation.active ? "No messages yet" : `You left this ${groupWord(conversation)}`;
+  if (last.invite) return `Invited you to ${last.invite.name}`;
+  if (last.service) return `${last.direction === "out" ? "You" : last.sender_name || ""}${last.direction === "out" || last.sender_name ? ": " : ""}${reportWords(last.service)}`;
   if (last.direction === "out") return `You: ${last.text}`;
   return last.sender_name ? `${last.sender_name}: ${last.text}` : last.text;
+}
+
+/** A circle for a person, a square for a group, and # for a channel. */
+function faceOf(c) {
+  if (c.device) return deviceFace(c.device);
+  const kind = c.kind === "dm" ? "people" : c.channel_kind === "private" ? "groups" : "channels";
+  const face = badgeFor(kind, c.title);
+  face.title = { people: "Person", groups: "Private group", channels: "Open channel" }[kind];
+  return face;
 }
 
 function drawList() {
@@ -273,7 +329,8 @@ function drawList() {
       const when = last ? (today ? clock(last.created_at) : dayName(last.created_at)) : "";
       const row = make(
         "button",
-        { className: "conversation", data: { id: c.id }, onclick: () => openChat(c.id) },
+        { className: "conversation with-face", data: { id: c.id }, onclick: () => openChat(c.id) },
+        faceOf(c),
         make("span", { className: "name", textContent: c.title }),
         make("span", { className: "when", textContent: when }),
         make("span", { className: "last", textContent: preview(c) }),
@@ -289,9 +346,11 @@ function drawList() {
     }),
   );
   drawResults();
+  drawPlain();
   if (focused) document.querySelector(`[data-id="${CSS.escape(focused)}"]`)?.focus();
   drawListening();
-  const unread = state.conversations.reduce((sum, c) => sum + c.unread, 0);
+  // Rooms and sensors are not shown at the simple level, so do not count them there.
+  const unread = state.conversations.reduce((sum, c) => sum + (c.device && !ADVANCED ? 0 : c.unread), 0);
   document.title = unread ? `(${unread}) Meshy` : "Meshy";
 }
 
@@ -309,9 +368,20 @@ function openChat(id) {
 
 function followAddress() {
   let id = decodeURIComponent(location.hash.slice(1)) || null;
+  if (!ADVANCED && (id === "map" || id === "home")) id = null; // the simple level has one screen
   const mapping = id === "map";
-  if (mapping) id = null;
-  $("app").classList.toggle("mapping", mapping);
+  const homing = id === "home";
+  const guiding = id === "guide";
+  const setting = id === "settings";
+  if (mapping || homing || setting || id === "guide") id = null;
+  for (const [name, open] of [["setting", setting], ["homing", homing], ["mapping", mapping], ["chatting", Boolean(id)]]) $("app").classList.toggle(name, open);
+  showGuidePane(guiding);
+  lightIcons(); // before anything is drawn, so that they are right even if that fails
+  drawSettings();
+  if (homing) {
+    drawHome();
+    refreshHome(0);
+  }
   $("show-map").ariaPressed = String(mapping);
   if (mapping) openMap();
   if (id === current) return;
@@ -319,7 +389,6 @@ function followAddress() {
   shown = new Map();
   hasOlder = false;
   $("name-edit").hidden = true;
-  $("app").classList.toggle("chatting", Boolean(id));
   $("messages").replaceChildren();
   $("no-messages").hidden = true;
   $("send-error").textContent = "";
@@ -332,6 +401,7 @@ function followAddress() {
 }
 
 $("back").onclick = $("leave-map").onclick = () => {
+  mapPicker = null;
   if (history.state?.fromList) return history.back();
   history.replaceState(null, "", "/");
   followAddress();
@@ -346,20 +416,26 @@ function drawChatFrame() {
   if (!c) return;
   const person = c.kind === "dm" && state.people.contacts.find((p) => p.public_key === c.public_key);
   $("chat-title").textContent = c.title;
-  $("chat-title").classList.toggle("only-heard", Boolean(person)); // the button shows it
+  const group = c.active && c.channel_kind === "private";
+  $("chat-title").classList.toggle("only-heard", Boolean(person || group)); // a button shows it
+  $("open-group").hidden = !group;
+  $("open-group").firstElementChild.textContent = c.title;
+  $("open-group").ariaLabel = `${c.title}. People in this group`;
   $("edit-name").hidden = !person || !$("name-edit").hidden;
   $("edit-name").replaceChildren(...nameWithPencil(c.title));
   $("edit-name").ariaLabel = `${c.title}. Change name`;
   const about = {
     public: "Public channel · anyone can read it",
     hashtag: "Open channel · anyone who knows the name can read it",
-    private: "Private channel",
+    private: "Private group",
   };
-  $("chat-about").textContent = c.kind === "dm" ? (c.radio_name && c.radio_name !== c.title ? `Radio name: ${c.radio_name}` : "Direct message") : c.active ? about[c.channel_kind] : "You left this channel";
-  $("open-channel").hidden = c.kind === "channel" ? !c.active : !c.can_send;
+  const device = deviceOf(c);
+  $("chat-about").textContent = c.device ? `${c.device === "room" ? "Room" : "Sensor"} · ${device ? deviceWords(device) : "no longer in your contacts"}` : c.kind === "dm" ? (c.radio_name && c.radio_name !== c.title ? `Radio name: ${c.radio_name}` : "Direct message") : c.active ? about[c.channel_kind] : `You left this ${groupWord(c)}`;
+  $("open-channel").hidden = c.device ? !device : c.kind === "channel" ? !c.active : !c.can_send;
+  $("device-login").hidden = !device || device.kind !== "room" || c.can_send;
   $("composer").hidden = !c.can_send;
   $("read-only").hidden = c.can_send;
-  $("read-only").textContent = c.kind === "dm" ? "This person is not in your contacts, so you can’t write to them. Add them under People." : "You left this channel. Its history is kept here.";
+  $("read-only").textContent = c.device ? (!device ? "Your radio no longer knows it." : c.device === "sensor" ? "Its alerts appear here. You can’t write to a sensor." : device.logged_in_at ? "This room lets you read, but not write." : "Log in to read and write here.") : c.kind === "dm" ? "This person is not in your contacts, so you can’t write to them. Add them under People." : `You left this ${groupWord(c)}. Its history is kept here.`;
   fitText();
 }
 
@@ -411,6 +487,7 @@ function addMessages(messages) {
 function drawMessages() {
   const follow = atBottom();
   const channel = conversation()?.kind === "channel";
+  const room = conversation()?.device === "room";
   const rows = [];
   let day = "";
   for (const m of [...shown.values()].sort((a, b) => a.id - b.id)) {
@@ -418,7 +495,7 @@ function drawMessages() {
       day = dayName(m.created_at);
       rows.push(make("li", { className: "day", textContent: day }));
     }
-    rows.push(drawMessage(m, channel));
+    rows.push(drawMessage(m, channel, room));
   }
   $("messages").replaceChildren(...rows);
   $("older").hidden = !hasOlder;
@@ -429,20 +506,22 @@ function drawMessages() {
   if (follow) $("scroll").scrollTop = $("scroll").scrollHeight;
 }
 
-function drawMessage(m, channel) {
+function drawMessage(m, channel, room) {
   const row = make("li", { className: `message ${m.direction}` });
-  if (m.direction === "in" && channel) {
+  if (m.direction === "in" && (channel || room)) {
     row.append(make("p", { className: "sender", textContent: m.sender_name || "Unknown" }));
   }
-  row.append(make("div", { className: "bubble", textContent: m.text }));
+  row.append(...(m.invite ? inviteCard(m) : m.service ? [reportCard(m.service, m.created_at)] : [make("div", { className: "bubble", textContent: m.text })]));
   const meta = make("p", { className: "meta" }, make("time", { textContent: clock(m.created_at) }));
   if (m.direction === "in") meta.append(...signalDetail(m));
   if (m.direction === "out") {
     // "Not confirmed" would be wrong for a channel, which never confirms.
-    const label = m.status === "failed" && channel ? "Not sent" : STATUS[m.status];
+    const label = m.status === "failed" && channel ? "Not sent" : room && m.status === "delivered" ? "Posted" : STATUS[m.status];
     meta.append(` · ${label}`);
     row.classList.toggle("failed", m.status === "failed");
     if (m.error) meta.title = m.error;
+    // The reason matters more here: having left the group is not a radio problem.
+    if (m.invite_to && m.status === "failed" && m.error) row.append(make("p", { className: "reason", textContent: m.error }));
     if (m.status === "failed" && conversation()?.can_send) {
       meta.append(" · ", act("Retry", () => api("POST", `/messages/${m.id}/retry`)));
     }
@@ -453,6 +532,27 @@ function drawMessage(m, channel) {
   row.append(meta);
   return row;
 }
+
+/** A received invite, in place of its raw link. Nothing is joined until the button is pressed. */
+function inviteCard({ id, text, invite }) {
+  const words = text.replace(/meshcore:\/\/\S+/i, "").trim();
+  const joinedAlready = state.conversations.find((c) => c.id === invite.group && c.active);
+  const card = make(
+    "div",
+    { className: "bubble invite" },
+    make("small", { textContent: `Invitation to a ${groupWord(invite)}` }),
+    make("b", { textContent: invite.name }),
+  );
+  if (invite.region) card.append(make("small", { textContent: REGION }));
+  const button = joinedAlready
+    ? make("button", { type: "button", textContent: "Open", onclick: () => openChat(invite.group) })
+    : act("Join", async () => joined(await api("POST", `/messages/${id}/join`)));
+  button.className = joinedAlready ? "secondary" : "primary";
+  card.append(button);
+  return words ? [make("div", { className: "bubble", textContent: words }), card] : [card];
+}
+
+const REGION = "This group uses a region setting, which Meshy doesn’t support. Some repeaters may not pass its messages on.";
 
 function act(label, action) {
   const button = make("button", { type: "button", textContent: label });
@@ -622,11 +722,179 @@ $("open-new").onclick = () =>
         $("sheet").close();
         showList("people");
       }),
-      choice("Join a channel", "An open channel, like #hiking", showJoin),
-      choice("Create a private channel", "Only people with its key can read it", () => showPrivate(false)),
-      choice("Join a private channel", "With a key someone gave you", () => showPrivate(true)),
+      choice("Join a channel", "By name, or one that is active near you", showJoin),
+      choice("Create a private group", "Only people you invite can read it", () => showPrivate(false)),
+      choice("Join a private group", "With a key someone gave you", () => showPrivate(true)),
     ),
   );
+
+// The primer: what MeshCore's words mean. Its text is in index.html.
+
+function showPrimer() {
+  openSheet("How MeshCore works", $("primer").content.cloneNode(true));
+  $("sheet").scrollTop = 0;
+}
+
+// Letting another phone at home in: its camera opens the page and signs in.
+
+/** The theme and level are read before anything is drawn, so the page starts again, where it
+ *  was. Drafts are saved. */
+function changeView(key, value) {
+  localStorage.setItem(key, value);
+  // These pages are only there at one level.
+  if (key === "level" && ["#home", "#map"].includes(location.hash)) history.replaceState(null, "", "/");
+  location.reload();
+}
+
+const HOME_PATH = "M3.5 11.5 12 4l8.5 7.5M6 9.5V20h4.5v-5.5h3V20H18V9.5";
+const COG_PATH = "M12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8zM10.3 3h3.4l.5 2.6 1.7.9 2.5-.9 1.7 2.9-2 1.8v1.9l2 1.8-1.7 2.9-2.5-.9-1.7.9-.5 2.6h-3.4l-.5-2.6-1.7-.9-2.5.9-1.7-2.9 2-1.8v-1.9l-2-1.8 1.7-2.9 2.5.9 1.7-.9z";
+
+/** Two quiet icons beside "Ready", at both levels. Each is lit while its page is open. */
+function headerIcons() {
+  const icon = (page, words, path, onclick) =>
+    make("button", { type: "button", className: page, title: words, ariaLabel: words, onclick }, draw("svg", { viewBox: "0 0 24 24", "aria-hidden": "true" }, draw("path", { d: path })));
+  const cog = icon("cog", "Settings", COG_PATH, () => toggleMenu(cog));
+  cog.setAttribute("aria-haspopup", "true");
+  cog.ariaExpanded = "false";
+  const box = make("span", { className: "header-icons" }, icon("home", "Home", HOME_PATH, goHome), cog);
+  lightIcons(box);
+  return box;
+}
+
+function lightIcons(place = document) {
+  const page = $("app").classList;
+  const home = ADVANCED ? page.contains("homing") : !["chatting", "guiding", "setting"].some((name) => page.contains(name));
+  for (const [name, open] of [["home", home], ["cog", page.contains("setting")]]) {
+    for (const button of place.querySelectorAll(`.header-icons .${name}`)) {
+      if (open) button.setAttribute("aria-current", "page");
+      else button.removeAttribute("aria-current");
+    }
+  }
+  // A dot on the way home: red when someone needs help, amber when it is time to practise.
+  const helping = Boolean(emergency?.people.some((p) => p.help));
+  const due = Boolean(emergency?.practice.due) && !helping;
+  for (const button of place.querySelectorAll(".header-icons .home")) {
+    button.classList.toggle("alarm", helping);
+    button.classList.toggle("due", due);
+    button.ariaLabel = button.title = helping ? "Home, someone needs help" : due ? "Home, time to practise" : "Home";
+  }
+}
+
+function goHome() {
+  if (ADVANCED) return openPage("home");
+  if (!location.hash) return;
+  history.replaceState(null, "", "/");
+  followAddress();
+}
+
+function openPage(name) {
+  if (location.hash === `#${name}`) return;
+  if (location.hash) history.replaceState(history.state, "", `#${name}`);
+  else history.pushState({ fromList: true }, "", `#${name}`);
+  followAddress();
+}
+
+// The menu under the cog. The colours and the level change without leaving the page.
+
+let menu = null;
+
+function toggleMenu(cog) {
+  if (menu) return closeMenu();
+  const pair = (words, key, now, options) =>
+    make("div", { className: "menu-pair", role: "group", ariaLabel: words }, make("span", { textContent: words }), ...options.map(([value, name]) =>
+      make("button", { type: "button", textContent: name, ariaPressed: String(value === now), onclick: () => (value === now ? closeMenu() : changeView(key, value)) })));
+  menu = make("div", { className: "menu" },
+    pair("Colours", "theme", THEME, [["light", "Light"], ["dark", "Dark"]]),
+    pair("Screen", "level", LEVEL, [["simple", "Simple"], ["advanced", "Advanced"]]),
+    make("button", { type: "button", className: "menu-page", textContent: "All settings", onclick: () => {
+      closeMenu();
+      openPage("settings");
+    } }));
+  menu.cog = cog;
+  cog.ariaExpanded = "true";
+  document.body.append(menu);
+  const at = cog.getBoundingClientRect();
+  menu.style.top = `${at.bottom + 4}px`;
+  menu.style.left = `${Math.max(8, Math.min(innerWidth - menu.offsetWidth - 8, at.right - menu.offsetWidth))}px`;
+  menu.querySelector("button").focus();
+}
+
+function closeMenu(back = false) {
+  if (!menu) return;
+  menu.cog.ariaExpanded = "false";
+  if (back) menu.cog.focus();
+  menu.remove();
+  menu = null;
+}
+addEventListener("pointerdown", (event) => {
+  if (menu && !menu.contains(event.target) && !event.target.closest(".cog")) closeMenu();
+});
+addEventListener("keydown", (event) => {
+  if (event.key === "Escape") closeMenu(true);
+});
+addEventListener("resize", () => closeMenu());
+
+let pointed = null; // the setting that a link elsewhere led to, until the page is left
+
+/** Opens the settings page at one setting, outlined and ready to press. */
+function showSetting(name) {
+  pointed = name;
+  openPage("settings");
+  drawSettings();
+  const row = $("settings-body").querySelector(".pointed");
+  row?.scrollIntoView({ block: "center" });
+  row?.querySelector("button")?.focus({ preventScroll: true });
+}
+
+/** Everything that is set once, for everyone at home. */
+function drawSettings() {
+  if (!$("app").classList.contains("setting")) pointed = null;
+  if (!$("app").classList.contains("setting") || !state || !emergency) return;
+  if ($("settings-body").contains(document.activeElement) && document.activeElement.tagName === "SELECT") return;
+  const { target } = emergency;
+  const { radio } = state;
+  const radioWords = noRadio() ? "None yet" : `${radio.name || "Not reached yet"} · ${RADIO[radio.status].toLowerCase()}`;
+  $("settings-body").replaceChildren(make("div", {},
+    make("h3", { textContent: "Your radio" }),
+    make("p", {}, make("b", { textContent: radioWords })),
+    make("div", {}, choice(!noRadio() ? "Connect another radio" : "Connect your radio", "Meshy finds it, and helps you pair it", () => showGuide(!noRadio() ? "find" : "radio")), ...(!noRadio() && radio.status !== "connected" ? [choice("Help me fix it", "One question at a time", () => showGuide("fix"))] : [])),
+    make("h3", { textContent: "Check-ins" }),
+    make("div", { className: pointed === "checkins" ? "pointed" : "" }, choice("Who gets them", target ? target.title : "Nobody chosen yet", showTargets)),
+    practicePeriod(),
+    make("h3", { textContent: "Your phones and paper" }),
+    make("div", {},
+      ...(canInstall ? [choice("Add Meshy to this phone", "Puts an icon on its home screen", showInstall)] : []),
+      choice("Connect a phone", "Shows a code for its camera", showConnectPhone),
+      choice("Print emergency instructions", "One sheet, for anyone in the house", () => (location.href = "/card")),
+    ),
+    make("h3", { textContent: "When something is wrong" }),
+    make("div", {},
+      choice("Check everything", "Tests the radio, this computer and your setup", () => showGuide("checkup")),
+      choice("Get help", "Works without internet", () => showGuide("trouble")),
+      choice("How MeshCore works", "Two-way radios and messages, in plain words", showPrimer),
+    ),
+    quiet("The colours, and the simple or advanced screen, are in the menu under the cog. They only change on this device."),
+  ));
+}
+
+async function showConnectPhone() {
+  const box = make("div", {}, quiet("Loading…"));
+  openSheet("Connect a phone", box);
+  try {
+    const { phones, access_code } = await api("GET", "/card");
+    if (!phones.length) return box.replaceChildren(quiet("Meshy is set to work only on this computer. In config.toml, change host to \"0.0.0.0\", then start Meshy again."));
+    box.replaceWith(
+      make("p", { textContent: "Connect the phone to the same Wi-Fi as the computer, then point its camera at this code." }),
+      qrPicture(`${phones[0]}/#code=${encodeURIComponent(access_code)}`, "QR code that opens Meshy on a phone"),
+      quiet("Or type this address in the phone’s browser:"),
+      ...phones.map((address) => make("p", { className: "key", textContent: address })),
+      quiet(`The access code is ${access_code}. Anyone with it can read your messages and write as your radio.`),
+      quiet("Doesn’t open? On the computer, double-click allow-phones in the Meshy folder. If the phone says the Wi-Fi has no internet, choose to stay connected."),
+    );
+  } catch (error) {
+    box.replaceChildren(make("p", { className: "error", textContent: error.message }));
+  }
+}
 
 // Signal and hops
 
@@ -746,6 +1014,7 @@ function showRoute(title, stops) {
 
 function signalDetail(m) {
   const parts = [];
+  if (!ADVANCED) return parts;
   if (m.snr !== null) {
     const [count, word] = strength(m.snr);
     const detail = make("span", { className: `detail ${word.toLowerCase()}` }, bars(count), `${word} ${decibels(m.snr)}`);
@@ -763,6 +1032,19 @@ function signalDetail(m) {
   return parts;
 }
 
+/** Shades each bar by how far it came: strong for the fewest hops in view, faint for the most.
+ *  The scale follows what is heard, because one mesh has 0 to 4 hops and another 4 to 35. */
+function shadeByHops(signals) {
+  const known = signals.map((s) => s.hops).filter((hops) => hops !== null);
+  const size = (hops) => Math.log(hops + 2); // 4 and 8 hops differ more than 30 and 34
+  const least = size(Math.min(...known));
+  const range = size(Math.max(...known)) - least;
+  return (column, { hops }) => {
+    if (hops === null) return column.classList.add("unknown");
+    column.style.setProperty("--faint", `${range ? Math.round(((size(hops) - least) / range) * 100) : 0}%`);
+  };
+}
+
 const SHOWN = 48;
 const recentSignals = () => state.signals.filter((s) => s.snr !== null).slice(-SHOWN);
 
@@ -773,13 +1055,14 @@ function drawSignals() {
   const height = (snr) => Math.max(3, Math.min(100, ((snr - low) / (high - low)) * 100));
   const latest = recent.at(-1);
   $("signal-about").textContent = latest
-    ? `Last ${recent.length} transmissions heard. Latest: ${strength(latest.snr)[1].toLowerCase()}, ${decibels(latest.snr)}.`
+    ? `Last ${recent.length} transmissions heard. Latest: ${strength(latest.snr)[1].toLowerCase()}, ${decibels(latest.snr)}. Fainter bars passed more repeaters.`
     : "Nothing heard yet.";
   $("signal-bars").ariaLabel = $("signal-about").textContent;
+  const shade = shadeByHops(recent);
   const columns = recent.map((s) => {
     const column = make("i");
     column.style.height = `${height(s.snr)}%`;
-    if (strength(s.snr)[0] === 1) column.className = "weak";
+    shade(column, s);
     return column;
   });
   // Empty places on the left, so the newest is always at the right edge.
@@ -875,6 +1158,17 @@ function showList(name) {
     $(`show-${list}`).ariaPressed = String(list === name);
   }
 }
+$("leave-home").onclick = leaveHome;
+$("plain-ok").onclick = () => plainCheckIn("ok");
+$("plain-help").onclick = () => plainCheckIn("help");
+$("go-home").onclick = goHome;
+for (const place of document.querySelectorAll("[data-view-switch]")) place.replaceWith(headerIcons());
+$("open-guide").onclick = () => showGuide();
+$("plain-change").onclick = () => showSetting("checkins");
+$("close-guide").onclick = closeGuide;
+$("close-settings").onclick = goHome;
+placeButtons();
+$("more-primer").onclick = showPrimer;
 $("show-chats").onclick = () => showList("chats");
 $("show-people").onclick = () => showList("people");
 $("show-map").onclick = () => {
@@ -975,6 +1269,7 @@ function editChatName() {
   $("edit-name").hidden = true;
 }
 $("edit-name").onclick = editChatName;
+$("open-group").onclick = () => showGroup(conversation());
 
 async function showNames(person, box) {
   const { changes } = await api("GET", `/contacts/${person.public_key}/names`).catch(() => ({ changes: [] }));
@@ -1018,7 +1313,7 @@ function personRow(p) {
     "button",
     { className: "conversation", onclick: () => startDirect(p) },
     make("span", { className: "name", textContent: p.name || "No name" }),
-    make("span", { className: "when" }, ...(p.hops === null ? [] : route(p.hops))),
+    make("span", { className: "when" }, ...(p.hops === null || !ADVANCED ? [] : route(p.hops))),
     make("span", { className: `last${recent ? " recent" : ""}`, textContent: heardWords(p) + (p.name === p.radio_name ? "" : ` · ${p.radio_name}`) }),
   );
   const about = make("button", { type: "button", className: "icon", ariaLabel: `About ${p.name}`, onclick: () => showPerson(p) });
@@ -1040,10 +1335,10 @@ function showPerson(p) {
   const facts = [
     ["Last heard", p.last_heard ? (now() - p.last_heard < DAY ? ago(p.last_heard) : `${dayName(p.last_heard)} at ${clock(p.last_heard)}`) : "Never"],
     ["Last delivered", p.last_delivered_at ? `Your message, ${ago(p.last_delivered_at)}` : "None of your messages yet"],
-    ["Route", p.hops === null ? "Not known yet" : hopWords(p.hops)],
+    ...(ADVANCED ? [["Route", p.hops === null ? "Not known yet" : hopWords(p.hops)]] : []),
   ];
-  if (home && p.lat !== null) facts.push(["Distance", `${kilometres(distance(home, p))} ${compass(bearing(home, p))}, from the position they share`]);
-  facts.push(["Radio name", p.radio_name], ["Key", shortKey(p)]);
+  if (ADVANCED && home && p.lat !== null) facts.push(["Distance", `${kilometres(distance(home, p))} ${compass(bearing(home, p))}, from the position they share`]);
+  facts.push(["Radio name", p.radio_name], ["Key", `${shortKey(p)}…${p.public_key.slice(-4)}`]);
   const list = make("dl");
   for (const [name, value] of facts) list.append(make("dt", { textContent: name }), make("dd", { textContent: value }));
   const why = p.added_at
@@ -1067,15 +1362,17 @@ function showPerson(p) {
       : "Your radio has never heard them. They may be out of reach, or have not announced or written yet."),
     list,
     make("button", { type: "button", className: "primary", textContent: "Message", onclick: () => startDirect(p) }),
-    make("div", {}, ...(way && p.path ? [choice("Show the route", hopWords(p.hops), () => showRoute(`Route to ${p.name}`, way))] : []), choice("Remove from contacts", "You can add them again later", () => showRemove(chat))),
+    make("div", {}, ...(ADVANCED && way && p.path ? [choice("Show the route", hopWords(p.hops), () => showRoute(`Route to ${p.name}`, way))] : []), choice("Remove from contacts", "You can add them again later", () => showRemove(chat))),
     make("details", { className: "history" }, make("summary", { textContent: "Name history" }), history),
   );
 }
 
+const FOUND = { 3: "Room · ", 4: "Sensor · " };
+
 function foundRow(p) {
   const button = make("button", { type: "button", className: "secondary", textContent: "Add", ariaLabel: `Add ${p.name}` });
   // Names can be copied, so show the start of the key, which cannot.
-  const about = make("small", { textContent: `Heard ${ago(p.heard_at)} · key ${shortKey(p)}` });
+  const about = make("small", { textContent: `${FOUND[p.type] ?? ""}Heard ${ago(p.heard_at)} · key ${shortKey(p)}` });
   button.onclick = async () => {
     button.disabled = true;
     try {
@@ -1101,9 +1398,8 @@ function drawPeople() {
   $("silent-title").hidden = !silent.length;
   $("contacts-title").hidden = Boolean(contacts.length) && silent.length === contacts.length;
   const count = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
-  const machines = others.repeaters || others.rooms;
   $("people-note").textContent =
-    (contacts.length ? "" : "Nobody yet. ") + (machines ? `Your radio also knows ${count(others.repeaters, "repeater")} and ${count(others.rooms, "room")}, shown on the map.` : "");
+    (contacts.length ? "" : "Nobody yet. ") + (others.repeaters ? `Your radio also knows ${count(others.repeaters, "repeater")}, shown on the map.` : "");
   $("found-list").replaceChildren(...found.map(foundRow));
   $("found-note").textContent = found.length
     ? "Anyone can use any name. If it matters, check the key with them."
@@ -1149,7 +1445,8 @@ function drawResults() {
 function choiceRow(c) {
   return make(
     "button",
-    { className: "conversation", onclick: () => openChat(c.id) },
+    { className: "conversation with-face", onclick: () => openChat(c.id) },
+    faceOf(c),
     make("span", { className: "name", textContent: c.title }),
     make("span"),
     make("span", { className: "last", textContent: preview(c) }),
@@ -1174,6 +1471,7 @@ function clearFind() {
 
 function added(person) {
   clearFind();
+  if (person.type !== 1) return reload().then(() => showDevice(person.public_key), () => {});
   reload().catch(() => {});
   showCard(person);
 }
@@ -1182,7 +1480,7 @@ function linkForm(text) {
   return sheetForm("Add from this link", [], () => api("POST", "/contacts", { link: text }), (result) => {
     if (result.person) return added(result.person);
     clearFind();
-    joined(result.channel);
+    joined(result.channel, result.region);
   });
 }
 
@@ -1191,7 +1489,7 @@ function showAdd() {
   openSheet(
     "Add a person",
     quiet("In the MeshCore app, they can share their contact as a link. Paste it here."),
-    sheetForm("Add", [link.row], () => api("POST", "/contacts", { link: link.input.value }), (result) => (result.person ? added(result.person) : joined(result.channel))),
+    sheetForm("Add", [link.row], () => api("POST", "/contacts", { link: link.input.value }), (result) => (result.person ? added(result.person) : joined(result.channel, result.region))),
     quiet("No link? Ask them to announce their radio. They then appear under People, where you can add them."),
     make("button", { type: "button", className: "secondary", textContent: "Show them my card", onclick: () => showCard() }),
   );
@@ -1263,10 +1561,11 @@ function startDirect(person) {
   $("text").focus();
 }
 
-function joined(channel) {
+function joined(channel, region) {
   onUpdate.conversation(channel);
   $("sheet").close();
   openChat(channel.id);
+  if (region) toast(REGION);
 }
 
 function showJoin() {
@@ -1275,24 +1574,66 @@ function showJoin() {
     "Join a channel",
     sheetForm("Join", [name.row, quiet("Anyone who knows the name can read this channel. Capital letters matter.")],
       () => api("POST", "/channels", { kind: "hashtag", name: name.input.value }), joined),
+    make("div", { className: "nearby" }, quiet("Listening…")),
   );
-  name.input.focus();
+  refreshNearby();
+}
+
+/** Open channels that the radio heard someone use. Drawn only while the sheet shows them. */
+async function refreshNearby(known) {
+  const box = $("guide-body").querySelector(".nearby") ?? ($("sheet").open ? $("sheet-body").querySelector(".nearby") : null);
+  if (!box) return;
+  const found = known ?? (await api("GET", "/nearby").catch(() => null));
+  if (!found || !box.isConnected) return;
+  const typing = box.querySelector("input")?.value ?? "";
+  const focused = box.contains(document.activeElement) && document.activeElement.tagName === "INPUT";
+  const rows = found.active.map((c) => {
+    const join = make("button", { type: "button", className: "secondary", textContent: "Join", ariaLabel: `Join ${c.name}` });
+    join.onclick = async () => {
+      join.disabled = true;
+      try {
+        joined(await api("POST", "/channels", { kind: "hashtag", name: c.name }));
+      } catch (error) {
+        toast(error.message);
+        join.disabled = false;
+      }
+    };
+    const about = `Heard ${ago(c.last_at)} · ${c.messages} ${c.messages === 1 ? "message" : "messages"}`;
+    return make("li", { className: "found" }, make("div", {}, make("b", { textContent: c.name }), make("small", { textContent: about })), join);
+  });
+  const others = found.unknown === 1 ? "1 more channel is" : `About ${found.unknown} more channels are`;
+  const more = field("Listen for another name", { placeholder: "#name", required: true, value: typing });
+  box.replaceChildren(
+    make("h3", { textContent: "Active near you" }),
+    ...(rows.length ? [make("ul", {}, ...rows)] : [quiet(`None found yet. Meshy knows ${found.names} likely names, and tries them on every message your radio overhears while it is running.`)]),
+    ...(found.unknown ? [quiet(`${others} in use with a name Meshy can’t tell. Private groups are always like that.`)] : []),
+    sheetForm("Listen for it", [more.row], () => api("POST", "/nearby", { name: more.input.value }), (result) => {
+      const name = `#${more.input.value.trim().replace(/^#+/, "")}`;
+      more.input.value = "";
+      refreshNearby(result);
+      toast(result.active.some((c) => c.name === name) ? `${name} is in use near you.` : `Now listening for ${name}.`);
+    }),
+  );
+  box.querySelector("form .primary").className = "secondary";
+  if (focused) box.querySelector("input").focus();
 }
 
 function showPrivate(hasKey) {
-  const name = field("Channel name", { required: true, autocapitalize: "sentences" });
+  const name = field("Group name", { required: true, autocapitalize: "sentences" });
   const key = field("Key", { required: hasKey, placeholder: "32 characters" });
-  const fields = hasKey ? [name.row, key.row] : [name.row, quiet("Afterwards, open the channel’s menu and choose Invite someone.")];
+  const fields = hasKey ? [name.row, key.row] : [name.row, quiet("Afterwards, open the group’s menu and choose Invite someone.")];
   openSheet(
-    hasKey ? "Join a private channel" : "Create a private channel",
+    hasKey ? "Join a private group" : "Create a private group",
     sheetForm(hasKey ? "Join" : "Create", fields,
       () => api("POST", "/channels", { kind: "private", name: name.input.value, ...(hasKey && { key: key.input.value }) }), joined),
   );
   name.input.focus();
 }
 
+$("device-login").onclick = () => showDevice(conversation().public_key);
 $("open-channel").onclick = () => {
   const c = conversation();
+  if (c.device) return showDevice(c.public_key);
   const rows = [];
   if (c.kind === "dm") {
     const remove = choice("Remove from contacts", "Your messages stay here to read", () => showRemove(c));
@@ -1304,32 +1645,15 @@ $("open-channel").onclick = () => {
     const about = choice("About them", "When they were last heard, and why they are here", () => showPerson(person));
     return openSheet(c.title, make("div", {}, ...(person ? [about] : []), rename, choice("Send them my card", "They need it to read your messages", () => showCard()), remove));
   }
-  if (c.channel_kind === "private") rows.push(choice("Invite someone", "Shows its QR code, link and key", () => showKey(c)));
-  rows.push(choice("Leave this channel", "Its messages stay here to read", () => showLeave(c)));
+  if (c.channel_kind === "private") rows.push(choice("Invite someone", "In a direct message, or with a QR code", () => showInvite(c)));
+  if (c.channel_kind === "private") rows.push(choice("People in this group", "Who you invited, and names heard", () => showGroup(c)));
+  rows.push(choice(`Leave this ${groupWord(c)}`, "Its messages stay here to read", () => showLeave(c)));
   openSheet(c.title, make("div", {}, ...rows));
 };
 
-async function showKey(c) {
-  const box = make("div", {}, quiet("Loading…"));
-  openSheet(`Join ${c.title}`, box);
-  try {
-    const { key } = await api("GET", `/channels/${c.id}/key`);
-    const link = `meshcore://channel/add?name=${encodeURIComponent(c.title)}&secret=${key}`;
-    box.replaceWith(
-      quiet("Scan this in the MeshCore app, or send the link. Anyone who has it can read and write here, so share it privately."),
-      qrPicture(link, `QR code to join ${c.title}`),
-      ...linkRows(link),
-      quiet("The key by itself:"),
-      make("p", { className: "key", textContent: key }),
-    );
-  } catch (error) {
-    box.replaceChildren(make("p", { className: "error", textContent: error.message }));
-  }
-}
-
 function showLeave(c) {
   const warning = c.channel_kind === "private" ? "You need its key to come back. Save the key first if you might want to." : "You can join again at any time.";
-  const form = sheetForm("Leave channel", [quiet(warning)], () => api("DELETE", `/channels/${c.id}`), () => $("sheet").close());
+  const form = sheetForm(`Leave ${groupWord(c)}`, [quiet(warning)], () => api("DELETE", `/channels/${c.id}`), () => $("sheet").close());
   openSheet(`Leave ${c.title}?`, form);
 }
 
@@ -1342,7 +1666,7 @@ function duration(seconds) {
 }
 
 function drawFacts() {
-  const { radio, version, simulated } = state;
+  const { radio, simulated } = state;
   const stats = radio.stats;
   const tiles = [
     ["Heard", radio.heard_count.toLocaleString(), "since Meshy started"],
@@ -1369,7 +1693,6 @@ function drawFacts() {
     ["Frequency", radio.frequency ? `${radio.frequency} MHz, ${radio.bandwidth} kHz, SF${radio.spreading}` : "Unknown"],
     ["Model", radio.model || "Unknown"],
     ["Firmware", radio.version || "Unknown"],
-    ["Meshy version", version.slice(0, 12)],
   ];
   const list = make("dl");
   for (const [name, value] of rows) list.append(make("dt", { textContent: name }), make("dd", { textContent: value }));
@@ -1380,7 +1703,7 @@ function drawFacts() {
 // A wide screen shows the panel until it is closed, and remembers that. A smaller one
 // shows it only when asked. The width matches app.css.
 const wide = matchMedia("(min-width: 72rem)");
-$("app").classList.toggle("radio-closed", localStorage.getItem("radio-closed") === "yes");
+$("app").classList.toggle("radio-closed", !ADVANCED || localStorage.getItem("radio-closed") === "yes");
 
 function showRadio(open) {
   if (wide.matches) {
@@ -1440,9 +1763,18 @@ addEventListener("online", () => {
 });
 
 startMap();
+// A scanned code brings the access code along. The part after # never leaves the phone
+// by itself, and it is taken out of the address at once.
+const given = location.hash.startsWith("#code=") ? decodeURIComponent(location.hash.slice(6)) : "";
+// The emergency page comes first, for someone who opens this once a year.
+if (given || !location.hash) history.replaceState(null, "", ADVANCED ? "#home" : "/");
 followAddress();
 api("GET", "/state").then(connect, (error) => {
-  if (!(error instanceof Unreachable)) return;
+  if (!(error instanceof Unreachable)) {
+    if (!given) return;
+    $("code").value = given;
+    return $("login-form").requestSubmit();
+  }
   $("app").hidden = false;
   retryTimer = setTimeout(() => location.reload(), 5000);
 });
