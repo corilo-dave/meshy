@@ -141,7 +141,7 @@ function invitedRow(c, p) {
   row.append(contact ? make("button", { type: "button", className: "about", textContent: p.name, data: { focus: `about ${p.public_key}` }, onclick: () => showPerson(contact) }) : make("b", { textContent: p.name }));
   if (p.radio_name !== p.name) line(`Radio name: ${p.radio_name}`);
   line(p.how === "qr" ? `You showed them the QR code, ${on(p.invited_at)}` : `Invited by direct message, ${on(p.invited_at)}${p.status ? ` · ${INVITE_STATUS[p.status]}` : ""}`);
-  line(contact ? [heardWords(contact), ...(p.hops === null ? [] : [`last known route: ${hopWords(p.hops).toLowerCase()}`])].join(" · ") : "No longer in your contacts");
+  line(contact ? [heardWords(contact), ...(p.hops === null || !ADVANCED ? [] : [`last known route: ${hopWords(p.hops).toLowerCase()}`])].join(" · ") : "No longer in your contacts");
   if (p.matched.length) line(`Matched by you to the name ${p.matched.join(", ")}`, "told");
 
   const tick = make("input", { type: "checkbox", checked: Boolean(p.marked_at), data: { focus: `mark ${p.public_key}` } });
@@ -160,7 +160,7 @@ function invitedRow(c, p) {
   row.append(make("label", { className: "tick" }, tick, p.marked_at ? "You marked them as in the group" : "Mark as in the group"));
 
   const actions = make("div", { className: "row-actions" });
-  if (p.shares_position) actions.append(make("button", { type: "button", className: "plain", textContent: "Show on the map", onclick: () => showOnMap(p.public_key) }));
+  if (ADVANCED && p.shares_position) actions.append(make("button", { type: "button", className: "plain", textContent: "Show on the map", onclick: () => showOnMap(p.public_key) }));
   actions.append(make("button", { type: "button", className: "plain", textContent: "Take off this list", onclick: () => showForget(c, p) }));
   row.append(actions);
   return row;
@@ -189,7 +189,7 @@ function heardRow(c, n) {
   if (n.yours) line("Someone else is using your name", "alarm");
   line(`${n.messages} ${n.messages === 1 ? "message" : "messages"} · ${n.messages === 1 ? "" : `first ${on(n.first_at)}, `}last ${on(n.last_at)}`);
   const signal = [n.hops === null ? "" : hopWords(n.hops), n.snr === null ? "" : `${strength(n.snr)[1].toLowerCase()} signal, ${decibels(n.snr)}`].filter(Boolean);
-  if (signal.length) line(`Latest: ${signal.join(" · ")}`);
+  if (ADVANCED && signal.length) line(`Latest: ${signal.join(" · ")}`);
   line("Name not verified");
   const actions = make("div", { className: "row-actions" });
   if (n.match) {

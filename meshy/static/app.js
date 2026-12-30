@@ -120,6 +120,7 @@ const onUpdate = {
     Object.assign(state.radio, { heard_at: signal.at, heard_count });
     drawRadio();
     drawSignals();
+    drawTelemetry();
     heardOnMap();
   },
   conversation(conversation) {
@@ -248,7 +249,7 @@ function drawRadio() {
   const { name, status, heard_at } = state.radio;
   let line = RADIO[status];
   if (state.simulated) line += " · simulated";
-  if (status === "connected") line += heard_at ? ` · heard ${ago(heard_at)}` : " · listening";
+  if (status === "connected" && ADVANCED) line += heard_at ? ` · heard ${ago(heard_at)}` : " · listening";
   $("radio-name").textContent = name || "Meshy";
   $("radio-status").replaceChildren(line);
   $("radio-status").dataset.status = status;
@@ -331,6 +332,7 @@ function openChat(id) {
 
 function followAddress() {
   let id = decodeURIComponent(location.hash.slice(1)) || null;
+  if (id === "map" && !ADVANCED) id = "home"; // an old link
   const mapping = id === "map";
   const homing = id === "home";
   if (mapping || homing) id = null;
@@ -695,7 +697,30 @@ $("open-primer").onclick = $("more-primer").onclick = () => {
 
 document.addEventListener("click", (event) => {
   if (event.target.closest("[data-connect-phone]")) showConnectPhone();
+  if (event.target.closest("[data-display]")) showDisplay();
 });
+
+/** Each device keeps its own choice. Drafts are saved, so the page can simply start again. */
+function showDisplay() {
+  const pick = (key, now, options) =>
+    make("div", { className: "pick" }, ...options.map(([value, name, about]) => {
+      const button = make("button", { type: "button", ariaPressed: String(value === now) }, name, make("small", { textContent: about }));
+      button.onclick = () => {
+        if (value === now) return $("sheet").close();
+        localStorage.setItem(key, value);
+        location.reload();
+      };
+      return button;
+    }));
+  openSheet(
+    "Display",
+    make("h3", { textContent: "How much to show" }),
+    pick("level", LEVEL, [["simple", "Simple", "Check in, messages and people"], ["advanced", "Advanced", "Compact, with the map, signal, hops and radio figures"]]),
+    make("h3", { textContent: "Colours" }),
+    pick("theme", THEME, [["light", "Light", "Pink and sage"], ["dark", "Dark", "Easier on the eyes at night"]]),
+    quiet("Only this device changes. Others in the house keep their own."),
+  );
+}
 
 async function showConnectPhone() {
   const box = make("div", {}, quiet("Loading…"));
@@ -834,6 +859,7 @@ function showRoute(title, stops) {
 
 function signalDetail(m) {
   const parts = [];
+  if (!ADVANCED) return parts;
   if (m.snr !== null) {
     const [count, word] = strength(m.snr);
     const detail = make("span", { className: `detail ${word.toLowerCase()}` }, bars(count), `${word} ${decibels(m.snr)}`);
@@ -1115,7 +1141,7 @@ function personRow(p) {
     "button",
     { className: "conversation", onclick: () => startDirect(p) },
     make("span", { className: "name", textContent: p.name || "No name" }),
-    make("span", { className: "when" }, ...(p.hops === null ? [] : route(p.hops))),
+    make("span", { className: "when" }, ...(p.hops === null || !ADVANCED ? [] : route(p.hops))),
     make("span", { className: `last${recent ? " recent" : ""}`, textContent: heardWords(p) + (p.name === p.radio_name ? "" : ` · ${p.radio_name}`) }),
   );
   const about = make("button", { type: "button", className: "icon", ariaLabel: `About ${p.name}`, onclick: () => showPerson(p) });
@@ -1137,9 +1163,9 @@ function showPerson(p) {
   const facts = [
     ["Last heard", p.last_heard ? (now() - p.last_heard < DAY ? ago(p.last_heard) : `${dayName(p.last_heard)} at ${clock(p.last_heard)}`) : "Never"],
     ["Last delivered", p.last_delivered_at ? `Your message, ${ago(p.last_delivered_at)}` : "None of your messages yet"],
-    ["Route", p.hops === null ? "Not known yet" : hopWords(p.hops)],
+    ...(ADVANCED ? [["Route", p.hops === null ? "Not known yet" : hopWords(p.hops)]] : []),
   ];
-  if (home && p.lat !== null) facts.push(["Distance", `${kilometres(distance(home, p))} ${compass(bearing(home, p))}, from the position they share`]);
+  if (ADVANCED && home && p.lat !== null) facts.push(["Distance", `${kilometres(distance(home, p))} ${compass(bearing(home, p))}, from the position they share`]);
   facts.push(["Radio name", p.radio_name], ["Key", `${shortKey(p)}…${p.public_key.slice(-4)}`]);
   const list = make("dl");
   for (const [name, value] of facts) list.append(make("dt", { textContent: name }), make("dd", { textContent: value }));
@@ -1164,7 +1190,7 @@ function showPerson(p) {
       : "Your radio has never heard them. They may be out of reach, or have not announced or written yet."),
     list,
     make("button", { type: "button", className: "primary", textContent: "Message", onclick: () => startDirect(p) }),
-    make("div", {}, ...(way && p.path ? [choice("Show the route", hopWords(p.hops), () => showRoute(`Route to ${p.name}`, way))] : []), choice("Remove from contacts", "You can add them again later", () => showRemove(chat))),
+    make("div", {}, ...(ADVANCED && way && p.path ? [choice("Show the route", hopWords(p.hops), () => showRoute(`Route to ${p.name}`, way))] : []), choice("Remove from contacts", "You can add them again later", () => showRemove(chat))),
     make("details", { className: "history" }, make("summary", { textContent: "Name history" }), history),
   );
 }
@@ -1500,7 +1526,7 @@ function drawFacts() {
 // A wide screen shows the panel until it is closed, and remembers that. A smaller one
 // shows it only when asked. The width matches app.css.
 const wide = matchMedia("(min-width: 72rem)");
-$("app").classList.toggle("radio-closed", localStorage.getItem("radio-closed") !== "no");
+$("app").classList.toggle("radio-closed", localStorage.getItem("radio-closed") === "yes");
 
 function showRadio(open) {
   if (wide.matches) {
@@ -1517,6 +1543,8 @@ addEventListener("keydown", (event) => {
   if (event.key === "Escape" && !$("sheet").open && $("app").classList.contains("radio-open")) showRadio(false);
 });
 
+// The radio panel is not there at the simple level, but being found still matters.
+if (!ADVANCED) $("explain").before($("announce"));
 $("announce").onsubmit = async (event) => {
   event.preventDefault();
   const button = $("announce").querySelector("button");

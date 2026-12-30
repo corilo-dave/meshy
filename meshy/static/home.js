@@ -33,8 +33,38 @@ setInterval(() => {
   if (state && !document.hidden) refreshHome(0); // "3 min ago" and reminders move on
 }, 60000);
 
+/** The radio's figures and the latest transmissions, for the advanced level. */
+function drawTelemetry() {
+  if (!ADVANCED || !state || !homeOpen()) return;
+  const { radio } = state;
+  const figures = [
+    ["Last heard", radio.heard_at ? ago(radio.heard_at) : "–"],
+    ["Heard", radio.heard_count.toLocaleString()],
+    ["Battery", radio.stats ? `${(radio.stats.battery_mv / 1000).toFixed(2)} V` : "–"],
+    ["Noise", radio.stats ? `${radio.stats.noise_floor} dBm`.replace("-", "−") : "–"],
+    ["Last delivered", radio.last_delivery ? ago(radio.last_delivery.at) : "–"],
+    ["Frequency", radio.frequency ? `${radio.frequency} MHz` : "–"],
+  ];
+  const recent = recentSignals();
+  const low = signalFloor();
+  const columns = recent.map((s) => {
+    const column = make("i", { className: strength(s.snr)[0] === 1 ? "weak" : "", title: `${clock(s.at)} · ${decibels(s.snr)}${s.hops === null ? "" : ` · ${hopWords(s.hops)}`}` });
+    column.style.height = `${Math.max(4, Math.min(100, ((s.snr - low) / (15 - low)) * 100))}%`;
+    return column;
+  });
+  const latest = recent.at(-1);
+  const words = latest ? `${strength(latest.snr)[1]} ${decibels(latest.snr)}${latest.hops === null ? "" : ` · ${hopWords(latest.hops)}`}` : "Nothing heard yet";
+  $("telemetry").replaceChildren(
+    make("dl", {}, ...figures.map(([name, value]) => make("div", {}, make("dt", { textContent: name }), make("dd", { textContent: value })))),
+    make("figure", {},
+      make("figcaption", {}, make("span", { textContent: "Live traffic, by signal strength" }), make("span", { textContent: words })),
+      make("div", { id: "live", role: "img", ariaLabel: `The last ${recent.length} transmissions heard. Latest: ${words}` }, ...Array.from({ length: SHOWN - recent.length }, () => make("i", { className: "none" })), ...columns)),
+  );
+}
+
 function drawHomeStatus() {
   if (!state) return;
+  drawTelemetry();
   const { status, name, stats, detail } = state.radio;
   const reachable = $("banner").hidden;
   const ready = reachable && status === "connected";
@@ -76,6 +106,7 @@ function drawHome() {
   const parts = [target?.can_send ? checkInButtons(target) : chooseFirst(target)];
   if (mine && Date.now() / 1000 + clockGap - mine.created_at < 7 * DAY) parts.push(myLast(mine));
   const everyone = target ? [peopleBlock(target, people)] : [];
+  everyone[0]?.classList.add("everyone");
   // While something is really going on, nobody needs a reminder to practise.
   parts.push(...(helping || active ? [...everyone, practiceBlock(target, practice, true)] : [practiceBlock(target, practice, false), ...everyone]));
   $("home-body").replaceChildren(...parts);

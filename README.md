@@ -111,6 +111,12 @@ history of names is under *About this person*. Your name is kept in Meshy, tied 
 key, because the radio replaces stored names with each announcement. In channels,
 the sender's name is only text that they chose, so your names are not used there.
 
+## Display
+
+At the bottom of the Home page, *Display* has two separate choices, kept on each device:
+*Simple* or *Advanced*, and *Light* or *Dark*. Advanced adds the map, signal strength, hops,
+routes and live radio figures, in a compact layout.
+
 ## Finding channels
 
 MeshCore has no list of channels. The key of a `#` channel is made from its name, so Meshy

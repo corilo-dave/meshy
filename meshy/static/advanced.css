@@ -1,0 +1,66 @@
+/* The advanced level: compact, square and full of data. Colours come from the theme, so this
+   sets none. The simple level is app.css as it is, less what the last rule here hides. */
+[data-level=advanced] {
+  --round: 2px; --round-large: 2px; --round-pill: 2px; --round-bubble: 2px; --round-mine: 2px;
+  --tap: 44px;
+  --label: "DIN Alternate", Bahnschrift, "Roboto Condensed", "Arial Narrow", system-ui, sans-serif;
+  font-size: 87.5%;
+}
+/* Small targets only for a mouse. Fingers keep the full size. */
+@media (pointer: fine) { [data-level=advanced] { --tap: 34px; } }
+@media (pointer: coarse) { [data-level=advanced] :is(input, textarea, select) { font-size: 16px; } }
+[data-level=advanced] :is(h3, nav button, .primary, .check-in, .day, #radio h2, #home h2, .section) {
+  text-transform: uppercase; letter-spacing: .07em; font-stretch: semi-condensed;
+}
+[data-level=advanced] nav button { font-size: .95rem; }
+[data-level=advanced] .primary { font-size: 1rem; }
+[data-level=advanced] .conversation { padding-top: .45rem; padding-bottom: .45rem; }
+[data-level=advanced] #messages { gap: .55rem; }
+[data-level=advanced] #radio-status::before, [data-level=advanced] .last.recent::before { border-radius: 0; }
+[data-level=advanced] #chat, [data-level=advanced] #home {
+  background:
+    linear-gradient(var(--grid) 1px, transparent 1px) 0 0 / 100% 3rem,
+    linear-gradient(90deg, var(--grid) 1px, transparent 1px) 0 0 / 3rem 100%,
+    var(--page);
+}
+
+/* Its emergency page: the same buttons, with the radio's figures above them */
+[data-level=advanced] #home-page { max-width: 66rem; gap: .8rem; }
+[data-level=advanced] #home h2 { font-size: 1.15rem; }
+[data-level=advanced] #home h3 { font-size: 1rem; color: var(--quiet); }
+[data-level=advanced] #home-status { min-height: 0; padding: .7rem .9rem; background: var(--panel); border: 1px solid var(--line); border-left: 5px solid var(--bad); }
+[data-level=advanced] #home-status.ready { border-left-color: var(--good); }
+[data-level=advanced] #home-status::before, [data-level=advanced] #home-status .pigeon { display: none; }
+[data-level=advanced] #home-status b { font-size: 1.4rem; margin: 0; }
+[data-level=advanced] .check-in { min-height: 4rem; font-size: 1.4rem; }
+[data-level=advanced] #home-body { gap: 1rem; }
+[data-level=advanced] #home-body > section { align-content: start; padding: .9rem; border: 1px solid var(--line); background: var(--panel); }
+[data-level=advanced] #home-more { grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); }
+@media (min-width: 60rem) {
+  [data-level=advanced] #home-body { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: max-content; align-items: start; }
+  [data-level=advanced] .everyone { grid-column: 2; grid-row: 1 / span 4; }
+}
+
+#telemetry { display: grid; gap: .5rem; }
+#telemetry dl { grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); }
+#telemetry dl div { padding: .45rem .7rem; background: var(--panel); }
+#telemetry dt { font-size: .85rem; }
+#telemetry dd { font: 700 1.3rem/1.3 var(--label); font-variant-numeric: tabular-nums; }
+#telemetry figure { padding: .5rem .7rem .6rem; border: 1px solid var(--line); background: var(--panel); }
+#telemetry figcaption { display: flex; justify-content: space-between; gap: 1rem; font-size: .85rem; color: var(--quiet); }
+#live { display: flex; align-items: flex-end; gap: 2px; height: 4.5rem; margin-top: .4rem; border-bottom: 1px solid var(--quiet); }
+#live i { flex: 1 1 0; min-width: 0; background: var(--data); }
+#live i.weak { background: var(--weak); }
+#live i.none { height: 0; }
+#live i:last-child { animation: arrive .6s ease-out; transform-origin: bottom; }
+@keyframes arrive { from { transform: scaleY(0); } }
+@media (prefers-reduced-motion: reduce) { #live i:last-child { animation: none; } }
+
+[data-level=simple] :is(#open-radio, #radio, #show-map, #map, #telemetry) { display: none !important; }
+#people > #announce { padding: 1rem; border-top: 1px solid var(--line); }
+
+/* Choosing between them */
+.pick { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; }
+.pick button { display: grid; align-content: start; gap: .2rem; padding: .8rem 1rem; border: 1.5px solid var(--edge); border-radius: var(--round); text-align: left; font-weight: 700; }
+.pick small { font-weight: 400; font-size: .875rem; color: var(--quiet); }
+.pick button[aria-pressed=true] { border: 3px solid var(--accent); background: var(--raised); }
