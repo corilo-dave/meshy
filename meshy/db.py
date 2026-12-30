@@ -673,6 +673,15 @@ class Database:
             latest,
         )
 
+    def count_sent(self, status: str, since: int) -> int:
+        row = self._one(
+            "SELECT count(*) AS n FROM messages WHERE direction = 'out' AND status = ?"
+            " AND created_at > ?",
+            status,
+            since,
+        )
+        return row["n"]
+
     def last_delivery(self) -> dict | None:
         """The latest message of ours that someone's radio confirmed."""
         found = self._one(

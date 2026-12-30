@@ -24,7 +24,7 @@ def client():
 
 def test_example_config():
     loaded = config.load(ROOT / "config.example.toml")
-    assert (loaded.radio.transport, loaded.web.port) == ("fake", 8080)
+    assert (loaded.radio.transport, loaded.web.port) == ("ask", 8080)
 
 
 def test_the_real_program_starts(tmp_path):
@@ -68,13 +68,26 @@ def test_page_is_served():
     assert client().get("/static/app.css").status_code == 200
 
 
-def test_a_changed_page_has_another_version(tmp_path, monkeypatch):
-    monkeypatch.setattr(web, "STATIC", tmp_path)
+def test_a_changed_page_has_another_version(tmp_path):
     (tmp_path / "app.js").write_text("one")
-    before = web.page_version()
-    assert web.page_version() == before
+    before = web.Pages(tmp_path)
+    assert web.Pages(tmp_path).version == before.version
     (tmp_path / "app.js").write_text("two")
-    assert web.page_version() != before
+    assert web.Pages(tmp_path).version != before.version
+
+
+def test_a_running_copy_keeps_the_page_it_started_with(tmp_path, monkeypatch):
+    monkeypatch.setattr(web, "STATIC", tmp_path)
+    (tmp_path / "index.html").write_text("Meshy")
+    (tmp_path / "app.js").write_text("one")
+    running = client()
+    (tmp_path / "app.js").write_text("two, which needs a newer server")
+    first = running.get("/static/app.js")
+    assert first.text == "one" and first.headers["content-type"].startswith("text/javascript")
+    again = running.get("/static/app.js", headers={"If-None-Match": first.headers["etag"]})
+    assert again.status_code == 304
+    for outside in ("../web.py", "%2e%2e/web.py", "none.js"):
+        assert running.get(f"/static/{outside}").status_code == 404
 
 
 def test_docs_pages_are_off():

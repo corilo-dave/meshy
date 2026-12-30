@@ -324,8 +324,8 @@ nav button:focus-visible { outline-offset: -3px; }
 .line.needs-help { border: 2px solid var(--bad); }
 .line.needs-help b { color: var(--bad); }
 .line.needs-help span { color: var(--ink); white-space: normal; }
-#show-home.alarm::after, #show-home.due::after { content: ""; display: inline-block; width: .55rem; height: .55rem; margin-left: .4rem; border-radius: 50%; background: var(--due); }
-#show-home.alarm::after { background: var(--bad); }
+.header-icons .alarm::after, .header-icons .due::after { position: absolute; top: .3rem; right: .3rem; box-shadow: 0 0 0 2px var(--panel); content: ""; display: inline-block; width: .55rem; height: .55rem; border-radius: 50%; background: var(--due); }
+.header-icons .alarm::after { background: var(--bad); }
 #map header { padding-left: max(.25rem, env(safe-area-inset-left)); }
 #map-find { flex: 0 1 11rem; min-width: 0; min-height: var(--tap); padding: 0 .5rem; font-size: 1rem; background: var(--page); color: var(--ink); border: 1px solid var(--line); border-radius: var(--round); }
 #map-area { position: relative; flex: 1; min-height: 0; overflow: hidden; }

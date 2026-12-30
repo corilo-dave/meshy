@@ -4,7 +4,7 @@
 // shown with textContent or as the value of a box, never as HTML.
 
 const $ = (id) => document.getElementById(id);
-const PEOPLE = 6;
+const PEOPLE = 5;
 
 function remember(box) {
   const key = `card ${box.dataset.save}`;

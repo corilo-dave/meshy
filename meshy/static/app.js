@@ -249,8 +249,12 @@ function dayName(seconds) {
 
 let clockGap = 0; // how far this device's clock is behind the PC's
 
+/** Nobody has said which radio is theirs. Never true while one is connected. */
+const noRadio = () => state.radio.chosen === false && state.radio.status !== "connected";
+
 function setRadio(radio) {
   state.radio = radio;
+  drawSettings();
   refreshGuide();
   clockGap = radio.now - Date.now() / 1000;
   drawRadio();
@@ -367,23 +371,19 @@ function followAddress() {
   if (!ADVANCED && (id === "map" || id === "home")) id = null; // the simple level has one screen
   const mapping = id === "map";
   const homing = id === "home";
-  const guiding = !ADVANCED && id === "guide";
+  const guiding = id === "guide";
   const setting = id === "settings";
   if (mapping || homing || setting || id === "guide") id = null;
-  $("app").classList.toggle("setting", setting);
-  drawSettings();
+  for (const [name, open] of [["setting", setting], ["homing", homing], ["mapping", mapping], ["chatting", Boolean(id)]]) $("app").classList.toggle(name, open);
   showGuidePane(guiding);
-  $("app").classList.toggle("homing", homing);
-  $("show-home").ariaPressed = String(homing);
+  lightIcons(); // before anything is drawn, so that they are right even if that fails
+  drawSettings();
   if (homing) {
     drawHome();
     refreshHome(0);
   }
-  $("app").classList.toggle("mapping", mapping);
   $("show-map").ariaPressed = String(mapping);
   if (mapping) openMap();
-  $("app").classList.toggle("chatting", Boolean(id));
-  lightIcons();
   if (id === current) return;
   current = id;
   shown = new Map();
@@ -737,16 +737,12 @@ function showPrimer() {
 
 // Letting another phone at home in: its camera opens the page and signs in.
 
-document.addEventListener("click", (event) => {
-  if (event.target.closest("[data-help]")) showPrimer();
-});
-
 /** The theme and level are read before anything is drawn, so the page starts again, where it
  *  was. Drafts are saved. */
 function changeView(key, value) {
   localStorage.setItem(key, value);
   // These pages are only there at one level.
-  if (key === "level" && ["#guide", "#home", "#map"].includes(location.hash)) history.replaceState(null, "", "/");
+  if (key === "level" && ["#home", "#map"].includes(location.hash)) history.replaceState(null, "", "/");
   location.reload();
 }
 
@@ -773,6 +769,14 @@ function lightIcons(place = document) {
       if (open) button.setAttribute("aria-current", "page");
       else button.removeAttribute("aria-current");
     }
+  }
+  // A dot on the way home: red when someone needs help, amber when it is time to practise.
+  const helping = Boolean(emergency?.people.some((p) => p.help));
+  const due = Boolean(emergency?.practice.due) && !helping;
+  for (const button of place.querySelectorAll(".header-icons .home")) {
+    button.classList.toggle("alarm", helping);
+    button.classList.toggle("due", due);
+    button.ariaLabel = button.title = helping ? "Home, someone needs help" : due ? "Home, time to practise" : "Home";
   }
 }
 
@@ -848,7 +852,12 @@ function drawSettings() {
   if (!$("app").classList.contains("setting") || !state || !emergency) return;
   if ($("settings-body").contains(document.activeElement) && document.activeElement.tagName === "SELECT") return;
   const { target } = emergency;
+  const { radio } = state;
+  const radioWords = noRadio() ? "None yet" : `${radio.name || "Not reached yet"} · ${RADIO[radio.status].toLowerCase()}`;
   $("settings-body").replaceChildren(make("div", {},
+    make("h3", { textContent: "Your radio" }),
+    make("p", {}, make("b", { textContent: radioWords })),
+    make("div", {}, choice(!noRadio() ? "Connect another radio" : "Connect your radio", "Meshy finds it, and helps you pair it", () => showGuide(!noRadio() ? "find" : "radio")), ...(!noRadio() && radio.status !== "connected" ? [choice("Help me fix it", "One question at a time", () => showGuide("fix"))] : [])),
     make("h3", { textContent: "Check-ins" }),
     make("div", { className: pointed === "checkins" ? "pointed" : "" }, choice("Who gets them", target ? target.title : "Nobody chosen yet", showTargets)),
     practicePeriod(),
@@ -857,6 +866,12 @@ function drawSettings() {
       ...(canInstall ? [choice("Add Meshy to this phone", "Puts an icon on its home screen", showInstall)] : []),
       choice("Connect a phone", "Shows a code for its camera", showConnectPhone),
       choice("Print emergency instructions", "One sheet, for anyone in the house", () => (location.href = "/card")),
+    ),
+    make("h3", { textContent: "When something is wrong" }),
+    make("div", {},
+      choice("Check everything", "Tests the radio, this computer and your setup", () => showGuide("checkup")),
+      choice("Get help", "Works without internet", () => showGuide("trouble")),
+      choice("How MeshCore works", "Two-way radios and messages, in plain words", showPrimer),
     ),
     quiet("The colours, and the simple or advanced screen, are in the menu under the cog. They only change on this device."),
   ));
@@ -1143,15 +1158,10 @@ function showList(name) {
     $(`show-${list}`).ariaPressed = String(list === name);
   }
 }
-$("show-home").onclick = () => {
-  if (location.hash) history.replaceState(history.state, "", "#home");
-  else history.pushState({ fromList: true }, "", "#home");
-  followAddress();
-};
 $("leave-home").onclick = leaveHome;
 $("plain-ok").onclick = () => plainCheckIn("ok");
 $("plain-help").onclick = () => plainCheckIn("help");
-$("go-home").onclick = () => $("show-home").onclick();
+$("go-home").onclick = goHome;
 for (const place of document.querySelectorAll("[data-view-switch]")) place.replaceWith(headerIcons());
 $("open-guide").onclick = () => showGuide();
 $("plain-change").onclick = () => showSetting("checkins");

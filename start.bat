@@ -10,6 +10,7 @@ if errorlevel 1 (
   if errorlevel 1 (
     echo.
     echo Meshy could not be installed. It needs Python 3.11 or newer, and the internet this once.
+    start "" notepad "%~dp0help.txt"
     pause
     exit /b 1
   )
@@ -20,4 +21,9 @@ if errorlevel 1 (
 if not exist config.toml copy config.example.toml config.toml >nul
 echo Meshy is starting. Keep this window open: closing it stops Meshy.
 .venv\Scripts\python -m meshy --open
-if errorlevel 1 pause
+if errorlevel 1 (
+  echo.
+  echo Meshy stopped because of a problem. Help is opening in another window.
+  start "" notepad "%~dp0help.txt"
+  pause
+)

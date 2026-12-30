@@ -56,8 +56,14 @@ function plainRow(kind, item) {
   return make("li", {}, button);
 }
 
+let asked = false; // for a radio, once each time the page is opened
+
 function drawPlain() {
   if (ADVANCED || !state) return;
+  if (noRadio() && !asked && emergency) {
+    asked = true;
+    if (!location.hash) showGuide("radio", {}, true);
+  }
   drawPlainStatus();
   const focused = document.activeElement?.dataset?.focus;
   const { people, groups, channels } = whoAndWhere();
@@ -115,7 +121,10 @@ function drawPlainStatus() {
   const reachable = $("banner").hidden;
   const ready = reachable && status === "connected";
   const low = ready && stats?.battery_mv < 3500;
-  const [word, detail] = !reachable
+  const missing = reachable && noRadio();
+  const [word, detail] = missing
+    ? ["No radio yet", "Let’s connect it"]
+    : !reachable
     ? ["Can’t reach the computer", "Is it on, and is this phone on the home Wi-Fi?"]
     : ready
       ? ["Ready", low ? "The radio’s battery is low. Plug it in." : `Connected to ${name}${state.simulated ? ", which is simulated" : ""}`]
@@ -126,8 +135,8 @@ function drawPlainStatus() {
   box.dataset.key = key;
   box.className = ready && !low ? "ready" : "not-ready";
   const words = make("button", { type: "button", className: "go-home", title: "Home", onclick: goHome }, make("span", { role: "status" }, make("b", { textContent: word }), make("span", { textContent: detail })));
-  const fix = make("button", { type: "button", className: "secondary", textContent: "Help me fix it", onclick: () => showGuide("fix") });
-  box.replaceChildren(words, headerIcons(), pigeon(!ready), ...(reachable && !ready && status !== "connecting" ? [fix] : []));
+  const fix = make("button", { type: "button", className: "secondary", textContent: missing ? "Connect my radio" : "Help me fix it", onclick: () => (missing ? showGuide("radio", {}, true) : showGuide(reachable ? "fix" : "unreachable")) });
+  box.replaceChildren(words, headerIcons(), pigeon(!ready), ...(missing || !reachable || (!ready && status !== "connecting") ? [fix] : []));
 }
 
 function plainCheckIn(kind) {

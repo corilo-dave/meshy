@@ -45,14 +45,15 @@ td input { width: 100%; }
 @media print {
   @page { margin: 11mm 13mm; }
   nav { display: none; }
-  body { background: none; font-size: 10.5pt; line-height: 1.28; }
+  body { background: none; font-size: 10.2pt; line-height: 1.24; }
   .steps > li { padding-top: .5rem; padding-bottom: .45rem; }
   .steps > li::before { top: .5rem; }
   .sheet { border-radius: 0; max-width: none; margin: 0; padding: 0; }
   .sheet + .sheet { break-before: page; }
   input { min-height: 0; height: 1.75rem; background: none; border-bottom: 1px solid #111; }
   input::placeholder { color: transparent; }
-  h2 { margin-top: .8rem; }
+  h2 { margin-top: .65rem; }
+  .checks li, li { margin: .1rem 0; }
   #photo { width: 9.5rem; }
   #photo img { max-height: 6.2rem; }
 }

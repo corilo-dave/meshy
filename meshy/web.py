@@ -25,15 +25,15 @@ from fastapi import (
 )
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, Response
-from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import bulletins, radio
+from . import bulletins, health, radio
 from .config import Config
 from .db import SESSION_SECONDS, Database
 from .emergency import Emergency
 from .fake_radio import DemoRadio
 from .groups import Groups
+from .radio_setup import RadioSetup, open_windows_settings
 from .service import ChatService, Refused
 
 log = logging.getLogger("meshy")
@@ -47,10 +47,28 @@ LOGIN_WAIT = 60
 PHOTO_BYTES = 3_000_000
 
 
-def page_version() -> str:
-    """Changes when the page's own files do, so that an open page knows to load again."""
-    files = sorted(file for file in STATIC.iterdir() if file.is_file())
-    return hashlib.sha256(b"".join(file.read_bytes() for file in files)).hexdigest()[:12]
+class Pages:
+    """The page's files as they were when Meshy started. An update changes the files on disk
+    under a running copy, and a new page does not fit an old server."""
+
+    def __init__(self, folder: Path):
+        self.files = {
+            file.relative_to(folder).as_posix(): file.read_bytes()
+            for file in sorted(folder.rglob("*"))
+            if file.is_file()
+        }
+        self.tags = {name: hashlib.sha256(data).hexdigest() for name, data in self.files.items()}
+        # Changes when any file does, so that an open page knows to load again.
+        self.version = hashlib.sha256("".join(self.tags.values()).encode()).hexdigest()[:12]
+
+    def answer(self, name: str, request: Request) -> Response:
+        if name not in self.files:
+            return Response(status_code=404)
+        tag = f'"{self.tags[name]}"'
+        if request.headers.get("if-none-match") == tag:
+            return Response(status_code=304, headers={"ETag": tag})
+        kind = mimetypes.guess_type(name)[0] or "application/octet-stream"
+        return Response(self.files[name], media_type=kind, headers={"ETag": tag})
 
 
 class Hub:
@@ -180,6 +198,16 @@ class AutomaticReport(BaseModel):
     position: tuple[float, float] | None = None
 
 
+class RadioChoice(BaseModel):
+    transport: Literal["ble", "serial"]
+    where: str = Field(min_length=1, max_length=100)  # a Bluetooth address, or a port
+
+
+class Pairing(BaseModel):
+    address: str = Field(pattern=r"^([0-9A-F]{2}:){5}[0-9A-F]{2}$")
+    pin: str = Field(max_length=20)
+
+
 def database_path(config: Config) -> Path:
     """The simulated radio has its own file, so it never mixes with real history."""
     path = Path(config.data.path)
@@ -198,11 +226,18 @@ def maps_path(config: Config) -> Path:
     return Path(config.data.path).parent / "maps"
 
 
-def make_radio_factory(config: Config):
-    if config.radio.transport == "fake":
+def make_radio_factory(setup: RadioSetup):
+    if setup.fake:
         demo = DemoRadio()
         return lambda: demo
-    return lambda: radio.MeshCoreRadio(config.radio)
+
+    def make() -> radio.Radio:
+        chosen = setup.current()
+        if chosen is None:
+            raise radio.RadioLost("No radio has been chosen yet.")
+        return radio.MeshCoreRadio(chosen)
+
+    return make
 
 
 def access_code(config: Config, db: Database) -> str:
@@ -238,6 +273,11 @@ def print_welcome(code: str, host: str, port: int) -> None:
     print(f"Access code: {code}\n", flush=True)
 
 
+def _on_this_pc(request: Request) -> bool:
+    """Whether the page is open on the PC that Meshy runs on, and not on a phone."""
+    return request.client is not None and request.client.host in ("127.0.0.1", "::1")
+
+
 def same_origin(headers) -> bool:
     """Browsers name the page that sends a request. It must be one of ours."""
     origin = headers.get("origin")
@@ -256,11 +296,13 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
         db = Database(database_path(config))
         app.state.db = db
         app.state.code = access_code(config, db)
-        app.state.service = ChatService(db, hub.publish)
+        app.state.service = service = ChatService(db, hub.publish)
+        app.state.setup = setup = RadioSetup(config.radio, db)
+        service.radio_chosen = lambda: setup.current() is not None
         if welcome:
             print_welcome(app.state.code, *welcome)
         radio_task = asyncio.create_task(
-            radio.supervise(make_radio or make_radio_factory(config), app.state.service)
+            radio.supervise(make_radio or make_radio_factory(setup), service, sleep=service.nap)
         )
         yield
         radio_task.cancel()
@@ -271,7 +313,8 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
     hub = app.state.hub = Hub()
     maps = maps_path(config)
-    page = page_version()
+    pages = Pages(STATIC)
+    started = int(time.time())
     # Browsers share cookies between ports, and one PC can run two copies.
     cookie = f"meshy_{re.sub('[^a-z0-9]', '_', config.environment.lower())}"
     wrong_codes: dict[str, list[float]] = {}
@@ -310,12 +353,16 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
         return failure(422, "invalid", "That request is not valid.")
 
     @app.get("/")
-    def index() -> FileResponse:
-        return FileResponse(STATIC / "index.html")
+    def index(request: Request) -> Response:
+        return pages.answer("index.html", request)
+
+    @app.get("/static/{name:path}")
+    def page_file(name: str, request: Request) -> Response:
+        return pages.answer(name, request)
 
     @app.get("/card")
-    def card_page() -> FileResponse:
-        return FileResponse(STATIC / "card.html")
+    def card_page(request: Request) -> Response:
+        return pages.answer("card.html", request)
 
     @app.post("/api/login")
     async def login(body: Login, request: Request) -> Response:
@@ -348,7 +395,7 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
         return {
             "radio": chat().radio_state(),
             "environment": config.environment,
-            "page": page,
+            "page": pages.version,
             "simulated": config.radio.transport == "fake",
             "conversations": chat().conversations(),
             "people": chat().people(),
@@ -359,6 +406,37 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
                 "fonts": (maps / "fonts").is_dir(),
             },
         }
+
+    @api.get("/health")
+    async def check() -> dict:
+        phones = phone_addresses(*(welcome or (config.web.host, config.web.port)))
+        return health.overview(app.state.db, database_path(config).parent, started, phones)
+
+    # Choosing the radio
+    @api.get("/radio")
+    async def radio_setup(request: Request) -> dict:
+        return {**app.state.setup.overview(), "here": _on_this_pc(request)}
+
+    @api.post("/radio/find")
+    async def find_radios() -> dict:
+        return await app.state.setup.find()
+
+    @api.post("/radio/pair", status_code=204)
+    async def pair_radio(body: Pairing) -> None:
+        await app.state.setup.pair(body.address, body.pin.replace(" ", ""))
+
+    @api.put("/radio", status_code=204)
+    async def choose_radio(body: RadioChoice) -> None:
+        app.state.setup.choose(body.transport, body.where)
+        if not app.state.setup.fake:
+            chat().radio_changed()
+
+    @api.post("/radio/windows", status_code=204)
+    async def windows_settings(request: Request) -> None:
+        if not _on_this_pc(request):
+            raise Refused("elsewhere", "Do this at the computer.", 409)
+        if not app.state.setup.fake:
+            open_windows_settings()
 
     def emergency() -> Emergency:
         return Emergency(chat())
@@ -591,5 +669,4 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
         with contextlib.suppress(RuntimeError, WebSocketDisconnect):
             await page.close()
 
-    app.mount("/static", StaticFiles(directory=STATIC), name="static")
     return app

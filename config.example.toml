@@ -2,7 +2,7 @@
 environment = "development"
 
 [radio]
-transport = "fake"         # "ble", "serial" or "fake"
+transport = "ask"          # Meshy asks on its page. Or "ble", "serial", or "fake" to simulate
 ble_address = ""           # empty = first device whose name starts with "MeshCore"
 serial_port = "COM3"
 serial_baud = 115200

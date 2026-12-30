@@ -104,6 +104,8 @@ class ChatService:
         self.signals: deque[dict] = deque(maxlen=200)
         self.stats: dict | None = None
         self.nearby = Nearby(db)
+        self.radio_chosen: Callable[[], bool] = lambda: True
+        self._wake = asyncio.Event()
         self.devices = Devices(self)
         self.automatic = Automatic(self)
         self._radio: Radio | None = None
@@ -133,6 +135,7 @@ class ChatService:
     def radio_state(self) -> dict:
         return {
             "status": self.status,
+            "chosen": self.radio_chosen(),  # False until someone says which radio is theirs
             "detail": self.detail,
             "name": self.name,
             "public_key": self.db.get("radio_key") or "",
@@ -194,6 +197,21 @@ class ChatService:
         return self.db.get("radio_name") or ""
 
     # Connection
+
+    async def nap(self, seconds: float) -> None:
+        """Between tries to connect. Ends early when another radio is chosen, and there is
+        nothing to try before the first one is."""
+        self._wake.clear()
+        wait = seconds if self.radio_chosen() else None
+        try:
+            await asyncio.wait_for(self._wake.wait(), wait)
+        except TimeoutError:
+            pass
+
+    def radio_changed(self) -> None:
+        self._lost.set()  # ends the connection to the old one, if there is one
+        self._wake.set()
+        self.publish("radio", self.radio_state())
 
     async def command(self, name: str, *values):
         async with self._lock:

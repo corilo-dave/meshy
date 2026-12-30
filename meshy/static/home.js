@@ -28,6 +28,7 @@ function refreshHome(wait = 300) {
     if (!fresh || turn !== homeTurn) return;
     emergency = fresh;
     drawHome();
+    lightIcons();
     drawSettings();
   }, wait);
 }
@@ -84,8 +85,10 @@ function drawHomeStatus() {
     parts.push(`Connected to your two-way radio, ${name}.`);
     if (stats?.battery_mv < 3500) parts.push("Its battery is low. Plug it in.");
   } else {
-    word = status === "connecting" ? "Looking for the radio…" : "Radio not connected";
-    parts.push("Is its screen on? Bring it near the computer, and turn off Bluetooth on phones nearby. Meshy keeps trying.");
+    if (noRadio()) word = "No radio yet";
+    else word = status === "connecting" ? "Looking for the radio…" : "Radio not connected";
+    if (noRadio()) parts.push("Meshy helps you connect it.");
+    else parts.push("Is its screen on? Bring it near the computer, and turn off Bluetooth on phones nearby. Meshy keeps trying.");
     if (/different radio/.test(detail)) parts.splice(0, 1, detail);
   }
   const key = [word, ...parts, state.simulated].join("|");
@@ -95,6 +98,7 @@ function drawHomeStatus() {
   if (state.simulated) parts.push("This one is simulated, for trying things out. Nothing is really sent.");
   box.replaceChildren(
     make("div", {}, make("b", { textContent: word }), ...parts.map((textContent) => make("p", { textContent }))),
+    ...(!noRadio() ? [] : [make("button", { type: "button", className: "primary", textContent: "Connect my radio", onclick: () => showGuide("radio") })]),
   );
 }
 
@@ -103,9 +107,6 @@ function drawHome() {
   if (!state || !emergency) return;
   const { target, mine, people, practice, active } = emergency;
   const helping = people.some((p) => p.help);
-  $("show-home").classList.toggle("alarm", helping);
-  $("show-home").classList.toggle("due", practice.due && !helping);
-  $("show-home").ariaLabel = helping ? "Home, someone needs help" : practice.due ? "Home, time to practise" : "Home";
   if (!homeOpen()) return;
   drawHomeStatus();
   const unread = state.conversations.reduce((sum, c) => sum + c.unread, 0);

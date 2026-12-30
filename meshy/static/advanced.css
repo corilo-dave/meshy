@@ -78,3 +78,4 @@
 #finder input { flex: 1; min-width: 0; margin-right: .3rem; }
 [data-level=advanced] #finder { padding-right: .5rem; }
 @media (min-width: 48rem) { #home header .header-icons { display: none; } }
+[data-level=advanced] #home-status .primary { align-self: center; }

@@ -1,12 +1,21 @@
 # Meshy
 
-A simple chat app for a [MeshCore](https://github.com/meshcore-dev/MeshCore)
-radio. A small server runs on the Windows PC next to the radio, and a phone uses
-it in the browser over the local network. Once installed, it needs no internet.
+An app for keeping in touch when phones and the internet are down. It uses a
+[MeshCore](https://github.com/meshcore-dev/MeshCore) two-way radio (a transceiver), which
+sends and receives short text messages with no network. Meshy runs on a PC beside the
+radio, and phones at home open it in their browser over Wi-Fi. Once installed, it needs no
+internet.
 
-**State:** the chat works with the real radio over Bluetooth or USB, and with a
-simulated one whose pretend people answer you. The setup guide and the tests by
-hand in [docs/spec.md](docs/spec.md) are still to do.
+- **Check in:** *I'm OK* and *I need help* reach your people at once.
+- **Practise:** Meshy checks that it works, and reminds you to try again.
+- **Report** power, water, roads, phones, shelters and the weather, on a map.
+- **Two screens:** *Simple*, with a guide for everything, and *Advanced*, with radio figures.
+
+**It does not reach 911 or any emergency service.** Messages can get lost, and depend on
+other people's radios and repeaters having power. Practise before you need it.
+
+**State:** in use with one real radio, over Bluetooth. Messages both ways with a second
+radio, and the other tests by hand in [docs/spec.md](docs/spec.md), are still to do.
 
 ## Run it
 
@@ -16,9 +25,9 @@ Meshy needs from the internet. After that it starts Meshy and opens the page, wi
 internet needed. For an icon on the desktop, right-click `start.bat`, choose *Show more
 options*, *Send to*, *Desktop (create shortcut)*, and name it Meshy.
 
-**For the rest of the household,** press *Help me* in Meshy and choose *I want to be
-ready for an emergency*, *Print the instructions*. That is one sheet, filled in with your own radio, address and
-access code, for someone who has never used it. You can add a photo of your radio to it.
+**For the rest of the household,** open *Settings*, under the cog, and choose
+*Print emergency instructions*. That is one sheet, filled in with your own radio, address
+and access code, for someone who has never used it. You can add a photo of your radio to it.
 The photo stays in `data` on your PC.
 
 **By hand:**
@@ -38,17 +47,28 @@ Then, each time, with no internet needed:
 Open http://localhost:8080/ and enter the access code that it prints. Press Ctrl+C to
 stop it. On Mac or Linux, use `.venv/bin/` in place of `.venv\Scripts\`.
 
-**Your radio.** At first the radio is simulated, so no hardware is needed. For a real one,
-pair it in Windows Settings, disconnect the MeshCore phone app, and set `transport` in
-`config.toml` to `"ble"` (Bluetooth) or `"serial"` (USB). Meshy takes waiting messages off
-the radio, so they no longer reach the phone app.
+**Your radio.** It needs MeshCore's *companion* firmware, and the same region setting as
+the people you want to reach. Do both once, with the
+[flasher](https://flasher.meshcore.io) and the MeshCore app. Then close that app: a radio
+talks to one thing at a time. Meshy asks for the radio when it first opens, finds it, and
+pairs it with the number on its screen. If that fails, it opens the Bluetooth settings of
+Windows. You can change the radio later under *Settings*.
+
+Firmware for Bluetooth and for USB is not the same. With the Bluetooth one, a cable only
+gives power. Meshy takes waiting messages off the radio, so they no longer reach the phone
+app.
+
+To look around without a radio, add `--fake-radio` to the command. It simulates one, with
+pretend people and its own history.
+
+`config.toml` can also name the radio, for special cases. What is chosen in Meshy comes first.
 
 **Phones at home.** Anyone on your network with the access code can use Meshy in their
 browser, several at once. Double-click `allow-phones.bat` once and choose *Yes*
-(`start.bat` does this when it installs). Then press *Help me* in Meshy, choose *I want to be ready
-for an emergency*, *Use Meshy on a phone*, and point the phone's camera at the code: it opens Meshy and signs in. Everyone
-writes as the same radio, so sign your messages. The same page, opened on
-the phone, shows how to put an icon on the home screen.
+(`start.bat` does this when it installs). Then open *Settings*, choose *Connect a phone*, and point the
+phone's camera at the code: it opens Meshy and signs in. Everyone writes as the same radio,
+so sign your messages. On the phone, *Settings* also shows how to put an icon on the home
+screen.
 
 An older `config.toml` may say `host = "127.0.0.1"`, which keeps Meshy to this PC. Change
 it to `"0.0.0.0"`. Turn off sleep in Windows while you use it. If the router gives the PC
@@ -99,12 +119,19 @@ can send:
 Leave out `--serial COM3` to use Bluetooth. It prints *Delivered* once the other
 radio confirms the message.
 
+## When something is wrong
+
+All help works without the internet. In Meshy, *Settings* has *Check everything*, which
+tests the radio, the PC and your setup, and *Get help*. If Meshy does not start, read
+`help.txt`: `start.bat` opens it by itself after a problem. The printed sheet has the most
+important parts.
+
 ## Finding people
 
 MeshCore has no directory and no way to ask the mesh for a name. Meshy finds people in
 two ways: it remembers everyone whose announcement the radio hears, and it reads the
 `meshcore://` links that the MeshCore apps share. Both people need each other as a
-contact before direct messages work.
+contact before direct messages work. People's radios announce themselves only when asked to.
 
 Click a person's name to give them your own. Undo appears for ten seconds, and the
 history of names is under *About this person*. Your name is kept in Meshy, tied to their
@@ -114,9 +141,9 @@ the sender's name is only text that they chose, so your names are not used there
 ## Display
 
 There are two separate choices, kept on each device: *Simple* or *Advanced*, and *Light* or
-*Dark*. They are in the menu under the cog, beside *Ready*. Simple is one screen and a guide.
-Advanced adds the map, signal strength, hops,
-routes and live radio figures, in a compact layout.
+*Dark*. They are in the menu under the cog, beside *Ready*. Simple is one screen and a
+guide. Advanced adds the map, signal strength, hops, routes, rooms, sensors and live radio
+figures, in a compact layout.
 
 ## Finding channels
 
@@ -132,7 +159,8 @@ At the *Advanced* level, *People* also lists the room servers and sensors your r
 Open one and log in with the password from its owner. A room then sends the posts you
 missed; press *Log in* again later to catch up. A sensor answers when you press *Get
 readings*. The password is kept in the database on your PC. No answer can mean a wrong
-password or too great a distance: the radio cannot tell which.
+password or too great a distance: the radio cannot tell which. A room keeps its latest 32
+posts.
 
 ## Reports
 
@@ -178,7 +206,8 @@ not made for navigation, and it leaves out some narrow inlets and rivers.
 Channel messages carry the start of the key of every repeater they passed. Meshy looks
 these up among the repeaters the radio knows or has heard announce, and measures between
 the positions they share. The rest are drawn dashed. More can be matched over time,
-because repeaters announce themselves about twice a day. Private messages do not carry
+because repeaters announce themselves every so often: by default every 12 to 47 hours,
+depending on their firmware. Private messages do not carry
 this list, so they show at most a count.
 
 ## Choices the spec left open

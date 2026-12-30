@@ -1,7 +1,10 @@
 # Working on Meshy
 
-- `docs/spec.md` is the plan. Follow its build order. The current code is only an
-  empty server with a health check.
+- `docs/spec.md` is the plan and the record of decisions. Most of it is built; it says
+  what is not. Keep it, the README, the primer and the guide in the app, and the printed
+  sheet (`card.html`) true when something changes.
+- Say “two-way radio” where someone new first meets it, and “(a transceiver)” once. After
+  that, “the radio”.
 - Commit and push to `staging` freely. Merge to `main` only when the owner asks,
   through a pull request with a merge commit. GitHub only runs checks: nothing is
   deployed. The owner and a collaborator each clone the repository and run it.

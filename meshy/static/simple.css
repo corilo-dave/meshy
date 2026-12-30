@@ -46,7 +46,7 @@
 #guide { display: none; grid-row: 2; grid-column: 1; min-width: 0; min-height: 0; flex-direction: column; background: var(--page); }
 .guiding #guide { display: flex; }
 .guiding #chat { display: none; }
-@media (max-width: 47.99rem) { .guiding #plain { display: none; } }
+@media (max-width: 47.99rem) { .guiding :is(#plain, #list) { display: none; } }
 #guide h2 { flex: 1; min-width: 0; font-size: 1.5rem; line-height: 1.15; }
 #guide-body { flex: 1; min-height: 0; overflow-y: auto; padding: 1.1rem max(1rem, env(safe-area-inset-right)) calc(1.5rem + env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left)); }
 #guide-body > .guide { max-width: 34rem; margin: 0 auto; }
@@ -56,7 +56,7 @@
 
 /* The icons beside "Ready", and the menu under the cog */
 .header-icons { flex: none; display: flex; gap: .15rem; align-self: center; color: var(--quiet); }
-.header-icons button { display: grid; place-items: center; width: var(--tap); height: var(--tap); border-radius: var(--round); }
+.header-icons button { position: relative; display: grid; place-items: center; width: var(--tap); height: var(--tap); border-radius: var(--round); }
 .header-icons svg { width: 1.35rem; height: 1.35rem; stroke-width: 1.8; }
 .header-icons [aria-current] { background: var(--accent); color: var(--on-accent); }
 @media (pointer: fine) { .header-icons button { width: 2.4rem; height: 2.4rem; min-height: 0; } }
@@ -103,9 +103,21 @@
 .progress i.past { background: var(--hill); }
 .progress i.now { background: var(--pink); }
 .progress span { margin-left: .4rem; }
+.looking::before { content: ""; display: inline-block; width: 1rem; height: 1rem; margin-right: .6rem; vertical-align: -.15rem; border: 3px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: turn 1s linear infinite; }
+@keyframes turn { to { transform: rotate(1turn); } }
+@media (prefers-reduced-motion: reduce) { .looking::before { animation: none; } }
 .worked { display: flex; align-items: center; gap: 1rem; padding: .8rem 1rem; border-radius: var(--round-large); background: var(--sky); }
 .worked b { font: 700 1.35rem/1.2 var(--label); }
 .worked .pigeon { flex: none; width: 5rem; }
+
+.checks li { display: flex; align-items: center; gap: .8rem; padding: .6rem 0; border-bottom: 1px solid var(--line); }
+.checks div { flex: 1; min-width: 0; }
+.checks p { color: var(--quiet); font-size: .9375rem; }
+.checks i { flex: none; width: 1.1rem; height: 1.1rem; border-radius: 50%; background: var(--good); }
+.checks i.poor { border-radius: 3px; background: var(--due); }
+.checks i.bad { border-radius: 0; background: var(--bad); }
+.checks button { flex: none; }
+.count { font-weight: 600; }
 
 /* Last, so that it wins over the rules above */
 @media (min-width: 48rem) {

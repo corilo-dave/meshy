@@ -71,9 +71,6 @@
     </header>
     <div id="finder">
       <input id="find" type="search" aria-label="Find a person or channel, or paste a link" placeholder="Find a name" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
-      <button class="icon" data-help aria-label="How MeshCore works">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 9a3.5 3.5 0 1 1 5 3.2c-1 .5-1.5 1.1-1.5 2.3M12 18h.01"/></svg>
-      </button>
       <button id="open-radio" class="icon" aria-label="Radio status">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 13v8M12 10h.01M8.5 13.5a5 5 0 1 1 7 0M5.6 16.4a9 9 0 1 1 12.8 0"/></svg>
       </button>
@@ -83,7 +80,6 @@
     </div>
     <div id="results" hidden></div>
     <nav id="tabs" aria-label="Lists">
-      <button id="show-home" aria-pressed="false">Home</button>
       <button id="show-chats" aria-pressed="true">Chats</button>
       <button id="show-people" aria-pressed="false">People</button>
       <button id="show-map" aria-pressed="false">Map</button>
@@ -114,7 +110,7 @@
         <h3>What is a contact?</h3>
         <p>Someone whose key is saved on your radio, so you can write to each other privately. It does not mean that you know them, or that they are nearby.</p>
         <h3>What is announcing?</h3>
-        <p>Your radio calls out “I’m here” with its name and key, and its position if you share that. Others who hear it can add you. It happens only when someone taps Announce, and only radios that are on at that moment hear it.</p>
+        <p>Your radio calls out “I’m here” with its name and key, and its position if you share that. Others who hear it can add you. Radios that people chat from do it only when someone taps Announce, and only radios that are on at that moment hear it.</p>
         <h3>Who is online?</h3>
         <p>MeshCore can’t say. Radios stay silent when idle, so Meshy shows when it last heard from each person: an announcement, a message, or a delivery confirmation. Hearing from someone in a channel does not count, because names there can’t be verified.</p>
         <button id="more-primer" type="button" class="secondary">How MeshCore works</button>
@@ -208,9 +204,6 @@
       <header>
         <h2>Emergency check-in</h2>
         <span data-view-switch></span>
-        <button class="icon" data-help aria-label="How MeshCore works">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 9a3.5 3.5 0 1 1 5 3.2c-1 .5-1.5 1.1-1.5 2.3M12 18h.01"/></svg>
-        </button>
       </header>
       <div id="home-status" role="status"></div>
       <div id="telemetry"></div>
@@ -298,6 +291,7 @@
 
 <template id="primer">
   <div class="primer">
+    <p>Your <b>two-way radio</b>, or transceiver, sends and receives short text messages. It isn’t for listening to stations, and it needs no phone network or internet. MeshCore is the software inside it, and Meshy is this app.</p>
     <p>MeshCore doesn’t really know about people or groups. It only knows <b>radios</b> and <b>keys</b>, and everything else is built from those. “Ann” on the mesh is really Ann’s radio.</p>
 
     <h3>One message, start to finish</h3>
@@ -314,13 +308,13 @@
 
     <h3>The things</h3>
     <dl>
-      <dt>Radio</dt><dd>Has a name and its own key. MeshCore also calls it a node. The name can be anything, so only the key proves which radio it is.</dd>
+      <dt>Radio</dt><dd>A small two-way radio with a name and its own key. MeshCore also calls it a node. The name can be anything, so only the key proves which radio it is.</dd>
       <dt>Companion</dt><dd>The kind of radio you chat from, like yours.</dd>
-      <dt>Repeater</dt><dd>A radio that passes messages along, so they reach further. Companions don’t do this.</dd>
+      <dt>Repeater</dt><dd>A radio that passes messages along, so they reach further. Companions normally don’t. If the repeaters near you lose power, you only reach radios within your own range.</dd>
       <dt>Contact</dt><dd>A radio whose key is saved on yours.</dd>
       <dt>Channel</dt><dd>A shared key with a name. Whoever has the key can read and write, and there is no list of who that is.</dd>
       <dt>Message</dt><dd>Goes either to one contact or to a channel.</dd>
-      <dt>Path</dt><dd>The repeaters a message passes through. Each one is a hop.</dd>
+      <dt>Path</dt><dd>The repeaters a message passes through. Each one is a hop. No hops means that two radios heard each other directly.</dd>
     </dl>
 
     <h3>What they do</h3>
@@ -341,8 +335,15 @@
       <dt>Private, which Meshy calls a group</dt><dd>The key is random, so only people who were given it can read it. Nobody can be removed, only left out of a new group.</dd>
     </dl>
 
-    <h3>Not in Meshy</h3>
-    <p>You may also hear of <b>room servers</b>, radios that keep a message board you log in to, and <b>sensors</b>, which report readings. Meshy can’t open either.</p>
+    <h3>Radios that run by themselves</h3>
+    <dl>
+      <dt>Room server</dt><dd>Keeps its latest messages for people who log in, and sends them what they missed.</dd>
+      <dt>Sensor</dt><dd>Measures something, such as the temperature, and answers people who log in.</dd>
+    </dl>
+    <p>Meshy shows both on its advanced screen.</p>
+
+    <h3>What it can’t do</h3>
+    <p>It doesn’t reach 911. Messages are short, and can get lost. Anyone listening can tell that radios are sending, though not what private messages say.</p>
   </div>
 </template>
 </body>

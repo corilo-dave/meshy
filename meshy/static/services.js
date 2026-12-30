@@ -94,8 +94,8 @@ function refreshServices(wait = 300) {
     const fresh = await api("GET", "/services").catch(() => null);
     if (!fresh) return;
     services = fresh.services;
-    summaries = fresh.summary;
-    automatic = fresh.automatic;
+    summaries = fresh.summary ?? [];
+    automatic = fresh.automatic ?? [];
     drawHome();
     redraw();
   }, wait);

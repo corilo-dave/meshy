@@ -10,7 +10,7 @@ from starlette.websockets import WebSocketDisconnect
 from meshy.config import Config, DataConfig, RadioConfig, WebConfig
 from meshy.fake_radio import FakeRadio, fake_key
 from meshy.radio import Incoming
-from meshy.web import create_app, database_path, phone_addresses
+from meshy.web import STATIC, create_app, database_path, phone_addresses
 
 DM = f"dm-{fake_key('Alice')}"
 SCRIPT = "<script>alert(1)</script>"
@@ -191,7 +191,8 @@ def test_printed_instructions(client, site):
     assert phone_addresses("127.0.0.1", 8000) == []
     client.cookies.clear()
     assert client.get("/api/card").status_code == 401
-    assert "123456" not in client.get("/card").text
+    # The page itself holds nothing of this household. It is filled in after logging in.
+    assert client.get("/card").text == (STATIC / "card.html").read_text(encoding="utf-8")
 
 
 def test_photo_of_the_radio(client, site):
