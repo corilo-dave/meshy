@@ -133,6 +133,14 @@ class Database:
     def people(self) -> list[dict]:
         return self._all("SELECT * FROM contacts WHERE type = 1 ORDER BY last_advert DESC, name")
 
+    def other_contacts(self) -> dict:
+        """How many contacts are not people. They only pass messages on."""
+        row = self._one(
+            "SELECT count(*) FILTER (WHERE type = 2) AS repeaters,"
+            " count(*) FILTER (WHERE type = 3) AS rooms FROM contacts"
+        )
+        return row or {}
+
     def contact(self, key: str) -> dict | None:
         return self._one("SELECT * FROM contacts WHERE public_key = ?", key)
 

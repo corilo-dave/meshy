@@ -371,6 +371,41 @@ async def test_gives_up_on_a_silent_radio(chat):
         await until(lambda: chat.service.connected)
 
 
+@scenario
+async def test_shows_that_the_radio_is_working(chat):
+    async with chat.running():
+        before = chat.service.radio_state()
+        assert before["checked_at"] and before["heard_at"] is None
+        assert before["announced_at"] is None
+        chat.events.clear()
+        for _ in range(3):
+            chat.radio.emit("heard")
+        assert chat.service.radio_state()["heard_count"] == 3
+        assert len(chat.events) == 1  # a busy mesh must not flood the pages
+        await chat.service.announce()
+        assert chat.service.radio_state()["announced_at"]
+    async with chat.running():
+        assert chat.service.radio_state()["announced_at"], "kept after a restart"
+
+
+@scenario
+async def test_a_failed_announcement_is_not_recorded(chat):
+    chat.radio.errors["advertise"] = 1
+    async with chat.running():
+        with pytest.raises(Refused):
+            await chat.service.announce()
+        assert chat.service.radio_state()["announced_at"] is None
+
+
+@scenario
+async def test_people_are_apart_from_repeaters(chat):
+    chat.radio.people += [Contact("b2" * 32, "Hill", 2), Contact("c3" * 32, "Room", 3)]
+    async with chat.running():
+        people = chat.service.people()
+        assert [p["name"] for p in people["contacts"]] == ["Alice"]
+        assert people["others"] == {"repeaters": 1, "rooms": 1}
+
+
 # Channels
 
 

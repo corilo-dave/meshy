@@ -64,7 +64,8 @@ class Sent:
     flood: bool
 
 
-# Called with "waiting", "contacts" or "lost" and None, or "ack" and a code.
+# Called with "waiting", "contacts", "heard" or "lost" and None, or "ack" and a code.
+# "heard" means the radio picked up any transmission, from anyone.
 EventHandler = Callable[[str, Any], None]
 
 
@@ -142,6 +143,7 @@ class MeshCoreRadio:
         EventType.ADVERTISEMENT: "contacts",
         EventType.NEW_CONTACT: "contacts",
         EventType.PATH_UPDATE: "contacts",
+        EventType.RX_LOG_DATA: "heard",
         EventType.DISCONNECTED: "lost",
     }
 

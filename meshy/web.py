@@ -236,11 +236,12 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
             "simulated": config.radio.transport == "fake",
             "version": running,
             "conversations": chat().conversations(),
+            "people": chat().people(),
         }
 
     @api.get("/contacts")
     async def contacts() -> dict:
-        return {"contacts": app.state.db.people()}
+        return chat().people()
 
     @api.get("/conversations/{id}/messages")
     async def messages(id: str, before: int | None = None, limit: int = 50) -> dict:

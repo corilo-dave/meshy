@@ -103,8 +103,7 @@ function connect() {
 const onUpdate = {
   radio(radio) {
     if (!state) return;
-    state.radio = radio;
-    drawRadio();
+    setRadio(radio);
   },
   conversation(conversation) {
     if (!state) return;
@@ -143,8 +142,9 @@ async function reload() {
   state = fresh;
   $("login").hidden = true;
   $("app").hidden = false;
-  drawRadio();
+  setRadio(state.radio);
   drawList();
+  drawPeople();
   if (current) await loadChat();
 }
 
@@ -192,11 +192,48 @@ function dayName(seconds) {
   return date.toLocaleDateString([], { day: "numeric", month: "short", year });
 }
 
+let clockGap = 0; // how far this device's clock is behind the PC's
+
+function setRadio(radio) {
+  state.radio = radio;
+  clockGap = radio.now - Date.now() / 1000;
+  drawRadio();
+}
+
+function ago(seconds) {
+  const passed = Math.max(0, Math.round(Date.now() / 1000 + clockGap - seconds));
+  if (passed < 5) return "just now";
+  if (passed < 60) return `${passed} seconds ago`;
+  if (passed < 3600) return `${Math.floor(passed / 60)} min ago`;
+  return `${dayName(seconds)} at ${clock(seconds)}`;
+}
+
 function drawRadio() {
-  const { name, status } = state.radio;
+  const { name, status, heard_at } = state.radio;
+  let line = RADIO[status];
+  if (state.simulated) line += " · simulated";
+  if (status === "connected") line += heard_at ? ` · heard the mesh ${ago(heard_at)}` : " · listening";
   $("radio-name").textContent = name || "Meshy";
-  $("radio-status").textContent = RADIO[status] + (state.simulated ? " · simulated" : "");
+  $("radio-status").textContent = line;
   $("radio-status").dataset.status = status;
+  drawListening();
+  if ($("radio-facts")) $("radio-facts").replaceWith(radioFacts());
+}
+setInterval(() => {
+  if (state && !document.hidden) drawRadio();
+}, 5000);
+
+/** Says why the list is empty, until the first message arrives. */
+function drawListening() {
+  const quietSoFar = !state.conversations.some((c) => c.last_message);
+  $("listening").hidden = !quietSoFar;
+  if (!quietSoFar) return;
+  const { status, heard_at } = state.radio;
+  let text = "New messages will appear here. Older ones are only in your phone’s MeshCore app. ";
+  if (status !== "connected") text = "Your radio is offline, so no messages can arrive. Meshy keeps trying to reach it.";
+  else if (heard_at) text += "Your radio is hearing the mesh, but nobody has written to you or your channels yet.";
+  else text += "Your radio has not heard any other radio since Meshy started. If this lasts, try it near a window.";
+  if ($("listening").textContent !== text) $("listening").textContent = text;
 }
 
 function preview(conversation) {
@@ -233,7 +270,7 @@ function drawList() {
     }),
   );
   if (focused) document.querySelector(`[data-id="${CSS.escape(focused)}"]`)?.focus();
-  $("no-conversations").hidden = state.conversations.length > 0;
+  drawListening();
   const unread = state.conversations.reduce((sum, c) => sum + c.unread, 0);
   document.title = unread ? `(${unread}) Meshy` : "Meshy";
 }
@@ -258,6 +295,7 @@ function followAddress() {
   hasOlder = false;
   $("app").classList.toggle("chatting", Boolean(id));
   $("messages").replaceChildren();
+  $("no-messages").hidden = true;
   $("send-error").textContent = "";
   $("new-below").hidden = true;
   $("text").value = id ? localStorage.getItem(draftKey(id)) || "" : "";
@@ -303,7 +341,7 @@ async function loadChat() {
     return followAddress();
   }
   drawChatFrame();
-  if (conversation().unsaved) return;
+  if (conversation().unsaved) return drawMessages();
   const stay = shown.size > 0 && !atBottom();
   const { messages } = await api("GET", `/conversations/${encodeURIComponent(id)}/messages?limit=${PAGE}`);
   if (id !== current) return;
@@ -353,6 +391,10 @@ function drawMessages() {
   }
   $("messages").replaceChildren(...rows);
   $("older").hidden = !hasOlder;
+  $("no-messages").hidden = shown.size > 0;
+  $("no-messages").textContent = channel
+    ? "No messages here since Meshy started keeping them. New ones appear by themselves."
+    : "No messages yet. Write the first one below.";
   if (follow) $("scroll").scrollTop = $("scroll").scrollHeight;
 }
 
@@ -543,36 +585,59 @@ $("open-new").onclick = () =>
     make(
       "div",
       {},
-      choice("Message a person", "Anyone your radio already knows", showPeople),
+      choice("Message a person", "Anyone your radio already knows", () => {
+        $("sheet").close();
+        showList("people");
+      }),
       choice("Join a channel", "An open channel, like #hiking", showJoin),
       choice("Create a private channel", "Only people with its key can read it", () => showPrivate(false)),
       choice("Join a private channel", "With a key someone gave you", () => showPrivate(true)),
     ),
   );
 
-async function showPeople() {
-  const search = field("Search");
-  const list = make("div", {}, quiet("Loading…"));
-  openSheet("Message a person", search.row, list);
-  let people;
-  try {
-    people = (await api("GET", "/contacts")).contacts;
-  } catch (error) {
-    return list.replaceChildren(make("p", { className: "error", textContent: error.message }));
+// People
+
+function showList(name) {
+  for (const list of ["chats", "people"]) {
+    $(list).hidden = list !== name;
+    $(`show-${list}`).ariaPressed = String(list === name);
   }
-  const draw = () => {
-    const wanted = search.input.value.trim().toLowerCase();
-    const found = people.filter((p) => p.name.toLowerCase().includes(wanted));
-    const rows = found.map((p) =>
-      choice(p.name || "No name", p.last_advert ? `Last heard ${dayName(p.last_advert)}` : "", () => startDirect(p)),
-    );
-    if (!people.length) rows.push(quiet("Nobody yet. People appear here after their radio announces itself."));
-    else if (!found.length) rows.push(quiet("Nobody by that name."));
-    if (state.radio.manual_add_contacts) rows.push(quiet("New people must first be approved in the official MeshCore app."));
-    list.replaceChildren(...rows);
-  };
-  search.input.oninput = draw;
-  draw();
+}
+$("show-chats").onclick = () => showList("chats");
+$("show-people").onclick = () => showList("people");
+$("search").oninput = () => drawPeople();
+
+function drawPeople() {
+  const { contacts, others } = state.people;
+  const wanted = $("search").value.trim().toLowerCase();
+  const found = contacts.filter((p) => p.name.toLowerCase().includes(wanted));
+  $("search-row").hidden = contacts.length < 8;
+  $("show-people").textContent = contacts.length ? `People (${contacts.length})` : "People";
+  $("people-list").replaceChildren(
+    ...found.map((p) =>
+      make(
+        "li",
+        {},
+        make(
+          "button",
+          { className: "conversation", onclick: () => startDirect(p) },
+          make("span", { className: "name", textContent: p.name || "No name" }),
+          make("span"),
+          // The time comes from their radio, whose clock can be wrong.
+          make("span", { className: "last", textContent: p.last_advert ? `Last announced ${dayName(p.last_advert)}` : "Never announced" }),
+        ),
+      ),
+    ),
+  );
+  const notes = [];
+  if (!contacts.length) notes.push("Nobody yet. People appear here after their radio announces itself.");
+  else if (!found.length) notes.push("Nobody by that name.");
+  if (state.radio.manual_add_contacts) notes.push("Your radio only adds new people that you approve in the MeshCore phone app.");
+  const count = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+  if (others.repeaters || others.rooms) {
+    notes.push(`It also knows ${count(others.repeaters, "repeater")} and ${count(others.rooms, "room")}, which you can’t message here.`);
+  }
+  $("people-note").textContent = notes.join(" ");
 }
 
 function startDirect(person) {
@@ -584,7 +649,7 @@ function startDirect(person) {
       can_send: true, limit: 160, unread: 0, last_message: null, unsaved: true,
     });
   }
-  $("sheet").close();
+  if ($("sheet").open) $("sheet").close();
   openChat(id);
   $("text").focus();
 }
@@ -641,38 +706,36 @@ function showLeave(c) {
   openSheet(`Leave ${c.title}?`, form);
 }
 
-$("open-menu").onclick = () =>
-  openSheet(
-    "Menu",
-    make(
-      "div",
-      {},
-      choice("Announce me", "Let other radios nearby discover yours", showAnnounce),
-      choice("About", "", showAbout),
-    ),
-  );
+// Your radio: whether it works, and announcing
 
-function showAnnounce() {
-  const note = quiet("This sends your radio’s name across the mesh, where anyone can see it. Once in a while is enough.");
-  openSheet(
-    "Announce me",
-    sheetForm("Announce", [note], () => api("POST", "/advert"), () => openSheet("Announced", quiet("Radios that hear it will list you."))),
-  );
-}
-
-function showAbout() {
+function radioFacts() {
   const { radio, version } = state;
   const rows = [
-    ["Radio", radio.name || "None yet"],
     ["Status", RADIO[radio.status] + (radio.detail ? `. ${radio.detail}` : "")],
+    ["Heard the mesh", radio.heard_at ? `${ago(radio.heard_at)} (${radio.heard_count} since Meshy started)` : "Not since Meshy started"],
+    ["Checked for messages", radio.checked_at ? ago(radio.checked_at) : "Not yet"],
+    ["Last announced", radio.announced_at ? ago(radio.announced_at) : "Not yet from Meshy"],
     ["Model", radio.model || "Unknown"],
+    ["Firmware", radio.version || "Unknown"],
     ["Meshy version", version.slice(0, 12)],
   ];
-  if (radio.version) rows.splice(3, 0, ["Firmware", radio.version]);
-  const list = make("dl");
+  const list = make("dl", { id: "radio-facts" });
   for (const [name, value] of rows) list.append(make("dt", { textContent: name }), make("dd", { textContent: value }));
-  openSheet("About", list, ...(state.simulated ? [quiet("This is a simulated radio. Nothing goes on the air.")] : []));
+  return list;
 }
+
+$("open-radio").onclick = async () => {
+  openSheet(
+    state.radio.name || "Your radio",
+    radioFacts(),
+    quiet(state.simulated
+      ? "This is a simulated radio. Nothing goes on the air."
+      : "“Heard the mesh” counts every transmission your radio picks up, including ones not meant for you."),
+    sheetForm("Announce me", [quiet("Announcing sends your radio’s name across the mesh, so others can add you. Once in a while is enough.")],
+      () => api("POST", "/advert"), () => reload().catch(() => {})),
+  );
+  reload().catch(() => {}); // the last check for messages is not sent live
+};
 
 // Keep the text box above the phone's keyboard, which does not resize the page on iOS.
 function fitScreen() {

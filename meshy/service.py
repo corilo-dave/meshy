@@ -47,12 +47,18 @@ class ChatService:
     battery_interval = 60.0
     contacts_interval = 10.0
     read_retry_delay = 0.5
+    heard_interval = 3.0  # tell the pages at most this often
 
     def __init__(self, db: Database, publish: Callable[[str, dict], None]):
         self.db = db
         self.publish = publish
         self.status, self.detail = "disconnected", ""
         self.info: RadioInfo | None = None
+        # Since this copy started, as Unix seconds
+        self.heard_at: int | None = None
+        self.heard_count = 0
+        self.checked_at: int | None = None
+        self._heard_shown = 0.0
         self._radio: Radio | None = None
         self._lock = asyncio.Lock()  # one radio command at a time
         self._channel_lock = asyncio.Lock()  # one channel change at a time
@@ -83,7 +89,22 @@ class ChatService:
             "model": self.info.model if self.info else "",
             "version": self.info.version if self.info else "",
             "manual_add_contacts": bool(self.info and self.info.manual_add_contacts),
+            "now": int(time.time()),  # a phone's clock can differ from this PC's
+            "heard_at": self.heard_at,
+            "heard_count": self.heard_count,
+            "checked_at": self.checked_at,
+            "announced_at": int(self.db.get("announced_at") or 0) or None,
         }
+
+    def _on_heard(self) -> None:
+        self.heard_at = int(time.time())
+        self.heard_count += 1
+        if time.monotonic() - self._heard_shown >= self.heard_interval:
+            self._heard_shown = time.monotonic()
+            self.publish("radio", self.radio_state())
+
+    def people(self) -> dict:
+        return {"contacts": self.db.people(), "others": self.db.other_contacts()}
 
     @property
     def name(self) -> str:
@@ -104,6 +125,8 @@ class ChatService:
             self._waiting.set()
         elif kind == "contacts":
             self._contacts_changed.set()
+        elif kind == "heard":
+            self._on_heard()
         elif kind == "lost":
             self._lost.set()
 
@@ -202,6 +225,7 @@ class ChatService:
                 await asyncio.gather(read, return_exceptions=True)
                 raise
             if not more:
+                self.checked_at = int(time.time())
                 return
 
     async def _read_one(self) -> bool:
@@ -244,7 +268,7 @@ class ChatService:
     async def _refresh_contacts(self) -> None:
         self._contacts_changed.clear()
         self.db.save_contacts(await self._command("contacts"))
-        self.publish("contacts", {"contacts": self.db.people()})
+        self.publish("contacts", self.people())
 
     async def _keep_contacts(self) -> None:
         while True:
@@ -515,3 +539,5 @@ class ChatService:
 
     async def announce(self) -> None:
         await self._ask("advertise")
+        self.db.set("announced_at", str(int(time.time())))
+        self.publish("radio", self.radio_state())

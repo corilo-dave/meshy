@@ -44,7 +44,7 @@ input, textarea {
   background: var(--panel); border: 1px solid var(--line); border-radius: .6rem;
 }
 svg { width: 1.5rem; height: 1.5rem; display: block; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-#open-menu svg, #open-channel svg { stroke-width: 3.2; }
+#open-channel svg { stroke-width: 3.2; }
 
 .icon { flex: none; width: 2.75rem; display: grid; place-items: center; color: var(--accent); }
 .primary { background: var(--accent); color: var(--on-accent); font-weight: 600; padding: 0 1.1rem; }
@@ -97,8 +97,15 @@ svg { width: 1.5rem; height: 1.5rem; display: block; fill: none; stroke: current
 #radio-status[data-status=disconnected]::before { background: none; box-shadow: inset 0 0 0 2px var(--bad); }
 
 /* Conversations */
-#conversations { flex: 1; overflow-y: auto; padding-bottom: env(safe-area-inset-bottom); }
-#conversations:empty { display: none; }
+nav { flex: none; display: flex; border-bottom: 1px solid var(--line); }
+nav button { flex: 1; border-radius: 0; color: var(--quiet); font-weight: 600; border-bottom: 3px solid transparent; }
+nav button[aria-pressed=true] { color: var(--accent); border-bottom-color: var(--accent); }
+nav button:focus-visible { outline-offset: -3px; }
+#chats, #people { flex: 1; min-height: 0; overflow-y: auto; padding-bottom: env(safe-area-inset-bottom); }
+.note { color: var(--quiet); font-size: .9375rem; padding: .8rem 1rem; }
+#listening { background: var(--pick); color: var(--ink); }
+#search-row { display: block; padding: .7rem 1rem; border-bottom: 1px solid var(--line); }
+#search { margin-top: .2rem; }
 .conversation {
   width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .1rem .75rem;
   text-align: left; border-radius: 0; border-bottom: 1px solid var(--line);

@@ -36,15 +36,26 @@
         <h1 id="radio-name">Meshy</h1>
         <p id="radio-status" role="status"></p>
       </div>
-      <button id="open-menu" class="icon" aria-label="Menu">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg>
+      <button id="open-radio" class="icon" aria-label="Your radio">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 13v8M12 10h.01M8.5 13.5a5 5 0 1 1 7 0M5.6 16.4a9 9 0 1 1 12.8 0"/></svg>
       </button>
       <button id="open-new" class="icon" aria-label="New conversation">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
       </button>
     </header>
-    <ul id="conversations"></ul>
-    <p id="no-conversations" class="empty" hidden>No conversations yet. Use + to start one.</p>
+    <nav aria-label="Lists">
+      <button id="show-chats" aria-pressed="true">Chats</button>
+      <button id="show-people" aria-pressed="false">People</button>
+    </nav>
+    <div id="chats">
+      <p id="listening" class="note" hidden></p>
+      <ul id="conversations"></ul>
+    </div>
+    <div id="people" hidden>
+      <label id="search-row"><span class="quiet">Search</span><input id="search" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+      <ul id="people-list"></ul>
+      <p id="people-note" class="note"></p>
+    </div>
   </section>
 
   <section id="chat" aria-label="Chat">
@@ -64,6 +75,7 @@
       </header>
       <div id="scroll">
         <button id="older" class="plain" hidden>Show earlier messages</button>
+        <p id="no-messages" class="empty" hidden></p>
         <ol id="messages"></ol>
       </div>
       <button id="new-below" hidden>New messages</button>

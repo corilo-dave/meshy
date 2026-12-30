@@ -49,6 +49,7 @@ class FakeRadio:
 
     def deliver(self, *messages: Incoming) -> None:
         self.inbox.extend(messages)
+        self.emit("heard")
         self.emit("waiting")
 
     def drop(self) -> None:
