@@ -29,6 +29,15 @@ const SKY_PATHS = {
 };
 const THERMOMETER = "M12 3a2 2 0 0 0-2 2v8.5a4 4 0 1 0 4 0V5a2 2 0 0 0-2-2zM12 9v7";
 
+/** What a notice can show on the map. The names must match SYMBOLS in bulletins.py. */
+const SYMBOLS = {
+  warning: ["Warning", "M12 4 2.5 20h19zM12 10v4.5M12 17.2v.01"], info: ["Information", "M12 11v6M12 7.5v.01M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z"],
+  shop: ["Store", "M4 10v10h16V10M3 10l2-6h14l2 6a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0zM10 20v-5h4v5"], road: ["Road", "M8 3 4 21M16 3l4 18M12 4v3M12 10.5v3M12 17v3"],
+  bridge: ["Bridge", "M2 16h20M6 5v15M18 5v15M2 12c3-1 4-4 4-7 1 5 11 5 12 0 0 3 1 6 4 7"], tree: ["Tree", "M12 21v-5M12 3l5 6h-3l4 6H6l4-6H7z"],
+  fire: ["Fire", "M12 3c1 4 6 6 6 11a6 6 0 0 1-12 0c0-2 1-4 3-5 0 2 1 3 2 3 1-3-1-5 1-9z"], medical: ["Medical", "M9.5 4h5v5.5H20v5h-5.5V20h-5v-5.5H4v-5h5.5z"],
+  food: ["Food and water", "M7 3v7a2 2 0 0 0 4 0V3M9 12v9M17 21v-8M17 13c-3-1-3-9 0-10z"], people: ["Meeting point", "M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20a6.5 6.5 0 0 1 13 0M16 4.3a3.5 3.5 0 0 1 0 6.4M18 14a6.5 6.5 0 0 1 3.5 6"],
+};
+
 /** The questions and drawings of each kind. Its states and how good they are must match
  *  STATES in bulletins.py. */
 const REPORTS = {
@@ -38,19 +47,34 @@ const REPORTS = {
   road: { title: "Road", ask: "Closed, or open again", question: "How is the road?", hint: "Tree down at the bridge", icon: "M8 3 4 21M16 3l4 18M12 4v3M12 10.5v3M12 17v3", states: [["closed", "It’s closed", "bad"], ["difficult", "It’s difficult", "poor"], ["open", "It’s open", "good"]] },
   phones: { title: "Phones", ask: "Whether calls get through", question: "Do phones work?", hint: "Texts work, calls don’t", icon: "M7 2.5h10v19H7zM11 18.5h2", states: [["out", "Not at all", "bad"], ["weak", "Now and then", "poor"], ["working", "They work", "good"]] },
   shelter: { title: "Shelter", ask: "Where people can go", question: "How is the shelter?", hint: "Warm food, bring blankets", icon: "M3 11.5 12 4l9 7.5M6 9.5V20h12V9.5M12 20v-6", states: [["open", "It’s open", "good"], ["full", "It’s full", "poor"], ["closed", "It’s closed", "bad"]] },
+  gathering: { title: "Gathering", ask: "Where people meet, or are moving", question: "Where are people?", hint: "By the fountain", icon: SYMBOLS.people[1], states: [["here", "They’re here", "good"], ["moving", "They’re moving", "poor"], ["ended", "It has ended", "bad"]] },
+  police: { title: "Police", ask: "Present, blocking, or gone", question: "What do the police do?", hint: "About 20, heading east", icon: "M12 3l8 3v6c0 5-3.5 8-8 9.5C7.5 20 4 17 4 12V6z", states: [["present", "They’re there", "poor"], ["blocking", "They block the way", "bad"], ["moving in", "They’re moving in", "bad"], ["gone", "They’ve left", "good"]] },
+  surveillance: { title: "Surveillance", ask: "Cameras, a drone, ID checks", question: "What is watching?", hint: "On the roof of the bank", icon: "M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z", states: [["cameras", "Cameras", "poor"], ["drone", "A drone", "poor"], ["ID checks", "ID checks", "bad"], ["gone", "It’s gone", "good"]] },
+  exit: { title: "Way out", ask: "Clear, crowded or blocked", question: "How is the way out?", hint: "Use the north side", icon: "M10 4H5v16h5M9.5 12H20M16 8l4 4-4 4", states: [["clear", "It’s clear", "good"], ["crowded", "It’s crowded", "poor"], ["blocked", "It’s blocked", "bad"]] },
+  medic: { title: "Medic", ask: "Here, or needed", question: "What about medics?", hint: "White tent, red cross", icon: SYMBOLS.medical[1], states: [["here", "They’re here", "good"], ["needed", "One is needed", "bad"], ["gone", "They’ve left", "poor"]] },
+  air: { title: "Air", ask: "Tear gas or smoke", question: "How is the air?", hint: "Wind from the west", icon: "M4 8h10a3 3 0 1 0-3-3M4 12h14a3 3 0 1 1-3 3M4 16h6a2.5 2.5 0 1 1-2.5 2.5", states: [["tear gas", "Tear gas", "bad"], ["smoke", "Smoke", "poor"], ["clear", "It’s clear", "good"]] },
   weather: { title: "Weather", ask: "What it’s like where you are", question: "What’s the weather?", hint: "River rising" },
   notice: { title: "Notice", menu: "Other", ask: "A closed store, a blocked lane", question: "What’s happening?", hint: "Back on Monday" },
 };
-/** What a notice can show on the map. The names must match SYMBOLS in bulletins.py. */
-const SYMBOLS = {
-  warning: ["Warning", "M12 4 2.5 20h19zM12 10v4.5M12 17.2v.01"], info: ["Information", "M12 11v6M12 7.5v.01M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z"],
-  shop: ["Store", "M4 10v10h16V10M3 10l2-6h14l2 6a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0zM10 20v-5h4v5"], road: ["Road", "M8 3 4 21M16 3l4 18M12 4v3M12 10.5v3M12 17v3"],
-  bridge: ["Bridge", "M2 16h20M6 5v15M18 5v15M2 12c3-1 4-4 4-7 1 5 11 5 12 0 0 3 1 6 4 7"], tree: ["Tree", "M12 21v-5M12 3l5 6h-3l4 6H6l4-6H7z"],
-  fire: ["Fire", "M12 3c1 4 6 6 6 11a6 6 0 0 1-12 0c0-2 1-4 3-5 0 2 1 3 2 3 1-3-1-5 1-9z"], medical: ["Medical", "M9.5 4h5v5.5H20v5h-5.5V20h-5v-5.5H4v-5h5.5z"],
-  food: ["Food and water", "M7 3v7a2 2 0 0 0 4 0V3M9 12v9M17 21v-8M17 13c-3-1-3-9 0-10z"], people: ["Meeting point", "M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20a6.5 6.5 0 0 1 13 0M16 4.3a3.5 3.5 0 0 1 0 6.4M18 14a6.5 6.5 0 0 1 3.5 6"],
-};
 const LEVEL_COLOR = { bad: "--bad", poor: "--due", good: "--good" };
-const stateWords = { power: { out: "Power is out", flickering: "Power comes and goes", on: "Power is on" }, water: { out: "No water", "boil first": "Boil water first", on: "Water is fine" }, road: { closed: "Road closed", difficult: "Road is difficult", open: "Road is open" }, phones: { out: "Phones are out", weak: "Phones are weak", working: "Phones work" }, shelter: { open: "Shelter is open", full: "Shelter is full", closed: "Shelter is closed" } };
+const stateWords = { power: { out: "Power is out", flickering: "Power comes and goes", on: "Power is on" }, water: { out: "No water", "boil first": "Boil water first", on: "Water is fine" }, road: { closed: "Road closed", difficult: "Road is difficult", open: "Road is open" }, phones: { out: "Phones are out", weak: "Phones are weak", working: "Phones work" }, shelter: { open: "Shelter is open", full: "Shelter is full", closed: "Shelter is closed" },
+  gathering: { here: "People gather", moving: "People are moving", ended: "Gathering has ended" },
+  police: { present: "Police present", blocking: "Police block the way", "moving in": "Police moving in", gone: "Police have left" },
+  surveillance: { cameras: "Cameras", drone: "Drone", "ID checks": "ID checks", gone: "Surveillance is gone" },
+  exit: { clear: "Way out is clear", crowded: "Way out is crowded", blocked: "Way out is blocked" },
+  medic: { here: "Medics are here", needed: "Medic needed", gone: "Medics have left" },
+  air: { "tear gas": "Tear gas", smoke: "Smoke", clear: "Air is clear" },
+};
+/** What the menu offers. It is a choice of this device: every Meshy shows every bulletin. */
+const SETS = {
+  emergency: ["alert", "power", "water", "road", "phones", "shelter", "weather", "notice"],
+  protest: ["alert", "gathering", "police", "surveillance", "exit", "medic", "air", "road", "notice"],
+};
+const reportSet = () => (localStorage.getItem("bulletins") === "protest" ? "protest" : "emergency");
+const offered = () => SETS[reportSet()].map((kind) => [kind, REPORTS[kind]]);
+/** Some things change within the hour. As FAST in bulletins.py. */
+const FAST = ["gathering", "police", "surveillance", "exit", "medic", "air"];
+const openEnd = (kind) => (FAST.includes(kind) ? 2 : OPEN_END); // hours
 
 /** Told in the sender's own words, with a symbol. */
 const inWords = (kind) => kind === "notice" || kind === "alert";
@@ -89,7 +113,7 @@ function reportCard(report, at, ...more) {
   if (report.withdrawn || report.receipt) return make("div", { className: "bubble", textContent: reportWords(report) });
   const { kind, place, values, valid, every } = report;
   const weather = kind === "weather";
-  const until = at + (valid ?? OPEN_END) * 3600;
+  const until = at + (valid ?? openEnd(kind)) * 3600;
   const ended = now() > until;
   const facts = weather ? weatherFacts(values) : "";
   const card = make(
@@ -102,7 +126,7 @@ function reportCard(report, at, ...more) {
   if (facts) card.append(make("p", { className: "report-wind" }, ...(values.wind_from && values.wind ? [windArrow(values.wind_from)] : []), capital(facts)));
   if (values.within) card.append(make("p", { textContent: `Reaches about ${kilometres(values.within)}` }));
   if (values.note) card.append(make("p", { className: "report-note", textContent: capital(values.note) }));
-  card.append(make("small", { textContent: ended ? (valid ? `This was until ${when(until)}` : "Not confirmed for a day, so it may have changed") : `${valid ? `Until ${when(until)}` : "End not known"}${every ? ` · next about ${when(at + every * 3600)}` : ""}` }), ...more);
+  card.append(make("small", { textContent: ended ? (valid ? `This was until ${when(until)}` : `Not confirmed for ${openEnd(kind) === 2 ? "two hours" : "a day"}, so it may have changed`) : `${valid ? `Until ${when(until)}` : "End not known"}${every ? ` · next about ${when(at + every * 3600)}` : ""}` }), ...more);
   return card;
 }
 
@@ -182,7 +206,7 @@ const chatOf = (s) => state.conversations.find((c) => c.id === s.conversation_id
 const listed = new Intl.ListFormat("en", { type: "conjunction" });
 const unsent = (s) => s.mine && ["queued", "failed"].includes(s.status);
 /** An open-ended report of yours that nobody has looked after for a while. */
-const askAgain = (s) => s.mine && !unsent(s) && (s.ended || (!s.valid && now() - s.at > 6 * 3600));
+const askAgain = (s) => s.mine && !unsent(s) && (s.ended || (!s.valid && now() - s.at > (openEnd(s.kind) / 4) * 3600));
 
 /** Whether it got through, as [words, class]. Only a private message or a room can tell. */
 function reportNews(s) {
@@ -516,13 +540,30 @@ const HOURS = [[1, "1 hour"], [3, "3 hours"], [6, "6 hours"], [12, "12 hours"], 
 
 /** The first question. `then` gets the kind of report. */
 const reportKinds = (then) => [
-  make("div", { className: "kinds" }, ...Object.entries(REPORTS).map(([kind, about]) => make("button", { type: "button", className: kind, onclick: () => then(kind) }, reportIcon(kind), make("b", { textContent: about.menu ?? about.title }), make("small", { textContent: about.ask })))),
+  make("div", { className: "kinds" }, ...offered().map(([kind, about]) => make("button", { type: "button", className: kind, onclick: () => then(kind) }, reportIcon(kind), make("b", { textContent: about.menu ?? about.title }), make("small", { textContent: about.ask })))),
 ];
+
+/** Which bulletins are at hand on this device. For a protest, say what a radio gives away. */
+function chooseSet(set) {
+  closeMenu();
+  localStorage.setItem("bulletins", set);
+  if (set !== "protest") return toast("Your menu now has the emergency bulletins.");
+  const shares = state.radio.status === "connected" && state.radio.shares_position;
+  openSheet("Bulletins for a protest",
+    make("p", { textContent: "Your menu now has gatherings, police, surveillance, ways out, medics and the air. You still see every bulletin that others send, of either kind." }),
+    make("h3", { textContent: "Before you rely on it" }),
+    make("ul", { className: "steps" },
+      make("li", { textContent: "In an open channel, everyone can read what you write, police too. Use a private group, and only invite people you trust. Anyone in it can pass its key on." }),
+      make("li", { textContent: "While a radio sends, it can be located, whatever it says. Send little, and not from where you must not be found." }),
+      make("li", { textContent: "Your radio’s name goes with all you send. Give it one that does not point to you, and never write who somebody is." }),
+      make("li", { textContent: "Report what you see yourself. These reports count as old after two hours." })),
+    ...(shares ? [make("p", { className: "warning", textContent: "Your radio tells its position when it announces itself." }), other("Turn that off", () => changeRadio(activeRadio(), "position"))] : []));
+}
 
 /** The kinds of report, below the button that asks for them. */
 function reportMenu(button, before = {}) {
   if (menu) return closeMenu();
-  showMenu(button, make("div", { className: "menu report-menu" }, ...Object.entries(REPORTS).map(([kind, about]) => make("button", { type: "button", className: kind, onclick: () => {
+  showMenu(button, make("div", { className: "menu report-menu" }, ...offered().map(([kind, about]) => make("button", { type: "button", className: kind, onclick: () => {
     closeMenu();
     showReportSheet({ ...before, kind });
   } }, reportIcon(kind), make("span", {}, make("b", { textContent: about.menu ?? about.title }), make("small", { textContent: about.ask }))))));
@@ -597,7 +638,7 @@ function reportForm(before, done) {
     preview();
   } }, reportIcon("notice", { symbol: key }))));
   // Only for what covers an area. Its circle is drawn on the map.
-  const covers = !["road", "shelter", "notice"].includes(before.kind);
+  const covers = !["road", "shelter", "notice", "gathering", "exit", "medic"].includes(before.kind);
   const sizes = before.within && !REACHES.includes(before.within) ? [before.within, ...REACHES].sort((a, b) => a - b) : REACHES;
   const within = select("How far does it reach?", [["", "Not known"], ...sizes.map((km) => [km, `About ${kilometres(km)} around`])], before.within ?? "");
   let position = before.position ?? null;

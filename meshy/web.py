@@ -185,7 +185,7 @@ class ReportValues(BaseModel):
 
 
 class Report(BaseModel):
-    kind: Literal["weather", "power", "water", "road", "phones", "shelter", "notice", "alert"]
+    kind: Literal[tuple(kind.lower() for kind in bulletins.KINDS)]
     place: str = Field(max_length=30)
     values: ReportValues
     valid: int | None = Field(default=None, ge=1, le=240)  # hours, or None if not known

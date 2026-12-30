@@ -258,6 +258,11 @@ card, the map, the sums or the buttons, and earlier messages stay in their chat.
 Anyone can also type one by hand. The shape is described in `meshy/bulletins.py`. Nothing
 proves who sent a report, so Meshy always shows the name.
 
+**Two sets.** The menu under the cog says which bulletins are at hand on a device: *Emergency*, or
+*Protest* with gatherings, police, surveillance, ways out, medics and the air. Every Meshy shows all
+of them, whichever it offers. The protest ones count as old after two hours without an update,
+instead of a day. Radios can be located while they send, and anyone can read an open channel.
+
 In any chat, *Bulletin* beside the message box sends one there. In the chat it is a card, with
 *I got this* or *Update* on it, and an *i* that explains what people without Meshy see.
 

@@ -38,12 +38,21 @@ STATES = {
     "ROAD": {"closed": "bad", "difficult": "poor", "open": "good"},
     "PHONES": {"out": "bad", "weak": "poor", "working": "good"},
     "SHELTER": {"closed": "bad", "full": "poor", "open": "good"},
+    # For a protest. Every Meshy shows all of them, whichever set its own menu offers.
+    "GATHERING": {"ended": "bad", "moving": "poor", "here": "good"},
+    "POLICE": {"moving in": "bad", "blocking": "bad", "present": "poor", "gone": "good"},
+    "SURVEILLANCE": {"ID checks": "bad", "cameras": "poor", "drone": "poor", "gone": "good"},
+    "EXIT": {"blocked": "bad", "crowded": "poor", "clear": "good"},
+    "MEDIC": {"needed": "bad", "gone": "poor", "here": "good"},
+    "AIR": {"tear gas": "bad", "smoke": "poor", "clear": "good"},
 }
 # What a notice can show on the map. The page must offer the same ones.
 SYMBOLS = ("warning", "info", "shop", "road", "bridge", "tree", "fire", "medical", "food")
 SYMBOLS += ("people",)
 WINDS = ("N", "NE", "E", "SE", "S", "SW", "W", "NW")
 OPEN_END = 24  # hours: "for now" is old news after this long without an update
+SOON_OLD = 2  # the same, for what changes within the hour
+FAST = ("GATHERING", "POLICE", "SURVEILLANCE", "EXIT", "MEDIC", "AIR")
 KEPT = 24 * 3600  # an ended report stays listed this long
 LOOK_BACK = 14 * 24 * 3600
 
@@ -246,6 +255,10 @@ def write(
     return text
 
 
+def open_end(kind: str) -> int:
+    return SOON_OLD if kind.upper() in FAST else OPEN_END
+
+
 def name_of(report: dict) -> str:
     """What a report is about. Only a notice needs more than its place."""
     title = report.get("values", {}).get("title")
@@ -314,7 +327,7 @@ def everything(db: "Database") -> list[dict]:
         if key in services:
             services[key]["history"].insert(0, point)
             continue
-        until = message["created_at"] + (report["valid"] or OPEN_END) * 3600
+        until = message["created_at"] + (report["valid"] or open_end(report["kind"])) * 3600
         every = report["every"] and report["every"] * 3600
         due = message["created_at"] + every if every else None
         # The newest come first, so these were all written after this report.

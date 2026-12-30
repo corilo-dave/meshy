@@ -1081,12 +1081,13 @@ let menu = null;
 
 function toggleMenu(cog) {
   if (menu) return closeMenu();
-  const pair = (words, key, now, options) =>
+  const pair = (words, key, now, options, change = (value) => changeView(key, value)) =>
     make("div", { className: "menu-pair", role: "group", ariaLabel: words }, make("span", { textContent: words }), ...options.map(([value, name]) =>
-      make("button", { type: "button", textContent: name, ariaPressed: String(value === now), onclick: () => (value === now ? closeMenu() : changeView(key, value)) })));
+      make("button", { type: "button", textContent: name, ariaPressed: String(value === now), onclick: () => (value === now ? closeMenu() : change(value)) })));
   menu = make("div", { className: "menu" },
     pair("Colours", "theme", THEME, [["light", "Light"], ["dark", "Dark"]]),
     pair("Screen", "level", LEVEL, [["simple", "Basic"], ["advanced", "Advanced"]]),
+    pair("Bulletins", "bulletins", reportSet(), [["emergency", "Emergency"], ["protest", "Protest"]], chooseSet),
     make("button", { type: "button", className: "menu-page", textContent: "All settings", onclick: () => {
       closeMenu();
       openPage("settings");
@@ -1174,7 +1175,7 @@ function drawSettings() {
       choice("Get help", "Works without internet", () => showGuide("trouble")),
       choice("How MeshCore works", "Two-way radios and messages, in plain words", showPrimer),
     ),
-    quiet("The colours, and the basic or advanced screen, are in the menu under the cog. They only change on this device."),
+    quiet("The colours, the basic or advanced screen, and which bulletins are offered are in the menu under the cog. They only change on this device."),
   ));
 }
 
