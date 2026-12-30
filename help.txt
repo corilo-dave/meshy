@@ -17,7 +17,10 @@ THE MESHY WINDOW CLOSES, OR SHOWS AN ERROR
    if they are there. Start again. Old messages are gone from the screen, but the
    radio still has your people and groups. The access code will be a new one.
 5. Does it say that it could not be installed? That needs the internet, once.
-   Until then, use a phone. See below.
+   Until then, use a phone. See below. The ZIP from the download page needs no
+   internet to start.
+6. Does it say that it is still inside the ZIP file? Right-click the ZIP file, choose
+   Extract All, and start it from the new folder.
 
 
 THE PAGE DOES NOT OPEN

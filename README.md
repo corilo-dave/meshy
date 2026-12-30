@@ -17,7 +17,20 @@ other people's radios and repeaters having power. Practise before you need it.
 **State:** in use with one real radio, over Bluetooth. Messages both ways with a second
 radio, and the other tests by hand in [docs/spec.md](docs/spec.md), are still to do.
 
-## Run it
+## Get it
+
+**On Windows:** open the [download page](https://github.com/corilo-dave/meshy/releases/latest),
+get *Meshy-Windows.zip*, extract all of it, and double-click `start.bat`. It has everything
+inside. [The steps, and the warning Windows may show](docs/download.md).
+
+**Share it:** *Settings*, *Share Meshy* shows that page as a code to scan. Never give anyone
+your own Meshy folder: it holds your messages and your access code.
+
+**Publish a new version** (for the owner): merge to `main`, then on GitHub open *Actions*,
+*Download*, *Run workflow*. It builds the ZIP from the files in the repository, tries it, and
+puts it on the download page. Every push also builds and tries it, without publishing.
+
+## Run it from the repository
 
 **On Windows, the short way:** install [Python](https://www.python.org/downloads/) 3.11 or
 newer, get this repository, and double-click `start.bat`. The first time, it installs what
@@ -173,6 +186,12 @@ the MeshCore app it is a normal sentence:
     POWER - Lynn Valley: out, since noon | for now
     WEATHER - Deep Cove: 8C, rain, wind SW 20 | 6h, every 3h @49.328,-122.953
 
+**Bulletins are Meshy's own feature, not MeshCore's**, but each one is an ordinary message.
+Someone with only the MeshCore app misses nothing that was said. They see that sentence, a new
+sentence when it changes, `POWER - Lynn Valley: no longer applies | ended` when it is removed,
+and `GOT IT - POWER - Lynn Valley: thanks, Ann` when someone confirms it. They do not get the
+card, the map, the sums or the buttons, and earlier messages stay in their chat.
+
 Anyone can also type one by hand. The shape is described in `meshy/bulletins.py`. Nothing
 proves who sent a report, so Meshy always shows the name.
 
@@ -193,7 +212,7 @@ someone's report in a few seconds.
 
 A sensor can share its temperature and humidity by itself. Log in to it, press *Share its
 weather by itself*, and choose how often: once an hour at most, because everyone shares the
-airtime. *Stop* is on the home page.
+airtime. *Stop* is under *Bulletins*.
 
 ## The map
 
@@ -209,7 +228,7 @@ The files are not committed. The maps are made by
 credit it shows.
 
 The map is a panel beside the chat, like *Radio status*: the buttons next to *Find a name*
-open and close them, one at a time. It follows the open chat. You see a line to that person
+open and close them. A very wide screen fits both, a laptop one, and a phone shows it in full. It follows the open chat. You see a line to that person
 or room, the way the latest message came, and the chat's bulletins, and the rest is faint. In
 a group, it shows the people you matched or marked. In an open channel it never guesses who
 is writing, because anyone can use any name. The arrows make the map larger.

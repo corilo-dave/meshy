@@ -632,7 +632,7 @@ const STEPS = {
   },
   reports: {
     title: "Bulletins",
-    draw: () => [big("Report something", () => guideTo("report"))],
+    draw: () => [big("Report something", () => guideTo("report")), make("button", { type: "button", className: "plain", textContent: "How bulletins work", onclick: showAboutBulletins })],
     live() {
       const open = (before) => guideTo("reportOne", before);
       const rows = [...reportRows(open), ...removedPart((s) => reportRow(s, open))];

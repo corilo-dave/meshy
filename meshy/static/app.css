@@ -250,6 +250,12 @@ nav button:focus-visible { outline-offset: -3px; }
 #scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: .75rem max(.75rem, env(safe-area-inset-right)) .75rem max(.75rem, env(safe-area-inset-left)); }
 #older { display: block; margin: 0 auto; }
 #messages { display: flex; flex-direction: column; gap: .8rem; }
+.new-line { display: flex; align-items: center; gap: .7rem; padding-top: .5rem; color: var(--rose); font-size: .875rem; font-weight: 700; }
+.new-line::before, .new-line::after { content: ""; flex: 1; border-top: 2px solid var(--rose); }
+.fresh .bubble { box-shadow: -4px 0 0 var(--rose); }
+#automatic-list { display: grid; }
+#automatic-list .automatic { border-radius: 0; border-bottom: 1px solid var(--line); }
+#bulletins-help { margin: .3rem .2rem; font-weight: 600; }
 .day { align-self: center; font-size: .8125rem; color: var(--quiet); padding-top: .5rem; }
 .message { max-width: min(85%, 34rem); align-self: flex-start; }
 .message.out { align-self: flex-end; display: flex; flex-direction: column; align-items: flex-end; }
@@ -463,6 +469,12 @@ dd { margin: 0; overflow-wrap: anywhere; }
   #app.map-open.map-wide { grid-template-columns: 20rem minmax(0, 1fr); }
   .map-wide #map { grid-column: 2; border-left: 0; }
   .map-wide > :is(#chat, #home, #guide, #settings, #bulletin) { display: none !important; }
+}
+@media (min-width: 100rem) {
+  #app.map-open.radio-open { grid-template-columns: 20rem minmax(0, 1fr) minmax(24rem, 34%) 21rem; }
+  .map-open #radio { grid-column: 4; }
+  #app.map-open.radio-open.map-wide { grid-template-columns: 20rem minmax(0, 1fr) 21rem; }
+  .map-wide #radio { grid-column: 3; }
 }
 
 /* A route, stop by stop, with the gaps to scale */

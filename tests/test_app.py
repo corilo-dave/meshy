@@ -102,12 +102,17 @@ def test_map_data_is_shipped():
     assert land["shapes"]
 
 
+DOWNLOAD = "https://github.com/corilo-dave/meshy/releases/latest"
+
+
 def test_pages_use_no_other_host():
     # The vendored map libraries mention addresses in messages. The content security
     # policy, tested in test_web.py, stops every page from loading anything elsewhere.
     for file in STATIC.glob("*"):
         if file.suffix in {".html", ".css", ".js"}:
             text = file.read_text(encoding="utf-8")
+            # Shown as text and as a code to scan, never loaded
+            text = text.replace(f'const DOWNLOAD = "{DOWNLOAD}";', "")
             assert not re.search(r"(https?:)?//[a-z0-9-]+\.[a-z]", text), file.name
 
 

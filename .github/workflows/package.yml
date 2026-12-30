@@ -1,0 +1,62 @@
+name: Download
+
+# Builds the ZIP that people download. It only publishes a file on GitHub, and only when the
+# owner presses "Run workflow" on the main branch. It never reaches anyone's PC by itself.
+
+on:
+  push:
+    branches: [staging, main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build and try it
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: python -m tools.package
+      - name: Start the unpacked copy, as someone would
+        shell: pwsh
+        run: |
+          Expand-Archive dist/Meshy-Windows.zip "$env:RUNNER_TEMP/try me"
+          Set-Location "$env:RUNNER_TEMP/try me/Meshy"
+          Copy-Item config.example.toml config.toml
+          python/python -c "import bleak.backends.winrt.client, serial, meshcore"
+          if ($LASTEXITCODE) { exit 1 }
+          $app = Start-Process python/python -ArgumentList '-m','meshy','--fake-radio' -PassThru -RedirectStandardError log.txt
+          $page = Invoke-WebRequest http://127.0.0.1:8080/ -MaximumRetryCount 20 -RetryIntervalSec 1
+          Start-Sleep 5
+          Stop-Process $app
+          Get-Content log.txt
+          if ($page.Content -notmatch '<title>Meshy</title>') { exit 1 }
+          if (-not (Select-String -Quiet 'Connected to' log.txt)) { exit 1 }
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Meshy-Windows
+          path: dist/Meshy-Windows.zip
+          archive: false
+
+  publish:
+    name: Publish the download
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v7
+        with:
+          name: Meshy-Windows
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="$(date -u +%Y.%m.%d)-${{ github.run_number }}"
+          gh release create "v$version" Meshy-Windows.zip --target "$GITHUB_SHA" \
+            --title "Meshy $version" --notes-file docs/download.md

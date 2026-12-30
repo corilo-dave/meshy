@@ -93,8 +93,10 @@
     </div>
     <div id="bulletins" hidden>
       <div class="pair"><button id="report-something" type="button" class="secondary">Report something</button></div>
+      <div id="automatic-list"></div>
       <ul id="bulletins-list"></ul>
       <p id="bulletins-note" class="note"></p>
+      <button id="bulletins-help" type="button" class="plain">How bulletins work</button>
     </div>
     <div id="people" hidden>
       <div class="pair">
@@ -143,7 +145,7 @@
       <button id="plain-ok" type="button" class="check-in ok">I’m OK</button>
       <button id="plain-help" type="button" class="check-in help">I need help</button>
       <p id="plain-goes"><span id="plain-to"></span> <button id="plain-change" type="button" class="plain" aria-label="Change who your check-ins go to">Change</button></p>
-      <p><b>This does not reach 911.</b></p>
+      <p class="no-911"><b>This does not reach 911 or emergency responders.</b> It is a community messaging platform. Always make sure that your message was acknowledged.</p>
       <button id="open-guide" type="button" class="secondary">Help me get set up</button>
     </div>
   </section>
@@ -237,9 +239,9 @@
         <span data-view-switch></span>
       </header>
       <div id="home-status" role="status"></div>
-      <div id="telemetry"></div>
-      <p class="no-911"><b>This does not reach 911.</b> If any phone works, call 911 first.</p>
+      <p class="no-911"><b>This does not reach 911 or emergency responders.</b> It is a community messaging platform. Always make sure that your message was acknowledged.</p>
       <div id="home-body"></div>
+      <div id="telemetry"></div>
       <button id="leave-home" type="button" class="secondary">Messages</button>
     </div>
   </section>
@@ -322,6 +324,23 @@
   </header>
   <div id="sheet-body"></div>
 </dialog>
+
+<template id="about-bulletins">
+  <div class="primer">
+    <p>A bulletin tells others what is happening: power, water, roads, phones, shelters or the weather. <b>Bulletins are a feature of Meshy, not of MeshCore.</b> But each one travels as an ordinary message, so nobody is left out.</p>
+    <h3>With Meshy</h3>
+    <p>They see a card, a place on the map, how far it reaches, and how many people say the same.</p>
+    <h3>With the MeshCore app, or anything else</h3>
+    <p>They see a normal sentence in the chat:</p>
+    <p class="key">POWER - Lynn Valley: out, within 2 km, since noon | 12h</p>
+    <p>If you change it, they get another sentence. If you remove it, they read:</p>
+    <p class="key">POWER - Lynn Valley: no longer applies | ended</p>
+    <p>And if someone presses <i>I got this</i>:</p>
+    <p class="key">GOT IT - POWER - Lynn Valley: thanks, Ann</p>
+    <p>For them, the earlier messages stay in the chat, and there is no map, no adding up and no button to confirm. They can answer in their own words. They can also write a bulletin by hand: typed in exactly this way, Meshy shows it as a card.</p>
+    <p>If the message has a place, they see its two numbers at the end, such as <i>@49.337,-123.040</i>. Anyone who can read the chat can read them.</p>
+  </div>
+</template>
 
 <template id="primer">
   <div class="primer">

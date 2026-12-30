@@ -116,11 +116,11 @@ function drawHome() {
   const busy = helping || active;
   const recent = mine && Date.now() / 1000 + clockGap - mine.created_at < 7 * DAY;
   const parts = [target?.can_send ? checkInButtons(target) : chooseFirst(target)];
-  if (recent) parts.push(myLast(mine));
+  const latest = recent ? [myLast(mine)] : [];
   const everyone = target ? [peopleBlock(target, people)] : [];
   everyone[0]?.classList.add("everyone");
   everyone[0]?.classList.toggle("dot-help", helping);
-  parts.push(...(busy ? [...everyone, servicesBlock(), practiceBlock(target, practice, true)] : [practiceBlock(target, practice, false), servicesBlock(), ...everyone]));
+  parts.push(...(busy ? [...latest, ...everyone, practiceBlock(target, practice, true), servicesBlock()] : [practiceBlock(target, practice, false), ...latest, servicesBlock(), ...everyone]));
   $("home-body").replaceChildren(...parts);
   if (focused) $("home-body").querySelector(`[data-focus="${CSS.escape(focused)}"]`)?.focus();
 }

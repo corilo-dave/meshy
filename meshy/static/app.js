@@ -136,7 +136,11 @@ const onUpdate = {
   },
   message(message) {
     refreshHome();
-    if (message.conversation_id === current) addMessages([message]);
+    if (message.conversation_id !== current) return;
+    if (message.direction === "out") newAfter = null; // answered
+    // It came while nobody was looking.
+    else if (newAfter === null && (document.hidden || !atBottom())) newAfter = message.id - 1;
+    addMessages([message]);
   },
   message_status(message) {
     refreshHome();
@@ -367,29 +371,49 @@ function openChat(id) {
   followAddress();
 }
 
-// The side panel of the advanced level: the map, the radio's status, or neither. Beside
-// the chat on a wide screen, and over it on a small one.
+// The side panels of the advanced level: the map and the radio's status. Both fit beside the
+// chat on a very wide screen, one on a wide screen, and on a small one they cover it.
 
 const wide = matchMedia("(min-width: 72rem)");
-const panelOpen = () => ["map", "radio"].find((name) => $("app").classList.contains(`${name}-open`)) ?? null;
+const roomy = matchMedia("(min-width: 100rem)");
+const PANELS = ["map", "radio"];
+const isOpen = (name) => $("app").classList.contains(`${name}-open`);
+let panels = []; // what this device wants open, the latest last
+let cover = null; // the one that covers a small screen
 
-function showPanel(name) {
-  if (!ADVANCED) return;
-  const before = panelOpen();
-  for (const one of ["map", "radio"]) {
-    $("app").classList.toggle(`${one}-open`, one === name);
-    $(`open-${one}`).ariaPressed = String(one === name);
+function drawPanels() {
+  const open = roomy.matches ? panels : wide.matches ? panels.slice(-1) : cover ? [cover] : [];
+  for (const name of PANELS) {
+    $("app").classList.toggle(`${name}-open`, open.includes(name));
+    $(`open-${name}`).ariaPressed = String(open.includes(name));
   }
-  if (name !== "map") {
+  if (!open.includes("map")) {
     growMap(false);
     mapPicker = null;
   }
-  if (wide.matches) localStorage.setItem("panel", name ?? "none");
-  // The button that opened a panel stays where it is only on a wide screen.
-  if (!name && before) $(`open-${before}`).focus();
-  else if (name && !wide.matches) $(`close-${name}`).focus();
+}
+
+function showPanel(name) {
+  if (!ADVANCED) return;
+  if (wide.matches) panels = [...(roomy.matches ? panels.filter((other) => other !== name) : []), name];
+  else cover = name;
+  drawPanels();
+  keepPanels();
+  if (!wide.matches) $(`close-${name}`).focus(); // it covers the button that opened it
   if (name === "map") openMap();
   if (name === "radio" && state) reload().catch(() => {}); // the last check for messages is not sent live
+}
+
+function closePanel(name) {
+  if (wide.matches) panels = roomy.matches ? panels.filter((other) => other !== name) : [];
+  else cover = null;
+  drawPanels();
+  keepPanels();
+  $(`open-${name}`).focus();
+}
+
+function keepPanels() {
+  if (wide.matches) localStorage.setItem("panel", panels.join(" ") || "none");
 }
 
 function growMap(on) {
@@ -402,10 +426,8 @@ function growMap(on) {
 /** What was just opened must be seen: a panel or a large map would cover it. */
 function uncover() {
   growMap(false);
-  if (!wide.matches) for (const name of ["map", "radio"]) {
-    $("app").classList.remove(`${name}-open`);
-    $(`open-${name}`).ariaPressed = "false";
-  }
+  cover = null;
+  drawPanels();
 }
 
 function followAddress() {
@@ -432,6 +454,7 @@ function followAddress() {
   drawBulletins();
   if (reading) centreOnReport(readingNow());
   if (id === current) return;
+  if (current) leaveChat();
   current = id;
   shown = new Map();
   hasOlder = false;
@@ -495,6 +518,7 @@ async function loadChat() {
     return followAddress();
   }
   drawChatFrame();
+  if (newAfter === undefined) newAfter = conversation().unread ? conversation().read_to : null;
   if (conversation().unsaved) return drawMessages();
   const stay = shown.size > 0 && !atBottom();
   const { messages } = await api("GET", `/conversations/${encodeURIComponent(id)}/messages?limit=${PAGE}`);
@@ -511,7 +535,12 @@ async function loadChat() {
   for (const message of messages) shown.set(message.id, message);
   drawMessages();
   if (stay && !gap) $("new-below").hidden = !messages.some((m) => m.id > newest && m.direction === "in");
-  else toBottom();
+  else {
+    toBottom();
+    // With more than a screen of news, start where it starts.
+    const line = $("messages").querySelector(".new-line");
+    if (line && line.getBoundingClientRect().top < $("scroll").getBoundingClientRect().top) line.scrollIntoView();
+  }
   markRead();
 }
 
@@ -537,12 +566,18 @@ function drawMessages() {
   const room = conversation()?.device === "room";
   const rows = [];
   let day = "";
+  let lined = false;
   for (const m of [...shown.values()].sort((a, b) => a.id - b.id)) {
     if (dayName(m.created_at) !== day) {
       day = dayName(m.created_at);
       rows.push(make("li", { className: "day", textContent: day }));
     }
-    rows.push(drawMessage(m, channel, room));
+    const fresh = typeof newAfter === "number" && m.direction === "in" && m.id > newAfter;
+    if (fresh && !lined) rows.push(make("li", { className: "new-line", textContent: "New" }));
+    lined ||= fresh;
+    const row = drawMessage(m, channel, room);
+    row.classList.toggle("fresh", fresh);
+    rows.push(row);
   }
   $("messages").replaceChildren(...rows);
   $("older").hidden = !hasOlder;
@@ -617,11 +652,30 @@ function act(label, action) {
   return button;
 }
 
+// What was new when the chat was opened stays marked until it is left or answered. The
+// count goes once someone had time to look, or leaves.
+const READING_TIME = 10000;
+let newAfter; // the last message read before; null if nothing is new, undefined if not known yet
+let seenTo = 0;
+let readTimer = 0;
+
+const tellRead = (id, message_id) => api("POST", `/conversations/${encodeURIComponent(id)}/read`, { message_id }).catch(() => {});
+
 function markRead() {
   const c = conversation();
   if (!c?.unread || document.hidden || !atBottom()) return;
-  const newest = Math.max(0, ...shown.keys());
-  api("POST", `/conversations/${encodeURIComponent(c.id)}/read`, { message_id: newest }).catch(() => {});
+  seenTo = Math.max(0, ...shown.keys());
+  if (newAfter === null) return tellRead(c.id, seenTo);
+  readTimer ||= setTimeout(() => {
+    readTimer = 0;
+    if (c.id === current && seenTo) tellRead(c.id, seenTo);
+  }, READING_TIME);
+}
+
+function leaveChat() {
+  if (readTimer && seenTo) tellRead(current, seenTo);
+  clearTimeout(readTimer);
+  [newAfter, seenTo, readTimer] = [undefined, 0, 0];
 }
 
 $("scroll").onscroll = () => {
@@ -778,8 +832,10 @@ $("open-new").onclick = () =>
 
 // The primer: what MeshCore's words mean. Its text is in index.html.
 
+const showAboutBulletins = () => openSheet("How bulletins work", $("about-bulletins").content.cloneNode(true));
+
 function showPrimer() {
-  openSheet("How MeshCore works", $("primer").content.cloneNode(true));
+  openSheet("How MeshCore works", $("primer").content.cloneNode(true), make("h3", { textContent: "Bulletins, which are Meshy’s own" }), $("about-bulletins").content.cloneNode(true));
   $("sheet").scrollTop = 0;
 }
 
@@ -926,6 +982,9 @@ function drawSettings() {
       choice("Connect a phone", "Shows a code for its camera", showConnectPhone),
       choice("Print emergency instructions", "One sheet, for anyone in the house", () => (location.href = "/card")),
     ),
+    card("Tell others about Meshy",
+      choice("Share Meshy", "A link to download it, for a neighbour’s computer", showShareMeshy),
+    ),
     card("When something is wrong",
       choice("Check everything", "Tests the radio, this computer and your setup", () => showGuide("checkup")),
       choice("Get help", "Works without internet", () => showGuide("trouble")),
@@ -933,6 +992,17 @@ function drawSettings() {
     ),
     quiet("The colours, and the simple or advanced screen, are in the menu under the cog. They only change on this device."),
   ));
+}
+
+const DOWNLOAD = "https://github.com/corilo-dave/meshy/releases/latest";
+
+function showShareMeshy() {
+  openSheet("Share Meshy",
+    make("p", { textContent: "Meshy is free. Each household needs its own computer with Windows and its own two-way radio. This page has the download, and the steps:" }),
+    qrPicture(DOWNLOAD, "QR code of the download page"),
+    ...linkRows(DOWNLOAD),
+    quiet("Do it while there is internet. For later, keep the downloaded ZIP file on a USB stick: it works without internet."),
+    make("p", { className: "warning", textContent: "Don’t give anyone your own Meshy folder. It holds your messages and your access code." }));
 }
 
 async function showConnectPhone() {
@@ -1228,13 +1298,14 @@ $("close-settings").onclick = goHome;
 placeButtons();
 $("more-primer").onclick = showPrimer;
 $("report-something").onclick = () => showReportSheet();
+$("bulletins-help").onclick = showAboutBulletins;
 $("show-chats").onclick = () => showList("chats");
 $("show-people").onclick = () => showList("people");
 $("show-bulletins").onclick = () => showList("bulletins");
 $("leave-bulletin").onclick = () => $("back").onclick();
-for (const name of ["map", "radio"]) {
-  $(`open-${name}`).onclick = () => showPanel(panelOpen() === name ? null : name);
-  $(`close-${name}`).onclick = () => showPanel(null);
+for (const name of PANELS) {
+  $(`open-${name}`).onclick = () => (isOpen(name) ? closePanel(name) : showPanel(name));
+  $(`close-${name}`).onclick = () => closePanel(name);
 }
 $("chat-map").onclick = () => showPanel("map");
 $("map-grow").onclick = () => growMap(!$("app").classList.contains("map-wide"));
@@ -1776,13 +1847,18 @@ function drawFacts() {
 
 // A wide screen shows the panel until it is closed, and remembers that. A smaller one
 // shows it only when asked. The width matches app.css.
-// Each device remembers its panel. On a small screen it starts closed, as it would cover all.
-if (wide.matches) {
+// Each device remembers its panels. On a small screen they start closed.
+if (ADVANCED) {
   const saved = localStorage.getItem("panel") ?? (localStorage.getItem("radio-closed") === "yes" ? "none" : "radio");
-  if (saved !== "none") showPanel(saved);
+  panels = saved.split(" ").filter((name) => PANELS.includes(name));
+  drawPanels();
+  for (const size of [wide, roomy]) size.onchange = () => {
+    drawPanels();
+    if (isOpen("map")) openMap();
+  };
 }
 addEventListener("keydown", (event) => {
-  if (event.key === "Escape" && !$("sheet").open && !wide.matches && panelOpen()) showPanel(null);
+  if (event.key === "Escape" && !$("sheet").open && !wide.matches && cover) closePanel(cover);
 });
 
 $("announce").onsubmit = async (event) => {

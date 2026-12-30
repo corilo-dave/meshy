@@ -197,6 +197,7 @@ function drawBulletins() {
     row.classList.add("ended");
     return row;
   }), ...removedPart(bulletinRow));
+  $("automatic-list").replaceChildren(...automatic.map(automaticRow));
   $("bulletins-note").textContent = services.length ? "" : "Nothing is reported now. Power out? Road closed? Tell others.";
   if (focused) $("bulletins-list").querySelector(`[data-focus="${CSS.escape(focused)}"]`)?.focus();
 }
@@ -245,7 +246,7 @@ function drawReading() {
   if (inside && focused) box.querySelector(`[data-focus="${CSS.escape(focused)}"]`)?.focus();
 }
 
-// The full list, on the home page or in the guide
+// The full list, in the guide of the simple level
 
 /** One report, with who sent it. `open` shows the form, filled in. */
 function reportRow(s, open, mapLink = true) {
@@ -350,17 +351,25 @@ function reportRows(open) {
   return [...summaries.map((group) => summaryRow(group, open)), ...services.filter((s) => !grouped.has(s.id)).map((s) => reportRow(s, open))];
 }
 
+/** On the home page: what matters most, in a line. The rest is in the Bulletins tab. */
 function servicesBlock() {
-  const rows = reportRows(showReportSheet);
-  const box = block(
-    "Bulletins",
-    ...automatic.map(automaticRow),
-    ...(rows.length ? [] : [quiet("What people report, such as a power cut or the weather, is shown here and on the map.")]),
-    ...(rows.length ? [make("ul", { className: "services" }, ...rows)] : []),
-    make("button", { type: "button", className: "secondary", textContent: "Report something", data: { focus: "share" }, onclick: () => showReportSheet() }),
-  );
-  box.classList.add("all-services");
+  const current = services.filter((s) => !s.ended || unsent(s));
+  // Yours that did not get through come first, then what is bad.
+  const weight = (s) => (unsent(s) ? 3 : 0) + (s.values.level === "bad" ? 2 : s.values.level === "poor" ? 1 : 0);
+  const [first] = [...current].sort((a, b) => weight(b) - weight(a));
+  const lost = current.filter(unsent).length;
+  const box = block("Bulletins",
+    make("p", {}, ...(first ? [make("b", { textContent: reportWords(first) }), current.length > 1 ? ` and ${current.length - 1} more` : ""] : ["Nothing is reported now."])),
+    ...(lost ? [make("p", { className: "warning", textContent: lost === 1 ? "One of yours was not confirmed." : `${lost} of yours were not confirmed.` })] : []),
+    make("button", { type: "button", className: "secondary", textContent: "Open bulletins", data: { focus: "bulletins" }, onclick: openBulletins }));
   return box;
+}
+
+/** The list is beside the home page on a wide screen, and takes its place on a small one. */
+function openBulletins() {
+  showList("bulletins");
+  if (!matchMedia("(min-width: 48rem)").matches) leaveHome();
+  $("report-something").focus();
 }
 
 // Weather that a sensor shares by itself
@@ -385,7 +394,7 @@ function showAutomatic(device, before = {}) {
   openSheet(
     "Share its weather by itself",
     say(`Meshy asks ${device.name} for its temperature and humidity, and sends them as a weather report.`),
-    quiet("Every report uses airtime that everyone nearby shares, so choose the longest time that is still useful. It works while Meshy is running, and you can stop it on the home page."),
+    quiet("Every report uses airtime that everyone nearby shares, so choose the longest time that is still useful. It works while Meshy is running, and you can stop it under Bulletins."),
     sheetForm("Start", [place.row, every.row, to.row], () => api("POST", "/automatic", { public_key: device.public_key, conversation_id: to.input.value, place: place.input.value, every: Number(every.input.value), position }), () => {
       $("sheet").close();
       refreshServices(0);

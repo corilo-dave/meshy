@@ -8,11 +8,9 @@ from collections import deque
 from collections.abc import Iterable
 from dataclasses import replace
 
-from Crypto.Cipher import AES
-
 from . import bulletins
 from .cards import channel_link
-from .nearby import hashtag_secret
+from .nearby import each_block, hashtag_secret
 from .radio import (
     Contact,
     EventHandler,
@@ -39,7 +37,7 @@ def group_packet(channel: str, text: str, timestamp: int = 1_767_000_000) -> byt
     """What the air carries for a message to a "#" channel."""
     secret = hashtag_secret(channel)
     plain = timestamp.to_bytes(4, "little") + b"\0" + text.encode()
-    sealed = AES.new(secret, AES.MODE_ECB).encrypt(plain + bytes(-len(plain) % 16))
+    sealed = each_block(secret, plain + bytes(-len(plain) % 16), "encrypt")
     check = hmac.new(secret, sealed, hashlib.sha256).digest()[:2]
     return hashlib.sha256(secret).digest()[:1] + check + sealed
 

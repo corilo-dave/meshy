@@ -21,6 +21,13 @@ NAMES = Path(__file__).parent / "channel_names.txt"
 LISTED_FOR = 30 * 24 * 3600
 
 
+def each_block(secret: bytes, data: bytes, how: str) -> bytes:
+    """Encrypts or decrypts every 16 bytes by themselves, as MeshCore does (ECB). It goes
+    through CBC, because Windows' Smart App Control blocks the library's part for ECB."""
+    blocks = (data[i : i + 16] for i in range(0, len(data), 16))
+    return b"".join(getattr(AES.new(secret, AES.MODE_CBC, bytes(16)), how)(b) for b in blocks)
+
+
 def hashtag_secret(name: str) -> bytes:
     return hashlib.sha256(name.encode()).digest()[:16]
 
@@ -41,7 +48,10 @@ def opens(secret: bytes, packet: bytes) -> bool:
         return False
     if hmac.new(secret, sealed, hashlib.sha256).digest()[:2] != check:
         return False
-    plain = AES.new(secret, AES.MODE_ECB).decrypt(sealed)
+    try:
+        plain = each_block(secret, sealed, "decrypt")
+    except OSError:  # Windows blocked this part too: do without, and keep the radio
+        return False
     text = plain[5:].rstrip(b"\0")
     readable = text.decode("utf-8", "ignore")
     # The radio can cut the last character in half.

@@ -529,6 +529,7 @@ class ChatService:
         invite = channel_link(conversation["title"], "0" * 32)
         return {
             **{k: v for k, v in conversation.items() if k not in ("last_read_id", "channel_slot")},
+            "read_to": conversation["last_read_id"],  # the page marks what is newer
             "active": bool(conversation["active"]),
             "can_send": bool(conversation["active"]) and known,
             "limit": TEXT_BYTES - used,
