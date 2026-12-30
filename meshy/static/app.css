@@ -120,6 +120,9 @@ svg { display: block; fill: none; stroke: currentColor; stroke-width: 2; stroke-
 
 .icon { flex: none; width: var(--tap); display: grid; place-items: center; color: var(--accent); }
 .primary { background: var(--accent); color: var(--on-accent); padding: 0 1.3rem; font-size: 1.0625rem; }
+/* Solid dark green got lost beside the dark text, so: pale, with a dark edge (the owner's choice) */
+[data-theme=light] .primary { background: #cfe2cd; color: var(--ink); border: 2px solid var(--accent); }
+@media (hover: hover) { [data-theme=light] .primary:not(:disabled):hover { background: var(--hill); } }
 .plain { color: var(--accent); padding: 0 .8rem; }
 .quiet { color: var(--quiet); font-size: .875rem; }
 .error { color: var(--bad); font-size: .875rem; }
