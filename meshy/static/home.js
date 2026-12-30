@@ -31,6 +31,7 @@ function refreshHome(wait = 300) {
   }, wait);
 }
 setInterval(() => {
+  if (state && !document.hidden) refreshServices(0); // reports end, or are late
   if (state && !document.hidden) refreshHome(0); // "3 min ago" and reminders move on
 }, 60000);
 
@@ -93,7 +94,6 @@ function drawHomeStatus() {
   if (state.simulated) parts.push("This one is simulated, for trying things out. Nothing is really sent.");
   box.replaceChildren(
     make("div", {}, make("b", { textContent: word }), ...parts.map((textContent) => make("p", { textContent }))),
-    viewSwitch(),
   );
 }
 
@@ -118,6 +118,7 @@ function drawHome() {
   const everyone = target ? [peopleBlock(target, people)] : [];
   everyone[0]?.classList.add("everyone");
   parts.push(...(busy ? [...everyone, practiceBlock(target, practice, true)] : [practiceBlock(target, practice, false), ...everyone]));
+  parts.push(servicesBlock());
   $("home-body").replaceChildren(...parts);
   if (focused) $("home-body").querySelector(`[data-focus="${CSS.escape(focused)}"]`)?.focus();
 }

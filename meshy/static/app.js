@@ -149,6 +149,10 @@ const onUpdate = {
   nearby() {
     refreshNearby();
   },
+  // Someone shared a report, such as the weather.
+  services() {
+    refreshServices();
+  },
   // A room or sensor answered, or did not.
   devices({ devices }) {
     if (!state) return;
@@ -195,6 +199,7 @@ async function reload() {
   updateMap();
   refreshGroup();
   refreshHome(0);
+  refreshServices(0);
   if (current) await loadChat();
 }
 
@@ -295,6 +300,7 @@ function preview(conversation) {
   const last = conversation.last_message;
   if (!last) return conversation.active ? "No messages yet" : `You left this ${groupWord(conversation)}`;
   if (last.invite) return `Invited you to ${last.invite.name}`;
+  if (last.service) return `${last.direction === "out" ? "You" : last.sender_name || ""}${last.direction === "out" || last.sender_name ? ": " : ""}${reportWords(last.service)}`;
   if (last.direction === "out") return `You: ${last.text}`;
   return last.sender_name ? `${last.sender_name}: ${last.text}` : last.text;
 }
@@ -391,6 +397,7 @@ function followAddress() {
 }
 
 $("back").onclick = $("leave-map").onclick = () => {
+  mapPicker = null;
   if (history.state?.fromList) return history.back();
   history.replaceState(null, "", "/");
   followAddress();
@@ -500,7 +507,7 @@ function drawMessage(m, channel, room) {
   if (m.direction === "in" && (channel || room)) {
     row.append(make("p", { className: "sender", textContent: m.sender_name || "Unknown" }));
   }
-  row.append(...(m.invite ? inviteCard(m) : [make("div", { className: "bubble", textContent: m.text })]));
+  row.append(...(m.invite ? inviteCard(m) : m.service ? [reportCard(m.service, m.created_at)] : [make("div", { className: "bubble", textContent: m.text })]));
   const meta = make("p", { className: "meta" }, make("time", { textContent: clock(m.created_at) }));
   if (m.direction === "in") meta.append(...signalDetail(m));
   if (m.direction === "out") {
@@ -1073,6 +1080,8 @@ $("show-home").onclick = () => {
 $("leave-home").onclick = leaveHome;
 $("plain-ok").onclick = () => plainCheckIn("ok");
 $("plain-help").onclick = () => plainCheckIn("help");
+$("go-home").onclick = () => $("show-home").onclick();
+for (const place of document.querySelectorAll("[data-view-switch]")) place.replaceWith(viewSwitch());
 $("open-guide").onclick = () => showGuide();
 $("close-guide").onclick = closeGuide;
 placeButtons();

@@ -19,6 +19,7 @@
 <script src="/static/groups.js" defer></script>
 <script src="/static/home.js" defer></script>
 <script src="/static/devices.js" defer></script>
+<script src="/static/services.js" defer></script>
 <script src="/static/simple.js" defer></script>
 <script src="/static/guide.js" defer></script>
 <script src="/static/app.js" defer></script>
@@ -62,10 +63,14 @@
   <p id="banner" role="status" hidden></p>
   <section id="list" aria-label="Conversations">
     <header>
-      <div class="titles">
-        <h1 id="radio-name">Meshy</h1>
+      <div id="go-home" class="titles">
+        <h1><button type="button" title="Home"><span id="radio-name">Meshy</span></button></h1>
         <p id="radio-status" role="status"></p>
       </div>
+      <span data-view-switch></span>
+    </header>
+    <div id="finder">
+      <input id="find" type="search" aria-label="Find a person or channel, or paste a link" placeholder="Find a name" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
       <button class="icon" data-help aria-label="How MeshCore works">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 9a3.5 3.5 0 1 1 5 3.2c-1 .5-1.5 1.1-1.5 2.3M12 18h.01"/></svg>
       </button>
@@ -78,9 +83,6 @@
       <button id="open-new" class="icon" aria-label="New conversation">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
       </button>
-    </header>
-    <div id="finder">
-      <input id="find" type="search" aria-label="Find a person or channel, or paste a link" placeholder="Find a name, or paste a link" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
     </div>
     <div id="results" hidden></div>
     <nav id="tabs" aria-label="Lists">
@@ -197,6 +199,7 @@
     <div id="home-page">
       <header>
         <h2>Emergency check-in</h2>
+        <span data-view-switch></span>
         <button class="icon" data-help aria-label="How MeshCore works">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 9a3.5 3.5 0 1 1 5 3.2c-1 .5-1.5 1.1-1.5 2.3M12 18h.01"/></svg>
         </button>

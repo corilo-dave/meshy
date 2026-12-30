@@ -306,6 +306,7 @@ function paint(now) {
   }
 
   if (mapRoute) drawRoute(c);
+  drawReports(c, font, taken);
 
   // Bigger things to tap and read come last, so they are on top.
   const order = [2, 4, 3, 1];
@@ -501,6 +502,7 @@ function label(c, name, x, y, taken, font, always) {
 // Choosing a place
 
 function choosePlace(key, centre = false) {
+  if (mapPicker && !key) return; // its question stays until it is answered
   chosen = key;
   const p = state.people.places.find((place) => place.public_key === key);
   $("map-find").value = p ? key : "";
@@ -535,6 +537,7 @@ function choosePlace(key, centre = false) {
 }
 
 function tapMap(x, y) {
+  if (tapReport(x, y)) return;
   const near = places()
     .map((p) => ({ p, d: Math.hypot(toScreen(p)[0] - x, toScreen(p)[1] - y) }))
     .filter(({ d }) => d < 24)

@@ -243,3 +243,17 @@ def test_people_in_a_group(client):
     assert client.put(f"{path}/names", json=body).status_code == 404
     assert client.delete(f"{path}/people/{alice}").status_code == 204
     assert client.get(f"{path}/people").json()["invited"] == []
+
+
+def test_sharing_weather(client):
+    body = {"kind": "weather", "place": "Hope", "values": {"temperature": 8}, "valid": 6}
+    shown = client.post("/api/services", json=body).json()
+    assert shown == {"text": "WEATHER - Hope: 8C | 6h", "bytes": 23, "ok": True}
+    assert client.get("/api/services").json() == {"services": []}  # only shown, not sent
+    public = next(
+        c for c in client.get("/api/state").json()["conversations"] if c["title"] == "Public"
+    )
+    body |= {"conversation_id": public["id"], "client_id": "a-report"}
+    assert client.post("/api/services", json=body).json()["message"]["service"]["place"] == "Hope"
+    body["values"] = {"sky": "raining frogs"}
+    assert client.post("/api/services", json=body).status_code == 422

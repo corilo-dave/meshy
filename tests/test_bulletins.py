@@ -1,0 +1,122 @@
+"""Services: reports that Meshy draws and anyone can read."""
+
+import time
+
+import pytest
+from helpers import ALICE, PUBLIC, scenario, until
+
+from meshy import bulletins
+from meshy.radio import Incoming
+from meshy.service import Refused
+
+FULL = "WEATHER - Deep Cove: 8C, rain, wind SW 20, river rising | 6h, every 3h @49.328,-122.953"
+
+
+def test_the_documented_example():
+    assert bulletins.read(FULL) == {
+        "kind": "weather",
+        "place": "Deep Cove",
+        "values": {
+            "temperature": 8,
+            "sky": "rain",
+            "wind": 20,
+            "wind_from": "SW",
+            "note": "river rising",
+        },
+        "valid": 6,
+        "every": 3,
+        "position": [49.328, -122.953],
+    }
+
+
+@pytest.mark.parametrize(
+    ("text", "values"),
+    [
+        ("WEATHER - Hope: -3.5C | 1h", {"temperature": -3.5, "note": ""}),
+        ("WEATHER - Hope: wind 0, humidity 100 | 12h", {"wind": 0, "wind_from": None}),
+        ("WEATHER - Hope: smoke, stay in, 99C | 2h", {"sky": "smoke", "note": "stay in, 99C"}),
+    ],
+)
+def test_parts_can_be_left_out(text, values):
+    assert values.items() <= bulletins.read(text)["values"].items()
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "WEATHER - Hope: nice day | 3h",
+        "WEATHER - Hope: 8C",
+        "WEATHER - Hope: 8C | 0h",
+        "WEATHER - Hope: 8C | 999h",
+        "WEATHER - Hope: 8C | 3h @99.0,10.0",
+        "WEATHER: 8C | 3h",
+        "TRAFFIC - Hope: 8C | 3h",
+        "The WEATHER - Hope: 8C | 3h",
+        "weather in Hope?",
+    ],
+)
+def test_anything_else_is_an_ordinary_message(text):
+    assert bulletins.read(text) is None
+
+
+def test_what_is_written_reads_back():
+    values = {"temperature": 8.0, "sky": "heavy rain", "wind": 20, "wind_from": "SW"}
+    values |= {"gusts": 45, "humidity": 90, "note": "road | closed @ km 4"}
+    text = bulletins.write("weather", "Deep: Cove", values, 6, 3, (49.3281, -122.9534))
+    report = bulletins.read(text)
+    assert report["place"] == "Deep Cove" and report["position"] == [49.328, -122.953]
+    assert report["values"] == {**values, "temperature": 8, "note": "road closed km 4"}
+
+
+def said(text, second, name="Alice"):
+    return Incoming("channel", f"{name}: {text}", second, slot=0)
+
+
+@scenario
+async def test_the_latest_of_each_service(chat):
+    async with chat.running():
+        hope, cove = "WEATHER - Hope: {}C | 6h, every 3h", "WEATHER - Cove: 5C | 1h"
+        chat.radio.deliver(said(hope.format(4), 1), said(hope.format(7), 2), said(cove, 3))
+        chat.radio.deliver(said(hope.format(9), 4, "Bob"), said("Lovely weather", 5))
+        await until(lambda: len(chat.texts(PUBLIC)) == 5)
+        services = bulletins.overview(chat.db)
+        assert [(s["from"], s["place"]) for s in services] == [
+            ("Bob", "Hope"),
+            ("Alice", "Cove"),
+            ("Alice", "Hope"),
+        ]
+        alice = services[2]
+        assert [point["value"] for point in alice["history"]] == [4, 7]
+        assert not alice["ended"] and not alice["late"] and not alice["mine"]
+        assert ("services", {}) in chat.events
+
+
+@scenario
+async def test_late_ended_and_gone(chat):
+    async with chat.running():
+        chat.radio.deliver(said("WEATHER - Hope: 4C | 6h, every 3h", 1))
+        await until(lambda: chat.texts(PUBLIC))
+
+        def after(hours):
+            at = int(time.time()) - int(hours * 3600)
+            chat.db.sql.execute("UPDATE messages SET created_at = ?", (at,))
+            found = bulletins.overview(chat.db)
+            return (found[0]["late"], found[0]["ended"]) if found else None
+
+        assert after(4) == (False, False)
+        assert after(5) == (True, False)
+        assert after(7) == (True, True)
+        assert after(31) is None
+
+
+@scenario
+async def test_sharing_one(chat):
+    async with chat.running():
+        sent = chat.service.report(PUBLIC, "client-report", FULL)
+        await until(lambda: chat.status(sent["id"]) == "sent")
+        assert chat.radio.calls("send_channel")[0][2] == FULL  # what the MeshCore app shows
+        (mine,) = bulletins.overview(chat.db)
+        assert mine["mine"] and mine["due"] - mine["at"] == 3 * 3600
+        with pytest.raises(Refused, match="at least one value"):
+            chat.service.report(PUBLIC, "client-other", "WEATHER - Hope: | 3h")
+        assert ALICE not in str(mine)

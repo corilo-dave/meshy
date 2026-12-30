@@ -324,6 +324,25 @@ By hand, with the second radio and the official MeshCore app:
 - [ ] An invite sent as a direct message arrives. Note whether the app lets the person tap it. If it does not, tell the owner in the invite page that they must copy the link.
 - [ ] A group shared from the official app can be joined in Meshy.
 
+### Services
+
+Added 30 December 2026, at the owner’s request (`bulletins.py`, `services.js`). A service is a report in a fixed shape, sent as an ordinary message to a group, channel or room. Meshy draws it, and anyone else can still read it:
+
+```text
+WEATHER - Deep Cove: 8C, rain, wind SW 20, river rising | 6h, every 3h @49.328,-122.953
+```
+
+The first word says what it is. Then come the place, the values, how long it holds, when to expect the next one, and where it is about.
+
+- **It must read as a sentence** in the official app. Do not send anything only Meshy can read.
+- **The type decides the drawing.** Do not send drawing instructions: a message holds about 150 bytes.
+- **Never change what an existing shape means.** Other households may run an older Meshy. Add a new word instead. Unknown words stay ordinary messages.
+- A report leaves the map when it ends. It is *late* once the next one is half as long again overdue. The latest of each sender, place and chat counts, and earlier ones make its small chart.
+- Nothing proves who sent a report. Always show the sender.
+- Cards are drawn at both levels. The list, the map and sharing are at the advanced level.
+
+Build order: (1) weather, shared by hand (built); (2) shared automatically from a sensor, only after the owner turns it on, at most once an hour, and easy to stop; (3) more kinds, such as closed roads, water and shelters.
+
 ### Rooms and sensors
 
 Added 30 December 2026, for the advanced level only (`devices.py`, `devices.js`). Never show them at the simple level, or count them there.

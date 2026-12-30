@@ -10,6 +10,7 @@ from collections import deque
 from collections.abc import Callable
 from dataclasses import asdict
 
+from . import bulletins
 from .cards import LINK, BadLink, ChannelLink, channel_link, read_link, short_name
 from .db import Database
 from .devices import KINDS, ROOM, ROOM_TEXT_BYTES, SENSOR, Devices
@@ -378,6 +379,8 @@ class ChatService:
         )
         if saved:
             self.publish("message", saved)
+            if saved["service"]:
+                self.publish("services", {})
             self.conversation_changed(conversation)
             if sender:
                 self.publish("group", {"id": conversation})  # a name was heard there
@@ -598,6 +601,12 @@ class ChatService:
         self.db.delete_message(id)
         self._changed({**message, "status": "cancelled"})
 
+    def report(self, conversation: str, client_id: str, text: str) -> dict:
+        """Share a report. It must read back as one, or nobody's Meshy would draw it."""
+        if not bulletins.read(text):
+            raise Refused("bad_report", "Give a place, and at least one value.")
+        return self.send(conversation, client_id, text)
+
     def _outgoing(self, id: int) -> dict:
         message = self.db.message(id)
         if not message or message["direction"] != "out":
@@ -606,6 +615,8 @@ class ChatService:
 
     def _changed(self, message: dict) -> None:
         self.publish("message_status", message)
+        if message["service"]:
+            self.publish("services", {})
         if message["invite_to"]:
             self.publish("group", {"id": message["invite_to"]})
         self.conversation_changed(message["conversation_id"])

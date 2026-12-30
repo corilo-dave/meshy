@@ -251,6 +251,10 @@ class DemoRadio(FakeRadio):
         # Fixed times, so a restart does not add these again.
         hello, weather = "Bob: Good morning, mesh 👋", "Alice: Clear skies on the ridge"
         group = channel_link("Ridge hikers", fake_key("Ridge hikers")[:32])
+        for second, report in ((5, "9C, cloudy, wind W 8"), (6, "7C, rain, wind SW 15, gusts 40")):
+            text = f"Alice: WEATHER - Lynn Valley: {report} | 6h, every 3h @49.337,-123.040"
+            when = 1_767_000_000 + second
+            self.inbox.append(Incoming("channel", text, when, slot=1, snr=4, hops=1))
         self.inbox.extend(
             [
                 self._from("Bob", f"Come and join us {group}", 4),

@@ -134,6 +134,16 @@ missed; press *Log in* again later to catch up. A sensor answers when you press 
 readings*. The password is kept in the database on your PC. No answer can mean a wrong
 password or too great a distance: the radio cannot tell which.
 
+## Services
+
+A service is a report that Meshy draws, such as the weather. At the *Advanced* level, press
+*Share the weather* on the home page. Others with Meshy see a card, and a sign on the map
+until the report ends. In the MeshCore app it is a normal sentence:
+
+    WEATHER - Deep Cove: 8C, rain, wind SW 20 | 6h, every 3h @49.328,-122.953
+
+Anyone can also type one by hand. The shape is described in `meshy/bulletins.py`.
+
 ## The map
 
 The map shows every radio that shares its position, and needs no internet. Download the

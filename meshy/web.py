@@ -28,7 +28,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import radio
+from . import bulletins, radio
 from .config import Config
 from .db import SESSION_SECONDS, Database
 from .emergency import Emergency
@@ -145,6 +145,28 @@ class EmergencySettings(BaseModel):
 
     target: str | None = Field(default=None, max_length=80)
     days: int | None = Field(default=None, ge=1, le=366)
+
+
+class Weather(BaseModel):
+    temperature: float | None = Field(default=None, ge=-60, le=60)
+    sky: Literal[bulletins.SKIES] | None = None
+    wind: int | None = Field(default=None, ge=0, le=400)
+    wind_from: Literal[bulletins.WINDS] | None = None
+    gusts: int | None = Field(default=None, ge=0, le=400)
+    humidity: int | None = Field(default=None, ge=0, le=100)
+    note: str = Field(default="", max_length=140)
+
+
+class Report(BaseModel):
+    kind: Literal["weather"]
+    place: str = Field(max_length=30)
+    values: Weather
+    valid: int = Field(ge=1, le=240)  # hours
+    every: int | None = Field(default=None, ge=1, le=240)
+    position: tuple[float, float] | None = None
+    # Without these it only shows the text it would send.
+    conversation_id: str | None = Field(default=None, max_length=80)
+    client_id: str | None = Field(default=None, min_length=8, max_length=64)
 
 
 def database_path(config: Config) -> Path:
@@ -442,6 +464,20 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
     @api.post("/channels")
     async def join(body: NewChannel) -> dict:
         return await chat().join_channel(body.kind, body.name, body.key)
+
+    @api.get("/services")
+    async def services() -> dict:
+        return {"services": bulletins.overview(app.state.db)}
+
+    @api.post("/services")
+    async def report(body: Report) -> dict:
+        values = body.values.model_dump()
+        text = bulletins.write(
+            body.kind, body.place, values, body.valid, body.every, body.position
+        )
+        if not body.conversation_id or not body.client_id:
+            return {"text": text, "bytes": len(text.encode()), "ok": bool(bulletins.read(text))}
+        return {"message": chat().report(body.conversation_id, body.client_id, text)}
 
     @api.get("/nearby")
     async def nearby() -> dict:

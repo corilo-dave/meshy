@@ -8,6 +8,7 @@ import time
 from collections.abc import Iterable
 from pathlib import Path
 
+from . import bulletins
 from .radio import Contact
 
 SCHEMA = """
@@ -504,6 +505,7 @@ class Database:
         rows = self._all("SELECT * FROM messages " + end, *values)
         for row in rows:
             row["invite"] = json.loads(row["invite"]) if row["invite"] else None
+            row["service"] = bulletins.read(row["text"])
             if row["author"]:
                 row["sender_name"] = self._author(row["author"])
         return rows
@@ -593,6 +595,14 @@ class Database:
         if status in ("sent", "delivered"):
             now = int(time.time())
             self.sql.execute(f"UPDATE messages SET {status}_at = ? WHERE id = ?", (now, id))
+
+    def starting_with(self, words: list[str], since: int) -> list[dict]:
+        """Messages to or from anyone that start with one of these, the newest first."""
+        either = " OR ".join("substr(text, 1, ?) = ?" for _ in words)
+        values = [value for word in words for value in (len(word), word)]
+        return self._messages(
+            f"WHERE created_at > ? AND ({either}) ORDER BY id DESC LIMIT 500", since, *values
+        )
 
     def sent_starting_with(self, words: str) -> list[dict]:
         """Our own messages, the newest first."""
