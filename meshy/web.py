@@ -28,7 +28,8 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, Response
 from pydantic import BaseModel, Field
 
-from . import bulletins, health, radio, regions
+from . import alerts, bulletins, health, radio, regions
+from .alerts import pc_speaker
 from .config import Config
 from .db import SESSION_SECONDS, Database
 from .emergency import Emergency
@@ -184,7 +185,7 @@ class ReportValues(BaseModel):
 
 
 class Report(BaseModel):
-    kind: Literal["weather", "power", "water", "road", "phones", "shelter", "notice"]
+    kind: Literal["weather", "power", "water", "road", "phones", "shelter", "notice", "alert"]
     place: str = Field(max_length=30)
     values: ReportValues
     valid: int | None = Field(default=None, ge=1, le=240)  # hours, or None if not known
@@ -323,17 +324,19 @@ def failure(status: int, code: str, message: str) -> JSONResponse:
 
 
 def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None = None) -> FastAPI:
-    """`make_radio` replaces the configured radio in tests."""
+    """`make_radio` replaces the configured radio in tests. Neither they nor a simulated radio
+    ever sound the alarm on this PC."""
 
     @contextlib.asynccontextmanager
     async def lifespan(app: FastAPI):
+        speaker = None if make_radio or config.radio.transport == "fake" else pc_speaker()
         demos: dict[int, DemoRadio] = {}  # the simulated radios remember what they were told
 
         def factory(setup: RadioSetup, id: int):
             return make_radio or make_radio_factory(setup, id, demos)
 
         app.state.radios = radios = Radios(
-            config.radio, database_path(config), hub.publish, factory
+            config.radio, database_path(config), hub.publish, factory, speaker
         )
         app.state.code = access_code(config, radios.home)
         if welcome:
@@ -393,6 +396,10 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
     def page_file(name: str, request: Request) -> Response:
         return pages.answer(name, request)
 
+    @app.get("/alarm.wav")
+    def alarm() -> Response:
+        return FileResponse(alerts.SOUND, media_type="audio/wav")  # iPhones ask for parts
+
     @app.get("/card")
     def card_page(request: Request) -> Response:
         return pages.answer("card.html", request)
@@ -424,8 +431,10 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
         return Groups(chat())
 
     @api.get("/state")
-    async def state() -> dict:
+    async def state(request: Request) -> dict:
         return {
+            "alert": app.state.radios.alerts.overview(),
+            "on_pc": _on_this_pc(request),
             "radio": chat().radio_state(),
             "radios": app.state.radios.overview(),
             "environment": config.environment,
@@ -440,6 +449,18 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
                 "fonts": (maps / "fonts").is_dir(),
             },
         }
+
+    @api.post("/alert/seen", status_code=204)
+    async def alert_seen() -> None:
+        app.state.radios.alerts.seen()
+
+    @api.post("/alert/try", status_code=204)
+    async def try_alert() -> None:
+        app.state.radios.alerts.try_it()
+
+    @api.put("/alert/sound", status_code=204)
+    async def set_alert_sound(body: Marked) -> None:
+        app.state.radios.alerts.set_sound(body.marked)
 
     @api.get("/health")
     async def check() -> dict:

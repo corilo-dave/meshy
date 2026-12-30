@@ -32,6 +32,7 @@ const THERMOMETER = "M12 3a2 2 0 0 0-2 2v8.5a4 4 0 1 0 4 0V5a2 2 0 0 0-2-2zM12 9
 /** The questions and drawings of each kind. Its states and how good they are must match
  *  STATES in bulletins.py. */
 const REPORTS = {
+  alert: { title: "Alert", ask: "Urgent. It sounds an alarm for them", question: "Send an alert", hint: "Move uphill" },
   power: { title: "Power", ask: "Out, or back on", question: "How is the power?", hint: "Since noon, the whole street", icon: "M13 2.5 5 13.5h6l-1 8 8-11h-6z", states: [["out", "It’s out", "bad"], ["flickering", "It comes and goes", "poor"], ["on", "It’s on", "good"]] },
   water: { title: "Water", ask: "Running, or safe to drink", question: "How is the water?", hint: "Pressure is low", icon: "M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z", states: [["out", "Nothing comes out", "bad"], ["boil first", "Boil it first", "poor"], ["on", "It’s fine", "good"]] },
   road: { title: "Road", ask: "Closed, or open again", question: "How is the road?", hint: "Tree down at the bridge", icon: "M8 3 4 21M16 3l4 18M12 4v3M12 10.5v3M12 17v3", states: [["closed", "It’s closed", "bad"], ["difficult", "It’s difficult", "poor"], ["open", "It’s open", "good"]] },
@@ -51,8 +52,10 @@ const SYMBOLS = {
 const LEVEL_COLOR = { bad: "--bad", poor: "--due", good: "--good" };
 const stateWords = { power: { out: "Power is out", flickering: "Power comes and goes", on: "Power is on" }, water: { out: "No water", "boil first": "Boil water first", on: "Water is fine" }, road: { closed: "Road closed", difficult: "Road is difficult", open: "Road is open" }, phones: { out: "Phones are out", weak: "Phones are weak", working: "Phones work" }, shelter: { open: "Shelter is open", full: "Shelter is full", closed: "Shelter is closed" } };
 
-const stateText = (kind, values) => (kind === "notice" ? values.title : stateWords[kind][values.state]);
-const reportPath = (kind, values = {}) => REPORTS[kind].icon ?? (kind === "notice" ? SYMBOLS[values.symbol ?? "warning"][1] : null) ?? SKY_PATHS[values.sky] ?? (values.temperature === undefined ? SKY_PATHS["partly cloudy"] : THERMOMETER);
+/** Told in the sender's own words, with a symbol. */
+const inWords = (kind) => kind === "notice" || kind === "alert";
+const stateText = (kind, values) => (inWords(kind) ? values.title : stateWords[kind][values.state]);
+const reportPath = (kind, values = {}) => REPORTS[kind].icon ?? (inWords(kind) ? SYMBOLS[values.symbol ?? "warning"][1] : null) ?? SKY_PATHS[values.sky] ?? (values.temperature === undefined ? SKY_PATHS["partly cloudy"] : THERMOMETER);
 const reportIcon = (kind, values) => draw("svg", { viewBox: "0 0 24 24", class: `sky ${values?.level ?? ""}`, "aria-hidden": "true" }, draw("path", { d: reportPath(kind, values) }));
 const degrees = (value) => `${String(value).replace("-", "−")}°C`;
 const capital = (words) => words[0].toUpperCase() + words.slice(1);
@@ -67,8 +70,9 @@ function weatherFacts(v) {
 
 /** One line, such as "Weather in Hope: 8°C, rain". */
 function reportWords({ kind, place, values, withdrawn, receipt, to }) {
+  if (receipt && inWords(kind)) return `Got the ${kind}: ${place}${to ? `. Thanks, ${to}` : ""}`;
   if (receipt) return `Got the ${kind} report for ${place}${to ? `. Thanks, ${to}` : ""}`;
-  if (withdrawn && kind === "notice") return `${place}: no longer applies`;
+  if (withdrawn && inWords(kind)) return `${place}: no longer applies`;
   if (withdrawn) return `${REPORTS[kind].title} in ${place}: no longer applies`;
   if (kind !== "weather") return `${stateText(kind, values)}: ${place}`;
   const main = [values.temperature === undefined ? "" : degrees(values.temperature), values.sky].filter(Boolean).join(", ");
@@ -90,7 +94,7 @@ function reportCard(report, at, ...more) {
   const facts = weather ? weatherFacts(values) : "";
   const card = make(
     "div",
-    { className: `bubble report${ended ? " ended" : ""}` },
+    { className: `bubble report${ended ? " ended" : ""}${kind === "alert" ? " alert" : ""}` },
     make("div", { className: "report-main" },
       reportIcon(kind, values),
       make("div", {}, make("small", { textContent: `${REPORTS[kind].title} · ${place}` }), make("b", { className: weather ? "" : "words", textContent: !weather ? stateText(kind, values) : values.temperature === undefined ? capital(values.sky ?? "Report") : degrees(values.temperature) }), ...(values.temperature !== undefined && values.sky ? [make("span", { textContent: capital(values.sky) })] : []))),
@@ -153,7 +157,8 @@ function refreshServices(wait = 300) {
     const fresh = await api("GET", "/services").catch(() => null);
     if (!fresh) return;
     const waiting = !servicesLoaded;
-    services = fresh.services;
+    // Alerts first, everywhere
+    services = [...fresh.services].sort((a, b) => (b.kind === "alert" && !b.ended) - (a.kind === "alert" && !a.ended));
     servicesLoaded = true;
     removed = fresh.removed ?? [];
     summaries = fresh.summary ?? [];
@@ -361,7 +366,7 @@ function reportRow(s, open) {
   actions.append(...gotButton(s, "secondary"));
   if (s.mine) actions.append(button("Update it", fromService(s), s.late && !askAgain(s) ? "primary" : "secondary"));
   // Their note is their own. Yours goes to the same people.
-  else if (s.kind !== "weather" && !s.ended) actions.append(button("Same here", { kind: s.kind, place: s.place, state: s.values.state, title: s.values.title, symbol: s.values.symbol, position: s.kind === "notice" ? s.position : undefined, valid: s.valid, conversation_id: chat?.can_send ? s.conversation_id : undefined }));
+  else if (!["weather", "alert"].includes(s.kind) && !s.ended) actions.append(button("Same here", { kind: s.kind, place: s.place, state: s.values.state, title: s.values.title, symbol: s.values.symbol, position: inWords(s.kind) ? s.position : undefined, valid: s.valid, conversation_id: chat?.can_send ? s.conversation_id : undefined }));
   actions.append(make("button", { type: "button", className: "plain", textContent: s.mine && !s.ended ? "Remove it" : "Hide", data: { focus: `remove ${s.id}` }, onclick: () => showRemoveReport(s, chat) }));
   row.append(actions);
   return row;
@@ -401,7 +406,7 @@ function showRemoveReport(s, chat) {
     make("p", { textContent: reportWords(s) }),
     quiet(s.mine ? "It has ended. This takes it off your screens." : "Only its sender can remove it for everyone. This takes it off the screens in your home, and nobody is told. If they send a newer one, you see that."),
     sheetForm("Hide it here", [], () => api("POST", `/services/${s.id}/hide`), done),
-    ...(s.mine || ["weather", "notice"].includes(s.kind) || !chat?.can_send ? [] : [quiet("Is it wrong? Then tell others what you see:"), other("It’s different here", () => {
+    ...(s.mine || s.kind === "weather" || inWords(s.kind) || !chat?.can_send ? [] : [quiet("Is it wrong? Then tell others what you see:"), other("It’s different here", () => {
       const before = { kind: s.kind, place: s.place, conversation_id: s.conversation_id };
       if (ADVANCED) return showReportSheet(before);
       $("sheet").close();
@@ -441,13 +446,15 @@ function reportRows(open) {
 function servicesBlock() {
   const current = services.filter((s) => !s.ended || unsent(s));
   // Yours that did not get through come first, then what is bad.
-  const weight = (s) => (unsent(s) ? 3 : 0) + (s.values.level === "bad" ? 2 : s.values.level === "poor" ? 1 : 0);
+  const weight = (s) => (s.kind === "alert" ? 9 : 0) + (unsent(s) ? 3 : 0) + (s.values.level === "bad" ? 2 : s.values.level === "poor" ? 1 : 0);
   const [first] = [...current].sort((a, b) => weight(b) - weight(a));
   const lost = current.filter(unsent).length;
-  const box = block("Bulletins",
+  const alert = first?.kind === "alert";
+  const box = block(alert ? "Alert" : "Bulletins",
     make("p", {}, ...(first ? [make("b", { textContent: reportWords(first) }), current.length > 1 ? ` and ${current.length - 1} more` : ""] : ["Nothing is reported now."])),
     ...(lost ? [make("p", { className: "warning", textContent: lost === 1 ? "One of yours was not confirmed." : `${lost} of yours were not confirmed.` })] : []),
     make("button", { type: "button", className: "secondary", textContent: "Open bulletins", data: { focus: "bulletins" }, onclick: openBulletins }));
+  box.classList.toggle("has-alert", alert);
   return box;
 }
 
@@ -509,13 +516,13 @@ const HOURS = [[1, "1 hour"], [3, "3 hours"], [6, "6 hours"], [12, "12 hours"], 
 
 /** The first question. `then` gets the kind of report. */
 const reportKinds = (then) => [
-  make("div", { className: "kinds" }, ...Object.entries(REPORTS).map(([kind, about]) => make("button", { type: "button", onclick: () => then(kind) }, reportIcon(kind), make("b", { textContent: about.menu ?? about.title }), make("small", { textContent: about.ask })))),
+  make("div", { className: "kinds" }, ...Object.entries(REPORTS).map(([kind, about]) => make("button", { type: "button", className: kind, onclick: () => then(kind) }, reportIcon(kind), make("b", { textContent: about.menu ?? about.title }), make("small", { textContent: about.ask })))),
 ];
 
 /** The kinds of report, below the button that asks for them. */
 function reportMenu(button, before = {}) {
   if (menu) return closeMenu();
-  showMenu(button, make("div", { className: "menu report-menu" }, ...Object.entries(REPORTS).map(([kind, about]) => make("button", { type: "button", onclick: () => {
+  showMenu(button, make("div", { className: "menu report-menu" }, ...Object.entries(REPORTS).map(([kind, about]) => make("button", { type: "button", className: kind, onclick: () => {
     closeMenu();
     showReportSheet({ ...before, kind });
   } }, reportIcon(kind), make("span", {}, make("b", { textContent: about.menu ?? about.title }), make("small", { textContent: about.ask }))))));
@@ -578,8 +585,9 @@ function reportForm(before, done) {
   const valid = select("How long will it last?", [["", "Unknown"], ...HOURS], before.valid ?? "");
   const every = select("Next update", [["", "Not planned"], ...HOURS.map(([n, words]) => [n, `Every ${words.replace(/^1 /, "")}`])], before.every);
   // A notice says it in the sender's own words, with a symbol.
-  const notice = before.kind === "notice";
-  const title = field("What is it?", { value: before.title ?? "", placeholder: "Store closed", required: notice, maxLength: 24, autocapitalize: "sentences" });
+  const notice = inWords(before.kind);
+  const alarming = before.kind === "alert";
+  const title = field("What is it?", { value: before.title ?? "", placeholder: alarming ? "Flooding" : "Store closed", required: notice, maxLength: 24, autocapitalize: "sentences" });
   let symbol = before.symbol ?? "warning";
   const symbols = make("div", { className: "symbols", role: "group", ariaLabel: "Symbol" });
   const drawSymbols = () => symbols.replaceChildren(...Object.entries(SYMBOLS).map(([key, [words]]) => make("button", { type: "button", title: words, ariaLabel: words, ariaPressed: String(key === symbol), data: { symbol: key }, onclick: () => {
@@ -630,11 +638,13 @@ function reportForm(before, done) {
   };
   const text = make("p", { className: "key" });
   const room = make("p", { className: "quiet" });
+  const loud = make("p", { className: "warning", textContent: "This sounds an alarm at the homes of everyone it goes to, if they use Meshy. Only send one that cannot wait." });
   const strangers = make("p", { className: "warning", textContent: "Strangers can read this. Give your area or street, not your exact address." });
   let turn = 0;
   const preview = async () => {
     const chat = state.conversations.find((c) => c.id === to.input.value);
     strangers.hidden = chat?.kind !== "channel" || chat.channel_kind === "private";
+    loud.textContent = strangers.hidden ? "This sounds an alarm at the homes of everyone it goes to, if they use Meshy. Only send one that cannot wait." : "In an open channel an alert is shown, but sounds no alarm, because strangers write there. Send it to your group or to a person for that.";
     const mine = ++turn;
     const shown = await api("POST", "/services", values()).catch(() => null);
     if (mine !== turn || !shown) return;
@@ -644,7 +654,7 @@ function reportForm(before, done) {
     room.classList.toggle("error", left < 0);
   };
   const form = sheetForm(
-    "Send this report",
+    alarming ? "Send this alert" : "Send this report",
     [
       ...(weather ? [make("div", { className: "two" }, temperature.row, sky.row), make("div", { className: "two" }, wind.row, from.row)] : notice ? [title.row, make("div", {}, quiet("Its symbol:"), symbols)] : [states]),
       place.row,
@@ -654,6 +664,7 @@ function reportForm(before, done) {
       // Short questions share a line, so that the form fits without scrolling.
       make("div", { className: "two" }, ...(covers ? [within.row] : []), valid.row, ...(ADVANCED && !notice ? [every.row] : []), to.row),
       ...(before.fixed ? [make("p", {}, "Goes to ", make("b", { textContent: state.conversations.find((c) => c.id === before.conversation_id)?.title ?? "them" }))] : []),
+      ...(alarming ? [loud] : []),
       strangers,
       make("div", {}, quiet("They will see:"), text, room),
     ],
@@ -686,7 +697,9 @@ function reportForm(before, done) {
 
 const mappable = () => services.filter((s) => s.position && !s.ended).map((s) => ({ ...s, lat: s.position[0], lon: s.position[1] }));
 let signs = []; // where each report's sign was drawn
-const onMap = () => mappable().filter((s) => !hiddenChats.has(s.conversation_id));
+/** Alerts are a layer of their own, so that hiding a chat hides none. */
+const layerOf = (s) => (s.kind === "alert" ? "alerts" : s.conversation_id);
+const onMap = () => mappable().filter((s) => !hiddenChats.has(layerOf(s)));
 
 function pickOnMap(done, cancel) {
   $("sheet").close();
@@ -723,7 +736,7 @@ function centreOnReport(s, card = false) {
   fitUntil = 0;
   view = { x: worldX(lon), y: worldY(lat), size };
   limitView();
-  hiddenChats.delete(s.conversation_id);
+  hiddenChats.delete(layerOf(s));
   if (card && !reading) showMapReport(s);
   drawLayers();
   redraw();
@@ -768,7 +781,7 @@ function drawReports(c, font, taken) {
   for (const s of onMap()) {
     const [x, y] = toScreen(s);
     if (x < -60 || y < -40 || x > c.canvas.clientWidth + 60 || y > c.canvas.clientHeight + 40) continue;
-    const words = s.kind === "notice" ? s.values.title : s.kind !== "weather" ? capital(s.values.state) : s.values.temperature === undefined ? "" : degrees(s.values.temperature).replace("C", "");
+    const words = inWords(s.kind) ? s.values.title : s.kind !== "weather" ? capital(s.values.state) : s.values.temperature === undefined ? "" : degrees(s.values.temperature).replace("C", "");
     const color = s.values.level ? getComputedStyle(document.documentElement).getPropertyValue(LEVEL_COLOR[s.values.level]) : COLOR.ink;
     c.font = `bold 15px ${font}`;
     const width = 30 + (words ? c.measureText(words).width + 8 : 0);
@@ -777,35 +790,47 @@ function drawReports(c, font, taken) {
     // Several about one spot are stacked, so that none is hidden.
     const covered = () => signs.find((sign) => left < sign.right && left + width > sign.left && top < sign.top + 32 && top + 32 > sign.top);
     for (let hit = covered(); hit; hit = covered()) top = hit.top - 33;
-    signs.push({ s, left, right: left + width, top });
-    c.globalAlpha = unrelated(s) ? FAINT : 1;
-    c.beginPath();
-    c.roundRect(left, top, width, 30, ADVANCED ? 3 : 10);
-    if (top === y - 42) {
-      c.moveTo(x - 6, top + 30);
-      c.lineTo(x, y - 4);
-      c.lineTo(x + 6, top + 30);
-    }
-    c.fillStyle = COLOR.halo;
-    c.fill();
-    c.strokeStyle = s.late ? COLOR.quiet : color;
-    c.lineWidth = 1.5;
-    c.setLineDash(s.late ? [4, 3] : []);
-    c.stroke();
-    c.setLineDash([]);
-    c.save();
-    c.translate(left + 5, top + 5);
-    c.scale(20 / 24, 20 / 24);
-    c.lineWidth = 2;
-    c.lineCap = c.lineJoin = "round";
-    c.stroke(new Path2D(reportPath(s.kind, s.values)));
-    c.restore();
-    c.fillStyle = COLOR.ink;
-    c.textBaseline = "middle";
-    if (words) c.fillText(words, left + 29, top + 16);
-    c.globalAlpha = 1;
+    const sign = { s, left, right: left + width, top, width, x, y, words, color };
+    signs.push(sign);
+    drawSign(c, font, sign);
     taken.push([left, top, left + width, y]);
   }
+}
+
+/** Again, once everything else is drawn, so that nothing covers an alert. */
+function drawAlertsOnTop(c, font) {
+  for (const sign of signs) if (sign.s.kind === "alert") drawSign(c, font, sign);
+}
+
+function drawSign(c, font, { s, left, top, width, x, y, words, color }) {
+  c.font = `bold 15px ${font}`;
+  c.globalAlpha = unrelated(s) ? FAINT : 1;
+  c.beginPath();
+  c.roundRect(left, top, width, 30, ADVANCED ? 3 : 10);
+  if (top === y - 42) {
+    c.moveTo(x - 6, top + 30);
+    c.lineTo(x, y - 4);
+    c.lineTo(x + 6, top + 30);
+  }
+  const alert = s.kind === "alert"; // a filled sign, so that it stands out from the others
+  c.fillStyle = alert ? getComputedStyle(document.documentElement).getPropertyValue("--alert") : COLOR.halo;
+  c.fill();
+  c.strokeStyle = alert ? "#fff" : s.late ? COLOR.quiet : color;
+  c.lineWidth = 1.5;
+  c.setLineDash(s.late ? [4, 3] : []);
+  c.stroke();
+  c.setLineDash([]);
+  c.save();
+  c.translate(left + 5, top + 5);
+  c.scale(20 / 24, 20 / 24);
+  c.lineWidth = 2;
+  c.lineCap = c.lineJoin = "round";
+  c.stroke(new Path2D(reportPath(s.kind, s.values)));
+  c.restore();
+  c.fillStyle = alert ? "#fff" : COLOR.ink;
+  c.textBaseline = "middle";
+  if (words) c.fillText(words, left + 29, top + 16);
+  c.globalAlpha = 1;
 }
 
 /** Returns true if a tap was meant for a report, or for choosing a place. */

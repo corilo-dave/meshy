@@ -116,6 +116,12 @@ function connect() {
 }
 
 const onUpdate = {
+  alert(alert) {
+    if (!state) return;
+    state.alert = alert;
+    drawAlarm();
+    refreshHome(0);
+  },
   radios({ radios }) {
     if (!state) return;
     state.radios = radios;
@@ -221,6 +227,7 @@ async function reload() {
   $("login").hidden = true;
   $("app").hidden = false;
   setRadio(state.radio);
+  drawAlarm();
   drawList();
   drawPeople();
   drawDevices();
@@ -385,7 +392,7 @@ function drawList() {
   drawListening();
   // Rooms and sensors are not shown at the simple level, so do not count them there.
   const unread = state.conversations.reduce((sum, c) => sum + (c.device && !ADVANCED ? 0 : c.unread), 0);
-  document.title = unread ? `(${unread}) Meshy` : "Meshy";
+  document.title = state.alert.calls.length ? "Alert! Meshy" : unread ? `(${unread}) Meshy` : "Meshy";
 }
 
 // Chat. The open one is in the address, so the phone's back gesture works.
@@ -1161,6 +1168,7 @@ function drawSettings() {
     card("Tell others about Meshy",
       choice("Share Meshy", "A link to download it, for a neighbour’s computer", showShareMeshy),
     ),
+    card("Alerts", ...alarmSettings()),
     card("When something is wrong",
       choice("Check everything", "Tests the radio, this computer and your setup", () => showGuide("checkup")),
       choice("Get help", "Works without internet", () => showGuide("trouble")),
@@ -1503,6 +1511,11 @@ $("clear-picked").onclick = () => {
 $("ask-confirm").onchange = fitText;
 $("add-bulletin").onclick = () => reportMenu($("add-bulletin"), { conversation_id: current, fixed: true });
 $("report-something").onclick = () => reportMenu($("report-something"));
+$("alarm-stop").onclick = stopAlarm;
+$("alarm").oncancel = (event) => {
+  event.preventDefault(); // Escape stops it like the button
+  stopAlarm();
+};
 $("report-something").setAttribute("aria-haspopup", "true");
 $("bulletins-help").onclick = showAboutBulletins;
 $("show-chats").onclick = () => showList("chats");

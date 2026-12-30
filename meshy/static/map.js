@@ -422,6 +422,7 @@ function paint(now) {
     label(c, p.name, x, y, taken, font, related?.keys.has(p.public_key) ?? false);
     c.globalAlpha = 1;
   }
+  drawAlertsOnTop(c, font);
 }
 
 /** From you to whoever the open chat is with, and the way its latest message came. */
@@ -676,7 +677,7 @@ function keepOnMap(item) {
     if (!mapOpen()) showPanel("map");
     chosen = null;
     kept.push(item);
-    if (item.report) hiddenChats.delete(item.report.conversation_id);
+    if (item.report) hiddenChats.delete(layerOf(item.report));
     viewBefore = null; // it stays, and so does the view
     bringIntoView(...kept); // all of them
     drawLayers();
@@ -819,10 +820,12 @@ function drawLayers() {
     return row(`radios ${type}`, kind.plural, count, !hiddenKinds.has(Number(type)), flip(hiddenKinds, Number(type)), icon);
   }).filter(Boolean);
   const reports = mappable();
-  const chats = [...new Set(reports.map((s) => s.conversation_id))].map((id) => {
+  const alerts = reports.filter((s) => s.kind === "alert").length;
+  const chats = [...new Set(reports.filter((s) => s.kind !== "alert").map((s) => s.conversation_id))].map((id) => {
     const title = state.conversations.find((c) => c.id === id)?.title ?? "A chat you left";
-    return row(`chat ${id}`, title, reports.filter((s) => s.conversation_id === id).length, !hiddenChats.has(id), flip(hiddenChats, id));
+    return row(`chat ${id}`, title, reports.filter((s) => layerOf(s) === id).length, !hiddenChats.has(id), flip(hiddenChats, id));
   });
+  if (alerts) chats.unshift(row("chat alerts", "Alerts", alerts, !hiddenChats.has("alerts"), flip(hiddenChats, "alerts")));
   const reaches = reports.some((s) => s.values.within) ? [row("reaches", "How far they reach", null, showReaches, (on) => (showReaches = on))] : [];
   const part = (title, rows) => (rows.length ? [make("h3", { textContent: title }), ...rows] : []);
   const off = [...radios, ...chats, ...reaches].filter((label) => !label.querySelector("input").checked).length;
@@ -911,6 +914,7 @@ function startMap() {
   $("map-in").onclick = () => zoom(1.6);
   $("map-out").onclick = () => zoom(1 / 1.6);
   $("map-fit").onclick = fitMap;
+  $("place-alert").onclick = () => pickOnMap((p) => showReportSheet({ kind: "alert", position: [p.lat, p.lon] }), () => {});
   $("map-find").onchange = (event) => {
     const p = state.people.places.find((place) => place.public_key === event.target.value);
     if (p) hiddenKinds.delete(p.type);

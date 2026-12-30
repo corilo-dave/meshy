@@ -107,7 +107,8 @@ function plainNews() {
   const lost = services.find((s) => s.status === "failed");
   const doubt = services.find((s) => askAgain(s) && !s.ended);
   const latest = lost ? `Your report was not confirmed: ${reportWords(lost)}` : doubt ? `Is this still true? ${reportWords(doubt)}` : open.length ? `${reportWords(open[0])}${rest}` : "Nothing reported. Power out? Road closed? Tell others";
-  const reports = [plainLine("Bulletins", latest, lost ? "due" : "", () => showGuide("reports"))];
+  const alert = !lost && open[0]?.kind === "alert"; // they come first
+  const reports = [plainLine(alert ? "Alert" : "Bulletins", latest, lost ? "due" : alert ? "needs-help" : "", () => showGuide("reports"))];
   if (!emergency?.target) return reports;
   const { target, mine, people, practice, active } = emergency;
   const line = plainLine;

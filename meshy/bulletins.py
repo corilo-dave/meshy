@@ -7,6 +7,7 @@
     POWER - Lynn Valley: no longer applies | ended
     NOTICE - Main St: Store closed (shop), back on Monday | for now
     NOTICE - Main St, Store closed: no longer applies | ended
+    ALERT - Main St: Flooding (warning), within 1 km, move uphill | for now
     GOT IT - POWER - Lynn Valley: thanks, Alice
 
 The first word says what it is, and so how to draw it. After the bar come how long it holds,
@@ -14,7 +15,8 @@ when to expect the next one, and where it is about. "Within 2 km" is how far it 
 its sender estimates. All but the place, one value and the time can be left out. A new kind
 of service is a new entry in KINDS and a way to draw it.
 A NOTICE is for everything else, in the sender's own words, with a symbol for the map. There
-can be several at one place, so what it says is a part of its name.
+can be several at one place, so what it says is a part of its name. An ALERT is the same, but
+more serious: it sounds an alarm at the homes that get it (alerts.py).
 Like every message, it proves nothing about who sent it.
 """
 
@@ -158,12 +160,19 @@ def status(states: dict[str, str]) -> Kind:
 
 
 def read_notice(body: str) -> dict | None:
-    title, *notes = (part.strip() for part in body.split(","))
+    title, *parts = (part.strip() for part in body.split(","))
+    within, notes = _reach(parts)
     found = re.fullmatch(rf"(.+) \(({'|'.join(SYMBOLS)})\)", title)
     title, symbol = found.groups() if found else (title, "info")
     if not 1 <= len(title) <= 30:
         return None
-    return {"title": title, "symbol": symbol, "note": ", ".join(notes)}
+    values = {"title": title, "symbol": symbol, "note": ", ".join(notes)}
+    return {**values, "within": within} if within else values
+
+
+def read_alert(body: str) -> dict | None:
+    values = read_notice(body)
+    return values and {**values, "level": "bad"}
 
 
 def write_notice(values: dict) -> str:
@@ -171,11 +180,14 @@ def write_notice(values: dict) -> str:
     if not title:
         return ""
     title += f" ({values.get('symbol') or 'info'})"
-    return ", ".join(filter(None, (title, _clean(values.get("note") or ""))))
+    return ", ".join(
+        filter(None, (title, _reach_words(values), _clean(values.get("note") or "")))
+    )
 
 
 KINDS = {"WEATHER": Kind(read_weather, write_weather, "temperature")}
 KINDS["NOTICE"] = Kind(read_notice, write_notice)
+KINDS["ALERT"] = Kind(read_alert, write_notice)
 KINDS |= {word: status(states) for word, states in STATES.items()}
 
 
