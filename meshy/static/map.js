@@ -5,7 +5,7 @@
 
 const NIGHT = THEME === "dark";
 const COLOR = NIGHT
-  ? { person: "#dba23f", repeater: "#5f9fe0", room: "#e6e5dc", sensor: "#86c98f", water: "#0c1824", land: "#191c1e", shore: "#4a555d", grid: "rgb(160 165 163 / .1)", ring: "rgb(219 162 63 / .3)", pulse: "219 162 63", quiet: "#a0a5a3", ink: "#e6e5dc", halo: "#0c0e10", route: "#f07866" }
+  ? { person: "#f0a3b8", repeater: "#5f9fe0", room: "#e6e5dc", sensor: "#86c98f", water: "#0c1824", land: "#191c1e", shore: "#4a555d", grid: "rgb(160 165 163 / .1)", ring: "rgb(240 163 184 / .3)", pulse: "240 163 184", quiet: "#a0a5a3", ink: "#e6e5dc", halo: "#0c0e10", route: "#dba23f" }
   : { person: "#a8345f", repeater: "#2f6f9f", room: "#25332c", sensor: "#2f7d4f", water: "#c7dde2", land: "#f6f5f0", shore: "#8fa9a6", grid: "rgb(37 51 44 / .07)", ring: "rgb(168 52 95 / .35)", pulse: "168 52 95", quiet: "#4f6057", ink: "#25332c", halo: "#ffffff", route: "#5b3f8c" };
 const KINDS = {
   1: { name: "Person", plural: "People", color: COLOR.person },
