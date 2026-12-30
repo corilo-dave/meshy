@@ -113,6 +113,7 @@ nav button:focus-visible { outline-offset: -3px; }
 #explain summary { color: var(--accent); min-height: 2.75rem; line-height: 2.75rem; cursor: pointer; font-weight: 600; }
 #explain h3 { margin: .8rem 0 .2rem; font-size: .875rem; }
 #explain p { color: var(--quiet); }
+#explain button { margin-top: 1rem; }
 #sheet-body h3 { font-size: .875rem; margin-bottom: -.5rem; }
 .found { display: flex; align-items: center; border-bottom: 1px solid var(--line); padding: .5rem 1rem; gap: .75rem; }
 .found div { flex: 1; min-width: 0; }
@@ -337,3 +338,12 @@ dd { margin: 0; overflow-wrap: anywhere; }
 .names li { display: flex; align-items: center; gap: .75rem; min-height: 3.2rem; padding: .4rem 0; border-bottom: 1px solid var(--line); font-size: .9375rem; }
 .names div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .names small { display: block; color: var(--quiet); }
+
+/* The primer */
+.primer { display: grid; gap: .8rem; font-size: .9375rem; }
+#sheet-body .primer h3 { margin: .8rem 0 -.2rem; }
+.primer dl { display: block; font-size: inherit; }
+.primer dt { color: var(--ink); font-weight: 700; }
+.primer dd { color: var(--quiet); margin-bottom: .6rem; }
+.primer .leg { min-height: 2rem; }
+.primer .leg b { color: var(--accent); }

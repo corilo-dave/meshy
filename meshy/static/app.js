@@ -628,6 +628,13 @@ $("open-new").onclick = () =>
     ),
   );
 
+// The primer: what MeshCore's words mean. Its text is in index.html.
+
+$("open-primer").onclick = $("more-primer").onclick = () => {
+  openSheet("How MeshCore works", $("primer").content.cloneNode(true));
+  $("sheet").scrollTop = 0;
+};
+
 // Signal and hops
 
 // The weakest signal LoRa can still read, in dB, by spreading factor.

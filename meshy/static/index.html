@@ -37,6 +37,9 @@
         <h1 id="radio-name">Meshy</h1>
         <p id="radio-status" role="status"></p>
       </div>
+      <button id="open-primer" class="icon" aria-label="How MeshCore works">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 9a3.5 3.5 0 1 1 5 3.2c-1 .5-1.5 1.1-1.5 2.3M12 18h.01"/></svg>
+      </button>
       <button id="open-radio" class="icon" aria-label="Radio status">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 13v8M12 10h.01M8.5 13.5a5 5 0 1 1 7 0M5.6 16.4a9 9 0 1 1 12.8 0"/></svg>
       </button>
@@ -78,6 +81,7 @@
         <p>Your radio calls out “I’m here” with its name and key, and its position if you share that. Others who hear it can add you. It happens only when someone taps Announce, and only radios that are on at that moment hear it.</p>
         <h3>Who is online?</h3>
         <p>MeshCore can’t say. Radios stay silent when idle, so Meshy shows when it last heard from each person: an announcement, a message, or a delivery confirmation. Hearing from someone in a channel does not count, because names there can’t be verified.</p>
+        <button id="more-primer" type="button" class="secondary">How MeshCore works</button>
       </details>
     </div>
   </section>
@@ -194,5 +198,54 @@
   </header>
   <div id="sheet-body"></div>
 </dialog>
+
+<template id="primer">
+  <div class="primer">
+    <p>MeshCore doesn’t know about people or groups. It only knows <b>radios</b> and <b>keys</b>, and everything else is built from those. “Ann” on the mesh is really Ann’s radio.</p>
+
+    <h3>One message, start to finish</h3>
+    <ol class="route">
+      <li class="stop end">Your radio</li>
+      <li class="leg"><b>sends</b>&nbsp;a message to a contact</li>
+      <li class="stop">A repeater</li>
+      <li class="leg"><b>repeats</b>&nbsp;it</li>
+      <li class="stop">Another repeater</li>
+      <li class="leg"><b>repeats</b>&nbsp;it</li>
+      <li class="stop end">Ann’s radio</li>
+    </ol>
+    <p>Ann’s radio then <b>acknowledges</b> it, and you see <i>Delivered</i>. That means it reached the radio, not that Ann has read it.</p>
+
+    <h3>The things</h3>
+    <dl>
+      <dt>Radio</dt><dd>Has a name and its own key. MeshCore also calls it a node. The name can be anything, so only the key proves which radio it is.</dd>
+      <dt>Companion</dt><dd>The kind of radio you chat from, like yours.</dd>
+      <dt>Repeater</dt><dd>A radio that passes messages along, so they reach further. Companions don’t do this.</dd>
+      <dt>Contact</dt><dd>A radio whose key is saved on yours.</dd>
+      <dt>Channel</dt><dd>A shared key with a name. Whoever has the key can read and write, and there is no list of who that is.</dd>
+      <dt>Message</dt><dd>Goes either to one contact or to a channel.</dd>
+      <dt>Path</dt><dd>The repeaters a message passes through. Each one is a hop.</dd>
+    </dl>
+
+    <h3>What they do</h3>
+    <dl>
+      <dt>Announce</dt><dd>A radio calls out its name and key, so others can add it. MeshCore calls this an advert. Yours does it only when you tap <i>Announce me</i>.</dd>
+      <dt>Add</dt><dd>Save someone’s key as a contact. They need yours too before they can read your messages.</dd>
+      <dt>Join</dt><dd>Save a channel’s key on your radio.</dd>
+      <dt>Send</dt><dd>To a contact or a channel.</dd>
+      <dt>Repeat</dt><dd>Pass on someone else’s message. Repeaters do this by themselves.</dd>
+      <dt>Acknowledge</dt><dd>Confirm that a message to a contact arrived. Channel messages never get this, so they stop at <i>Sent</i>.</dd>
+    </dl>
+
+    <h3>Three kinds of channel</h3>
+    <dl>
+      <dt>Public</dt><dd>Its key is published, so anyone can read it.</dd>
+      <dt>Hashtag, like #hiking</dt><dd>The key is made from the name, so anyone who knows the name can read it.</dd>
+      <dt>Private</dt><dd>The key is random, so only people who were given it can read it. This is the closest thing to a group. Nobody can be removed, only left out of a new one.</dd>
+    </dl>
+
+    <h3>Not in Meshy</h3>
+    <p>You may also hear of <b>room servers</b>, radios that keep a message board you log in to, and <b>sensors</b>, which report readings. Meshy can’t open either.</p>
+  </div>
+</template>
 </body>
 </html>

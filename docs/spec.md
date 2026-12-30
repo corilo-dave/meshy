@@ -20,6 +20,7 @@ This spec is written for a coding agent. **Must** marks a requirement. Where the
 - Finding people by name, and adding those the radio has heard or who shared a MeshCore link. Showing the owner’s own contact card as a link and QR code. (Added December 2026.)
 - Joining a hashtag channel, and creating, joining or leaving a private channel.
 - Inviting people to a private group, and seeing who was invited and who has been heard in it. See [Private groups](#private-groups). (Added December 2026.)
+- “How MeshCore works”, a primer on MeshCore’s words, opened from the *?* at the top of the list. Use its words on screen, and change it when a screen or feature it describes changes. (Added December 2026.)
 - An “Announce me” button, so other people’s radios can discover this one.
 - Message history kept on the PC, and automatic recovery when the radio or phone drops off.
 
