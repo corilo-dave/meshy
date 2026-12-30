@@ -27,7 +27,10 @@ let lastTap = null;
 let mapRoute = null; // {title, stops}
 let pulse = 0; // when the radio last heard something
 let frame = 0;
+// What was turned off. Not remembered: when the page opens, nothing is missing.
 const hiddenKinds = new Set();
+const hiddenChats = new Set();
+let showReaches = true;
 
 const places = () => state.people.places.filter((p) => KINDS[p.type] && !hiddenKinds.has(p.type));
 const mapOpen = () => $("app").classList.contains("mapping");
@@ -120,7 +123,7 @@ const LAND_SIZE = 100000; // keeps the numbers in the paths large enough to be e
 
 /** Show you and most of the others. A few far away would make everything tiny. */
 function fitMap() {
-  const points = state.people.places.filter((p) => KINDS[p.type]);
+  const points = [...places(), ...onMap()];
   const middle = me() ?? points[0] ?? origin;
   const near = points.sort((a, b) => distance(middle, a) - distance(middle, b)).slice(0, Math.ceil(points.length * 0.85));
   near.push(middle);
@@ -305,6 +308,7 @@ function paint(now) {
     }
   }
 
+  drawReaches(c);
   if (mapRoute) drawRoute(c);
   drawReports(c, font, taken);
 
@@ -550,6 +554,45 @@ function tapMap(x, y) {
   choosePlace(next ?? null);
 }
 
+const MARKS = { 1: ["circle", { r: 6 }], 2: ["path", { d: "M0-7 7 0 0 7-7 0z" }], 3: ["rect", { x: -5.5, y: -5.5, width: 11, height: 11 }], 4: ["path", { d: "M0-7 7 5-7 5z" }] };
+
+/** What can be turned on and off: each kind of radio, and each chat with bulletins that have
+ *  a place. Only what the map has something of is listed. */
+function drawLayers() {
+  if (!ADVANCED || !state) return;
+  const row = (id, name, count, shown, set, icon) => {
+    const box = make("input", { type: "checkbox", checked: shown, data: { focus: id } });
+    box.onchange = () => {
+      set(box.checked);
+      drawLayers();
+      redraw();
+    };
+    return make("label", {}, box, ...(icon ? [icon] : []), make("span", { textContent: name }), make("small", { textContent: count ?? "" }));
+  };
+  const flip = (hidden, key) => (on) => (on ? hidden.delete(key) : hidden.add(key));
+  const radios = Object.entries(KINDS).map(([type, kind]) => {
+    const count = state.people.places.filter((p) => p.type === Number(type)).length;
+    if (!count) return null;
+    const icon = draw("svg", { viewBox: "-8 -8 16 16", "aria-hidden": "true" }, draw(...MARKS[type]));
+    Object.assign(icon.style, { fill: kind.color, stroke: "none" });
+    return row(`radios ${type}`, kind.plural, count, !hiddenKinds.has(Number(type)), flip(hiddenKinds, Number(type)), icon);
+  }).filter(Boolean);
+  const reports = mappable();
+  const chats = [...new Set(reports.map((s) => s.conversation_id))].map((id) => {
+    const title = state.conversations.find((c) => c.id === id)?.title ?? "A chat you left";
+    return row(`chat ${id}`, title, reports.filter((s) => s.conversation_id === id).length, !hiddenChats.has(id), flip(hiddenChats, id));
+  });
+  const reaches = reports.some((s) => s.values.within) ? [row("reaches", "How far they reach", null, showReaches, (on) => (showReaches = on))] : [];
+  const part = (title, rows) => (rows.length ? [make("h3", { textContent: title }), ...rows] : []);
+  const off = [...radios, ...chats, ...reaches].filter((label) => !label.querySelector("input").checked).length;
+  const box = $("map-layers");
+  box.hidden = !radios.length && !chats.length;
+  box.querySelector("summary").textContent = off ? `Layers · ${off} off` : "Layers";
+  const focused = box.contains(document.activeElement) ? document.activeElement.dataset.focus : null;
+  box.querySelector("div").replaceChildren(...part("Radios", radios), ...part("Bulletins", [...chats, ...reaches]));
+  if (focused) box.querySelector(`[data-focus="${CSS.escape(focused)}"]`)?.focus();
+}
+
 /** Refresh what the map knows, after contacts or the radio have changed. */
 function updateMap() {
   if (!state) return;
@@ -564,21 +607,7 @@ function updateMap() {
   if (missing > 0) notes.push(`${missing} share no position`);
   if (!me()) notes.push("yours has no position set");
   $("map-about").textContent = notes.join(" · ");
-  $("map-kinds").replaceChildren(
-    ...Object.entries(KINDS).map(([type, kind]) => {
-      const icon = draw("svg", { viewBox: "-8 -8 16 16", "aria-hidden": "true" });
-      Object.assign(icon.style, { fill: kind.color, stroke: "none" });
-      icon.append({ 1: () => draw("circle", { r: 6 }), 2: () => draw("path", { d: "M0-7 7 0 0 7-7 0z" }), 3: () => draw("rect", { x: -5.5, y: -5.5, width: 11, height: 11 }), 4: () => draw("path", { d: "M0-7 7 5-7 5z" }) }[type]());
-      const count = all.filter((p) => p.type === Number(type)).length;
-      const button = make("button", { type: "button", ariaPressed: String(!hiddenKinds.has(Number(type))) }, icon, `${kind.plural} ${count}`);
-      button.onclick = () => {
-        if (!hiddenKinds.delete(Number(type))) hiddenKinds.add(Number(type));
-        button.ariaPressed = String(!hiddenKinds.has(Number(type)));
-        redraw();
-      };
-      return button;
-    }),
-  );
+  drawLayers();
   if (mapOpen()) openMap();
   choosePlace(all.some((p) => p.public_key === chosen) ? chosen : null);
 }
@@ -638,9 +667,11 @@ function startMap() {
   $("map-in").onclick = () => zoom(1.6);
   $("map-out").onclick = () => zoom(1 / 1.6);
   $("map-fit").onclick = fitMap;
+  $("map-layers").open = innerWidth >= 768; // on a phone it would cover the map
   $("map-find").onchange = (event) => {
     const p = state.people.places.find((place) => place.public_key === event.target.value);
     if (p) hiddenKinds.delete(p.type);
+    drawLayers();
     chosen = p?.public_key ?? null;
     updateMap();
     choosePlace(chosen, true);

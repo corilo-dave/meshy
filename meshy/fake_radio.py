@@ -10,6 +10,7 @@ from dataclasses import replace
 
 from Crypto.Cipher import AES
 
+from . import bulletins
 from .cards import channel_link
 from .nearby import hashtag_secret
 from .radio import (
@@ -256,7 +257,7 @@ class DemoRadio(FakeRadio):
             when = 1_767_000_000 + second
             self.inbox.append(Incoming("channel", text, when, slot=1, snr=4, hops=1))
         for second, text in (
-            (7, "Bob: POWER - Kitsilano: out, since noon | 12h @49.268,-123.160"),
+            (7, "Bob: POWER - Kitsilano: out, within 2 km, since noon | 12h @49.268,-123.160"),
             (8, "Priya: POWER - kitsilano: out | 12h"),
             (9, "Kit house: POWER - Kitsilano: on, back at 2 | 12h"),
         ):
@@ -342,6 +343,10 @@ class DemoRadio(FakeRadio):
 
     async def send_channel(self, slot: int, text: str, timestamp: int) -> None:
         await super().send_channel(slot, text, timestamp)
-        reply = Incoming("channel", "Bob: Heard you here", timestamp, slot=slot, snr=1.5, hops=5)
+        words = "Bob: Heard you here"
+        report = bulletins.read(text)
+        if bulletins.is_report(report):
+            words = f"Bob: {bulletins.write_got(report['kind'], report['place'], self.info.name)}"
+        reply = Incoming("channel", words, timestamp, slot=slot, snr=1.5, hops=5)
         reply = replace(reply, path=self.far)
         self._later(2.5, [reply])

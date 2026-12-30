@@ -3,11 +3,14 @@
     WEATHER - Deep Cove: 8C, rain, wind SW 20, river rising | 6h, every 3h @49.328,-122.953
     POWER - Lynn Valley: out, since noon | 12h
     POWER - Lynn Valley: out | for now
+    POWER - Lynn Valley: out, within 2 km, since noon | 12h
     POWER - Lynn Valley: no longer applies | ended
+    GOT IT - POWER - Lynn Valley: thanks, Alice
 
 The first word says what it is, and so how to draw it. After the bar come how long it holds,
-when to expect the next one, and where it is about. All but the place, one value and the
-time can be left out. A new kind of service is a new entry in KINDS and a way to draw it.
+when to expect the next one, and where it is about. "Within 2 km" is how far it reaches, as
+its sender estimates. All but the place, one value and the time can be left out. A new kind
+of service is a new entry in KINDS and a way to draw it.
 Like every message, it proves nothing about who sent it.
 """
 
@@ -44,6 +47,10 @@ SHAPE = re.compile(
 
 # A message cannot be unsent, so the sender says that their report is over.
 END = re.compile(r"(?P<kind>[A-Z]+) - (?P<place>[^:|@]{1,30}): no longer applies \| ended")
+# Someone says that they got a report. The name is that of its sender, for where many write.
+GOT = re.compile(r"GOT IT - (?P<kind>[A-Z]+) - (?P<place>[^:|@]{1,30}): thanks(?:, (?P<to>.+))?")
+REACH = re.compile(r"within (\d{1,3}(?:\.\d{1,2})?) (km|m)")
+UNSENT = ("queued", "failed")
 
 
 @dataclass(frozen=True)
@@ -61,10 +68,28 @@ def _number(pattern: str, text: str, low: float, high: float) -> float | None:
     return int(value) if value == int(value) else value
 
 
+def _reach(parts: list[str]) -> tuple[float | None, list[str]]:
+    """How far it reaches, in km, and the parts that say something else."""
+    for i, part in enumerate(parts):
+        found = REACH.fullmatch(part)
+        km = float(found[1]) / (1 if found[2] == "km" else 1000) if found else 0
+        if 0.05 <= km <= 100:
+            return km, parts[:i] + parts[i + 1 :]
+    return None, parts
+
+
+def _reach_words(values: dict) -> str:
+    km = values.get("within")
+    if not km:
+        return ""
+    return f"within {km:g} km" if km >= 1 else f"within {km * 1000:.0f} m"
+
+
 def read_weather(body: str) -> dict | None:
     values: dict = {}
     notes = []
-    for part in (part.strip() for part in body.split(",")):
+    within, parts = _reach([part.strip() for part in body.split(",")])
+    for part in parts:
         wind = re.fullmatch(rf"wind (?:({'|'.join(WINDS)}) )?(\d{{1,3}})", part)
         numbers = {
             "temperature": _number(r"(-?\d{1,2}(?:\.\d)?)C", part, -60, 60),
@@ -83,6 +108,8 @@ def read_weather(body: str) -> dict | None:
             notes.append(part)
     if not values:
         return None  # only words, so it is just a message
+    if within:
+        values["within"] = within
     return {**values, "note": ", ".join(notes)}
 
 
@@ -97,6 +124,8 @@ def write_weather(values: dict) -> str:
     for name in ("gusts", "humidity"):
         if values.get(name) is not None:
             parts.append(f"{name} {values[name]}")
+    if values.get("within"):
+        parts.append(_reach_words(values))
     if values.get("note"):
         parts.append(_clean(values["note"]))
     return ", ".join(parts)
@@ -106,12 +135,17 @@ def status(states: dict[str, str]) -> Kind:
     """A kind of report that starts with one of a few states. The rest is a note."""
 
     def read_status(body: str) -> dict | None:
-        state, _, note = (part.strip() for part in body.partition(","))
+        state, *parts = (part.strip() for part in body.split(","))
+        within, notes = _reach(parts)
         level = states.get(state)
-        return {"state": state, "level": level, "note": note} if level else None
+        if not level:
+            return None
+        values = {"state": state, "level": level, "note": ", ".join(notes)}
+        return {**values, "within": within} if within else values
 
     def write_status(values: dict) -> str:
-        return ", ".join(filter(None, (values.get("state"), _clean(values.get("note") or ""))))
+        parts = (values.get("state"), _reach_words(values), _clean(values.get("note") or ""))
+        return ", ".join(filter(None, parts))
 
     return Kind(read_status, write_status)
 
@@ -128,6 +162,10 @@ def _clean(text: str) -> str:
 
 def read(text: str) -> dict | None:
     """What a message reports, or None if it is an ordinary message."""
+    got = GOT.fullmatch(text.strip())
+    if got and got["kind"] in KINDS:
+        about = {"kind": got["kind"].lower(), "place": got["place"].strip()}
+        return {**about, "to": got["to"], "receipt": True}
     over = END.fullmatch(text.strip())
     if over and over["kind"] in KINDS:
         return {"kind": over["kind"].lower(), "place": over["place"].strip(), "withdrawn": True}
@@ -175,27 +213,50 @@ def write_end(kind: str, place: str) -> str:
     return f"{kind.upper()} - {place}: no longer applies | ended"
 
 
+def write_got(kind: str, place: str, to: str | None) -> str:
+    name = _clean(to or "")
+    return f"GOT IT - {kind.upper()} - {place}: thanks{f', {name}' if name else ''}"
+
+
+def is_report(service: dict | None) -> bool:
+    return bool(service) and not service.get("receipt") and not service["withdrawn"]
+
+
 def overview(db: "Database") -> list[dict]:
     """The latest report of each service, the newest first, with how its value changed.
 
     Only the sender can take a report back, so the same sender, conversation and place have
     to match. A private message and a room prove who that is. In a group or channel it is only
-    a name, and somebody could use another's."""
+    a name, and somebody could use another's.
+
+    A report of ours is listed even if it did not get through, with its status. `got` says
+    who confirmed the latest version of a report, and `confirmed` what became of our own
+    confirmation."""
     now = int(time.time())
     hidden = db.hidden_reports()
     withdrawn = set()
+    removals: dict[tuple, str] = {}  # of ours, that did not get through
+    receipts: list[dict] = []
     services: dict[tuple, dict] = {}
-    words = [f"{word} - " for word in KINDS]
+    words = ["GOT IT - ", *(f"{word} - " for word in KINDS)]
     for message in db.starting_with(words, now - LOOK_BACK):  # the newest first
         report = message["service"]
-        if not report or message["status"] in ("queued", "failed"):
+        if not report:
             continue
         mine = message["direction"] == "out"
+        if report.get("receipt"):
+            about = (message["conversation_id"], report["kind"], report["place"].casefold())
+            receipts.append({"about": about, "mine": mine, "to": report["to"], **_who(message)})
+            continue
+        unsent = mine and message["status"] in UNSENT
         author = "" if mine else message["sender_name"]
         chat = message["conversation_id"]
         key = (chat, mine, author, report["kind"], report["place"].casefold())
         if report["withdrawn"] and key not in services:
-            withdrawn.add(key)
+            if unsent:
+                removals.setdefault(key, message["status"])
+            else:
+                withdrawn.add(key)
         if key in withdrawn or report["withdrawn"]:
             continue
         chart = KINDS[report["kind"].upper()].chart
@@ -207,12 +268,22 @@ def overview(db: "Database") -> list[dict]:
         until = message["created_at"] + (report["valid"] or OPEN_END) * 3600
         every = report["every"] and report["every"] * 3600
         due = message["created_at"] + every if every else None
+        # The newest come first, so these were all written after this report.
+        signed = _clean(db.get("radio_name") or "" if mine else db.signed_as(message))
+        about = (chat, report["kind"], report["place"].casefold())
+        got = [r for r in receipts if r["about"] == about and r["to"] in (None, signed)]
+        ours = next((r["status"] for r in got if r["mine"]), None)
         services[key] = {
             **report,
             "id": message["id"],
             "conversation_id": chat,
             "mine": mine,
             "from": author,
+            "status": message["status"] if mine else None,
+            "error": message["error"] if mine else None,
+            "removal": removals.get(key),
+            "got": list(dict.fromkeys(r["who"] for r in got if not r["mine"])),
+            "confirmed": None if mine else ours,
             "at": message["created_at"],
             "until": until,
             "due": due,
@@ -225,6 +296,10 @@ def overview(db: "Database") -> list[dict]:
     return [s for s in shown if now < max(s["until"], s["due"] or 0) + KEPT]
 
 
+def _who(message: dict) -> dict:
+    return {"who": message["sender_name"] or "", "status": message["status"]}
+
+
 def same_place(place: str) -> str:
     """So that "Lynn Valley" and "lynn-valley." are one place."""
     return " ".join(re.sub(r"[^\w]+", " ", place.casefold()).split())
@@ -235,7 +310,7 @@ def summary(services: list[dict]) -> list[dict]:
     once, with their latest report, wherever they sent it."""
     places: dict[tuple, dict[str, dict]] = {}
     for service in services:  # the newest first
-        if service["ended"] or "state" not in service["values"]:
+        if service["ended"] or service["status"] in UNSENT or "state" not in service["values"]:
             continue
         key = (service["kind"], same_place(service["place"]))
         who = "" if service["mine"] else service["from"] or f"unknown {service['id']}"

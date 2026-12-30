@@ -5,7 +5,7 @@ import time
 from pathlib import Path
 
 import pytest
-from helpers import ALICE, DM, PUBLIC, scenario, until
+from helpers import ALICE, DM, PUBLIC, dm, scenario, until
 
 from meshy import bulletins
 from meshy.radio import Incoming
@@ -117,7 +117,8 @@ async def test_a_removal_that_did_not_arrive_leaves_the_report(chat):
         chat.radio.acks.extend([None, None, None])
         ended = chat.service.end_report(id, "client-end")["id"]
         await until(lambda: chat.status(ended) == "failed")
-        assert len(bulletins.overview(chat.db)) == 1  # it is still on their screen
+        (report,) = bulletins.overview(chat.db)  # it is still on their screen
+        assert report["removal"] == "failed"
 
 
 def test_nobody_knows_how_long():
@@ -241,3 +242,68 @@ async def test_what_several_people_say_about_a_place(chat):
         await until(lambda: len(chat.texts(PUBLIC)) == 6)
         (group,) = bulletins.summary(bulletins.overview(chat.db))
         assert {c["state"]: c["count"] for c in group["counts"]} == {"out": 1, "on": 2}
+
+
+def test_how_far_it_reaches():
+    for km, words in ((2, "within 2 km"), (0.5, "within 500 m"), (1.5, "within 1.5 km")):
+        values = {"state": "out", "note": "since noon, whole street", "within": km}
+        text = bulletins.write("power", "Oak St", values, 12, None, None)
+        assert text == f"POWER - Oak St: out, {words}, since noon, whole street | 12h"
+        assert bulletins.read(text)["values"] == {**values, "level": "bad"}
+    storm = bulletins.read("WEATHER - Hope: storm, within 20 km | 3h")["values"]
+    assert storm == {"sky": "storm", "within": 20, "note": ""}
+    # Anything unlikely is only a note.
+    far = bulletins.read("POWER - Hope: out, within 900 km | 3h")["values"]
+    assert far["note"] == "within 900 km" and "within" not in far
+
+
+@scenario
+async def test_who_got_our_report(chat):
+    async with chat.running():
+        text = "POWER - Hope: out | for now"
+        name = chat.service.radio_state()["name"]
+        first = chat.service.report(PUBLIC, "client-first", text)["id"]
+        await until(lambda: chat.status(first) == "sent")
+        got = f"GOT IT - POWER - hope: thanks, {name}"
+        other = "GOT IT - POWER - Hope: thanks, Someone else"
+        chat.radio.deliver(said(got, 1, "Bob"), said(got, 2, "Bob"), said(other, 3, "Cy"))
+        await until(lambda: len(chat.texts(PUBLIC)) == 4)
+        (mine,) = bulletins.overview(chat.db)
+        assert mine["got"] == ["Bob"]
+        # What they confirmed was the earlier version.
+        second = chat.service.report(PUBLIC, "client-second", text)["id"]
+        await until(lambda: chat.status(second) == "sent")
+        assert bulletins.overview(chat.db)[0]["got"] == []
+
+
+@scenario
+async def test_saying_that_we_got_one(chat):
+    async with chat.running():
+        chat.radio.deliver(said("POWER - Hope: out | for now", 1))
+        chat.radio.deliver(said("POWER - Hope: out | for now", 2, "Bob"))
+        await until(lambda: len(bulletins.overview(chat.db)) == 2)
+        alice = next(s["id"] for s in bulletins.overview(chat.db) if s["from"] == "Alice")
+        sent = chat.service.confirm_report(alice, "client-got")["id"]
+        await until(lambda: chat.status(sent) == "sent")
+        words = chat.radio.calls("send_channel")[-1][2]
+        assert words == "GOT IT - POWER - Hope: thanks, Alice"
+        confirmed = {s["from"]: s["confirmed"] for s in bulletins.overview(chat.db)}
+        assert confirmed == {"Alice": "sent", "Bob": None}
+        with pytest.raises(Refused):
+            chat.service.confirm_report(sent, "client-again")
+
+
+@scenario
+async def test_our_report_stays_listed_when_it_fails(chat):
+    async with chat.running():
+        chat.radio.acks.extend([None, None, None])
+        id = chat.service.report(DM, "client-dm", "POWER - Hope: out | for now")["id"]
+        await until(lambda: chat.status(id) == "failed")
+        (mine,) = bulletins.overview(chat.db)
+        assert (mine["id"], mine["status"]) == (id, "failed") and mine["error"]
+        chat.service.retry(id)
+        await until(lambda: chat.status(id) == "delivered")
+        assert bulletins.overview(chat.db)[0]["status"] == "delivered"
+        # In a private message, no name is needed.
+        chat.radio.deliver(dm("GOT IT - POWER - Hope: thanks", 9))
+        await until(lambda: bulletins.overview(chat.db)[0]["got"])

@@ -761,6 +761,11 @@ function headerIcons() {
   return box;
 }
 
+function homeDot() {
+  const helping = Boolean(emergency?.people.some((p) => p.help));
+  return { helping, due: Boolean(emergency?.practice.due) && !helping };
+}
+
 function lightIcons(place = document) {
   const page = $("app").classList;
   const home = ADVANCED ? page.contains("homing") : !["chatting", "guiding", "setting"].some((name) => page.contains(name));
@@ -771,8 +776,8 @@ function lightIcons(place = document) {
     }
   }
   // A dot on the way home: red when someone needs help, amber when it is time to practise.
-  const helping = Boolean(emergency?.people.some((p) => p.help));
-  const due = Boolean(emergency?.practice.due) && !helping;
+  // The same dot marks the section that it is about.
+  const { helping, due } = homeDot();
   for (const button of place.querySelectorAll(".header-icons .home")) {
     button.classList.toggle("alarm", helping);
     button.classList.toggle("due", due);
@@ -1174,6 +1179,7 @@ $("close-guide").onclick = closeGuide;
 $("close-settings").onclick = goHome;
 placeButtons();
 $("more-primer").onclick = showPrimer;
+$("report-something").onclick = () => showReportSheet();
 $("show-chats").onclick = () => showList("chats");
 $("show-people").onclick = () => showList("people");
 $("show-map").onclick = () => {
@@ -1393,7 +1399,7 @@ function foundRow(p) {
 
 // The parts of the People list open and close. Each device remembers which are open.
 for (const fold of document.querySelectorAll(".fold")) {
-  fold.open = (localStorage.getItem(fold.id) ?? (fold.id === "people-fold" ? "open" : "closed")) === "open";
+  fold.open = (localStorage.getItem(fold.id) ?? (["people-fold", "bulletins-fold"].includes(fold.id) ? "open" : "closed")) === "open";
   fold.ontoggle = () => localStorage.setItem(fold.id, fold.open ? "open" : "closed");
 }
 

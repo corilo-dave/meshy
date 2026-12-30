@@ -415,6 +415,15 @@ class Database:
                 return self._named(found)[0]["name"]
         return prefix
 
+    def signed_as(self, message: dict) -> str:
+        """The name that the sender's own radio uses, not the one we gave them."""
+        for table in ("contacts", "found_people") if message["author"] else ():
+            where = f"SELECT name FROM {table} WHERE substr(public_key, 1, 8) = ?"
+            found = self._all(where, message["author"])
+            if len(found) == 1:
+                return found[0]["name"]
+        return message["sender_name"] or ""
+
     def places(self) -> list[dict]:
         """Every contact that shares its position, repeaters included."""
         return self._named(

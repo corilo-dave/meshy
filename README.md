@@ -163,11 +163,11 @@ readings*. The password is kept in the database on your PC. No answer can mean a
 password or too great a distance: the radio cannot tell which. A room keeps its latest 32
 posts.
 
-## Reports
+## Bulletins
 
-People can report the power, water, roads, phones, shelters and the weather. Press *Report
-something* on the home page (*Advanced*), or *Help me*, *I want to report what's happening*
-(*Simple*). Others with Meshy see a card, and a sign on the map until the report ends. In
+People can report the power, water, roads, phones, shelters and the weather. Open
+*Bulletins*, on the main screen (*Simple*) or above the chats (*Advanced*), and press *Report
+something*. Others with Meshy see a card, and a sign on the map until the report ends. In
 the MeshCore app it is a normal sentence:
 
     POWER - Lynn Valley: out, since noon | for now
@@ -175,6 +175,14 @@ the MeshCore app it is a normal sentence:
 
 Anyone can also type one by hand. The shape is described in `meshy/bulletins.py`. Nothing
 proves who sent a report, so Meshy always shows the name.
+
+Each of your reports shows where it went and what became of it: *Delivered*, *Not confirmed*
+(then press *Send again*), or who pressed *I got this*. A group or channel never confirms
+by itself, so *Sent* only means that it left your radio. After a while Meshy asks you whether
+an open-ended report is still true.
+
+*How far does it reach?* is your own estimate. It is sent as words, such as "within 2 km",
+and drawn as a see-through circle if the report has a place on the map.
 
 *Remove it*, on your own report, tells everyone that it no longer applies. You can *Hide*
 someone else's on your own screens, but only they can remove it for everyone.
@@ -198,6 +206,9 @@ street from Tacoma to Whistler. Add `--box west,south,east,north` for another re
 The files are not committed. The maps are made by
 [Protomaps](https://protomaps.com) from OpenStreetMap data, and the page must keep the
 credit it shows.
+
+*Layers*, on the map, turns off what you don't need: each kind of radio, the bulletins of
+each group, channel or person, and the circles. Everything is on again when you open the page.
 
 Without those files, the map falls back to a simple shoreline of the south coast of
 British Columbia, `meshy/static/land.json`. `tools/make_map.py` makes it for other areas.

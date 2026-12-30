@@ -175,6 +175,7 @@ class ReportValues(BaseModel):
     wind_from: Literal[bulletins.WINDS] | None = None
     gusts: int | None = Field(default=None, ge=0, le=400)
     humidity: int | None = Field(default=None, ge=0, le=100)
+    within: float | None = Field(default=None, ge=0.05, le=100)  # km that it reaches
     note: str = Field(default="", max_length=140)
 
 
@@ -209,6 +210,8 @@ class Pairing(BaseModel):
 
 
 class EndReport(BaseModel):
+    """Also for saying that you got one."""
+
     client_id: str = Field(min_length=8, max_length=64)
 
 
@@ -571,6 +574,10 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
     async def end_report(id: int, body: EndReport) -> dict:
         return {"message": chat().end_report(id, body.client_id)}
 
+    @api.post("/services/{id}/got")
+    async def confirm_report(id: int, body: EndReport) -> dict:
+        return {"message": chat().confirm_report(id, body.client_id)}
+
     @api.post("/services/{id}/hide", status_code=204)
     async def hide_report(id: int) -> None:
         chat().hide_report(id)
@@ -592,7 +599,8 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
             body.kind, body.place, values, body.valid, body.every, body.position
         )
         if not body.conversation_id or not body.client_id:
-            return {"text": text, "bytes": len(text.encode()), "ok": bool(bulletins.read(text))}
+            ok = bulletins.is_report(bulletins.read(text))
+            return {"text": text, "bytes": len(text.encode()), "ok": ok}
         return {"message": chat().report(body.conversation_id, body.client_id, text)}
 
     @api.get("/nearby")

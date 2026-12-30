@@ -86,6 +86,12 @@
     </nav>
     <div id="chats">
       <p id="listening" class="note" hidden></p>
+      <details id="bulletins-fold" class="fold">
+        <summary><h2>Bulletins</h2> <span class="count"></span></summary>
+        <ul id="bulletins-list"></ul>
+        <p id="bulletins-note" class="note"></p>
+        <div class="fold-foot"><button id="report-something" type="button" class="secondary">Report something</button></div>
+      </details>
       <ul id="conversations"></ul>
     </div>
     <div id="people" hidden>
@@ -242,10 +248,10 @@
         <button id="map-out" aria-label="Zoom out"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button>
         <button id="map-fit" aria-label="Show everything"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
       </div>
+      <details id="map-layers" hidden><summary>Layers</summary><div></div></details>
       <div id="map-card" role="status" hidden></div>
       <p id="map-credit" hidden>© OpenStreetMap · Protomaps</p>
     </div>
-    <div id="map-kinds" role="group" aria-label="Show on the map"></div>
   </section>
 
   <section id="radio" aria-label="Radio status">

@@ -630,7 +630,7 @@ class ChatService:
 
     def report(self, conversation: str, client_id: str, text: str) -> dict:
         """Share a report. It must read back as one, or nobody's Meshy would draw it."""
-        if not bulletins.read(text):
+        if not bulletins.is_report(bulletins.read(text)):
             raise Refused("bad_report", "Say where it is, and what you see.")
         return self.send(conversation, client_id, text)
 
@@ -638,9 +638,19 @@ class ChatService:
         """Tell everyone who got a report of ours that it is over."""
         message = self._outgoing(id)
         report = message["service"]
-        if not report or report["withdrawn"]:
+        if not bulletins.is_report(report):
             raise Refused("not_found", "That is not a report.", 404)
         text = bulletins.write_end(report["kind"], report["place"])
+        return self.send(message["conversation_id"], client_id, text)
+
+    def confirm_report(self, id: int, client_id: str) -> dict:
+        """Tell the sender of a report that a person here has seen it."""
+        message = self.db.message(id)
+        report = message["service"] if message else None
+        if not bulletins.is_report(report) or message["direction"] != "in":
+            raise Refused("not_found", "That is not someone's report.", 404)
+        # A private message has one reader. Anywhere else, say whose report it was.
+        text = bulletins.write_got(report["kind"], report["place"], self.db.signed_as(message))
         return self.send(message["conversation_id"], client_id, text)
 
     def hide_report(self, id: int) -> None:

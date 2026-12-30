@@ -119,8 +119,8 @@ function drawHome() {
   if (recent) parts.push(myLast(mine));
   const everyone = target ? [peopleBlock(target, people)] : [];
   everyone[0]?.classList.add("everyone");
-  parts.push(...(busy ? [...everyone, practiceBlock(target, practice, true)] : [practiceBlock(target, practice, false), ...everyone]));
-  parts.push(servicesBlock());
+  everyone[0]?.classList.toggle("dot-help", helping);
+  parts.push(...(busy ? [...everyone, servicesBlock(), practiceBlock(target, practice, true)] : [practiceBlock(target, practice, false), servicesBlock(), ...everyone]));
   $("home-body").replaceChildren(...parts);
   if (focused) $("home-body").querySelector(`[data-focus="${CSS.escape(focused)}"]`)?.focus();
 }
@@ -207,6 +207,7 @@ function practiceBlock(target, practice, later) {
   const go = make("button", { type: "button", className: due && !later ? "primary" : "secondary", textContent: CHECK_INS.test.button, disabled: !target?.can_send, data: { focus: "test" }, onclick: () => showCheckIn("test") });
   const box = block("Practice", ...lines, go);
   box.classList.toggle("is-due", due && !later);
+  box.classList.toggle("dot-due", homeDot().due);
   return box;
 }
 

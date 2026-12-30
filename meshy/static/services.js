@@ -54,7 +54,8 @@ function weatherFacts(v) {
 }
 
 /** One line, such as "Weather in Hope: 8°C, rain". */
-function reportWords({ kind, place, values, withdrawn }) {
+function reportWords({ kind, place, values, withdrawn, receipt, to }) {
+  if (receipt) return `Got the ${kind} report for ${place}${to ? `. Thanks, ${to}` : ""}`;
   if (withdrawn) return `${REPORTS[kind].title} in ${place}: no longer applies`;
   if (kind !== "weather") return `${stateWords[kind][values.state]}: ${place}`;
   const main = [values.temperature === undefined ? "" : degrees(values.temperature), values.sky].filter(Boolean).join(", ");
@@ -68,7 +69,7 @@ function windArrow(from) {
 
 /** `at` is when it was written, in Unix seconds. */
 function reportCard(report, at, ...more) {
-  if (report.withdrawn) return make("div", { className: "bubble", textContent: reportWords(report) });
+  if (report.withdrawn || report.receipt) return make("div", { className: "bubble", textContent: reportWords(report) });
   const { kind, place, values, valid, every } = report;
   const weather = kind === "weather";
   const until = at + (valid ?? OPEN_END) * 3600;
@@ -82,6 +83,7 @@ function reportCard(report, at, ...more) {
       make("div", {}, make("small", { textContent: `${REPORTS[kind].title} · ${place}` }), make("b", { className: weather ? "" : "words", textContent: !weather ? stateWords[kind][values.state] : values.temperature === undefined ? capital(values.sky ?? "Report") : degrees(values.temperature) }), ...(values.temperature !== undefined && values.sky ? [make("span", { textContent: capital(values.sky) })] : []))),
   );
   if (facts) card.append(make("p", { className: "report-wind" }, ...(values.wind_from && values.wind ? [windArrow(values.wind_from)] : []), capital(facts)));
+  if (values.within) card.append(make("p", { textContent: `Reaches about ${kilometres(values.within)}` }));
   if (values.note) card.append(make("p", { className: "report-note", textContent: capital(values.note) }));
   card.append(make("small", { textContent: ended ? (valid ? `This was until ${when(until)}` : "Not confirmed for a day, so it may have changed") : `${valid ? `Until ${when(until)}` : "End not known"}${every ? ` · next about ${when(at + every * 3600)}` : ""}` }), ...more);
   if (ADVANCED && report.position && !ended) card.append(make("button", { type: "button", className: "plain", textContent: "Show on the map", onclick: () => showReportOnMap(report) }));
@@ -98,23 +100,137 @@ function refreshServices(wait = 300) {
     services = fresh.services;
     summaries = fresh.summary ?? [];
     automatic = fresh.automatic ?? [];
+    drawBulletins();
+    drawLayers();
     drawHome();
     redraw();
   }, wait);
 }
 
-// The advanced level: a list on the home page
+// What became of a report
+
+const chatOf = (s) => state.conversations.find((c) => c.id === s.conversation_id);
+const listed = new Intl.ListFormat("en", { type: "conjunction" });
+const unsent = (s) => s.mine && ["queued", "failed"].includes(s.status);
+/** An open-ended report of yours that nobody has looked after for a while. */
+const askAgain = (s) => s.mine && !unsent(s) && (s.ended || (!s.valid && now() - s.at > 6 * 3600));
+
+/** Whether it got through, as [words, class]. Only a private message or a room can tell. */
+function reportNews(s) {
+  const chat = chatOf(s);
+  const got = s.got.map((name) => name || chat?.title || "someone");
+  const confirmed = got.length ? `${listed.format(got.length > 4 ? [...got.slice(0, 3), `${got.length - 3} more`] : got)} got this` : "";
+  if (!s.mine) return s.confirmed === "failed" ? ["Your “got this” was not confirmed", "late"] : s.confirmed ? ["You said you got this", ""] : [confirmed, ""];
+  if (s.removal) return [s.removal === "queued" ? "Waiting to be removed" : "Removing it was not confirmed, so others may still see it", "late"];
+  if (s.status === "queued") return ["Waiting for the radio. Nobody has it yet", "late"];
+  if (s.status === "sending") return ["Sending", ""];
+  if (s.status === "failed") return chat?.kind === "dm" && /confirm/.test(s.error ?? "") ? ["Not confirmed, so it may not have arrived", "late"] : ["Not sent", "late"];
+  if (confirmed) return [confirmed, "good"];
+  if (s.status === "delivered") return [chat?.device ? "Posted" : "Delivered", "good"];
+  return [chat?.kind === "dm" ? "Sent, waiting for confirmation" : "Sent. Nobody has said they got it yet", ""];
+}
+
+/** Where it went, or where it came from. */
+function reportRoute(s) {
+  const title = chatOf(s)?.title;
+  if (s.mine) return `You to ${title ?? "a chat you left"}`;
+  return s.from && s.from !== title ? `${s.from}${title ? ` in ${title}` : ""}` : title ?? "An unknown sender";
+}
+
+/** A button that asks the PC for something, and then draws the reports again. */
+function reportButton(s, words, className, action, done) {
+  const button = make("button", { type: "button", className, textContent: words, data: { focus: `${words} ${s.id}` } });
+  button.onclick = async () => {
+    button.disabled = true;
+    try {
+      await action();
+      if (done) toast(done);
+    } catch (error) {
+      toast(error.message);
+      button.disabled = false;
+    }
+    refreshServices(0);
+  };
+  return button;
+}
+
+/** Everyone nearby shares the airtime, so an open channel needs only a few answers, and a
+ *  report that comes again by itself needs none. */
+function gotButton(s, className) {
+  const chat = chatOf(s);
+  const open = chat?.kind === "channel" && chat.channel_kind !== "private";
+  if (s.mine || s.ended || s.every || !chat?.can_send || (s.confirmed && s.confirmed !== "failed") || (open && s.got.length >= 3)) return [];
+  const clientId = uuid();
+  return [reportButton(s, "I got this", className, () => api("POST", `/services/${s.id}/got`, { client_id: clientId }), "Your answer is on its way.")];
+}
+
+// The sidebar of the advanced level
+
+function bulletinRow(s) {
+  const [news, tone] = reportNews(s);
+  const about = make("button", { type: "button", className: "about", data: { focus: `bulletin ${s.id}` }, onclick: () => showBulletin(s) },
+    make("b", { textContent: reportWords(s) }),
+    make("small", { textContent: `${reportRoute(s)} · ${ago(s.at)}` }),
+    ...(news || askAgain(s) ? [make("small", { className: askAgain(s) ? "late" : tone, textContent: askAgain(s) ? "Is this still true?" : news })] : []));
+  const action = s.mine ? [make("button", { type: "button", className: "plain", textContent: "Update", ariaLabel: `Update ${reportWords(s)}`, data: { focus: `update ${s.id}` }, onclick: () => showReportSheet(fromService(s)) })] : gotButton(s, "plain");
+  return make("li", { className: "bulletin" }, reportIcon(s.kind, s.values), about, ...action);
+}
+
+const SIDEBAR_ROWS = 4;
+
+function drawBulletins() {
+  const sheet = $("sheet").open && $("sheet-body").querySelector(".one-bulletin");
+  if (sheet) fillBulletin(sheet);
+  if (!ADVANCED) return;
+  const current = services.filter((s) => !s.ended || unsent(s));
+  countFold("bulletins", current.length, true);
+  const focused = document.activeElement?.dataset?.focus;
+  const more = current.length > SIDEBAR_ROWS ? [make("li", {}, make("button", { type: "button", className: "plain", textContent: `Show all ${current.length}`, onclick: () => openPage("home") }))] : [];
+  const inside = $("bulletins-list").contains(document.activeElement);
+  $("bulletins-list").replaceChildren(...current.slice(0, SIDEBAR_ROWS).map(bulletinRow), ...more);
+  $("bulletins-note").textContent = current.length ? "" : "Nothing is reported now.";
+  if (inside && focused) $("bulletins-list").querySelector(`[data-focus="${CSS.escape(focused)}"]`)?.focus();
+}
+
+function fillBulletin(box) {
+  const s = services.find((one) => String(one.id) === box.dataset.id);
+  if (!s) return $("sheet").close(); // it was removed or replaced
+  const focused = document.activeElement?.dataset?.focus;
+  box.replaceChildren(make("ul", { className: "services" }, reportRow(s, showReportSheet)), ...(chatOf(s) ? [other("Open the chat", () => {
+    $("sheet").close();
+    openChat(s.conversation_id);
+  })] : []));
+  if (focused) box.querySelector(`[data-focus="${CSS.escape(focused)}"]`)?.focus();
+}
+
+function showBulletin(s) {
+  const box = make("div", { className: "one-bulletin", data: { id: String(s.id) } });
+  fillBulletin(box);
+  openSheet("Bulletin", box);
+}
+
+// The full list, on the home page or in the guide
 
 /** One report, with who sent it. `open` shows the form, filled in. */
 function reportRow(s, open) {
-  const chat = state.conversations.find((c) => c.id === s.conversation_id);
+  const chat = chatOf(s);
+  const [reached, tone] = reportNews(s);
   const news = s.late ? "The next one is late" : s.ended ? "Ended" : "";
   const row = make("li", { className: s.ended ? "ended" : "" }, reportCard(s, s.at,
     ...(s.history.filter((point) => typeof point.value === "number").length > 1 ? [historyLine(s)] : []),
-    make("small", {}, `${s.mine ? "Yours" : `From ${s.from || "an unknown sender"}`}, ${ago(s.at)}${chat ? ` · ${chat.title}` : ""}`, ...(news ? [" · ", make("b", { className: s.late ? "late" : "", textContent: news })] : []))));
+    make("small", {}, `${reportRoute(s)} · ${ago(s.at)}`, ...(news ? [" · ", make("b", { className: s.late ? "late" : "", textContent: news })] : [])),
+    ...(reached ? [make("small", { className: `reached ${tone}`, textContent: reached })] : [])));
   const button = (words, before, className = "secondary") => make("button", { type: "button", className, textContent: words, data: { focus: `${words} ${s.id}` }, onclick: () => open(before) });
   const actions = make("div", { className: "report-actions" });
-  if (s.mine) actions.append(button("Update it", fromService(s), s.late || s.ended ? "primary" : "secondary"));
+  if (s.status === "failed" && chat?.can_send) actions.append(reportButton(s, "Send again", "primary", () => api("POST", `/messages/${s.id}/retry`)));
+  if (askAgain(s) && chat?.can_send) {
+    row.append(make("p", { className: "still", textContent: "Is this still true?" }));
+    const clientId = uuid();
+    const { kind, place, values, valid, every, position, conversation_id } = s;
+    actions.append(reportButton(s, "Yes, it is", "primary", () => api("POST", "/services", { kind, place, values, valid, every, position, conversation_id, client_id: clientId }), "Sent again, as of now."));
+  }
+  actions.append(...gotButton(s, "secondary"));
+  if (s.mine) actions.append(button("Update it", fromService(s), s.late && !askAgain(s) ? "primary" : "secondary"));
   // Their note is their own. Yours goes to the same people.
   else if (s.kind !== "weather" && !s.ended) actions.append(button("Same here", { kind: s.kind, place: s.place, state: s.values.state, valid: s.valid, conversation_id: chat?.can_send ? s.conversation_id : undefined }));
   actions.append(make("button", { type: "button", className: "plain", textContent: s.mine && !s.ended ? "Remove it" : "Hide", data: { focus: `remove ${s.id}` }, onclick: () => showRemoveReport(s, chat) }));
@@ -129,6 +245,14 @@ function showRemoveReport(s, chat) {
     refreshServices(0);
   };
   const clientId = uuid();
+  if (s.mine && !s.ended && s.status === "queued") {
+    return openSheet(
+      "Remove your report?",
+      make("p", { textContent: reportWords(s) }),
+      quiet("It is still waiting for the radio, so nobody has it yet."),
+      sheetForm("Don’t send it", [], () => api("DELETE", `/messages/${s.id}`), done),
+    );
+  }
   if (s.mine && !s.ended) {
     return openSheet(
       "Remove your report?",
@@ -187,7 +311,7 @@ function reportRows(open) {
 function servicesBlock() {
   const rows = reportRows(showReportSheet);
   const box = block(
-    "Reports",
+    "Bulletins",
     ...automatic.map(automaticRow),
     ...(rows.length ? [make("ul", { className: "services" }, ...rows)] : [quiet("What people report, such as a power cut or the weather, is shown here and on the map.")]),
     make("button", { type: "button", className: "secondary", textContent: "Report something", data: { focus: "share" }, onclick: () => showReportSheet() }),
@@ -242,6 +366,7 @@ function historyLine({ history }) {
 
 const fromService = (s) => ({ kind: s.kind, place: s.place, ...s.values, valid: s.valid, every: s.every ?? "", position: s.position, conversation_id: s.conversation_id });
 const OPEN_END = 24; // hours, as in bulletins.py
+const REACHES = [0.2, 0.5, 1, 2, 5, 10, 25, 50]; // km
 const HOURS = [[1, "1 hour"], [3, "3 hours"], [6, "6 hours"], [12, "12 hours"], [24, "1 day"], [48, "2 days"], [96, "4 days"]];
 
 /** The first question. `then` gets the kind of report. */
@@ -271,7 +396,7 @@ function whereToSend(before) {
     ...state.people.contacts.map((p) => [`dm-${p.public_key}`, p.name]),
     ...open.map((c) => [c.id, `${c.title}, which anyone can read`]),
   ];
-  return options.length ? select("Who should know?", options, before.conversation_id ?? localStorage.getItem("report to") ?? emergency?.target?.id) : null;
+  return options.length ? select("Who should know?", options, before.conversation_id ?? (emergency?.target?.can_send ? emergency.target.id : null) ?? localStorage.getItem("report to")) : null;
 }
 
 /** The details of one report. `before` holds what is known already, such as the last one. */
@@ -301,6 +426,10 @@ function reportForm(before, done) {
   const note = field("Anything else?", { value: before.note ?? "", placeholder: about.hint, maxLength: 80, autocapitalize: "sentences" });
   const valid = select("How long is this likely to hold?", [["", "Unknown"], ...HOURS], before.valid ?? "");
   const every = select("You will share again", [["", "Not planned"], ...HOURS.map(([n, words]) => [n, `Every ${words.replace(/^1 /, "")}`])], before.every);
+  // Only for what covers an area. Its circle is drawn on the map.
+  const covers = !["road", "shelter"].includes(before.kind);
+  const sizes = before.within && !REACHES.includes(before.within) ? [before.within, ...REACHES].sort((a, b) => a - b) : REACHES;
+  const within = select("How far does it reach?", [["", "Not known"], ...sizes.map((km) => [km, `About ${kilometres(km)} around`])], before.within ?? "");
   let position = before.position ?? null;
   const clientId = uuid();
   const filled = (input) => (input.value === "" ? null : Number(input.value));
@@ -308,8 +437,8 @@ function reportForm(before, done) {
     kind: before.kind,
     place: place.input.value,
     values: weather
-      ? { temperature: filled(temperature.input), sky: sky.input.value || null, wind: filled(wind.input), wind_from: from.input.value || null, gusts: before.gusts ?? null, humidity: before.humidity ?? null, note: note.input.value }
-      : { state: chosen, note: note.input.value },
+      ? { temperature: filled(temperature.input), sky: sky.input.value || null, wind: filled(wind.input), wind_from: from.input.value || null, gusts: before.gusts ?? null, humidity: before.humidity ?? null, note: note.input.value, within: covers ? filled(within.input) : null }
+      : { state: chosen, within: covers ? filled(within.input) : null, note: note.input.value },
     valid: Number(valid.input.value) || null,
     every: Number(every.input.value) || null,
     position,
@@ -333,6 +462,7 @@ function reportForm(before, done) {
       ...(position ? [other("Take it off the map", set(null))] : []),
     ];
     spot.hidden = !buttons.length;
+    if (covers && !position) buttons.push(make("small", { textContent: "How far it reaches is drawn on the map once you say where." }));
     spot.replaceChildren(make("span", { textContent: position ? `On the map, at ${position.map((n) => n.toFixed(3)).join(", ")}` : "Not on the map" }), ...buttons);
   };
   const text = make("p", { className: "key" });
@@ -357,6 +487,7 @@ function reportForm(before, done) {
       place.row,
       names,
       note.row,
+      ...(covers ? [within.row] : []),
       spot,
       valid.row,
       ...(ADVANCED ? [every.row] : []),
@@ -382,7 +513,9 @@ function reportForm(before, done) {
 
 // On the map
 
-const onMap = () => services.filter((s) => s.position && !s.ended).map((s) => ({ ...s, lat: s.position[0], lon: s.position[1] }));
+const mappable = () => services.filter((s) => s.position && !s.ended).map((s) => ({ ...s, lat: s.position[0], lon: s.position[1] }));
+let signs = []; // where each report's sign was drawn
+const onMap = () => mappable().filter((s) => !hiddenChats.has(s.conversation_id));
 
 function pickOnMap(done, cancel) {
   $("sheet").close();
@@ -400,26 +533,56 @@ function pickOnMap(done, cancel) {
   }));
 }
 
-function showReportOnMap({ position: [lat, lon] }) {
+function showReportOnMap({ kind, place, position: [lat, lon] }) {
   if ($("sheet").open) $("sheet").close();
   if (!mapOpen()) $("show-map").onclick();
   if (!view) fitMap();
-  view = { x: worldX(lon), y: worldY(lat), size: Math.max(view.size, 400000) };
+  const service = mappable().find((s) => s.kind === kind && s.place === place && s.lat === lat && s.lon === lon);
+  const { clientWidth, clientHeight } = $("map-canvas");
+  const reach = service?.values.within;
+  // All of its circle, or else close enough to see the streets around it
+  const size = reach ? (Math.min(clientWidth, clientHeight) * 0.35 * EARTH_KM * Math.cos(radians(lat))) / reach : Math.max(view.size, 400000);
+  view = { x: worldX(lon), y: worldY(lat), size };
   limitView();
+  if (service) {
+    hiddenChats.delete(service.conversation_id);
+    showMapReport(service);
+  }
+  drawLayers();
   redraw();
-  const service = onMap().find((s) => s.lat === lat && s.lon === lon);
-  if (service) showMapReport(service);
 }
 
 function showMapReport(s) {
   choosePlace(null);
   $("map-card").hidden = false;
   const card = reportCard({ ...s, position: null }, s.at);
-  $("map-card").replaceChildren(card, make("p", { textContent: `${s.mine ? "Yours" : `From ${s.from}`}, ${ago(s.at)}` }));
+  $("map-card").replaceChildren(card, make("p", { textContent: `${reportRoute(s)} · ${ago(s.at)}` }), other(s.mine ? "Update or remove it" : "Answer it", () => showBulletin(s)));
+}
+
+/** How far each report reaches, as its sender estimates: a see-through circle. */
+function drawReaches(c) {
+  if (!showReaches) return;
+  const style = getComputedStyle(document.documentElement);
+  for (const s of onMap()) {
+    if (!s.values.within) continue;
+    const color = s.values.level ? style.getPropertyValue(LEVEL_COLOR[s.values.level]).trim() : COLOR.repeater;
+    c.beginPath();
+    c.arc(...toScreen(s), (s.values.within * view.size) / (EARTH_KM * Math.cos(radians(s.lat))), 0, Math.PI * 2);
+    c.fillStyle = c.strokeStyle = color;
+    c.globalAlpha = 0.16;
+    c.fill();
+    c.globalAlpha = 0.7;
+    c.lineWidth = 1.5;
+    c.setLineDash([5, 4]); // an estimate, not a border
+    c.stroke();
+    c.setLineDash([]);
+    c.globalAlpha = 1;
+  }
 }
 
 /** A small sign with the sky and the temperature. */
 function drawReports(c, font, taken) {
+  signs = [];
   for (const s of onMap()) {
     const [x, y] = toScreen(s);
     if (x < -60 || y < -40 || x > c.canvas.clientWidth + 60 || y > c.canvas.clientHeight + 40) continue;
@@ -427,12 +590,19 @@ function drawReports(c, font, taken) {
     const color = s.values.level ? getComputedStyle(document.documentElement).getPropertyValue(LEVEL_COLOR[s.values.level]) : COLOR.ink;
     c.font = `bold 15px ${font}`;
     const width = 30 + (words ? c.measureText(words).width + 8 : 0);
-    const [left, top] = [x - width / 2, y - 42];
+    const left = x - width / 2;
+    let top = y - 42;
+    // Several about one spot are stacked, so that none is hidden.
+    const covered = () => signs.find((sign) => left < sign.right && left + width > sign.left && top < sign.top + 32 && top + 32 > sign.top);
+    for (let hit = covered(); hit; hit = covered()) top = hit.top - 33;
+    signs.push({ s, left, right: left + width, top });
     c.beginPath();
     c.roundRect(left, top, width, 30, ADVANCED ? 3 : 10);
-    c.moveTo(x - 6, top + 30);
-    c.lineTo(x, y - 4);
-    c.lineTo(x + 6, top + 30);
+    if (top === y - 42) {
+      c.moveTo(x - 6, top + 30);
+      c.lineTo(x, y - 4);
+      c.lineTo(x + 6, top + 30);
+    }
     c.fillStyle = COLOR.halo;
     c.fill();
     c.strokeStyle = s.late ? COLOR.quiet : color;
@@ -460,10 +630,7 @@ function tapReport(x, y) {
     mapPicker(toPlace(x, y));
     return true;
   }
-  const hit = onMap().find((s) => {
-    const [sx, sy] = toScreen(s);
-    return Math.abs(sx - x) < 36 && y > sy - 46 && y < sy + 4;
-  });
-  if (hit) showMapReport(hit);
+  const hit = signs.find((sign) => x > sign.left - 4 && x < sign.right + 4 && y > sign.top - 2 && y < sign.top + 32);
+  if (hit) showMapReport(hit.s);
   return Boolean(hit);
 }

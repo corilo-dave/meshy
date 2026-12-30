@@ -631,7 +631,7 @@ const STEPS = {
     draw: (data) => reportForm(data, () => (services.length ? guideTo("reports") : closeGuide())),
   },
   reports: {
-    title: "What people report",
+    title: "Bulletins",
     draw: () => [big("Report something", () => guideTo("report"))],
     live: () => (services.length ? [make("ul", { className: "services" }, ...reportRows((before) => guideTo("reportOne", before)))] : [quiet("Nothing has been reported lately.")]),
   },
