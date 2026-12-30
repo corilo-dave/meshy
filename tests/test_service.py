@@ -277,7 +277,9 @@ async def test_commands_never_overlap(chat):
             chat.radio.deliver(dm(f"in{i}", i))
         await until(lambda: all(chat.status(i) in ("delivered", "sent") for i in ids))
         await until(lambda: not chat.radio.inbox)
-        sent = [e for e in chat.radio.calls("send_direct") if e[1] == ALICE]
+        # First tries only: on a slow machine a confirmation can miss its short window here,
+        # and then a second try is right.
+        sent = [e for e in chat.radio.calls("send_direct") if e[1] == ALICE and e[4] == 0]
         assert [e[2] for e in sent] == [f"m{i}" for i in range(8)]
         assert len({e[3] for e in sent}) == 8
 
