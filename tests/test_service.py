@@ -8,7 +8,7 @@ import pytest
 
 from meshy.db import Database
 from meshy.fake_radio import FakeRadio, fake_key
-from meshy.radio import Contact, Incoming, RadioError, supervise
+from meshy.radio import Contact, Incoming, supervise
 from meshy.service import ChatService, Refused, channel_id
 
 ALICE = fake_key("Alice")
@@ -432,10 +432,3 @@ async def test_no_free_channel(chat):
         with pytest.raises(Refused, match="no free"):
             await chat.service.join_channel("hashtag", "more")
         assert chat.radio.calls("set_channel") == []
-
-
-def test_real_radio_is_not_ready():
-    from meshy.radio import unavailable
-
-    with pytest.raises(RadioError):
-        unavailable("ble")

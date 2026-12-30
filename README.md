@@ -4,9 +4,9 @@ A simple chat app for a [MeshCore](https://github.com/meshcore-dev/MeshCore)
 radio. A small server runs on the Windows PC next to the radio, and a phone uses
 it in the browser over the local network. Once installed, it needs no internet.
 
-**State:** the chat works with a simulated radio, whose pretend people answer you.
-Using the real radio in the chat is the next step in [docs/spec.md](docs/spec.md).
-Until then, a copy set to `ble` or `serial` shows *Radio offline*.
+**State:** the chat works with the real radio over Bluetooth or USB, and with a
+simulated one whose pretend people answer you. The setup guide and the tests by
+hand in [docs/spec.md](docs/spec.md) are still to do.
 
 ## Run it for development
 
@@ -20,6 +20,10 @@ Needs Python 3.11 or newer.
 
 Then open http://localhost:8080/ and enter the access code that the server
 prints. The radio is simulated, so no hardware is needed.
+
+For the real radio, set `transport` in `config.toml` to `"ble"` or `"serial"`.
+Pair it in Windows Settings first, and disconnect the MeshCore phone app. Meshy
+takes waiting messages off the radio, so they no longer reach the phone app.
 
     ruff check .          code style
     python -m pytest      all tests, including real deployments to a temporary folder
@@ -72,7 +76,7 @@ repository private, and never forward these ports from the internet.
 
 ## Check the radio
 
-Before the chat is built, this shows whether the PC can talk to the radio. Run it
+This shows whether the PC can talk to the radio, without starting the chat. Run it
 in a copy of this repository on the PC next to the radio, after the steps in
 *Run it for development*. Disconnect the MeshCore phone app first.
 

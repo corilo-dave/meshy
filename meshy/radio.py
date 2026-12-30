@@ -1,7 +1,7 @@
 """What the chat needs from a radio, and the loop that keeps one connected.
 
-Only this file may import `meshcore`. The real radio is step 4 in docs/spec.md and is
-not built yet, so for now only the simulated one in fake_radio.py works.
+Only this file may import `meshcore`. docs/spec.md lists the library's traps. The
+simulated radio is in fake_radio.py.
 """
 
 import asyncio
@@ -9,6 +9,10 @@ import logging
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import Any, Protocol
+
+from meshcore import EventType, MeshCore
+
+from .config import RadioConfig
 
 log = logging.getLogger("meshy")
 
@@ -130,5 +134,120 @@ async def supervise(
         await sleep(delay)
 
 
-def unavailable(transport: str) -> Radio:
-    raise RadioError(f"Meshy cannot use a real radio yet (transport is {transport}).")
+class MeshCoreRadio:
+    """The real radio, over Bluetooth or USB. See `Radio` for what each command does."""
+
+    EVENTS = {
+        EventType.MESSAGES_WAITING: "waiting",
+        EventType.ADVERTISEMENT: "contacts",
+        EventType.NEW_CONTACT: "contacts",
+        EventType.PATH_UPDATE: "contacts",
+        EventType.DISCONNECTED: "lost",
+    }
+
+    def __init__(self, config: RadioConfig):
+        self.config = config
+        self._device: MeshCore | None = None
+
+    async def connect(self, on_event: EventHandler) -> RadioInfo:
+        # The supervisor does every reconnect, so the library must not.
+        config = self.config
+        try:
+            if config.transport == "serial":
+                where = config.serial_port
+                device = await MeshCore.create_serial(
+                    config.serial_port, config.serial_baud, auto_reconnect=False
+                )
+            else:
+                where = "Bluetooth"
+                device = await MeshCore.create_ble(
+                    address=config.ble_address or None, auto_reconnect=False
+                )
+        except Exception as error:
+            raise RadioLost(f"Could not reach the radio over {where} ({error}).") from error
+        if device is None:
+            raise RadioLost("The radio did not answer. Does it run companion firmware?")
+        self._device = device
+
+        for event_type, kind in self.EVENTS.items():
+            device.subscribe(event_type, lambda event, kind=kind: on_event(kind, None))
+        device.subscribe(EventType.ACK, lambda event: on_event("ack", event.payload.get("code")))
+
+        details = await self._ask(device.commands.send_device_query())
+        info = device.self_info
+        return RadioInfo(
+            name=info["name"],
+            public_key=info["public_key"],
+            max_channels=details.get("max_channels", 0),
+            manual_add_contacts=info.get("manual_add_contacts", False),
+            model=details.get("model", ""),
+            version=details.get("ver", ""),
+        )
+
+    async def close(self) -> None:
+        if self._device:
+            await self._device.disconnect()
+
+    async def _reply(self, command: Awaitable):
+        event = await command
+        if event.is_error():
+            if not self._device.is_connected:
+                raise RadioLost("The connection to the radio was lost.")
+            reason = event.payload.get("code_string") or event.payload.get("reason") or "unknown"
+            raise RadioError(f"The radio did not accept a command ({reason}).")
+        return event
+
+    async def _ask(self, command: Awaitable) -> Any:
+        return (await self._reply(command)).payload
+
+    async def set_time(self, now: int) -> None:
+        await self._ask(self._device.commands.set_time(now))
+
+    async def battery(self) -> int:
+        return (await self._ask(self._device.commands.get_bat())).get("level", 0)
+
+    async def contacts(self) -> list[Contact]:
+        found = await self._ask(self._device.commands.get_contacts(lastmod=0))
+        return [
+            Contact(key, c["adv_name"], c["type"], c["last_advert"]) for key, c in found.items()
+        ]
+
+    async def get_channel(self, slot: int) -> tuple[str, bytes]:
+        channel = await self._ask(self._device.commands.get_channel(slot))
+        return channel["channel_name"], channel["channel_secret"]
+
+    async def set_channel(self, slot: int, name: str, secret: bytes) -> None:
+        await self._ask(self._device.commands.set_channel(slot, name, secret))
+
+    async def next_message(self) -> Incoming | None:
+        event = await self._reply(self._device.commands.get_msg())
+        message = event.payload
+        if event.type == EventType.NO_MORE_MSGS:
+            return None
+        if event.type not in (EventType.CONTACT_MSG_RECV, EventType.CHANNEL_MSG_RECV):
+            return Incoming("other")
+        direct = event.type == EventType.CONTACT_MSG_RECV
+        return Incoming(
+            kind="dm" if direct else "channel",
+            text=message["text"],
+            timestamp=message["sender_timestamp"],
+            text_type=message["txt_type"],
+            sender=message["pubkey_prefix"] if direct else "",
+            slot=-1 if direct else message["channel_idx"],
+        )
+
+    async def send_direct(self, key: str, text: str, timestamp: int, attempt: int) -> Sent:
+        sent = await self._ask(
+            self._device.commands.send_msg(key, text, timestamp=timestamp, attempt=attempt)
+        )
+        timeout = sent["suggested_timeout"] / 1000
+        return Sent(sent["expected_ack"].hex(), timeout, flood=sent["type"] == 1)
+
+    async def send_channel(self, slot: int, text: str, timestamp: int) -> None:
+        await self._ask(self._device.commands.send_chan_msg(slot, text, timestamp=timestamp))
+
+    async def reset_path(self, key: str) -> None:
+        await self._ask(self._device.commands.reset_path(key))
+
+    async def advertise(self) -> None:
+        await self._ask(self._device.commands.send_advert(flood=True))

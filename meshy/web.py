@@ -95,7 +95,7 @@ def make_radio_factory(config: Config):
     if config.radio.transport == "fake":
         demo = DemoRadio()
         return lambda: demo
-    return lambda: radio.unavailable(config.radio.transport)
+    return lambda: radio.MeshCoreRadio(config.radio)
 
 
 def access_code(config: Config, db: Database) -> str:
