@@ -259,6 +259,10 @@ nav button:focus-visible { outline-offset: -3px; }
 .out .meta { display: block; }
 .meta .trail { min-height: var(--tap); margin: -.8rem 0; padding: 0; font-weight: 400; color: inherit; text-decoration: none; max-width: 100%; text-align: left; }
 .trail svg { flex: none; }
+/* Signal and hops stay in the background until the message is pointed at. Their words are always readable. */
+.meta :is(.bars, .hops) { filter: grayscale(1); opacity: .45; transition: filter .15s, opacity .15s; }
+.message:is(:hover, :focus-within) .meta :is(.bars, .hops) { filter: none; opacity: 1; }
+.message:is(:hover, :focus-within) .detail { color: var(--ink); }
 .failed .meta { color: var(--bad); }
 .meta button { min-height: var(--tap); min-width: var(--tap); margin: -.8rem 0; padding: 0 .3rem; font-weight: 600; text-decoration: underline; color: var(--accent); }
 #new-below { box-shadow: 0 4px 14px var(--shadow);
