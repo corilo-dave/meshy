@@ -179,7 +179,7 @@ const STEPS = {
     draw: () => [make("div", {},
       ...(state.people.contacts.length ? [choice("What I call someone", "Only you see it", () => guideTo("rename")), choice("Remove someone", "", () => guideTo("remove"))] : []),
       choice("Leave a group or channel", "", () => guideTo("leave")),
-      choice("Use another radio", "This one is " + (state.radio.name || "not connected yet"), () => guideTo("find")),
+      choice("Add a radio, or use another", "This one is " + (state.radio.name || "not connected yet"), () => guideTo("find")),
       choice("My own name", localStorage.getItem("my name") || "Not set on this device", () => guideTo("name")),
       choice("How Meshy looks", "Dark colours, or more detail", () => guideTo("look")),
     )],
@@ -285,7 +285,7 @@ const STEPS = {
       };
       const again = other("Look again", look);
       setTimeout(look); // once it is on the page
-      return [quiet(state.radio.status === "connected" ? `${state.radio.name} is connected now, so it is not in this list.` : "This takes about ten seconds."), box, again];
+      return [quiet(state.radio.status === "connected" ? `${state.radio.name} is in use now, so it is not in this list. If you choose another, Meshy uses that one instead. Each radio keeps its own messages, people and groups, and you can go back at any time.` : "This takes about ten seconds."), box, again];
     },
   },
   pin: {

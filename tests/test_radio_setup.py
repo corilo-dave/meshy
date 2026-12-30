@@ -48,7 +48,7 @@ def test_a_simulated_radio_stays_simulated(db, monkeypatch):
     assert asyncio.run(setup.find())["radios"]
     asyncio.run(setup.pair(ADDRESS, "123456"))
     setup.choose("ble", ADDRESS)
-    assert setup.current().transport == "fake" and db.get("radio_choice") is None
+    assert setup.current().transport == "fake"
 
 
 @pytest.mark.parametrize(

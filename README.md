@@ -67,7 +67,12 @@ the people you want to reach. Put the firmware on with the
 region and place*. Close the MeshCore app, if you use it: a radio talks to one thing at a time.
 Meshy asks for the radio when it first opens, finds it, and
 pairs it with the number on its screen. If that fails, it opens the Bluetooth settings of
-Windows. You can change the radio later under *Settings*.
+Windows.
+
+**More than one radio.** *Settings*, *Add a radio*, or the same button in *My equipment*. One is in
+use at a time. Each keeps its own messages, people and groups, in a file of its own in `data`,
+and you can switch back at any time. While a radio is not in use, new messages wait on it, as many
+as it can hold.
 
 Firmware for Bluetooth and for USB is not the same. With the Bluetooth one, a cable only
 gives power. Meshy takes waiting messages off the radio, so they no longer reach the phone

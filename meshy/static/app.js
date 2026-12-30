@@ -91,6 +91,9 @@ function connect() {
     try {
       await reload();
       retryDelay = 1000;
+      const step = sessionStorage.getItem("open guide");
+      sessionStorage.removeItem("open guide");
+      if (step) showGuide(step);
     } catch (error) {
       if (!(error instanceof Unreachable)) console.error(error); // a fault in the page itself
       ws.close();
@@ -110,6 +113,17 @@ function connect() {
 }
 
 const onUpdate = {
+  radios({ radios }) {
+    if (!state) return;
+    state.radios = radios;
+    drawFacts();
+    drawSettings();
+  },
+  // Another radio has other people, groups and messages, so begin anew with all of it.
+  switched() {
+    if (guide) sessionStorage.setItem("open guide", "connecting"); // someone is adding a radio
+    location.replace("/");
+  },
   radio(radio) {
     if (!state) return;
     setRadio(radio);
@@ -1132,8 +1146,9 @@ function drawSettings() {
       ...(none ? [] : [make("p", { className: "settings-state", textContent: RADIO[radio.status] })]),
       ...(none || working ? [] : [make("button", { type: "button", className: "primary", textContent: "Help me fix it", onclick: () => showGuide("fix") })]),
       ...(working ? [make("button", { type: "button", className: "secondary", textContent: "Name, region and place", onclick: showRadioSettings })] : []),
-      make("button", { type: "button", className: none ? "primary" : "plain", textContent: none ? "Connect your radio" : "Connect another radio", onclick: () => showGuide(none ? "radio" : "find") }),
+      make("button", { type: "button", className: none ? "primary" : "plain", textContent: none ? "Connect your radio" : "Add a radio", onclick: () => showGuide(none ? "radio" : "find") }),
     ),
+    ...(state.radios.length > 1 ? [card("Your radios", ...radioRows())] : []),
     card("Check-ins", gets, practicePeriod()),
     card("Your phones and paper",
       ...(canInstall ? [choice("Add Meshy to this phone", "Puts an icon on its home screen", showInstall)] : []),
@@ -2006,6 +2021,7 @@ function duration(seconds) {
 function drawFacts() {
   const { radio, simulated } = state;
   drawRadioSettings();
+  drawRadios();
   $("own-fold").querySelector(".count").textContent = noRadio() ? "None yet" : radio.name || RADIO[radio.status];
   const stats = radio.stats;
   const tiles = [

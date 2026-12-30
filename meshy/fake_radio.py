@@ -277,8 +277,8 @@ class DemoRadio(FakeRadio):
 
     OUT_OF_RANGE = "Carol (out of range)"
 
-    def __init__(self):
-        super().__init__("Demo radio", delay=0.05)
+    def __init__(self, name: str = "Demo radio"):
+        super().__init__(name, delay=0.05)
         self.ack_timeout = 2.0
         self.info = replace(self.info, frequency=910.525, bandwidth=62.5, spreading=7, coding=5)
         self.info = replace(self.info, power=20, max_power=22, shares_position=True)

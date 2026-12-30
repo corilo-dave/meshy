@@ -107,6 +107,7 @@ class ChatService:
         self.stats: dict | None = None
         self.nearby = Nearby(db)
         self.radio_chosen: Callable[[], bool] = lambda: True
+        self.is_known_elsewhere: Callable[[str], bool] = lambda key: False
         self._wake = asyncio.Event()
         self.devices = Devices(self)
         self.automatic = Automatic(self)
@@ -335,11 +336,13 @@ class ChatService:
                 self._changed(message)
 
     def _check_identity(self, info: RadioInfo) -> None:
+        if self.is_known_elsewhere(info.public_key):
+            raise RadioError("Meshy knows this radio, and goes to its own messages.")
         owner = self.db.get("radio_key")
         if owner and owner != info.public_key:
             raise RadioError(
                 f"This is a different radio ({info.name}). The history here belongs to"
-                f" {self.name}. Use that radio, or set another data path in the config."
+                f" {self.name}. Add it as another radio."
             )
         self.db.set("radio_key", info.public_key)
         self.db.set("radio_name", info.name)

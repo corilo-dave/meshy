@@ -35,6 +35,7 @@ from .emergency import Emergency
 from .fake_radio import DemoRadio
 from .groups import Groups
 from .radio_setup import RadioSetup, open_windows_settings
+from .radios import Radios
 from .service import ChatService, Refused
 
 log = logging.getLogger("meshy")
@@ -256,9 +257,9 @@ def maps_path(config: Config) -> Path:
     return Path(config.data.path).parent / "maps"
 
 
-def make_radio_factory(setup: RadioSetup):
+def make_radio_factory(setup: RadioSetup, id: int = 1):
     if setup.fake:
-        demo = DemoRadio()
+        demo = DemoRadio("Demo radio" if id == 1 else f"Demo radio {id}")
         return lambda: demo
 
     def make() -> radio.Radio:
@@ -323,21 +324,16 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
 
     @contextlib.asynccontextmanager
     async def lifespan(app: FastAPI):
-        db = Database(database_path(config))
-        app.state.db = db
-        app.state.code = access_code(config, db)
-        app.state.service = service = ChatService(db, hub.publish)
-        app.state.setup = setup = RadioSetup(config.radio, db)
-        service.radio_chosen = lambda: setup.current() is not None
+        factory = make_radio_factory if make_radio is None else lambda setup, id: make_radio
+        app.state.radios = radios = Radios(
+            config.radio, database_path(config), hub.publish, factory
+        )
+        app.state.code = access_code(config, radios.home)
         if welcome:
             print_welcome(app.state.code, *welcome)
-        radio_task = asyncio.create_task(
-            radio.supervise(make_radio or make_radio_factory(setup), service, sleep=service.nap)
-        )
+        radios.start()
         yield
-        radio_task.cancel()
-        await asyncio.gather(radio_task, return_exceptions=True)
-        db.close()
+        await radios.close()
 
     # The docs pages load files from a CDN, and this app must work offline.
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
@@ -350,7 +346,7 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
     wrong_codes: dict[str, list[float]] = {}
 
     def logged_in(connection: Request | WebSocket) -> bool:
-        return app.state.db.has_session(connection.cookies.get(cookie, ""))
+        return app.state.radios.home.has_session(connection.cookies.get(cookie, ""))
 
     # Async, so that it runs on the same thread as the database.
     async def require_login(request: Request) -> None:
@@ -406,7 +402,7 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
             raise Refused("wrong_code", "That code is not right.", 401)
         wrong_codes.pop(address, None)
         response = JSONResponse({"ok": True})
-        token = app.state.db.new_session()
+        token = app.state.radios.home.new_session()
         response.set_cookie(
             cookie, token, max_age=SESSION_SECONDS, httponly=True, samesite="lax"
         )
@@ -415,7 +411,7 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
     api = APIRouter(prefix="/api", dependencies=[Depends(require_login)])
 
     def chat() -> ChatService:
-        return app.state.service
+        return app.state.radios.service
 
     def groups() -> Groups:
         return Groups(chat())
@@ -424,6 +420,7 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
     async def state() -> dict:
         return {
             "radio": chat().radio_state(),
+            "radios": app.state.radios.overview(),
             "environment": config.environment,
             "page": pages.version,
             "simulated": config.radio.transport == "fake",
@@ -440,32 +437,38 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
     @api.get("/health")
     async def check() -> dict:
         phones = phone_addresses(*(welcome or (config.web.host, config.web.port)))
-        return health.overview(app.state.db, database_path(config).parent, started, phones)
+        return health.overview(app.state.radios.db, database_path(config).parent, started, phones)
 
     # Choosing the radio
     @api.get("/radio")
     async def radio_setup(request: Request) -> dict:
-        return {**app.state.setup.overview(), "here": _on_this_pc(request)}
+        return {**app.state.radios.setup.overview(), "here": _on_this_pc(request)}
 
     @api.post("/radio/find")
     async def find_radios() -> dict:
-        return await app.state.setup.find()
+        return await app.state.radios.setup.find()
 
     @api.post("/radio/pair", status_code=204)
     async def pair_radio(body: Pairing) -> None:
-        await app.state.setup.pair(body.address, body.pin.replace(" ", ""))
+        await app.state.radios.setup.pair(body.address, body.pin.replace(" ", ""))
 
     @api.put("/radio", status_code=204)
     async def choose_radio(body: RadioChoice) -> None:
-        app.state.setup.choose(body.transport, body.where)
-        if not app.state.setup.fake:
-            chat().radio_changed()
+        await app.state.radios.choose(body.transport, body.where)
+
+    @api.post("/radios/{id}/use", status_code=204)
+    async def use_radio(id: int) -> None:
+        await app.state.radios.use(id)
+
+    @api.delete("/radios/{id}", status_code=204)
+    async def forget_radio(id: int) -> None:
+        await app.state.radios.forget(id)
 
     @api.post("/radio/windows", status_code=204)
     async def windows_settings(request: Request) -> None:
         if not _on_this_pc(request):
             raise Refused("elsewhere", "Do this at the computer.", 409)
-        if not app.state.setup.fake:
+        if not app.state.radios.setup.fake:
             open_windows_settings()
 
     def emergency() -> Emergency:
@@ -558,7 +561,7 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
 
     @api.get("/contacts/{key}/names")
     async def names(key: str) -> dict:
-        return {"changes": app.state.db.name_changes(key)}
+        return {"changes": app.state.radios.db.name_changes(key)}
 
     @api.delete("/contacts/{key}", status_code=204)
     async def remove_contact(key: str) -> None:
@@ -575,9 +578,9 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
         """A page of them, or with `find`, the latest that match in the whole history."""
         chat().conversation(id)
         if find is not None:
-            found = app.state.db.find_messages(id, find[:100], max(1, min(limit, 500)))
+            found = app.state.radios.db.find_messages(id, find[:100], max(1, min(limit, 500)))
             return {"messages": chat().with_receipts(id, found)}
-        page = app.state.db.messages(id, before, max(1, min(limit, 200)))
+        page = app.state.radios.db.messages(id, before, max(1, min(limit, 200)))
         return {"messages": chat().with_receipts(id, page)}
 
     @api.post("/conversations/{id}/got", status_code=202)
@@ -610,7 +613,7 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
 
     @api.get("/services")
     async def services() -> dict:
-        everything = bulletins.everything(app.state.db)
+        everything = bulletins.everything(app.state.radios.db)
         found = [service for service in everything if not service["removed"]]
         return {
             "services": found,

@@ -85,3 +85,24 @@ async function changeRadio(what, before = {}) {
     ...(ADVANCED ? [other("Choose on the map", () => pickOnMap(again, () => again()))] : []),
     sheetForm("Change the place", [make("div", { className: "two" }, lat.row, lon.row), make("label", { className: "tick" }, share, "Tell others when it announces itself"), quiet("Anyone who hears that can see where you live. Leave it off to keep it to yourself.")], save("position", () => ({ lat: Number(lat.input.value), lon: Number(lon.input.value), share: share.checked })), done("Changed.")));
 }
+
+// Several radios. One is in use at a time, and each keeps its own messages, people and groups.
+
+const radioName = (r) => r.name || "A radio that was not reached yet";
+
+function radioRows() {
+  return state.radios.map((r) => choice(radioName(r), r.now ? "In use now" : r.key ? `Key ${r.key.slice(0, 8)}…` : "Meshy could not connect to it so far", () => (r.now ? showRadioSettings() : showOtherRadio(r))));
+}
+
+function drawRadios() {
+  $("radio-list").replaceChildren(make("h3", { textContent: state.radios.length > 1 ? "Your radios" : "More radios" }),
+    ...(state.radios.length > 1 ? radioRows() : [quiet("Do you have a second one? Each radio keeps its own messages, people and groups, and one is in use at a time.")]),
+    make("button", { type: "button", className: "secondary", textContent: "Add a radio", onclick: () => showGuide("find") }));
+}
+
+function showOtherRadio(r) {
+  openSheet(radioName(r),
+    quiet(`Meshy uses one radio at a time. While this one is in use, ${state.radio.name || "the other"} rests: its messages wait on that radio, as many as it can hold, until you use it again.`),
+    doing(make("button", { type: "button", className: "primary", textContent: "Use this radio" }), () => api("POST", `/radios/${r.id}/use`)),
+    ...(r.id === 1 ? [] : [choice("Remove it from Meshy", "Deletes its messages on this computer. The radio keeps its people and groups.", () => openSheet(`Remove ${radioName(r)}?`, make("p", { className: "warning", textContent: "Its messages on this computer are deleted for everyone at home. That can’t be undone." }), sheetForm("Remove it", [], () => api("DELETE", `/radios/${r.id}`), () => $("sheet").close())))]));
+}
