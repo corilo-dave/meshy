@@ -1,0 +1,372 @@
+"""What the chat needs from a radio, and the loop that keeps one connected.
+
+Only this file may import `meshcore`. docs/spec.md lists the library's traps. The
+simulated radio is in fake_radio.py.
+"""
+
+import asyncio
+import logging
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
+from typing import Any, Protocol
+
+from meshcore import EventType, MeshCore
+
+from .config import RadioConfig
+
+log = logging.getLogger("meshy")
+
+RETRY_DELAYS = (1, 2, 4, 8, 16, 30)
+
+
+class RadioError(Exception):
+    """The radio refused a command or did not answer it."""
+
+
+class RadioFull(RadioError):
+    """The radio has no room for another contact."""
+
+
+class RadioLost(Exception):
+    """There is no connection to the radio any more."""
+
+
+@dataclass(frozen=True)
+class RadioInfo:
+    name: str
+    public_key: str
+    max_channels: int
+    manual_add_contacts: bool = False
+    model: str = ""
+    version: str = ""
+    frequency: float = 0  # MHz
+    bandwidth: float = 0  # kHz
+    spreading: int = 0  # LoRa spreading factor, 7 to 12
+    position: tuple[float, float] | None = None  # latitude, longitude
+
+
+@dataclass(frozen=True)
+class Contact:
+    public_key: str
+    name: str
+    type: int  # 1 = person
+    last_advert: int = 0
+    hops: int | None = None  # repeaters on the known route to them; None = no route yet
+    position: tuple[float, float] | None = None  # latitude, longitude, if they share it
+    path: tuple[str, ...] = ()  # the repeaters on that route, from us to them
+
+
+@dataclass(frozen=True)
+class Incoming:
+    """One received message. `sender` is a key prefix for direct messages."""
+
+    kind: str  # "dm", "channel" or "other"
+    text: str = ""
+    timestamp: int = 0
+    text_type: int = 0
+    sender: str = ""
+    slot: int = -1
+    snr: float | None = None  # dB, of the last leg only: from the nearest repeater to us
+    hops: int | None = None  # repeaters it passed; None = the radio does not say
+    path: tuple[str, ...] = ()  # those repeaters, from the sender to us, if known
+
+
+@dataclass(frozen=True)
+class Heard:
+    """One transmission the radio picked up, from anyone."""
+
+    snr: float | None = None  # dB
+    rssi: int | None = None  # dBm
+    hops: int | None = None
+
+
+@dataclass(frozen=True)
+class Sent:
+    ack: str
+    timeout: float  # seconds
+    flood: bool
+
+
+# Called with "waiting", "contacts" or "lost" and None, "ack" and a code, "heard" and
+# a Heard, or "found" and the Contact of someone new who announced themselves.
+EventHandler = Callable[[str, Any], None]
+
+
+class Radio(Protocol):
+    """Callers must finish one command before starting the next.
+
+    Every command raises RadioError or RadioLost when it does not succeed.
+    """
+
+    async def connect(self, on_event: EventHandler) -> RadioInfo: ...
+    async def close(self) -> None: ...
+    async def set_time(self, now: int) -> None: ...
+    async def battery(self) -> int: ...
+    async def stats(self) -> dict: ...
+    async def contacts(self) -> list[Contact]: ...
+    async def add_contact(self, contact: Contact) -> None: ...
+    async def remove_contact(self, key: str) -> None: ...
+    async def get_channel(self, slot: int) -> tuple[str, bytes]: ...
+    async def set_channel(self, slot: int, name: str, secret: bytes) -> None: ...
+    async def next_message(self) -> Incoming | None: ...
+    async def send_direct(self, key: str, text: str, timestamp: int, attempt: int) -> Sent: ...
+    async def send_channel(self, slot: int, text: str, timestamp: int) -> None: ...
+    async def reset_path(self, key: str) -> None: ...
+    async def advertise(self) -> None: ...
+
+
+class Session(Protocol):
+    """The part of the chat service that the supervisor drives."""
+
+    connected: bool
+
+    async def run_session(self, radio: Radio) -> None: ...
+    def set_status(self, status: str, detail: str = "") -> None: ...
+
+
+async def supervise(
+    make_radio: Callable[[], Radio],
+    session: Session,
+    delays: tuple[float, ...] = RETRY_DELAYS,
+    sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
+) -> None:
+    """Connect, run until the connection ends, wait, and start again. Never returns."""
+    failures = 0
+    while True:
+        session.set_status("connecting")
+        radio = None
+        was_connected = False
+        try:
+            radio = make_radio()
+            await session.run_session(radio)
+            reason = "The connection ended."
+        except (RadioError, RadioLost) as error:
+            reason = str(error)
+        except Exception:
+            log.exception("Unexpected problem with the radio")
+            reason = "Something went wrong. See the server log."
+        finally:
+            was_connected = session.connected
+            session.set_status("disconnected")
+            if radio is not None:
+                try:
+                    await radio.close()
+                except Exception:
+                    log.warning("Closing the radio failed", exc_info=True)
+        failures = 0 if was_connected else failures
+        delay = delays[min(failures, len(delays) - 1)]
+        failures += 1
+        log.warning("Radio offline: %s Trying again in %s s.", reason, delay)
+        session.set_status("disconnected", reason)
+        await sleep(delay)
+
+
+def position(details: dict) -> tuple[float, float] | None:
+    """Radios that share no position send zeros. Others can send any number at all."""
+    lat, lon = details.get("adv_lat", 0), details.get("adv_lon", 0)
+    if (lat, lon) == (0, 0) or abs(lat) > 90 or abs(lon) > 180:
+        return None
+    return lat, lon
+
+
+def split_path(path: str | None, hops: int | None, mode: int) -> tuple[str, ...]:
+    """Each repeater is named by the first 1 to 3 bytes of its key, as `mode` says."""
+    size = (mode + 1) * 2
+    # The library can match a message to another copy of it, which came another way.
+    if not path or not hops or mode < 0 or len(path) != hops * size:
+        return ()
+    return tuple(path[i : i + size].lower() for i in range(0, len(path), size))
+
+
+def to_contact(details: dict) -> Contact:
+    hops = details["out_path_len"] if details.get("out_path_len", -1) >= 0 else None
+    return Contact(
+        details["public_key"],
+        details["adv_name"],
+        details["type"],
+        details["last_advert"],
+        hops=hops,
+        position=position(details),
+        path=split_path(details.get("out_path"), hops, details.get("out_path_hash_mode", -1)),
+    )
+
+
+FLOOD_ROUTES = (0, 1)
+TRACE = 9
+
+
+def heard(event) -> Heard:
+    packet = event.payload
+    # Only a flooded packet lists the repeaters it has passed. Others list those to come.
+    passed = packet.get("route_type") in FLOOD_ROUTES and packet.get("payload_type") != TRACE
+    return Heard(packet.get("snr"), packet.get("rssi"), packet.get("path_len") if passed else None)
+
+
+class MeshCoreRadio:
+    """The real radio, over Bluetooth or USB. See `Radio` for what each command does."""
+
+    EVENTS = {
+        EventType.MESSAGES_WAITING: "waiting",
+        EventType.ADVERTISEMENT: "contacts",
+        EventType.NEW_CONTACT: "contacts",
+        EventType.PATH_UPDATE: "contacts",
+        EventType.DISCONNECTED: "lost",
+    }
+
+    def __init__(self, config: RadioConfig):
+        self.config = config
+        self._device: MeshCore | None = None
+
+    async def connect(self, on_event: EventHandler) -> RadioInfo:
+        # The supervisor does every reconnect, so the library must not.
+        config = self.config
+        try:
+            if config.transport == "serial":
+                where = config.serial_port
+                device = await MeshCore.create_serial(
+                    config.serial_port, config.serial_baud, auto_reconnect=False
+                )
+            else:
+                where = "Bluetooth"
+                device = await MeshCore.create_ble(
+                    address=config.ble_address or None, auto_reconnect=False
+                )
+        except Exception as error:
+            raise RadioLost(f"Could not reach the radio over {where} ({error}).") from error
+        if device is None:
+            raise RadioLost("The radio did not answer. Does it run companion firmware?")
+        self._device = device
+        # This adds the path to channel messages. It stays inside the library's memory.
+        device.set_decrypt_channel_logs(True)
+
+        for event_type, kind in self.EVENTS.items():
+            device.subscribe(event_type, lambda event, kind=kind: on_event(kind, None))
+        device.subscribe(EventType.ACK, lambda event: on_event("ack", event.payload.get("code")))
+
+        device.subscribe(EventType.RX_LOG_DATA, lambda event: on_event("heard", heard(event)))
+
+        device.subscribe(
+            EventType.NEW_CONTACT, lambda event: on_event("found", to_contact(event.payload))
+        )
+
+        details = await self._ask(device.commands.send_device_query())
+        info = device.self_info
+        return RadioInfo(
+            name=info["name"],
+            public_key=info["public_key"],
+            max_channels=details.get("max_channels", 0),
+            manual_add_contacts=info.get("manual_add_contacts", False),
+            model=details.get("model", ""),
+            version=details.get("ver", ""),
+            frequency=info.get("radio_freq", 0),
+            bandwidth=info.get("radio_bw", 0),
+            spreading=info.get("radio_sf", 0),
+            position=position(info),
+        )
+
+    async def close(self) -> None:
+        if self._device:
+            await self._device.disconnect()
+
+    async def _reply(self, command: Awaitable):
+        event = await command
+        if event.is_error():
+            if not self._device.is_connected:
+                raise RadioLost("The connection to the radio was lost.")
+            reason = event.payload.get("code_string") or event.payload.get("reason") or "unknown"
+            if reason == "ERR_CODE_TABLE_FULL":
+                raise RadioFull("The radio is full.")
+            raise RadioError(f"The radio did not accept a command ({reason}).")
+        return event
+
+    async def _ask(self, command: Awaitable) -> Any:
+        return (await self._reply(command)).payload
+
+    async def set_time(self, now: int) -> None:
+        await self._ask(self._device.commands.set_time(now))
+
+    async def battery(self) -> int:
+        return (await self._ask(self._device.commands.get_bat())).get("level", 0)
+
+    async def stats(self) -> dict:
+        commands = self._device.commands
+        core = await self._ask(commands.get_stats_core())
+        air = await self._ask(commands.get_stats_radio())
+        packets = await self._ask(commands.get_stats_packets())
+        return {
+            "battery_mv": core["battery_mv"],
+            "uptime": core["uptime_secs"],
+            "noise_floor": air["noise_floor"],
+            "sending_seconds": air["tx_air_secs"],
+            "received": packets["recv"],
+            "sent": packets["sent"],
+        }
+
+    async def contacts(self) -> list[Contact]:
+        found = await self._ask(self._device.commands.get_contacts(lastmod=0))
+        return [to_contact(details) for details in found.values()]
+
+    async def add_contact(self, contact: Contact) -> None:
+        lat, lon = contact.position or (0, 0)
+        details = {
+            "public_key": contact.public_key,
+            "adv_name": contact.name,
+            "type": contact.type,
+            "flags": 0,
+            # No route yet: the first message goes everywhere, and the reply shows the way.
+            "out_path": "",
+            "out_path_len": -1,
+            "out_path_hash_mode": -1,
+            "last_advert": contact.last_advert,
+            "adv_lat": lat,
+            "adv_lon": lon,
+        }
+        await self._ask(self._device.commands.add_contact(details))
+
+    async def remove_contact(self, key: str) -> None:
+        await self._ask(self._device.commands.remove_contact(key))
+
+    async def get_channel(self, slot: int) -> tuple[str, bytes]:
+        channel = await self._ask(self._device.commands.get_channel(slot))
+        return channel["channel_name"], channel["channel_secret"]
+
+    async def set_channel(self, slot: int, name: str, secret: bytes) -> None:
+        await self._ask(self._device.commands.set_channel(slot, name, secret))
+
+    async def next_message(self) -> Incoming | None:
+        event = await self._reply(self._device.commands.get_msg())
+        message = event.payload
+        if event.type == EventType.NO_MORE_MSGS:
+            return None
+        if event.type not in (EventType.CONTACT_MSG_RECV, EventType.CHANNEL_MSG_RECV):
+            return Incoming("other")
+        direct = event.type == EventType.CONTACT_MSG_RECV
+        # 255 means it came by a set route, and then the radio does not count hops.
+        hops = message["path_len"] if message.get("path_len", 255) != 255 else None
+        return Incoming(
+            kind="dm" if direct else "channel",
+            text=message["text"],
+            timestamp=message["sender_timestamp"],
+            text_type=message["txt_type"],
+            sender=message["pubkey_prefix"] if direct else "",
+            slot=-1 if direct else message["channel_idx"],
+            snr=message.get("SNR"),
+            hops=hops,
+            path=split_path(message.get("path"), hops, message.get("path_hash_mode", -1)),
+        )
+
+    async def send_direct(self, key: str, text: str, timestamp: int, attempt: int) -> Sent:
+        sent = await self._ask(
+            self._device.commands.send_msg(key, text, timestamp=timestamp, attempt=attempt)
+        )
+        timeout = sent["suggested_timeout"] / 1000
+        return Sent(sent["expected_ack"].hex(), timeout, flood=sent["type"] == 1)
+
+    async def send_channel(self, slot: int, text: str, timestamp: int) -> None:
+        await self._ask(self._device.commands.send_chan_msg(slot, text, timestamp=timestamp))
+
+    async def reset_path(self, key: str) -> None:
+        await self._ask(self._device.commands.reset_path(key))
+
+    async def advertise(self) -> None:
+        await self._ask(self._device.commands.send_advert(flood=True))

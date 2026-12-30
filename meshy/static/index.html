@@ -2,15 +2,197 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <title>Meshy</title>
-<link rel="icon" href="data:,">
+<meta name="theme-color" content="#14171a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Meshy">
+<link rel="icon" href="/static/icon.png">
+<link rel="apple-touch-icon" href="/static/icon.png">
 <link rel="stylesheet" href="/static/app.css">
+<script src="/static/qr.js" defer></script>
+<script src="/static/map.js" defer></script>
+<script src="/static/app.js" defer></script>
 </head>
 <body>
-<main>
-<h1>Meshy</h1>
-<p>The server is running. The chat screens are not built yet.</p>
+<noscript>Meshy needs JavaScript.</noscript>
+
+<main id="login" hidden>
+  <form id="login-form">
+    <img src="/static/icon.png" alt="" width="72" height="72">
+    <h1>Meshy</h1>
+    <label for="code">Access code</label>
+    <input id="code" inputmode="numeric" autocomplete="one-time-code" required>
+    <p id="login-error" class="error" role="alert"></p>
+    <button class="primary">Open</button>
+    <p class="quiet">The code is shown on the PC when Meshy starts.</p>
+  </form>
 </main>
+
+<div id="app" hidden>
+  <p id="banner" role="status" hidden></p>
+  <section id="list" aria-label="Conversations">
+    <header>
+      <div class="titles">
+        <h1 id="radio-name">Meshy</h1>
+        <p id="radio-status" role="status"></p>
+      </div>
+      <button id="open-radio" class="icon" aria-label="Radio status">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 13v8M12 10h.01M8.5 13.5a5 5 0 1 1 7 0M5.6 16.4a9 9 0 1 1 12.8 0"/></svg>
+      </button>
+      <button id="open-new" class="icon" aria-label="New conversation">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+      </button>
+    </header>
+    <div id="finder">
+      <input id="find" type="search" aria-label="Find a person or channel, or paste a link" placeholder="Find a name, or paste a link" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
+    </div>
+    <div id="results" hidden></div>
+    <nav id="tabs" aria-label="Lists">
+      <button id="show-chats" aria-pressed="true">Chats</button>
+      <button id="show-people" aria-pressed="false">People</button>
+      <button id="show-map" aria-pressed="false">Map</button>
+    </nav>
+    <div id="chats">
+      <p id="listening" class="note" hidden></p>
+      <ul id="conversations"></ul>
+    </div>
+    <div id="people" hidden>
+      <div class="pair">
+        <button id="add-person" class="secondary">Add someone</button>
+        <button id="my-card" class="secondary">My card</button>
+      </div>
+      <h2 id="contacts-title" class="section">Contacts</h2>
+      <ul id="people-list"></ul>
+      <h2 id="silent-title" class="section" hidden>Contacts not heard for over a month</h2>
+      <ul id="silent-list"></ul>
+      <p id="people-note" class="note"></p>
+      <h2 class="section">Heard, not added yet</h2>
+      <ul id="found-list"></ul>
+      <p id="found-note" class="note"></p>
+      <details id="explain">
+        <summary>How contacts work</summary>
+        <h3>What is a contact?</h3>
+        <p>Someone whose key is saved on your radio, so you can write to each other privately. It does not mean that you know them, or that they are nearby.</p>
+        <h3>What is announcing?</h3>
+        <p>Your radio calls out “I’m here” with its name and key, and its position if you share that. Others who hear it can add you. It happens only when someone taps Announce, and only radios that are on at that moment hear it.</p>
+        <h3>Who is online?</h3>
+        <p>MeshCore can’t say. Radios stay silent when idle, so Meshy shows when it last heard from each person: an announcement, a message, or a delivery confirmation. Hearing from someone in a channel does not count, because names there can’t be verified.</p>
+      </details>
+    </div>
+  </section>
+
+  <section id="chat" aria-label="Chat">
+    <p id="no-chat" class="empty">Choose a conversation.</p>
+    <div id="open-chat" hidden>
+      <header>
+        <button id="back" class="icon" aria-label="Back to conversations">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+        </button>
+        <div class="titles">
+          <h2 id="chat-title"></h2>
+          <button id="edit-name" type="button" hidden></button>
+          <div id="name-edit" hidden></div>
+          <p id="chat-about"></p>
+        </div>
+        <button id="open-channel" class="icon" aria-label="Options">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg>
+        </button>
+      </header>
+      <div id="scroll">
+        <button id="older" class="plain" hidden>Show earlier messages</button>
+        <p id="no-messages" class="empty" hidden></p>
+        <ol id="messages"></ol>
+      </div>
+      <button id="new-below" hidden>New messages</button>
+      <form id="composer">
+        <p id="send-error" class="error" role="alert"></p>
+        <div class="row">
+          <textarea id="text" rows="1" aria-label="Message" placeholder="Message" enterkeyhint="enter"></textarea>
+          <button id="send" class="primary" aria-label="Send">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5.5 11.5L12 5l6.5 6.5"/></svg>
+          </button>
+        </div>
+        <p id="counter" role="status" hidden></p>
+      </form>
+      <p id="read-only" hidden></p>
+    </div>
+  </section>
+
+  <section id="map" aria-label="Map">
+    <header>
+      <button id="leave-map" class="icon" aria-label="Back to conversations">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+      </button>
+      <div class="titles">
+        <h2>Map</h2>
+        <p id="map-about"></p>
+      </div>
+      <select id="map-find" aria-label="Find a radio"></select>
+    </header>
+    <div id="map-area">
+      <div id="map-streets" aria-hidden="true"></div>
+      <canvas id="map-canvas" role="img" aria-label="Map of the radios that share their position. Use Find a radio to choose one."></canvas>
+      <div id="map-zoom">
+        <button id="map-in" aria-label="Zoom in"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+        <button id="map-out" aria-label="Zoom out"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+        <button id="map-fit" aria-label="Show everything"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
+      </div>
+      <div id="map-card" role="status" hidden></div>
+      <p id="map-credit" hidden>© OpenStreetMap · Protomaps</p>
+    </div>
+    <div id="map-kinds" role="group" aria-label="Show on the map"></div>
+  </section>
+
+  <section id="radio" aria-label="Radio status">
+    <header>
+      <h2>Radio status</h2>
+      <button id="close-radio" class="icon" aria-label="Close radio status">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </header>
+    <div id="radio-body">
+      <div id="tiles"></div>
+      <figure id="signal-figure">
+        <figcaption><h3>Signal strength</h3><p id="signal-about"></p></figcaption>
+        <div id="signal-plot">
+          <div id="signal-bars" tabindex="0" role="img"></div>
+          <div id="signal-axis" aria-hidden="true"></div>
+          <p id="signal-tip" role="status" hidden></p>
+        </div>
+        <details><summary>Show as a table</summary><div id="signal-table"></div></details>
+      </figure>
+      <figure>
+        <figcaption><h3>Hops</h3><p id="hops-about"></p></figcaption>
+        <div id="hops-plot">
+          <span id="hops-most" aria-hidden="true"></span>
+          <div id="hops-bars" role="img"></div>
+          <div id="hops-axis" aria-hidden="true"></div>
+          <p id="hops-tip" role="status" hidden></p>
+        </div>
+      </figure>
+      <div id="facts"></div>
+      <form id="announce">
+        <h3>Announce</h3>
+        <p id="announced"></p>
+        <p class="quiet">Sends your radio’s name across the mesh, so others can add you. Once in a while is enough.</p>
+        <p id="announce-error" class="error" role="alert"></p>
+        <button class="primary">Announce me</button>
+      </form>
+    </div>
+  </section>
+</div>
+
+<div id="toast" role="status" hidden></div>
+
+<dialog id="sheet" aria-labelledby="sheet-title">
+  <header>
+    <h2 id="sheet-title"></h2>
+    <button id="close-sheet" class="icon" aria-label="Close">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+  </header>
+  <div id="sheet-body"></div>
+</dialog>
 </body>
 </html>

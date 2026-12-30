@@ -1,0 +1,181 @@
+"""The web API, against the simulated radio."""
+
+import time
+from dataclasses import replace
+
+import pytest
+from fastapi.testclient import TestClient
+from starlette.websockets import WebSocketDisconnect
+
+from meshy.config import Config, DataConfig, RadioConfig, WebConfig
+from meshy.fake_radio import FakeRadio, fake_key
+from meshy.radio import Incoming
+from meshy.web import create_app, database_path
+
+DM = f"dm-{fake_key('Alice')}"
+SCRIPT = "<script>alert(1)</script>"
+
+
+class Site:
+    def __init__(self, folder):
+        self.config = Config(
+            radio=RadioConfig(transport="fake"),
+            web=WebConfig(access_code="123456"),
+            data=DataConfig(path=str(folder / "chat.db")),
+        )
+        self.radio = FakeRadio()
+        self.radio.inbox.append(Incoming("dm", SCRIPT, 1, sender=fake_key("Alice")[:12]))
+        self.app = create_app(self.config, make_radio=lambda: self.radio)
+
+    def login(self, client):
+        assert client.post("/api/login", json={"code": "123456"}).status_code == 200
+
+
+@pytest.fixture
+def site(tmp_path):
+    return Site(tmp_path)
+
+
+@pytest.fixture
+def client(site):
+    with TestClient(site.app) as client:
+        site.login(client)
+        for _ in range(200):
+            if client.get("/api/state").json()["radio"]["status"] == "connected":
+                break
+            time.sleep(0.01)
+        yield client
+
+
+def test_everything_needs_a_login(site):
+    with TestClient(site.app) as client:
+        for method, path in [
+            ("GET", "/api/state"),
+            ("GET", "/api/contacts"),
+            ("POST", "/api/contacts"),
+            ("DELETE", "/api/contacts/x"),
+            ("PUT", "/api/contacts/x/nickname"),
+            ("GET", "/api/contacts/x/names"),
+            ("GET", f"/api/conversations/{DM}/messages"),
+            ("POST", f"/api/conversations/{DM}/messages"),
+            ("POST", f"/api/conversations/{DM}/read"),
+            ("POST", "/api/messages/1/retry"),
+            ("DELETE", "/api/messages/1"),
+            ("POST", "/api/channels"),
+            ("DELETE", "/api/channels/x"),
+            ("GET", "/api/channels/x/key"),
+            ("POST", "/api/advert"),
+        ]:
+            response = client.request(method, path)
+            assert response.status_code == 401, path
+            assert response.json()["error"]["code"] == "login"
+        with pytest.raises(WebSocketDisconnect), client.websocket_connect("/ws") as page:
+            page.receive_json()
+
+
+def test_wrong_codes_are_limited(site):
+    with TestClient(site.app) as client:
+        for _ in range(5):
+            assert client.post("/api/login", json={"code": "000000"}).status_code == 401
+        assert client.post("/api/login", json={"code": "123456"}).status_code == 429
+
+
+def test_cookie_is_protected_and_survives_a_restart(site):
+    with TestClient(site.app) as client:
+        header = client.post("/api/login", json={"code": "123456"}).headers["set-cookie"]
+        assert "HttpOnly" in header and "samesite=lax" in header.lower()
+        cookies = dict(client.cookies)
+    with TestClient(site.app, cookies=cookies) as client:
+        assert client.get("/api/state").status_code == 200
+
+
+def test_other_sites_cannot_use_the_login(client):
+    for origin in ("http://evil.example", "null"):
+        assert client.post("/api/advert", headers={"Origin": origin}).status_code == 403
+        with pytest.raises(WebSocketDisconnect):
+            with client.websocket_connect("/ws", headers={"Origin": origin}) as page:
+                page.receive_json()
+    assert client.post("/api/advert", headers={"Origin": "http://testserver"}).status_code == 204
+
+
+def test_sending_with_live_updates(client):
+    with client.websocket_connect("/ws") as page:
+        body = {"client_id": "a-client-id", "text": "hello"}
+        sent = client.post(f"/api/conversations/{DM}/messages", json=body)
+        assert sent.status_code == 202
+        statuses = []
+        while "delivered" not in statuses:
+            update = page.receive_json()
+            if update["type"] == "message_status":
+                assert update["data"]["id"] == sent.json()["id"]
+                statuses.append(update["data"]["status"])
+        assert statuses == ["sending", "sent", "delivered"]
+    again = client.post(f"/api/conversations/{DM}/messages", json=body)
+    assert again.json()["id"] == sent.json()["id"]
+    state = client.get("/api/state").json()["conversations"][0]
+    assert state["last_message"]["status"] == "delivered"
+
+
+def test_history_pages_and_plain_text(client):
+    ids = []
+    for i in range(3):
+        body = {"client_id": f"client-{i}", "text": str(i)}
+        ids.append(client.post(f"/api/conversations/{DM}/messages", json=body).json()["id"])
+    path = f"/api/conversations/{DM}/messages"
+    assert [m["text"] for m in client.get(path).json()["messages"]] == [SCRIPT, "0", "1", "2"]
+    page = client.get(path, params={"before": ids[2], "limit": 2}).json()["messages"]
+    assert [m["text"] for m in page] == ["0", "1"]
+
+
+def test_errors_are_readable(client):
+    body = {"client_id": "a-client-id", "text": "x" * 161}
+    error = client.post(f"/api/conversations/{DM}/messages", json=body).json()["error"]
+    assert error["code"] == "too_long" and "1 bytes" in error["message"]
+    assert client.post("/api/channels", json={"kind": "odd"}).json()["error"]["code"] == "invalid"
+    assert client.get("/api/conversations/none/messages").status_code == 404
+
+
+def test_keys_are_only_in_the_key_route(client):
+    made = client.post("/api/channels", json={"kind": "private", "name": "Family"}).json()
+    key = client.get(f"/api/channels/{made['id']}/key").json()["key"]
+    assert len(key) == 32
+    assert key not in client.get("/api/state").text + str(made)
+    assert client.delete(f"/api/channels/{made['id']}").status_code == 204
+
+
+def test_page_can_only_load_from_here(client):
+    policy = client.get("/").headers["content-security-policy"]
+    assert "default-src 'self'" in policy
+    assert "http" not in policy.replace("ws://testserver", "")
+
+
+def test_simulated_radio_has_its_own_history(site):
+    real = replace(site.config, radio=RadioConfig(transport="ble"))
+    assert database_path(real) != database_path(site.config)
+
+
+def test_maps_are_served_in_parts(site, tmp_path):
+    fonts = tmp_path / "maps" / "fonts" / "Noto Sans Regular"
+    fonts.mkdir(parents=True)
+    (fonts / "0-255.pbf").write_bytes(b"letters")
+    (tmp_path / "maps" / "world.pmtiles").write_bytes(b"0123456789")
+    with TestClient(site.app) as client:
+        assert client.get("/maps/world.pmtiles").status_code == 401
+        assert client.get("/maps/fonts/Noto Sans Regular/0-255.pbf").status_code == 401
+        site.login(client)
+        part = client.get("/maps/world.pmtiles", headers={"Range": "bytes=2-4"})
+        assert (part.status_code, part.content) == (206, b"234")
+        assert client.get("/maps/region.pmtiles").status_code == 404
+        assert client.get("/maps/chat.pmtiles").status_code == 422
+        assert client.get("/maps/fonts/Noto Sans Regular/0-255.pbf").content == b"letters"
+        assert client.get("/maps/fonts/..%2F..%2F/0-255.pbf").status_code == 404
+        maps = client.get("/api/state").json()["maps"]
+        assert maps == {"world": True, "region": False, "fonts": True}
+
+
+def test_page_never_builds_html_from_text():
+    from meshy.web import STATIC
+
+    script = "".join(file.read_text(encoding="utf-8") for file in sorted(STATIC.glob("*.js")))
+    for unsafe in ("innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "randomUUID"):
+        assert unsafe not in script.replace("crypto.randomUUID() needs", "")

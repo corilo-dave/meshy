@@ -1,0 +1,629 @@
+"use strict";
+
+// The map: a canvas with the shoreline, drawn without the internet. Loaded before
+// app.js, which calls startMap() and provides $, make, draw and state.
+
+const KINDS = {
+  1: { name: "Person", plural: "People", color: "#dba23f" },
+  2: { name: "Repeater", plural: "Repeaters", color: "#5f9fe0" },
+  3: { name: "Room", plural: "Rooms", color: "#e6e5dc" },
+};
+const COLOR = { water: "#0c1824", land: "#191c1e", shore: "#4a555d", grid: "rgb(160 165 163 / .1)", ring: "rgb(219 162 63 / .3)", quiet: "#a0a5a3", ink: "#e6e5dc", halo: "#0c0e10", route: "#f07866" };
+const EARTH_KM = 40075; // around the equator
+
+let land = null; // {fill, water, shore} once loaded
+// The middle, as fractions of a square world (Web Mercator), and that world's width in
+// pixels. The street map uses the same system, so both line up.
+let view = null; // {x, y, size}
+let origin = { lat: 0, lon: 0 };
+let streets = null; // the MapLibre map, once it is ready
+let streetsAsked = false;
+let chosen = null; // public key
+let lastTap = null;
+let mapRoute = null; // {title, stops}
+let pulse = 0; // when the radio last heard something
+let frame = 0;
+const hiddenKinds = new Set();
+
+const places = () => state.people.places.filter((p) => KINDS[p.type] && !hiddenKinds.has(p.type));
+const mapOpen = () => $("app").classList.contains("mapping");
+
+function me() {
+  const position = state.radio.position;
+  return position && { lat: position[0], lon: position[1] };
+}
+
+function redraw() {
+  if (!frame) frame = requestAnimationFrame(paint);
+}
+
+// Geography
+
+const radians = (degrees) => (degrees * Math.PI) / 180;
+
+function distance(a, b) {
+  const h = Math.sin(radians(b.lat - a.lat) / 2) ** 2 + Math.cos(radians(a.lat)) * Math.cos(radians(b.lat)) * Math.sin(radians(b.lon - a.lon) / 2) ** 2;
+  return 12742 * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+
+function bearing(a, b) {
+  const y = Math.sin(radians(b.lon - a.lon)) * Math.cos(radians(b.lat));
+  const x = Math.cos(radians(a.lat)) * Math.sin(radians(b.lat)) - Math.sin(radians(a.lat)) * Math.cos(radians(b.lat)) * Math.cos(radians(b.lon - a.lon));
+  return Math.round((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
+}
+
+const compass = (degrees) => ["N", "NE", "E", "SE", "S", "SW", "W", "NW"][Math.round(degrees / 45) % 8];
+const kilometres = (km) => (km < 1 ? `${Math.round(km * 1000)} m` : `${km < 10 ? Number(km.toFixed(1)) : Math.round(km)} km`);
+
+const worldX = (lon) => (lon + 180) / 360;
+const worldY = (lat) => (1 - Math.asinh(Math.tan(radians(Math.max(-85, Math.min(85, lat))))) / Math.PI) / 2;
+
+function toScreen(p) {
+  const { clientWidth, clientHeight } = $("map-canvas");
+  return [(worldX(p.lon) - view.x) * view.size + clientWidth / 2, (worldY(p.lat) - view.y) * view.size + clientHeight / 2];
+}
+
+function toPlace(x, y) {
+  const { clientWidth, clientHeight } = $("map-canvas");
+  return placeAt(view.x + (x - clientWidth / 2) / view.size, view.y + (y - clientHeight / 2) / view.size);
+}
+
+const placeAt = (x, y) => ({ lon: x * 360 - 180, lat: (Math.atan(Math.sinh(Math.PI * (1 - 2 * y))) * 180) / Math.PI });
+
+/** Keep the zoom sensible and the poles outside the screen. */
+function limitView() {
+  const { clientHeight } = $("map-canvas");
+  view.size = Math.max(512, clientHeight, Math.min(512 * 2 ** 18, view.size));
+  const edge = clientHeight / 2 / view.size;
+  view.y = Math.max(edge, Math.min(1 - edge, view.y));
+  view.x = Math.max(0, Math.min(1, view.x));
+}
+
+async function loadLand() {
+  const { scale, box, shapes } = await (await fetch("/static/land.json")).json();
+  const [west, south, east, north] = box.map((side) => Math.round(side * scale));
+  origin = { lon: (box[0] + box[2]) / 2, lat: (box[1] + box[3]) / 2 };
+  const fill = new Path2D();
+  const water = new Path2D();
+  const shore = new Path2D();
+  const [middleX, middleY] = [worldX(origin.lon), worldY(origin.lat)];
+  const at = (x, y) => [(worldX(x / scale) - middleX) * LAND_SIZE, (worldY(y / scale) - middleY) * LAND_SIZE];
+  for (const [level, steps] of shapes) {
+    const target = level % 2 ? fill : water;
+    let [x, y] = steps;
+    const start = [x, y];
+    target.moveTo(...at(x, y));
+    shore.moveTo(...at(x, y));
+    const go = (nx, ny) => {
+      // The cut edges of the map are not shoreline.
+      const cut = (x === nx && (x === west || x === east)) || (y === ny && (y === south || y === north));
+      if (cut) shore.moveTo(...at(nx, ny));
+      else shore.lineTo(...at(nx, ny));
+      [x, y] = [nx, ny];
+    };
+    for (let i = 2; i < steps.length; i += 2) {
+      go(x + steps[i], y + steps[i + 1]);
+      target.lineTo(...at(x, y));
+    }
+    go(...start);
+    target.closePath();
+  }
+  land = { fill, water, shore };
+  redraw();
+}
+
+const LAND_SIZE = 100000; // keeps the numbers in the paths large enough to be exact
+
+/** Show you and most of the others. A few far away would make everything tiny. */
+function fitMap() {
+  const points = state.people.places.filter((p) => KINDS[p.type]);
+  const middle = me() ?? points[0] ?? origin;
+  const near = points.sort((a, b) => distance(middle, a) - distance(middle, b)).slice(0, Math.ceil(points.length * 0.85));
+  near.push(middle);
+  fitTo(near);
+}
+
+function fitTo(near) {
+  const xs = near.map((p) => worldX(p.lon));
+  const ys = near.map((p) => worldY(p.lat));
+  const [left, right, top, bottom] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  const { clientWidth, clientHeight } = $("map-canvas");
+  const small = 0.00005; // about 2 km, for when there is only one place
+  view = {
+    x: (left + right) / 2,
+    y: (top + bottom) / 2,
+    size: Math.min((clientWidth - 90) / Math.max(small, right - left), (clientHeight - 130) / Math.max(small, bottom - top)),
+  };
+  limitView();
+  redraw();
+}
+
+function zoom(factor, x = $("map-canvas").clientWidth / 2, y = $("map-canvas").clientHeight / 2) {
+  const { clientWidth, clientHeight } = $("map-canvas");
+  const [dx, dy] = [x - clientWidth / 2, y - clientHeight / 2];
+  const [atX, atY] = [view.x + dx / view.size, view.y + dy / view.size];
+  view.size *= factor;
+  limitView();
+  view.x = atX - dx / view.size;
+  view.y = atY - dy / view.size;
+  limitView();
+  redraw();
+}
+
+// The street map, for when its files are on the PC. Without them, the shoreline is used.
+
+const LAND_COLORS = {
+  background: COLOR.water, earth: "#16191b", water: COLOR.water, glacier: "#22272a",
+  park_a: "#1a201d", park_b: "#1a201d", wood_a: "#191f1c", wood_b: "#191f1c", scrub_a: "#191e1c", scrub_b: "#191e1c",
+  hospital: "#231c1c", industrial: "#1b1e20", school: "#1d1f22", pedestrian: "#1e2224", sand: "#222220", beach: "#222220",
+  aerodrome: "#1c2024", zoo: "#1a201d", military: "#231d1c", runway: "#30363b", buildings: "#1f2426", pier: "#272c2f",
+  railway: "#3a4046", boundaries: "#7a6a62",
+};
+
+function streetFlavor() {
+  const flavor = { ...basemaps.namedFlavor("black"), ...LAND_COLORS };
+  for (const key of Object.keys(flavor)) {
+    if (/_halo$/.test(key)) flavor[key] = COLOR.halo;
+    else if (/_label/.test(key)) flavor[key] = /city|country/.test(key) ? "#a0a5a3" : "#80888a";
+    else if (/casing/.test(key)) flavor[key] = "#101315";
+    else if (/highway/.test(key)) flavor[key] = "#5a5a50";
+    else if (/major/.test(key)) flavor[key] = "#464d52";
+    else if (/^(tunnel|bridges|minor|link|other)/.test(key)) flavor[key] = "#2f363a";
+  }
+  return flavor;
+}
+
+/** The world in little detail, and the region with every street on top of it. */
+function streetStyle() {
+  const here = location.origin;
+  const source = (name) => ({ type: "vector", url: `pmtiles://${here}/maps/${name}.pmtiles` });
+  const layersOf = (name) =>
+    basemaps
+      .layers(name, streetFlavor(), { lang: "en" })
+      // Symbols such as motorway shields and shops would crowd out the radios.
+      .filter((layer) => layer.type !== "symbol" || (layer.layout["text-field"] && !/pois|shield|oneway|address/.test(layer.id)))
+      .map((layer) => {
+        const copy = { ...layer, id: `${name} ${layer.id}`, layout: { ...layer.layout } };
+        for (const key of Object.keys(copy.layout)) if (key.startsWith("icon-")) delete copy.layout[key];
+        if (name === "region") copy.minzoom = Math.max(6, layer.minzoom ?? 0);
+        return copy;
+      });
+  const names = ["world", "region"].filter((name) => state.maps[name]);
+  const all = names.flatMap((name, i) => layersOf(name).filter((layer) => i === 0 || layer.type !== "background"));
+  return {
+    version: 8,
+    glyphs: `${here}/maps/fonts/{fontstack}/{range}.pbf`,
+    sources: Object.fromEntries(names.map((name) => [name, source(name)])),
+    layers: [...all.filter((layer) => layer.type !== "symbol"), ...all.filter((layer) => layer.type === "symbol")],
+  };
+}
+
+const loadScript = (src) =>
+  new Promise((resolve, reject) => document.head.append(make("script", { src, onload: resolve, onerror: reject })));
+
+async function loadStreets() {
+  const [library] = await Promise.all([
+    import("/static/vendor/maplibre-gl.mjs"),
+    loadScript("/static/vendor/pmtiles.js"),
+    loadScript("/static/vendor/basemaps.js"),
+  ]);
+  library.setWorkerUrl("/static/vendor/maplibre-gl-worker.mjs");
+  library.addProtocol("pmtiles", new pmtiles.Protocol().tile);
+  const map = new library.Map({
+    container: "map-streets",
+    style: streetStyle(),
+    interactive: false, // the canvas above it handles every touch
+    attributionControl: false,
+    fadeDuration: 0,
+    maxZoom: 20,
+  });
+  map.once("load", () => {
+    streets = map;
+    $("map-credit").hidden = false;
+    redraw();
+  });
+}
+
+// Drawing
+
+function niceStep(least) {
+  const power = 10 ** Math.floor(Math.log10(least));
+  return [1, 2, 5, 10].map((n) => n * power).find((n) => n >= least);
+}
+
+function paint(now) {
+  frame = 0;
+  const canvas = $("map-canvas");
+  const width = canvas.clientWidth;
+  const height = canvas.clientHeight;
+  if (!state || !mapOpen() || !width) return;
+  if (!view) return fitMap();
+  const ratio = devicePixelRatio || 1;
+  if (canvas.width !== Math.round(width * ratio) || canvas.height !== Math.round(height * ratio)) {
+    canvas.width = Math.round(width * ratio);
+    canvas.height = Math.round(height * ratio);
+  }
+  const c = canvas.getContext("2d");
+  if (streets) {
+    const middle = placeAt(view.x, view.y);
+    streets.jumpTo({ center: [middle.lon, middle.lat], zoom: Math.log2(view.size / 512) });
+    streets.redraw(); // now, so that the markers do not lag behind the streets
+  }
+  const font = getComputedStyle(document.documentElement).getPropertyValue("--label");
+  c.setTransform(ratio, 0, 0, ratio, 0, 0);
+  c.clearRect(0, 0, width, height);
+  if (!streets) {
+    c.fillStyle = COLOR.water;
+    c.fillRect(0, 0, width, height);
+  }
+  if (land && !streets) {
+    const [x, y] = toScreen(origin);
+    c.save();
+    c.translate(x, y);
+    c.scale(view.size / LAND_SIZE, view.size / LAND_SIZE);
+    c.fillStyle = COLOR.land;
+    c.fill(land.fill);
+    c.fillStyle = COLOR.water;
+    c.fill(land.water);
+    c.strokeStyle = COLOR.shore;
+    c.lineWidth = (1.2 * LAND_SIZE) / view.size;
+    c.lineJoin = "round";
+    c.stroke(land.shore);
+    c.restore();
+  }
+  drawGrid(c, width, height, font);
+
+  const home = me();
+  const target = state.people.places.find((p) => p.public_key === chosen);
+  const taken = []; // boxes that names must not cover
+  if (home) {
+    drawRings(c, width, height, home, font, taken);
+    if (target) {
+      c.strokeStyle = COLOR.ink;
+      c.setLineDash([6, 5]);
+      c.lineWidth = 1.5;
+      c.beginPath();
+      c.moveTo(...toScreen(home));
+      c.lineTo(...toScreen(target));
+      c.stroke();
+      c.setLineDash([]);
+    }
+  }
+
+  if (mapRoute) drawRoute(c);
+
+  // Bigger things to tap and read come last, so they are on top.
+  const order = [2, 3, 1];
+  const shownPlaces = places().sort((a, b) => order.indexOf(a.type) - order.indexOf(b.type));
+  for (const p of shownPlaces) {
+    const [x, y] = toScreen(p);
+    if (x < -20 || y < -20 || x > width + 20 || y > height + 20) continue;
+    drawMarker(c, p.type, x, y);
+    taken.push([x - 7, y - 7, x + 7, y + 7]);
+  }
+  if (home) {
+    const [x, y] = toScreen(home);
+    drawHome(c, x, y, now);
+    label(c, "You", x, y, taken, font, true);
+  }
+  if (target) {
+    const [x, y] = toScreen(target);
+    c.strokeStyle = COLOR.ink;
+    c.lineWidth = 2;
+    c.beginPath();
+    for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+      c.moveTo(x + sx * 13, y + sy * 7);
+      c.lineTo(x + sx * 13, y + sy * 13);
+      c.lineTo(x + sx * 7, y + sy * 13);
+    }
+    c.stroke();
+    label(c, target.name, x, y, taken, font, true);
+  }
+  for (const p of shownPlaces.reverse()) {
+    const [x, y] = toScreen(p);
+    if (p !== target && x > 0 && y > 0 && x < width && y < height) label(c, p.name, x, y, taken, font, false);
+  }
+}
+
+/** The way a message took. Dashed where it passed repeaters whose place is not known. */
+function drawRoute(c) {
+  let last = null;
+  let gap = false;
+  c.lineCap = "round";
+  for (const stop of mapRoute.stops) {
+    if (stop.lat === null) {
+      gap = true;
+      continue;
+    }
+    if (last) {
+      for (const [color, line] of [[COLOR.halo, 6], [COLOR.route, 2.5]]) {
+        c.strokeStyle = color;
+        c.lineWidth = line;
+        c.setLineDash(gap ? [3, 7] : []);
+        c.beginPath();
+        c.moveTo(...toScreen(last));
+        c.lineTo(...toScreen(stop));
+        c.stroke();
+      }
+    }
+    last = stop;
+    gap = false;
+  }
+  c.setLineDash([]);
+  c.lineCap = "butt";
+}
+
+function routeOnMap(title, stops) {
+  mapRoute = { title, stops };
+  if (!mapOpen()) $("show-map").onclick();
+  choosePlace(null);
+  fitTo(stops.filter((stop) => stop.lat !== null));
+}
+
+function drawGrid(c, width, height, font) {
+  const step = niceStep((110 * 360) / view.size);
+  const first = toPlace(0, height);
+  const last = toPlace(width, 0);
+  const digits = Math.max(0, Math.ceil(-Math.log10(step)));
+  c.strokeStyle = COLOR.grid;
+  c.fillStyle = COLOR.quiet;
+  c.lineWidth = 1;
+  c.font = `11px ${font}`;
+  c.textBaseline = "bottom";
+  c.beginPath();
+  for (let i = Math.ceil(first.lat / step); i * step <= last.lat; i++) {
+    const y = Math.round(toScreen({ lat: i * step, lon: 0 })[1]) + 0.5;
+    c.moveTo(0, y);
+    c.lineTo(width, y);
+    if (y > 24) c.fillText(`${Math.abs(i * step).toFixed(digits)}°${i < 0 ? "S" : "N"}`, 6, y - 2);
+  }
+  for (let i = Math.ceil(first.lon / step); i * step <= last.lon; i++) {
+    const x = Math.round(toScreen({ lat: 0, lon: i * step })[0]) + 0.5;
+    c.moveTo(x, 0);
+    c.lineTo(x, height);
+    if (x > 60) c.fillText(`${Math.abs(i * step).toFixed(digits)}°${i < 0 ? "W" : "E"}`, x + 4, 16);
+  }
+  c.stroke();
+}
+
+function drawRings(c, width, height, home, font, taken) {
+  const [x, y] = toScreen(home);
+  const pixels = view.size / (EARTH_KM * Math.cos(radians(home.lat)));
+  const step = niceStep(75 / pixels);
+  if (step > 200) return; // from far away, a circle on this map would be wrong
+  c.strokeStyle = COLOR.ring;
+  c.lineWidth = 1;
+  c.font = `12px ${font}`;
+  c.textBaseline = "middle";
+  c.textAlign = "center";
+  for (let i = 1; i <= 8; i++) {
+    const radius = i * step * pixels;
+    if (radius > Math.hypot(width, height) * 1.5) break;
+    c.beginPath();
+    c.arc(x, y, radius, 0, Math.PI * 2);
+    c.stroke();
+    const text = kilometres(i * step);
+    const half = c.measureText(text).width / 2 + 4;
+    c.fillStyle = COLOR.halo;
+    c.fillRect(x - half, y - radius - 8, half * 2, 16);
+    c.fillStyle = COLOR.quiet;
+    c.fillText(text, x, y - radius);
+    taken.push([x - half, y - radius - 8, x + half, y - radius + 8]);
+  }
+  c.textAlign = "left";
+}
+
+function markerPath(c, type, x, y) {
+  c.beginPath();
+  if (type === 1) c.arc(x, y, 6, 0, Math.PI * 2);
+  else if (type === 2) {
+    c.moveTo(x, y - 6);
+    c.lineTo(x + 6, y);
+    c.lineTo(x, y + 6);
+    c.lineTo(x - 6, y);
+    c.closePath();
+  } else c.rect(x - 5, y - 5, 10, 10);
+}
+
+function drawMarker(c, type, x, y) {
+  markerPath(c, type, x, y);
+  c.strokeStyle = COLOR.halo;
+  c.lineWidth = 4;
+  c.stroke();
+  c.fillStyle = KINDS[type].color;
+  c.fill();
+}
+
+function drawHome(c, x, y, now) {
+  const age = (now - pulse) / 1400;
+  if (pulse && age < 1 && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    c.strokeStyle = `rgb(219 162 63 / ${1 - age})`;
+    c.lineWidth = 2;
+    c.beginPath();
+    c.arc(x, y, 12 + Math.max(0, age) * 45, 0, Math.PI * 2);
+    c.stroke();
+    redraw();
+  }
+  for (const [color, line] of [[COLOR.halo, 5], [COLOR.ink, 2]]) {
+    c.strokeStyle = color;
+    c.lineWidth = line;
+    c.beginPath();
+    c.arc(x, y, 9, 0, Math.PI * 2);
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      c.moveTo(x + dx * 5, y + dy * 5);
+      c.lineTo(x + dx * 14, y + dy * 14);
+    }
+    c.stroke();
+  }
+}
+
+/** Write a name beside its marker, unless it would cover something. */
+function label(c, name, x, y, taken, font, always) {
+  c.font = `${always ? "bold 14px" : "13px"} ${font}`;
+  c.textBaseline = "middle";
+  const text = name.length > 24 ? `${name.slice(0, 23)}…` : name;
+  const width = c.measureText(text).width;
+  const gap = always ? 18 : 11;
+  const spots = [[x + gap, y], [x - gap - width, y], [x - width / 2, y - gap - 5], [x - width / 2, y + gap + 5]];
+  const { clientWidth } = $("map-canvas");
+  const free = spots.find(([left, middle]) => left > 4 && left + width < clientWidth - 4 && !taken.some((t) => left < t[2] && left + width > t[0] && middle - 8 < t[3] && middle + 8 > t[1]));
+  const spot = free ?? (always ? spots[0] : null);
+  if (!spot) return;
+  taken.push([spot[0], spot[1] - 8, spot[0] + width, spot[1] + 8]);
+  c.strokeStyle = COLOR.halo;
+  c.lineWidth = 4;
+  c.lineJoin = "round";
+  c.strokeText(text, ...spot);
+  c.fillStyle = COLOR.ink;
+  c.fillText(text, ...spot);
+}
+
+// Choosing a place
+
+function choosePlace(key, centre = false) {
+  chosen = key;
+  const p = state.people.places.find((place) => place.public_key === key);
+  $("map-find").value = p ? key : "";
+  $("map-card").hidden = !p && !mapRoute;
+  if (!p && mapRoute) {
+    const clear = make("button", { type: "button", className: "secondary", textContent: "Clear the route" });
+    clear.onclick = () => {
+      mapRoute = null;
+      choosePlace(null);
+    };
+    const words = [hopWords(mapRoute.stops.length - 2), lengthWords(mapRoute.stops)].filter(Boolean).join(" · ");
+    $("map-card").replaceChildren(make("b", { textContent: mapRoute.title }), make("p", { textContent: words }), make("p", { textContent: "Dashed: passed repeaters whose place is not known." }), clear);
+  }
+  if (p) {
+    const home = me();
+    const facts = [KINDS[p.type].name];
+    if (home) {
+      const degrees = bearing(home, p);
+      facts.push(`${kilometres(distance(home, p))} ${compass(degrees)} (${degrees}°)`);
+    }
+    if (p.last_advert) facts.push(`last announced ${dayName(p.last_advert)}`);
+    const card = [make("b", { textContent: p.name || "No name" }), make("p", { textContent: facts.join(" · ") }), make("p", {}, ...route(p.hops))];
+    if (p.type === 1) card.push(make("button", { type: "button", className: "primary", textContent: "Message", onclick: () => startDirect(p) }));
+    $("map-card").replaceChildren(...card);
+    if (centre) {
+      view = { x: worldX(p.lon), y: worldY(p.lat), size: Math.max(view.size, 1000000) };
+      limitView();
+    }
+  }
+  redraw();
+}
+
+function tapMap(x, y) {
+  const near = places()
+    .map((p) => ({ p, d: Math.hypot(toScreen(p)[0] - x, toScreen(p)[1] - y) }))
+    .filter(({ d }) => d < 24)
+    .sort((a, b) => a.d - b.d)
+    .map(({ p }) => p.public_key);
+  // Radios can share a place. Tapping again goes to the next one there.
+  const again = lastTap && Math.hypot(lastTap[0] - x, lastTap[1] - y) < 12;
+  const next = again && near.includes(chosen) ? near[(near.indexOf(chosen) + 1) % near.length] : near[0];
+  lastTap = [x, y];
+  choosePlace(next ?? null);
+}
+
+/** Refresh what the map knows, after contacts or the radio have changed. */
+function updateMap() {
+  if (!state) return;
+  const all = state.people.places.filter((p) => KINDS[p.type]);
+  $("map-find").replaceChildren(
+    make("option", { value: "", textContent: "Find a radio…" }),
+    ...all.map((p) => make("option", { value: p.public_key, textContent: `${p.name || "No name"} (${KINDS[p.type].name.toLowerCase()})` })),
+  );
+  const total = state.people.contacts.length + state.people.others.repeaters + state.people.others.rooms;
+  const missing = total - all.length;
+  const notes = [`${all.length} radios on the map`];
+  if (missing > 0) notes.push(`${missing} share no position`);
+  if (!me()) notes.push("yours has no position set");
+  $("map-about").textContent = notes.join(" · ");
+  $("map-kinds").replaceChildren(
+    ...Object.entries(KINDS).map(([type, kind]) => {
+      const icon = draw("svg", { viewBox: "-8 -8 16 16", "aria-hidden": "true" });
+      Object.assign(icon.style, { fill: kind.color, stroke: "none" });
+      icon.append({ 1: () => draw("circle", { r: 6 }), 2: () => draw("path", { d: "M0-7 7 0 0 7-7 0z" }), 3: () => draw("rect", { x: -5.5, y: -5.5, width: 11, height: 11 }) }[type]());
+      const count = all.filter((p) => p.type === Number(type)).length;
+      const button = make("button", { type: "button", ariaPressed: String(!hiddenKinds.has(Number(type))) }, icon, `${kind.plural} ${count}`);
+      button.onclick = () => {
+        if (!hiddenKinds.delete(Number(type))) hiddenKinds.add(Number(type));
+        button.ariaPressed = String(!hiddenKinds.has(Number(type)));
+        redraw();
+      };
+      return button;
+    }),
+  );
+  if (mapOpen()) openMap();
+  choosePlace(all.some((p) => p.public_key === chosen) ? chosen : null);
+}
+
+function heardOnMap() {
+  pulse = performance.now();
+  redraw();
+}
+
+function openMap() {
+  // Without any map behind them, the radios and distances still work.
+  if (!land) loadLand().catch(() => {});
+  if (!streetsAsked && state?.maps.world && state.maps.fonts) {
+    streetsAsked = true;
+    loadStreets().catch((error) => console.warn("The street map did not load.", error));
+  }
+  redraw();
+}
+
+function startMap() {
+  const canvas = $("map-canvas");
+  const fingers = new Map();
+  let moved = 0;
+  canvas.onpointerdown = (event) => {
+    canvas.setPointerCapture(event.pointerId);
+    if (!fingers.size) moved = 0;
+    else moved = 99;
+    fingers.set(event.pointerId, [event.offsetX, event.offsetY]);
+  };
+  canvas.onpointermove = (event) => {
+    const before = fingers.get(event.pointerId);
+    if (!before || !view) return;
+    const now = [event.offsetX, event.offsetY];
+    const other = [...fingers].find(([id]) => id !== event.pointerId)?.[1];
+    fingers.set(event.pointerId, now);
+    moved += Math.hypot(now[0] - before[0], now[1] - before[1]);
+    if (moved < 6) return;
+    const share = other ? 0.5 : 1; // each of two fingers moves the middle by half
+    view.x -= ((now[0] - before[0]) * share) / view.size;
+    view.y -= ((now[1] - before[1]) * share) / view.size;
+    limitView();
+    if (other) {
+      const spread = (p) => Math.max(10, Math.hypot(p[0] - other[0], p[1] - other[1]));
+      zoom(spread(now) / spread(before), (now[0] + other[0]) / 2, (now[1] + other[1]) / 2);
+    }
+    redraw();
+  };
+  canvas.onpointerup = (event) => {
+    fingers.delete(event.pointerId);
+    if (moved < 6 && view) tapMap(event.offsetX, event.offsetY);
+  };
+  canvas.onpointercancel = (event) => fingers.delete(event.pointerId);
+  canvas.addEventListener("wheel", (event) => {
+    event.preventDefault();
+    if (view) zoom(Math.exp(-Math.max(-150, Math.min(150, event.deltaY)) / 300), event.offsetX, event.offsetY);
+  }, { passive: false });
+  $("map-in").onclick = () => zoom(1.6);
+  $("map-out").onclick = () => zoom(1 / 1.6);
+  $("map-fit").onclick = fitMap;
+  $("map-find").onchange = (event) => {
+    const p = state.people.places.find((place) => place.public_key === event.target.value);
+    if (p) hiddenKinds.delete(p.type);
+    chosen = p?.public_key ?? null;
+    updateMap();
+    choosePlace(chosen, true);
+  };
+  new ResizeObserver(() => {
+    streets?.resize();
+    if (view && canvas.clientHeight) limitView();
+    redraw();
+  }).observe(canvas);
+}

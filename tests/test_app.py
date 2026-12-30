@@ -1,3 +1,4 @@
+import json
 import re
 from pathlib import Path
 
@@ -57,8 +58,17 @@ def test_docs_pages_are_off():
         assert client().get(path).status_code == 404
 
 
+def test_map_data_is_shipped():
+    land = json.loads((STATIC / "land.json").read_text(encoding="utf-8"))
+    west, south, east, north = land["box"]
+    assert west < east and south < north
+    assert land["shapes"]
+
+
 def test_pages_use_no_other_host():
-    for file in STATIC.rglob("*"):
+    # The vendored map libraries mention addresses in messages. The content security
+    # policy, tested in test_web.py, stops every page from loading anything elsewhere.
+    for file in STATIC.glob("*"):
         if file.suffix in {".html", ".css", ".js"}:
             text = file.read_text(encoding="utf-8")
             assert not re.search(r"(https?:)?//[a-z0-9-]+\.[a-z]", text), file.name

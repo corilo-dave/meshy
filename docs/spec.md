@@ -17,14 +17,16 @@ This spec is written for a coding agent. **Must** marks a requirement. Where the
 - A conversation list holding direct messages and channels, with unread counts.
 - Reading and sending text messages, with a clear delivery status on each sent message.
 - Starting a direct message with any person the radio already knows.
+- Finding people by name, and adding those the radio has heard or who shared a MeshCore link. Showing the owner’s own contact card as a link and QR code. (Added December 2026.)
 - Joining a hashtag channel, and creating, joining or leaving a private channel.
+- Inviting people to a private group, and seeing who was invited and who has been heard in it. See [Private groups](#private-groups). (Added December 2026.)
 - An “Announce me” button, so other people’s radios can discover this one.
 - Message history kept on the PC, and automatic recovery when the radio or phone drops off.
 
 ### Out of scope
 
 - Native apps, app stores, cloud services and user accounts.
-- Maps, telemetry, bots, repeater or room-server administration, and packet logs.
+- Telemetry from other nodes, bots, repeater or room-server administration, and saved packet logs. The page does show this radio’s own statistics, the signal and hops of recent transmissions, and an offline street map of radios that share their position.
 - Radio setup such as firmware, region, frequency and node name. Do that once with the official MeshCore tools.
 - Push notifications. See the limits below.
 
@@ -127,7 +129,7 @@ Push events to subscribe to: `MESSAGES_WAITING`, `ACK`, `ADVERTISEMENT`, `NEW_CO
 4. **Reading a message deletes it from the radio.** Commit each message to SQLite before asking for the next one.
 5. **Retries arrive as duplicates.** The firmware passes up each attempt with the same sender timestamp and text. The server must remove duplicates.
 6. **Text limits are in UTF-8 bytes.** A direct message holds 160 bytes. A channel message holds 160 bytes *including* the `"<node name>: "` prefix the firmware adds, and longer text is cut without an error. This library version does not check either limit, so the server must.
-7. **Channel senders are only text.** Received channel text looks like `Alice: hello`. Split on the first `": "`. The name is not verified, so never link it to a contact.
+7. **Channel senders are only text.** Received channel text looks like `Alice: hello`. Split on the first `": "`. The name is not verified, so never link it to a contact. The one exception is a match the owner makes by hand in [Private groups](#private-groups).
 8. **Direct messages identify the sender by a 6-byte key prefix** (`pubkey_prefix`, 12 hex characters). Match it to a contact’s `public_key`.
 9. **The clock only moves forward.** `set_time` returns `ERROR` if the radio is already ahead of the PC. Log it and carry on.
 10. **On Windows, pair the radio in Windows Settings first.** The firmware requires PIN-authenticated pairing, but the Bluetooth library’s Windows pairing only confirms and cannot supply a PIN. Leave out the `pin` argument. The FAQ gives `123456` as the default PIN; a radio with a screen may show its own.
@@ -204,6 +206,120 @@ Other rules:
 - Leaving a channel writes an empty name and 16 zero bytes to its slot. Keep the history, marked read-only.
 - Never put channel keys in logs or in general API responses.
 
+## Private groups
+
+Added 30 December 2026, at the owner’s request: easier invites, and a view of who is in a group. A group is a private channel. On screen, call it a “group”; the code can keep “channel”. Hashtag and public channels have no invites or people list.
+
+### What the radio network can tell us
+
+Checked in the MeshCore firmware source and documents, not on real radios.
+
+- **There is no member list.** A group is only a name and a 16-byte key. Anyone with the key can read and write, and nothing reports who holds it. Someone who only reads leaves no trace.
+- **Names in a group prove nothing.** The firmware’s own document says any key holder can choose any sender name.
+- **Direct messages are different.** They are tied to a contact’s key, so *Delivered* on an invite means that contact’s radio received it. It does not mean that they joined.
+- **Nobody can be removed.** The closest thing is a new group with a new key, given to everyone except that person.
+- **Anyone invited can pass the invite on**, and we would not know.
+
+So Meshy must never show “members”, a member count, “joined” or “online”. It shows what the owner did, what was heard, and which of the two each fact is.
+
+### Inviting
+
+Replace the page behind *Invite someone*. The owner first picks who it is for, then how to send it.
+
+**Send in a direct message**, for a contact:
+
+1. The message is the link alone: `meshcore://channel/add?name=<name>&secret=<32 hex characters>`, with the name URL-encoded. This is the format in [MeshCore’s QR document](https://github.com/meshcore-dev/MeshCore/blob/main/docs/qr_codes.md), which `cards.py` already reads.
+2. It uses the normal direct-message queue, retries and statuses.
+3. The link has 68 fixed bytes, which leaves 92 for the encoded name. Only a full 31-byte name in which every byte needs encoding goes over, at 161. Then offer only the QR code and say why.
+4. Do not store the key. Save the message with the text `Invitation to <name>` and the group’s ID in a new `invite_to` column. Read the key from the radio when sending and build the link then. A retry does the same. If the owner has left the group by then, fail with a clear message.
+
+**Show the QR code**, for someone nearby. Keep the current code, link and key. If the owner picked a contact, record that the code was shown to them. Also offer *Someone not in my contacts*, which records nothing.
+
+Before either one, say: “Anyone with this invite can read and write in the group, and can pass it on.”
+
+**Receiving.** When a direct message contains a channel link, show a card with the group’s name and a *Join* button instead of the raw link. Never join by itself. `POST /api/contacts` already accepts such a link. If the link has a `region_scope`, join, but say that Meshy does not use regions and some repeaters may not pass its messages on.
+
+### People in this group
+
+Open it from the group’s menu and by tapping its title. The heading reads like “4 invited · 2 names heard”, with this line always visible: “MeshCore has no member list. This is what you did and what your radio heard. Others may have the key.”
+
+| Section | Who is in it | Shown for each |
+| --- | --- | --- |
+| **You** | The owner’s radio | Name |
+| **Invited by you** | Contacts the owner invited | Your name for them and their radio’s name; how and when invited; for a direct message, its status; whether you marked them as in the group; when their radio was last heard; last known hops; whether they share a position, with a link to the map |
+| **Names heard here** | Sender names in this group’s received messages | The name; number of messages; first and last heard; hops and signal of the latest; “Name not verified” |
+
+- Tapping a contact opens the existing *About them* page. Add the first and last 4 characters of their key there, so two people with the same name can be told apart.
+- **Mark as in the group** is a switch the owner sets, for example after seeing them join. Show it as “You marked them as in the group”.
+- **Match a name.** The owner can say that a heard name is a certain contact. Show it on both rows as “Matched by you”. When the name equals the radio name of exactly one contact, offer “Is this Ann?”, but never match by itself.
+- A match is only a label in this view. It must not change *last heard*, contacts, nicknames in the chat, or who a message is shown as coming from.
+- If a heard name equals the owner’s own radio name, show “Someone else is using your name”.
+- Someone can be taken off the list, with the words “This only removes your note. They can still read the group.”
+- For a group the owner joined through someone else’s invite, the list starts with only *You* and the names heard.
+
+### Removing someone
+
+Offer *Start again with a new key* in the group’s menu. Explain first that people keep the messages they already have, and that everyone else needs a new invite.
+
+1. The owner picks who to bring along from *Invited by you*. All are ticked except the person being removed.
+2. Create a new group with the same name and a new random key. This needs a free channel slot. If there is none, change nothing.
+3. Send the invites by direct message. A contact whose link is too long, or whose invite fails, stays listed as “Still needs an invite”.
+4. Keep the old group, shown as “<name> (old key)” in Meshy only, until the owner leaves it. Work this out from `replaced_by`, because the saved title is replaced by the radio’s each time it connects. Never send the new link or key into the old group, because the removed person would read it.
+
+### Data and API
+
+| Table or column | Contents |
+| --- | --- |
+| `messages.invite_to` | ID of the group that an invite is for |
+| `conversations.replaced_by` | ID of the group that took over after a new key |
+| `group_people` | `conversation_id` and `public_key` (together the primary key), `name` when invited, `how` (`message` or `qr`), `invited_at`, `message_id`, `marked_at` |
+| `group_names` | `conversation_id` and `sender_name` (together the primary key), `public_key` the owner matched it to |
+
+Work out heard names from `messages`, not from a second copy. Add the two columns through the existing `ADDED` list, so databases already in use keep working. Keep a person’s row if they are removed from contacts.
+
+| Method and path | Purpose |
+| --- | --- |
+| `GET /api/channels/{id}/people` | The three sections above |
+| `POST /api/channels/{id}/invites` | `{public_key, how, client_id?}`: send the message, or record that the code was shown |
+| `PUT /api/channels/{id}/people/{key}` | `{marked}` |
+| `DELETE /api/channels/{id}/people/{key}` | Remove the owner’s note |
+| `PUT /api/channels/{id}/names` | `{name, public_key}`; an empty key removes the match |
+| `POST /api/channels/{id}/new-key` | `{invite: [keys], client_id}`; returns the new group. The same `client_id` twice must not make two groups. |
+
+All of them refuse anything but a private channel. Send a `group` WebSocket event with the group’s ID when its people change; an open page then loads the list again.
+
+### Build order for groups
+
+Put each step on staging before the next.
+
+1. Invites by direct message, and the *Join* card.
+2. The people view, with marking and matching.
+3. *Start again with a new key*.
+
+### Tests for groups
+
+Automated, using the fake radio:
+
+- [ ] A sent invite is exactly the documented link, and sending it puts the key in no database row, log line or WebSocket event.
+- [ ] Retrying an invite sends the same link. After leaving the group, it fails and sends nothing.
+- [ ] A 31-byte name with one plain letter and the rest encoded makes a 159-byte link and can be sent. One with every byte encoded makes 161 and offers only the QR code.
+- [ ] A received channel link joins nothing until *Join* is pressed.
+- [ ] A delivered invite shows *Delivered*, and the page never says that the person joined.
+- [ ] A group message using a contact’s exact name does not change that contact’s *last heard*, and is not matched by itself.
+- [ ] A heard name equal to the owner’s own shows the warning.
+- [ ] Starting again makes a different key, sends invites only to those ticked, and sends nothing to the old group. With no free slot, nothing changes.
+- [ ] Invites and people lists are refused for public and hashtag channels.
+
+By hand, with the second radio and the official MeshCore app:
+
+- [ ] Scanning Meshy’s group QR code joins the group, and messages go both ways.
+- [ ] An invite sent as a direct message arrives. Note whether the app lets the person tap it. If it does not, tell the owner in the invite page that they must copy the link.
+- [ ] A group shared from the official app can be joined in Meshy.
+
+### Later, if a real member list matters
+
+A MeshCore *room server* is a separate radio that keeps a list of who has logged in, stores history, and attaches the author’s key to each post. It would also take away the second radio used for testing. Meshy does not support rooms, so this would be a separate project.
+
 ## Data model
 
 | Table | Columns |
@@ -266,7 +382,7 @@ Interface rules:
 - Reopening Safari must restore the live connection by itself. When the page becomes visible, reconnect the WebSocket, then reload the state and the open chat.
 - If the PC cannot be reached, show “Can’t reach the PC. Check your Wi-Fi.” and keep the draft text.
 - Follow new messages only when the reader is already at the bottom. Otherwise show a “New messages” button.
-- Use 16-pixel or larger text in inputs so iOS does not zoom, tap targets of at least 44 pixels, safe-area padding, and light and dark themes from the system setting.
+- Use 16-pixel or larger text in inputs so iOS does not zoom, tap targets of at least 44 pixels, safe-area padding, and one dark, military-style theme (the owner’s choice, December 2026).
 - Do not use browser features that need HTTPS, including service workers, `crypto.randomUUID()` and the async clipboard API. Build the UUID from `crypto.getRandomValues()`.
 
 ## Build order
