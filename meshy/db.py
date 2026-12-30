@@ -1,0 +1,294 @@
+"""The SQLite database: schema and queries. Times are UTC Unix seconds."""
+
+import hashlib
+import secrets
+import sqlite3
+import time
+from pathlib import Path
+
+from .radio import Contact
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS sessions (token_hash TEXT PRIMARY KEY, created_at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS contacts (
+    public_key TEXT PRIMARY KEY, name TEXT NOT NULL, type INTEGER NOT NULL,
+    last_advert INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS conversations (
+    id TEXT PRIMARY KEY,
+    kind TEXT NOT NULL CHECK (kind IN ('dm', 'channel')),
+    title TEXT NOT NULL,
+    public_key TEXT,
+    channel_slot INTEGER,
+    channel_kind TEXT,
+    active INTEGER NOT NULL DEFAULT 1,
+    last_read_id INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS messages (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    conversation_id TEXT NOT NULL REFERENCES conversations (id),
+    direction TEXT NOT NULL CHECK (direction IN ('in', 'out')),
+    sender_name TEXT NOT NULL DEFAULT '',
+    text TEXT NOT NULL,
+    sender_ts INTEGER NOT NULL,
+    created_at INTEGER NOT NULL,
+    status TEXT,
+    client_id TEXT UNIQUE,
+    error TEXT
+);
+CREATE UNIQUE INDEX IF NOT EXISTS one_copy ON messages
+    (conversation_id, sender_name, sender_ts, text) WHERE direction = 'in';
+CREATE INDEX IF NOT EXISTS by_conversation ON messages (conversation_id, id);
+CREATE TABLE IF NOT EXISTS ack_codes (
+    code TEXT PRIMARY KEY, message_id INTEGER NOT NULL, created_at INTEGER NOT NULL
+);
+"""
+
+SESSION_SECONDS = 365 * 24 * 3600
+
+
+def _hash(token: str) -> str:
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+class Database:
+    def __init__(self, path: Path):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        self.sql = sqlite3.connect(path, isolation_level=None)
+        self.sql.row_factory = sqlite3.Row
+        self.sql.execute("PRAGMA journal_mode = WAL")
+        # Reading a message deletes it from the radio, so a commit must reach the disk.
+        self.sql.execute("PRAGMA synchronous = FULL")
+        self.sql.execute("PRAGMA foreign_keys = ON")
+        self.sql.executescript(SCHEMA)
+
+    def close(self) -> None:
+        self.sql.close()
+
+    def _one(self, query: str, *values) -> dict | None:
+        row = self.sql.execute(query, values).fetchone()
+        return dict(row) if row else None
+
+    def _all(self, query: str, *values) -> list[dict]:
+        return [dict(row) for row in self.sql.execute(query, values)]
+
+    # Settings and logins
+
+    def get(self, key: str) -> str | None:
+        row = self._one("SELECT value FROM meta WHERE key = ?", key)
+        return row["value"] if row else None
+
+    def set(self, key: str, value: str) -> None:
+        self.sql.execute("INSERT OR REPLACE INTO meta VALUES (?, ?)", (key, value))
+
+    def new_session(self) -> str:
+        token = secrets.token_urlsafe(32)
+        now = int(time.time())
+        self.sql.execute("DELETE FROM sessions WHERE created_at < ?", (now - SESSION_SECONDS,))
+        self.sql.execute("INSERT INTO sessions VALUES (?, ?)", (_hash(token), now))
+        return token
+
+    def has_session(self, token: str) -> bool:
+        oldest = int(time.time()) - SESSION_SECONDS
+        query = "SELECT 1 FROM sessions WHERE token_hash = ? AND created_at >= ?"
+        return self._one(query, _hash(token), oldest) is not None
+
+    # People
+
+    def save_contacts(self, contacts: list[Contact]) -> None:
+        """Replace the list, and give messages from unknown senders to people now known."""
+        with self._transaction():
+            self.sql.execute("DELETE FROM contacts")
+            self.sql.executemany(
+                "INSERT OR REPLACE INTO contacts VALUES (?, ?, ?, ?)",
+                [(c.public_key, c.name, c.type, c.last_advert) for c in contacts],
+            )
+            self.sql.execute(
+                "UPDATE conversations SET title = (SELECT name FROM contacts c"
+                " WHERE c.public_key = conversations.public_key)"
+                " WHERE public_key IN (SELECT public_key FROM contacts)"
+            )
+            unknown = self._all("SELECT * FROM conversations WHERE kind = 'dm' AND public_key = ''")
+            for old in unknown:
+                contact = self.contact_by_prefix(old["id"].removeprefix("dm-"))
+                if contact:
+                    new = self.open_dm(contact)
+                    self.sql.execute(
+                        "UPDATE OR IGNORE messages SET conversation_id = ?"
+                        " WHERE conversation_id = ?",
+                        (new, old["id"]),
+                    )
+                    self.sql.execute(
+                        "UPDATE conversations SET last_read_id = max(last_read_id, ?) WHERE id = ?",
+                        (old["last_read_id"], new),
+                    )
+                    self.sql.execute("DELETE FROM messages WHERE conversation_id = ?", (old["id"],))
+                    self.sql.execute("DELETE FROM conversations WHERE id = ?", (old["id"],))
+
+    def _transaction(self):
+        self.sql.execute("BEGIN")
+        return self.sql  # commits, or rolls back on an exception
+
+    def people(self) -> list[dict]:
+        return self._all("SELECT * FROM contacts WHERE type = 1 ORDER BY last_advert DESC, name")
+
+    def contact(self, key: str) -> dict | None:
+        return self._one("SELECT * FROM contacts WHERE public_key = ?", key)
+
+    def contact_by_prefix(self, prefix: str) -> dict | None:
+        return self._one("SELECT * FROM contacts WHERE substr(public_key, 1, 12) = ?", prefix)
+
+    # Conversations
+
+    def open_dm(self, contact: dict) -> str:
+        conversation = f"dm-{contact['public_key']}"
+        self.sql.execute(
+            "INSERT OR IGNORE INTO conversations (id, kind, title, public_key)"
+            " VALUES (?, 'dm', ?, ?)",
+            (conversation, contact["name"], contact["public_key"]),
+        )
+        return conversation
+
+    def open_unknown_dm(self, prefix: str) -> str:
+        self.sql.execute(
+            "INSERT OR IGNORE INTO conversations (id, kind, title, public_key)"
+            " VALUES (?, 'dm', ?, '')",
+            (f"dm-{prefix}", f"Unknown {prefix}"),
+        )
+        return f"dm-{prefix}"
+
+    def save_channel(self, id: str, title: str, slot: int, kind: str) -> None:
+        self.sql.execute(
+            "INSERT INTO conversations (id, kind, title, channel_slot, channel_kind)"
+            " VALUES (?, 'channel', ?, ?, ?) ON CONFLICT (id) DO UPDATE SET"
+            " title = excluded.title, channel_slot = excluded.channel_slot,"
+            " channel_kind = excluded.channel_kind, active = 1",
+            (id, title, slot, kind),
+        )
+
+    def leave_channel(self, id: str) -> None:
+        self.sql.execute(
+            "UPDATE conversations SET active = 0, channel_slot = NULL WHERE id = ?", (id,)
+        )
+
+    def active_channels(self) -> list[dict]:
+        return self._all("SELECT * FROM conversations WHERE kind = 'channel' AND active = 1")
+
+    def conversation(self, id: str) -> dict | None:
+        found = self._conversations("WHERE c.id = ?", id)
+        return found[0] if found else None
+
+    def conversations(self) -> list[dict]:
+        return self._conversations("ORDER BY coalesce(m.id, 0) DESC, c.title")
+
+    def _conversations(self, end: str, *values) -> list[dict]:
+        rows = self._all(
+            "SELECT c.*, m.id AS message_id, (SELECT count(*) FROM messages u"
+            " WHERE u.conversation_id = c.id AND u.direction = 'in' AND u.id > c.last_read_id)"
+            " AS unread FROM conversations c LEFT JOIN messages m ON m.id ="
+            " (SELECT max(id) FROM messages WHERE conversation_id = c.id) " + end,
+            *values,
+        )
+        for row in rows:
+            row["last_message"] = self.message(row.pop("message_id"))
+        return rows
+
+    def mark_read(self, id: str, message_id: int) -> None:
+        self.sql.execute(
+            "UPDATE conversations SET last_read_id = max(last_read_id, min(?,"
+            " (SELECT coalesce(max(id), 0) FROM messages WHERE conversation_id = ?)))"
+            " WHERE id = ?",
+            (message_id, id, id),
+        )
+
+    # Messages
+
+    def message(self, id: int | None) -> dict | None:
+        return self._one("SELECT * FROM messages WHERE id = ?", id)
+
+    def message_by_client(self, client_id: str) -> dict | None:
+        return self._one("SELECT * FROM messages WHERE client_id = ?", client_id)
+
+    def messages(self, conversation: str, before: int | None, limit: int) -> list[dict]:
+        """One page, oldest first."""
+        return self._all(
+            "SELECT * FROM messages WHERE conversation_id = ? AND id < ? ORDER BY id DESC LIMIT ?",
+            conversation,
+            before if before is not None else 2**62,
+            limit,
+        )[::-1]
+
+    def add_incoming(self, conversation: str, sender: str, text: str, sent: int) -> dict | None:
+        """Save a received message. Returns None if it is a repeat of a saved one."""
+        added = self.sql.execute(
+            "INSERT OR IGNORE INTO messages"
+            " (conversation_id, direction, sender_name, text, sender_ts, created_at)"
+            " VALUES (?, 'in', ?, ?, ?, ?)",
+            (conversation, sender, text, sent, int(time.time())),
+        )
+        return self.message(added.lastrowid) if added.rowcount else None
+
+    def _next_timestamp(self, conversation: str) -> int:
+        """Now, or later: no two sent messages in a conversation may share a time."""
+        last = self._one(
+            "SELECT max(sender_ts) AS ts FROM messages"
+            " WHERE conversation_id = ? AND direction = 'out'",
+            conversation,
+        )
+        return max(int(time.time()), (last["ts"] or 0) + 1)
+
+    def add_outgoing(self, conversation: str, text: str, client_id: str) -> dict:
+        added = self.sql.execute(
+            "INSERT INTO messages (conversation_id, direction, text, sender_ts, created_at,"
+            " status, client_id) VALUES (?, 'out', ?, ?, ?, 'queued', ?)",
+            (conversation, text, self._next_timestamp(conversation), int(time.time()), client_id),
+        )
+        return self.message(added.lastrowid)
+
+    def requeue(self, message: dict) -> None:
+        self.sql.execute(
+            "UPDATE messages SET status = 'queued', error = NULL, sender_ts = ? WHERE id = ?",
+            (self._next_timestamp(message["conversation_id"]), message["id"]),
+        )
+
+    def set_status(self, id: int, status: str, error: str | None = None) -> None:
+        self.sql.execute(
+            "UPDATE messages SET status = ?, error = ? WHERE id = ?", (status, error, id)
+        )
+
+    def delete_message(self, id: int) -> None:
+        self.sql.execute("DELETE FROM messages WHERE id = ?", (id,))
+
+    def next_queued(self, conversation: str) -> dict | None:
+        return self._one(
+            "SELECT * FROM messages WHERE conversation_id = ? AND status = 'queued'"
+            " ORDER BY id LIMIT 1",
+            conversation,
+        )
+
+    def queued_conversations(self) -> list[str]:
+        rows = self._all("SELECT DISTINCT conversation_id FROM messages WHERE status = 'queued'")
+        return [row["conversation_id"] for row in rows]
+
+    def fail_unfinished(self) -> list[dict]:
+        """Give up on messages that were in progress. They are never resent by themselves."""
+        rows = self._all(
+            "SELECT m.id FROM messages m JOIN conversations c ON c.id = m.conversation_id"
+            " WHERE m.status = 'sending' OR (m.status = 'sent' AND c.kind = 'dm')"
+        )
+        for row in rows:
+            self.set_status(row["id"], "failed", "Interrupted before it was confirmed.")
+        return [self.message(row["id"]) for row in rows]
+
+    def add_ack_code(self, code: str, message_id: int) -> None:
+        now = int(time.time())
+        self.sql.execute("DELETE FROM ack_codes WHERE created_at < ?", (now - 24 * 3600,))
+        values = (code, message_id, now)
+        self.sql.execute("INSERT OR REPLACE INTO ack_codes VALUES (?, ?, ?)", values)
+
+    def message_for_ack(self, code: str) -> dict | None:
+        return self._one(
+            "SELECT m.* FROM messages m JOIN ack_codes a ON a.message_id = m.id WHERE a.code = ?",
+            code,
+        )

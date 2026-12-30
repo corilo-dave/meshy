@@ -1,0 +1,709 @@
+"use strict";
+
+// Names and messages come from strangers on the mesh. Only ever show them with
+// textContent, which is what make() does.
+
+const $ = (id) => document.getElementById(id);
+const PAGE = 50;
+const STATUS = { queued: "Waiting", sending: "Sending", sent: "Sent", delivered: "Delivered", failed: "Not confirmed" };
+const RADIO = { connected: "Connected", connecting: "Connecting", disconnected: "Radio offline" };
+
+let state = null;
+let current = null; // the open conversation's id
+let shown = new Map(); // its messages by id
+let hasOlder = false;
+let socket = null;
+let retryTimer = 0;
+let retryDelay = 1000;
+let sending = false;
+let pending = null; // {id, text, clientId}: reused if a send has to be repeated
+
+function make(tag, props = {}, ...children) {
+  const element = document.createElement(tag);
+  for (const [key, value] of Object.entries(props)) {
+    if (key === "data") Object.assign(element.dataset, value);
+    else element[key] = value;
+  }
+  element.append(...children);
+  return element;
+}
+
+// crypto.randomUUID() needs HTTPS, and this page is plain HTTP.
+function uuid() {
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+  return hex.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, "$1-$2-$3-$4-$5");
+}
+
+// Talking to the PC
+
+class Unreachable extends Error {
+  constructor() {
+    super("Can’t reach the PC. Check your Wi-Fi.");
+  }
+}
+
+async function api(method, path, body) {
+  let response;
+  try {
+    response = await fetch("/api" + path, {
+      method,
+      headers: body ? { "Content-Type": "application/json" } : {},
+      body: body && JSON.stringify(body),
+      signal: AbortSignal.timeout ? AbortSignal.timeout(20000) : undefined,
+    });
+  } catch {
+    setReachable(false);
+    throw new Unreachable();
+  }
+  setReachable(true);
+  if (response.status === 204) return null;
+  const data = await response.json().catch(() => ({}));
+  if (response.ok) return data;
+  if (response.status === 401 && path !== "/login") showLogin();
+  throw new Error(data.error?.message || "Something went wrong on the PC.");
+}
+
+function setReachable(yes) {
+  $("banner").hidden = yes;
+  $("banner").textContent = yes ? "" : "Can’t reach the PC. Check your Wi-Fi.";
+}
+
+function connect() {
+  clearTimeout(retryTimer);
+  if (socket) {
+    socket.onclose = socket.onmessage = socket.onopen = null;
+    socket.close();
+  }
+  const ws = (socket = new WebSocket(`ws://${location.host}/ws`));
+  ws.onopen = async () => {
+    retryDelay = 1000;
+    // Load after the live updates have started, so nothing falls in between.
+    try {
+      await reload();
+    } catch {
+      ws.close();
+    }
+  };
+  ws.onmessage = (event) => {
+    const { type, data } = JSON.parse(event.data);
+    onUpdate[type]?.(data);
+  };
+  ws.onclose = async () => {
+    socket = null;
+    retryTimer = setTimeout(connect, retryDelay);
+    retryDelay = Math.min(retryDelay * 2, 15000);
+    // Finds out whether the PC is gone or only the login has ended.
+    await api("GET", "/state").catch(() => {});
+  };
+}
+
+const onUpdate = {
+  radio(radio) {
+    if (!state) return;
+    state.radio = radio;
+    drawRadio();
+  },
+  conversation(conversation) {
+    if (!state) return;
+    const others = state.conversations.filter((c) => c.id !== conversation.id);
+    state.conversations = [conversation, ...others];
+    drawList();
+    if (conversation.id === current) {
+      drawChatFrame();
+      markRead();
+    }
+  },
+  message(message) {
+    if (message.conversation_id === current) addMessages([message]);
+  },
+  message_status(message) {
+    if (message.conversation_id !== current || !shown.has(message.id)) return;
+    if (message.status === "cancelled") shown.delete(message.id);
+    else shown.set(message.id, message);
+    drawMessages();
+  },
+  // A name may have changed, or an unknown sender may now be a known person.
+  contacts() {
+    reload().catch(() => {});
+  },
+};
+
+let reloads = 0;
+async function reload() {
+  const turn = ++reloads;
+  const fresh = await api("GET", "/state");
+  if (turn !== reloads) return;
+  // Keep a chat that was opened but has no messages yet: the PC has not heard of it.
+  const fresher = new Set(fresh.conversations.map((c) => c.id));
+  const unsent = state?.conversations.filter((c) => c.unsaved && c.id === current && !fresher.has(c.id)) ?? [];
+  fresh.conversations.push(...unsent);
+  state = fresh;
+  $("login").hidden = true;
+  $("app").hidden = false;
+  drawRadio();
+  drawList();
+  if (current) await loadChat();
+}
+
+// Login
+
+function showLogin() {
+  state = null;
+  clearTimeout(retryTimer);
+  if (socket) {
+    socket.onclose = null;
+    socket.close();
+    socket = null;
+  }
+  if ($("sheet").open) $("sheet").close();
+  $("app").hidden = true;
+  $("login").hidden = false;
+}
+
+$("login-form").onsubmit = async (event) => {
+  event.preventDefault();
+  $("login-error").textContent = "";
+  try {
+    await api("POST", "/login", { code: $("code").value });
+    $("code").value = "";
+    $("code").blur();
+    connect();
+  } catch (error) {
+    $("login-error").textContent = error.message;
+  }
+};
+
+// Conversation list
+
+function clock(seconds) {
+  return new Date(seconds * 1000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+}
+
+function dayName(seconds) {
+  const date = new Date(seconds * 1000);
+  const today = new Date();
+  const days = Math.round((new Date(today).setHours(0, 0, 0, 0) - new Date(date).setHours(0, 0, 0, 0)) / 864e5);
+  if (days === 0) return "Today";
+  if (days === 1) return "Yesterday";
+  const year = date.getFullYear() === today.getFullYear() ? undefined : "numeric";
+  return date.toLocaleDateString([], { day: "numeric", month: "short", year });
+}
+
+function drawRadio() {
+  const { name, status } = state.radio;
+  $("radio-name").textContent = name || "Meshy";
+  $("radio-status").textContent = RADIO[status] + (state.simulated ? " · simulated" : "");
+  $("radio-status").dataset.status = status;
+}
+
+function preview(conversation) {
+  const last = conversation.last_message;
+  if (!last) return conversation.active ? "No messages yet" : "You left this channel";
+  if (last.direction === "out") return `You: ${last.text}`;
+  return last.sender_name ? `${last.sender_name}: ${last.text}` : last.text;
+}
+
+function drawList() {
+  const order = (c) => c.last_message?.id ?? 0;
+  state.conversations.sort((a, b) => order(b) - order(a) || a.title.localeCompare(b.title));
+  const focused = document.activeElement?.dataset?.id;
+  $("conversations").replaceChildren(
+    ...state.conversations.map((c) => {
+      const last = c.last_message;
+      const today = last && dayName(last.created_at) === "Today";
+      const when = last ? (today ? clock(last.created_at) : dayName(last.created_at)) : "";
+      const row = make(
+        "button",
+        { className: "conversation", data: { id: c.id }, onclick: () => openChat(c.id) },
+        make("span", { className: "name", textContent: c.title }),
+        make("span", { className: "when", textContent: when }),
+        make("span", { className: "last", textContent: preview(c) }),
+      );
+      if (c.unread) {
+        const count = c.unread > 99 ? "99+" : String(c.unread);
+        row.append(make("span", { className: "badge", textContent: count, ariaLabel: `${count} unread` }));
+      }
+      row.classList.toggle("unread", c.unread > 0);
+      row.classList.toggle("current", c.id === current);
+      row.classList.toggle("left", !c.active);
+      return make("li", {}, row);
+    }),
+  );
+  if (focused) document.querySelector(`[data-id="${CSS.escape(focused)}"]`)?.focus();
+  $("no-conversations").hidden = state.conversations.length > 0;
+  const unread = state.conversations.reduce((sum, c) => sum + c.unread, 0);
+  document.title = unread ? `(${unread}) Meshy` : "Meshy";
+}
+
+// Chat. The open one is in the address, so the phone's back gesture works.
+
+const conversation = () => state?.conversations.find((c) => c.id === current);
+const draftKey = (id) => `draft ${id}`;
+
+function openChat(id) {
+  if (id === current) return;
+  if (current) history.replaceState(null, "", `#${id}`);
+  else history.pushState({ fromList: true }, "", `#${id}`);
+  followAddress();
+}
+
+function followAddress() {
+  const id = decodeURIComponent(location.hash.slice(1)) || null;
+  if (id === current) return;
+  current = id;
+  shown = new Map();
+  hasOlder = false;
+  $("app").classList.toggle("chatting", Boolean(id));
+  $("messages").replaceChildren();
+  $("send-error").textContent = "";
+  $("new-below").hidden = true;
+  $("text").value = id ? localStorage.getItem(draftKey(id)) || "" : "";
+  if (!state) return;
+  drawList();
+  drawChatFrame();
+  if (id) loadChat().catch(() => {});
+}
+
+$("back").onclick = () => {
+  if (history.state?.fromList) return history.back();
+  history.replaceState(null, "", "/");
+  followAddress();
+};
+addEventListener("popstate", followAddress);
+addEventListener("hashchange", followAddress);
+
+function drawChatFrame() {
+  const c = conversation();
+  $("open-chat").hidden = !c;
+  $("no-chat").hidden = Boolean(c);
+  if (!c) return;
+  $("chat-title").textContent = c.title;
+  const about = {
+    public: "Public channel · anyone can read it",
+    hashtag: "Open channel · anyone who knows the name can read it",
+    private: "Private channel",
+  };
+  $("chat-about").textContent = c.kind === "dm" ? "Direct message" : c.active ? about[c.channel_kind] : "You left this channel";
+  $("open-channel").hidden = c.kind !== "channel" || !c.active;
+  $("composer").hidden = !c.can_send;
+  $("read-only").hidden = c.can_send;
+  $("read-only").textContent = c.kind === "dm" ? "The radio does not know this person yet, so you can’t reply." : "You left this channel. Its history is kept here.";
+  fitText();
+}
+
+async function loadChat() {
+  const id = current;
+  if (!conversation()) {
+    // An unknown sender's chat moves when they become a known person.
+    const moved = state.conversations.find((c) => id.length === 15 && c.id.startsWith(id));
+    history.replaceState(history.state, "", moved ? `#${moved.id}` : "/");
+    return followAddress();
+  }
+  drawChatFrame();
+  if (conversation().unsaved) return;
+  const stay = shown.size > 0 && !atBottom();
+  const { messages } = await api("GET", `/conversations/${encodeURIComponent(id)}/messages?limit=${PAGE}`);
+  if (id !== current) return;
+  const newest = Math.max(0, ...shown.keys());
+  const gap = messages.length === PAGE && messages[0].id > newest;
+  if (gap || shown.size === 0) {
+    shown = new Map();
+    hasOlder = messages.length === PAGE;
+  }
+  // Drop what is gone from this page, such as a message cancelled on another phone.
+  const first = messages[0]?.id ?? 0;
+  for (const key of shown.keys()) if (key >= first) shown.delete(key);
+  for (const message of messages) shown.set(message.id, message);
+  drawMessages();
+  if (stay && !gap) $("new-below").hidden = !messages.some((m) => m.id > newest && m.direction === "in");
+  else toBottom();
+  markRead();
+}
+
+const atBottom = () => $("scroll").scrollHeight - $("scroll").scrollTop - $("scroll").clientHeight < 60;
+
+function toBottom() {
+  $("scroll").scrollTop = $("scroll").scrollHeight;
+  $("new-below").hidden = true;
+}
+
+function addMessages(messages) {
+  const follow = atBottom() || messages.some((m) => m.direction === "out");
+  for (const message of messages) shown.set(message.id, message);
+  drawMessages();
+  if (follow) toBottom();
+  else $("new-below").hidden = false;
+  markRead();
+}
+
+function drawMessages() {
+  const follow = atBottom();
+  const channel = conversation()?.kind === "channel";
+  const rows = [];
+  let day = "";
+  for (const m of [...shown.values()].sort((a, b) => a.id - b.id)) {
+    if (dayName(m.created_at) !== day) {
+      day = dayName(m.created_at);
+      rows.push(make("li", { className: "day", textContent: day }));
+    }
+    rows.push(drawMessage(m, channel));
+  }
+  $("messages").replaceChildren(...rows);
+  $("older").hidden = !hasOlder;
+  if (follow) $("scroll").scrollTop = $("scroll").scrollHeight;
+}
+
+function drawMessage(m, channel) {
+  const row = make("li", { className: `message ${m.direction}` });
+  if (m.direction === "in" && channel) {
+    row.append(make("p", { className: "sender", textContent: m.sender_name || "Unknown" }));
+  }
+  row.append(make("div", { className: "bubble", textContent: m.text }));
+  const meta = make("p", { className: "meta", textContent: clock(m.created_at) });
+  if (m.direction === "out") {
+    // "Not confirmed" would be wrong for a channel, which never confirms.
+    const label = m.status === "failed" && channel ? "Not sent" : STATUS[m.status];
+    meta.append(` · ${label}`);
+    row.classList.toggle("failed", m.status === "failed");
+    if (m.error) meta.title = m.error;
+    if (m.status === "failed" && conversation()?.can_send) {
+      meta.append(" · ", act("Retry", () => api("POST", `/messages/${m.id}/retry`)));
+    }
+    if (m.status === "queued") {
+      meta.append(" · ", act("Cancel", () => api("DELETE", `/messages/${m.id}`)));
+    }
+  }
+  row.append(meta);
+  return row;
+}
+
+function act(label, action) {
+  const button = make("button", { type: "button", textContent: label });
+  button.onclick = async () => {
+    button.disabled = true;
+    $("send-error").textContent = "";
+    try {
+      await action();
+    } catch (error) {
+      $("send-error").textContent = error.message;
+      button.disabled = false;
+    }
+  };
+  return button;
+}
+
+function markRead() {
+  const c = conversation();
+  if (!c?.unread || document.hidden || !atBottom()) return;
+  const newest = Math.max(0, ...shown.keys());
+  api("POST", `/conversations/${encodeURIComponent(c.id)}/read`, { message_id: newest }).catch(() => {});
+}
+
+$("scroll").onscroll = () => {
+  if (!atBottom()) return;
+  $("new-below").hidden = true;
+  markRead();
+};
+$("new-below").onclick = () => {
+  toBottom();
+  markRead();
+};
+$("older").onclick = async () => {
+  const id = current;
+  $("older").disabled = true;
+  try {
+    const first = Math.min(...shown.keys());
+    const { messages } = await api("GET", `/conversations/${encodeURIComponent(id)}/messages?limit=${PAGE}&before=${first}`);
+    if (id !== current) return;
+    const fromEnd = $("scroll").scrollHeight - $("scroll").scrollTop;
+    for (const message of messages) shown.set(message.id, message);
+    hasOlder = messages.length === PAGE;
+    drawMessages();
+    $("scroll").scrollTop = $("scroll").scrollHeight - fromEnd;
+  } catch (error) {
+    $("send-error").textContent = error.message;
+  } finally {
+    $("older").disabled = false;
+  }
+};
+
+// Writing
+
+function fitText() {
+  const box = $("text");
+  const follow = atBottom();
+  box.style.height = "auto";
+  box.style.height = `${box.scrollHeight + 2}px`;
+  const limit = conversation()?.limit ?? 0;
+  const left = limit - new TextEncoder().encode(box.value).length;
+  $("counter").hidden = left > 30;
+  $("counter").textContent = left < 0 ? `${-left} over the limit` : `${left} left`;
+  $("counter").classList.toggle("over", left < 0);
+  $("send").disabled = sending || left < 0 || !box.value.trim();
+  if (follow) $("scroll").scrollTop = $("scroll").scrollHeight;
+}
+
+function saveDraft(id, text) {
+  if (text) localStorage.setItem(draftKey(id), text);
+  else localStorage.removeItem(draftKey(id));
+}
+
+$("text").oninput = () => {
+  saveDraft(current, $("text").value);
+  $("send-error").textContent = "";
+  fitText();
+};
+$("text").onkeydown = (event) => {
+  // Enter sends from a real keyboard. On a phone it starts a new line.
+  if (event.key !== "Enter" || event.shiftKey || event.isComposing) return;
+  if (!matchMedia("(hover: hover) and (pointer: fine)").matches) return;
+  event.preventDefault();
+  if (!$("send").disabled) $("composer").requestSubmit();
+};
+// Keep the keyboard open when Send is tapped.
+$("send").onpointerdown = (event) => event.preventDefault();
+
+$("composer").onsubmit = async (event) => {
+  event.preventDefault();
+  if ($("send").disabled) return;
+  const id = current;
+  const text = $("text").value;
+  if (pending?.id !== id || pending.text !== text) pending = { id, text, clientId: uuid() };
+  sending = true;
+  fitText();
+  try {
+    const message = await api("POST", `/conversations/${encodeURIComponent(id)}/messages`, { client_id: pending.clientId, text });
+    pending = null;
+    if (localStorage.getItem(draftKey(id)) === text) saveDraft(id, "");
+    if (id === current) {
+      if ($("text").value === text) $("text").value = "";
+      $("send-error").textContent = "";
+      if (!shown.has(message.id)) addMessages([message]);
+    }
+  } catch (error) {
+    if (id === current) $("send-error").textContent = `Not sent. ${error.message}`;
+  } finally {
+    sending = false;
+    fitText();
+  }
+};
+
+// Sheets
+
+function openSheet(title, ...content) {
+  $("sheet-title").textContent = title;
+  $("sheet-body").replaceChildren(...content);
+  if (!$("sheet").open) $("sheet").showModal();
+}
+$("close-sheet").onclick = () => $("sheet").close();
+$("sheet").onclick = (event) => {
+  if (event.target === $("sheet")) $("sheet").close();
+};
+
+const quiet = (textContent) => make("p", { className: "quiet", textContent });
+
+function choice(title, about, onclick) {
+  const button = make("button", { type: "button", className: "choice", onclick }, title);
+  if (about) button.append(make("small", { textContent: about }));
+  return button;
+}
+
+/** A form that shows what went wrong, and calls done() with the answer. */
+function sheetForm(label, fields, action, done) {
+  const error = make("p", { className: "error" });
+  error.setAttribute("role", "alert");
+  const button = make("button", { className: "primary", textContent: label });
+  const form = make("form", {}, ...fields, error, button);
+  form.onsubmit = async (event) => {
+    event.preventDefault();
+    button.disabled = true;
+    error.textContent = "";
+    try {
+      done(await action());
+    } catch (problem) {
+      error.textContent = problem.message;
+    } finally {
+      button.disabled = false;
+    }
+  };
+  return form;
+}
+
+function field(label, props = {}) {
+  const input = make("input", { autocapitalize: "off", autocomplete: "off", spellcheck: false, ...props });
+  return { input, row: make("label", {}, label, input) };
+}
+
+$("open-new").onclick = () =>
+  openSheet(
+    "New conversation",
+    make(
+      "div",
+      {},
+      choice("Message a person", "Anyone your radio already knows", showPeople),
+      choice("Join a channel", "An open channel, like #hiking", showJoin),
+      choice("Create a private channel", "Only people with its key can read it", () => showPrivate(false)),
+      choice("Join a private channel", "With a key someone gave you", () => showPrivate(true)),
+    ),
+  );
+
+async function showPeople() {
+  const search = field("Search");
+  const list = make("div", {}, quiet("Loading…"));
+  openSheet("Message a person", search.row, list);
+  let people;
+  try {
+    people = (await api("GET", "/contacts")).contacts;
+  } catch (error) {
+    return list.replaceChildren(make("p", { className: "error", textContent: error.message }));
+  }
+  const draw = () => {
+    const wanted = search.input.value.trim().toLowerCase();
+    const found = people.filter((p) => p.name.toLowerCase().includes(wanted));
+    const rows = found.map((p) =>
+      choice(p.name || "No name", p.last_advert ? `Last heard ${dayName(p.last_advert)}` : "", () => startDirect(p)),
+    );
+    if (!people.length) rows.push(quiet("Nobody yet. People appear here after their radio announces itself."));
+    else if (!found.length) rows.push(quiet("Nobody by that name."));
+    if (state.radio.manual_add_contacts) rows.push(quiet("New people must first be approved in the official MeshCore app."));
+    list.replaceChildren(...rows);
+  };
+  search.input.oninput = draw;
+  draw();
+}
+
+function startDirect(person) {
+  const id = `dm-${person.public_key}`;
+  if (!state.conversations.some((c) => c.id === id)) {
+    // The PC creates it with the first message.
+    state.conversations.push({
+      id, kind: "dm", title: person.name, public_key: person.public_key, active: true,
+      can_send: true, limit: 160, unread: 0, last_message: null, unsaved: true,
+    });
+  }
+  $("sheet").close();
+  openChat(id);
+  $("text").focus();
+}
+
+function joined(channel) {
+  onUpdate.conversation(channel);
+  $("sheet").close();
+  openChat(channel.id);
+}
+
+function showJoin() {
+  const name = field("Channel name", { placeholder: "#hiking", required: true });
+  openSheet(
+    "Join a channel",
+    sheetForm("Join", [name.row, quiet("Anyone who knows the name can read this channel. Capital letters matter.")],
+      () => api("POST", "/channels", { kind: "hashtag", name: name.input.value }), joined),
+  );
+  name.input.focus();
+}
+
+function showPrivate(hasKey) {
+  const name = field("Channel name", { required: true, autocapitalize: "sentences" });
+  const key = field("Key", { required: hasKey, placeholder: "32 characters" });
+  const fields = hasKey ? [name.row, key.row] : [name.row, quiet("Afterwards, open the channel’s menu to get the key and share it.")];
+  openSheet(
+    hasKey ? "Join a private channel" : "Create a private channel",
+    sheetForm(hasKey ? "Join" : "Create", fields,
+      () => api("POST", "/channels", { kind: "private", name: name.input.value, ...(hasKey && { key: key.input.value }) }), joined),
+  );
+  name.input.focus();
+}
+
+$("open-channel").onclick = () => {
+  const c = conversation();
+  const rows = [];
+  if (c.channel_kind === "private") rows.push(choice("Show the key", "To let someone else join", () => showKey(c)));
+  rows.push(choice("Leave this channel", "Its messages stay here to read", () => showLeave(c)));
+  openSheet(c.title, make("div", {}, ...rows));
+};
+
+async function showKey(c) {
+  const box = make("p", { className: "key", textContent: "Loading…" });
+  openSheet(`Key for ${c.title}`, box, quiet("Anyone with this key can read and write here. Share it in person or by a private message."));
+  try {
+    box.textContent = (await api("GET", `/channels/${c.id}/key`)).key;
+  } catch (error) {
+    box.textContent = error.message;
+  }
+}
+
+function showLeave(c) {
+  const warning = c.channel_kind === "private" ? "You need its key to come back. Save the key first if you might want to." : "You can join again at any time.";
+  const form = sheetForm("Leave channel", [quiet(warning)], () => api("DELETE", `/channels/${c.id}`), () => $("sheet").close());
+  openSheet(`Leave ${c.title}?`, form);
+}
+
+$("open-menu").onclick = () =>
+  openSheet(
+    "Menu",
+    make(
+      "div",
+      {},
+      choice("Announce me", "Let other radios nearby discover yours", showAnnounce),
+      choice("About", "", showAbout),
+    ),
+  );
+
+function showAnnounce() {
+  const note = quiet("This sends your radio’s name across the mesh, where anyone can see it. Once in a while is enough.");
+  openSheet(
+    "Announce me",
+    sheetForm("Announce", [note], () => api("POST", "/advert"), () => openSheet("Announced", quiet("Radios that hear it will list you."))),
+  );
+}
+
+function showAbout() {
+  const { radio, version } = state;
+  const rows = [
+    ["Radio", radio.name || "None yet"],
+    ["Status", RADIO[radio.status] + (radio.detail ? `. ${radio.detail}` : "")],
+    ["Model", radio.model || "Unknown"],
+    ["Meshy version", version.slice(0, 12)],
+  ];
+  if (radio.version) rows.splice(3, 0, ["Firmware", radio.version]);
+  const list = make("dl");
+  for (const [name, value] of rows) list.append(make("dt", { textContent: name }), make("dd", { textContent: value }));
+  openSheet("About", list, ...(state.simulated ? [quiet("This is a simulated radio. Nothing goes on the air.")] : []));
+}
+
+// Keep the text box above the phone's keyboard, which does not resize the page on iOS.
+function fitScreen() {
+  const view = window.visualViewport;
+  if (!view || view.scale > 1.01) return;
+  const follow = atBottom();
+  const root = document.documentElement.style;
+  root.setProperty("--height", `${view.height}px`);
+  const keyboard = window.innerHeight - view.height > 120;
+  if (keyboard) root.setProperty("--bottom", "0px");
+  else root.removeProperty("--bottom");
+  window.scrollTo(0, 0);
+  if (follow) $("scroll").scrollTop = $("scroll").scrollHeight;
+}
+window.visualViewport?.addEventListener("resize", fitScreen);
+fitScreen();
+
+// Safari drops the connection in the background. Start afresh when the page is seen again.
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden && state) connect();
+});
+addEventListener("pageshow", (event) => {
+  if (event.persisted && state) connect();
+});
+addEventListener("online", () => {
+  if (state) connect();
+});
+
+followAddress();
+api("GET", "/state").then(connect, (error) => {
+  if (!(error instanceof Unreachable)) return;
+  $("app").hidden = false;
+  retryTimer = setTimeout(() => location.reload(), 5000);
+});

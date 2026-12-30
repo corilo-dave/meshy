@@ -4,9 +4,9 @@ A simple chat app for a [MeshCore](https://github.com/meshcore-dev/MeshCore)
 radio. A small server runs on the Windows PC next to the radio, and a phone uses
 it in the browser over the local network. Once installed, it needs no internet.
 
-**State:** the pipeline, the deployments and an empty server are in place. The
-chat itself is not built yet. [docs/spec.md](docs/spec.md) says what to build and
-in what order.
+**State:** the chat works with the real radio over Bluetooth or USB, and with a
+simulated one whose pretend people answer you. The setup guide and the tests by
+hand in [docs/spec.md](docs/spec.md) are still to do.
 
 ## Run it for development
 
@@ -18,8 +18,12 @@ Needs Python 3.11 or newer.
     copy config.example.toml config.toml
     python -m meshy
 
-Then open http://localhost:8080/. It uses a simulated radio setting, so no
-hardware is needed.
+Then open http://localhost:8080/ and enter the access code that the server
+prints. The radio is simulated, so no hardware is needed.
+
+For the real radio, set `transport` in `config.toml` to `"ble"` or `"serial"`.
+Pair it in Windows Settings first, and disconnect the MeshCore phone app. Meshy
+takes waiting messages off the radio, so they no longer reach the phone app.
 
     ruff check .          code style
     python -m pytest      all tests, including real deployments to a temporary folder
@@ -70,6 +74,30 @@ on USB, set `transport = "serial"` and the port in
 **Anyone who can push to this repository can run code on the PC.** Keep the
 repository private, and never forward these ports from the internet.
 
+## Check the radio
+
+This shows whether the PC can talk to the radio, without starting the chat. Run it
+in a copy of this repository on the PC next to the radio, after the steps in
+*Run it for development*. Disconnect the MeshCore phone app first.
+
+    python tools\radio_check.py                  over Bluetooth
+    python tools\radio_check.py --serial COM3    over USB
+
+It lists the radio's name, firmware, contacts and channels. It then asks before
+reading messages, because reading removes them from the radio. They are saved in
+`data\radio-check-messages.jsonl`, which is never committed.
+
+## Say hello to another radio
+
+Both people announce their radio while the other one is on. After that, either
+can send:
+
+    python -m tools.hello --serial COM3 --announce
+    python -m tools.hello --serial COM3 --to "Friend's radio name"
+
+Leave out `--serial COM3` to use Bluetooth. It prints *Delivered* once the other
+radio confirms the message.
+
 ## Look after the PC
 
     set M=C:\ProgramData\Meshy\host.py
@@ -84,6 +112,19 @@ real radio on staging, pause production, change `transport` in
 Undo all three afterwards.
 
 Each copy writes to `server.log` in its folder.
+
+## Choices the spec left open
+
+- The access code and the logins are kept in the database, in two extra tables.
+  Logins are stored as hashes. Channel keys are never stored: they are read from
+  the radio when someone asks to see one.
+- The simulated radio uses its own file: `meshy.db` becomes `meshy-fake.db`.
+- The login cookie is named after the environment, because browsers share cookies
+  between staging and production on the same PC.
+- Cancelling a queued message deletes it. Open pages are told with the status
+  `cancelled`.
+- A message cut off by a lost connection is marked as not confirmed, never resent
+  by itself.
 
 ## Change a dependency
 

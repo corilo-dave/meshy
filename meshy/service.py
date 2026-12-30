@@ -1,0 +1,517 @@
+"""The chat rules: receiving, sending, retries, channels and unread counts."""
+
+import asyncio
+import hashlib
+import logging
+import secrets
+import time
+from collections.abc import Callable
+
+from .db import Database
+from .radio import Incoming, Radio, RadioError, RadioInfo, RadioLost
+
+log = logging.getLogger("meshy")
+
+TEXT_BYTES = 160
+CHANNEL_NAME_BYTES = 31
+PUBLIC_SECRET = bytes.fromhex("8b3387e9c5cdea6ac9e5edbaa115cd72")
+
+
+class Refused(Exception):
+    """A request that cannot be done, with a message a person can read."""
+
+    def __init__(self, code: str, message: str, status: int = 400):
+        super().__init__(message)
+        self.code, self.message, self.status = code, message, status
+
+
+def channel_id(secret: bytes) -> str:
+    return f"ch-{hashlib.sha256(secret).hexdigest()[:16]}"
+
+
+def hashtag_secret(name: str) -> bytes:
+    return hashlib.sha256(name.encode()).digest()[:16]
+
+
+def channel_kind(name: str, secret: bytes) -> str:
+    if secret == PUBLIC_SECRET:
+        return "public"
+    if name.startswith("#") and secret == hashtag_secret(name):
+        return "hashtag"
+    return "private"
+
+
+class ChatService:
+    # Seconds. Tests shorten these.
+    pump_interval = 30.0
+    battery_interval = 60.0
+    contacts_interval = 10.0
+    read_retry_delay = 0.5
+
+    def __init__(self, db: Database, publish: Callable[[str, dict], None]):
+        self.db = db
+        self.publish = publish
+        self.status, self.detail = "disconnected", ""
+        self.info: RadioInfo | None = None
+        self._radio: Radio | None = None
+        self._lock = asyncio.Lock()  # one radio command at a time
+        self._channel_lock = asyncio.Lock()  # one channel change at a time
+        self._tasks: asyncio.TaskGroup | None = None
+        self._senders: set[str] = set()
+        self._recent_acks: dict[str, float] = {}
+        self._ack_waiters: dict[int, asyncio.Event] = {}
+        self._waiting = asyncio.Event()
+        self._contacts_changed = asyncio.Event()
+        self._lost = asyncio.Event()
+        db.fail_unfinished()
+
+    # Status
+
+    @property
+    def connected(self) -> bool:
+        return self.status == "connected"
+
+    def set_status(self, status: str, detail: str = "") -> None:
+        self.status, self.detail = status, detail
+        self.publish("radio", self.radio_state())
+
+    def radio_state(self) -> dict:
+        return {
+            "status": self.status,
+            "detail": self.detail,
+            "name": self.name,
+            "model": self.info.model if self.info else "",
+            "version": self.info.version if self.info else "",
+            "manual_add_contacts": bool(self.info and self.info.manual_add_contacts),
+        }
+
+    @property
+    def name(self) -> str:
+        return self.db.get("radio_name") or ""
+
+    # Connection
+
+    async def _command(self, name: str, *values):
+        async with self._lock:
+            if self._radio is None or self._lost.is_set():
+                raise RadioLost("The connection to the radio was lost.")
+            return await getattr(self._radio, name)(*values)
+
+    def _on_event(self, kind: str, value) -> None:
+        if kind == "ack":
+            self._on_ack(value)
+        elif kind == "waiting":
+            self._waiting.set()
+        elif kind == "contacts":
+            self._contacts_changed.set()
+        elif kind == "lost":
+            self._lost.set()
+
+    async def run_session(self, radio: Radio) -> None:
+        """Use one connection until it is lost. Always ends by raising."""
+        for flag in (self._waiting, self._contacts_changed, self._lost):
+            flag.clear()
+        self._recent_acks.clear()
+        self._radio = radio
+        try:
+            info = await radio.connect(self._on_event)
+            self._check_identity(info)
+            self.info = info
+            try:
+                await self._command("set_time", int(time.time()))
+            except RadioError:
+                log.info("The radio's clock is ahead of this PC. Left as it is.")
+            await self._refresh_contacts()
+            await self._read_channels()
+            await self._pump()
+            async with asyncio.TaskGroup() as self._tasks:
+                self.set_status("connected")
+                for conversation in self.db.queued_conversations():
+                    self._start_sender(conversation)
+                self._tasks.create_task(self._watch_connection())
+                self._tasks.create_task(self._keep_pumping())
+                self._tasks.create_task(self._keep_contacts())
+                self._tasks.create_task(self._check_battery())
+        except ExceptionGroup as group:
+            expected = group.subgroup((RadioLost, RadioError))
+            if not expected or len(expected.exceptions) != len(group.exceptions):
+                raise  # a bug, so keep the whole traceback
+            raise RadioLost(str(expected.exceptions[0])) from None
+        finally:
+            self._tasks = None
+            self._radio = None
+            self._senders.clear()
+            for message in self.db.fail_unfinished():
+                self._changed(message)
+
+    def _check_identity(self, info: RadioInfo) -> None:
+        owner = self.db.get("radio_key")
+        if owner and owner != info.public_key:
+            raise RadioError(
+                f"This is a different radio ({info.name}). The history here belongs to"
+                f" {self.name}. Use that radio, or set another data path in the config."
+            )
+        self.db.set("radio_key", info.public_key)
+        self.db.set("radio_name", info.name)
+
+    async def _watch_connection(self) -> None:
+        await self._lost.wait()
+        raise RadioLost("The connection to the radio was lost.")
+
+    async def _check_battery(self) -> None:
+        failures = 0
+        while True:
+            await asyncio.sleep(self.battery_interval)
+            try:
+                await self._command("battery")
+                failures = 0
+            except RadioError:
+                failures += 1
+                if failures == 2:
+                    raise RadioLost("The radio stopped answering.") from None
+
+    # Receiving
+
+    async def _keep_pumping(self) -> None:
+        while True:
+            try:
+                await asyncio.wait_for(self._waiting.wait(), self.pump_interval)
+            except TimeoutError:
+                pass  # look anyway, in case a notice was missed
+            await self._pump()
+
+    async def _pump(self) -> None:
+        """Read until the radio has no more messages."""
+        self._waiting.clear()
+        errors = 0
+        while True:
+            # Reading deletes the message from the radio, so once started, a read must
+            # reach the database even if this task is being stopped.
+            read = asyncio.create_task(self._read_one())
+            try:
+                more = await asyncio.shield(read)
+                errors = 0
+            except RadioError:
+                errors += 1
+                if errors > 5:
+                    log.warning("Reading messages keeps failing. Trying again later.")
+                    return
+                await asyncio.sleep(self.read_retry_delay)
+                continue
+            except asyncio.CancelledError:
+                await asyncio.gather(read, return_exceptions=True)
+                raise
+            if not more:
+                return
+
+    async def _read_one(self) -> bool:
+        message = await self._command("next_message")
+        if message is None:
+            return False
+        self._save_incoming(message)
+        return True
+
+    def _save_incoming(self, message: Incoming) -> None:
+        if message.kind == "other" or message.text_type != 0:
+            log.info("Skipped a %s message of type %s", message.kind, message.text_type)
+            return
+        sender, text = "", message.text
+        if message.kind == "dm":
+            contact = self.db.contact_by_prefix(message.sender)
+            if contact and contact["type"] != 1:
+                log.info("Skipped a message from a contact of type %s", contact["type"])
+                return
+            if contact:
+                conversation = self.db.open_dm(contact)
+            else:
+                conversation = self.db.open_unknown_dm(message.sender)
+                self._contacts_changed.set()
+        else:
+            channels = {c["channel_slot"]: c["id"] for c in self.db.active_channels()}
+            if message.slot not in channels:
+                log.warning("Skipped a message for unused channel slot %s", message.slot)
+                return
+            conversation = channels[message.slot]
+            # The name is only text that the sender chose. Never match it to a contact.
+            before, separator, after = text.partition(": ")
+            if separator:
+                sender, text = before, after
+        saved = self.db.add_incoming(conversation, sender, text, message.timestamp)
+        if saved:
+            self.publish("message", saved)
+            self._conversation_changed(conversation)
+
+    async def _refresh_contacts(self) -> None:
+        self._contacts_changed.clear()
+        self.db.save_contacts(await self._command("contacts"))
+        self.publish("contacts", {"contacts": self.db.people()})
+
+    async def _keep_contacts(self) -> None:
+        while True:
+            await self._contacts_changed.wait()
+            try:
+                await self._refresh_contacts()
+            except RadioError:
+                log.warning("Could not refresh contacts")
+            await asyncio.sleep(self.contacts_interval)
+
+    # Conversations
+
+    def describe(self, conversation: dict) -> dict:
+        channel = conversation["kind"] == "channel"
+        used = len(self.name.encode()) + 2 if channel else 0  # "<node name>: "
+        known = channel or self._person(conversation["public_key"]) is not None
+        return {
+            **{k: v for k, v in conversation.items() if k not in ("last_read_id", "channel_slot")},
+            "active": bool(conversation["active"]),
+            "can_send": bool(conversation["active"]) and known,
+            "limit": TEXT_BYTES - used,
+        }
+
+    def conversations(self) -> list[dict]:
+        return [self.describe(c) for c in self.db.conversations()]
+
+    def conversation(self, id: str) -> dict:
+        found = self.db.conversation(id)
+        if not found:
+            raise Refused("not_found", "That conversation does not exist.", 404)
+        return self.describe(found)
+
+    def _person(self, key: str | None) -> dict | None:
+        contact = self.db.contact(key) if key else None
+        return contact if contact and contact["type"] == 1 else None
+
+    def _conversation_changed(self, id: str) -> None:
+        self.publish("conversation", self.conversation(id))
+
+    def mark_read(self, id: str, message_id: int) -> dict:
+        self.conversation(id)
+        self.db.mark_read(id, message_id)
+        self._conversation_changed(id)
+        return self.conversation(id)
+
+    # Sending
+
+    def send(self, conversation_id: str, client_id: str, text: str) -> dict:
+        """Save a message and send it in the background."""
+        earlier = self.db.message_by_client(client_id)
+        if earlier:
+            return earlier
+        if not self.db.conversation(conversation_id):
+            contact = self._person(conversation_id.removeprefix("dm-"))
+            if not contact:
+                raise Refused("not_found", "The radio does not know that person.", 404)
+            self.db.open_dm(contact)
+        conversation = self.conversation(conversation_id)
+        if not conversation["can_send"]:
+            raise Refused("read_only", "You can only read this conversation.", 409)
+        text = text.replace("\0", "")
+        if not text.strip():
+            raise Refused("empty", "Write something first.")
+        size = len(text.encode())
+        if size > conversation["limit"]:
+            over = size - conversation["limit"]
+            raise Refused("too_long", f"The message is {over} bytes too long for the radio.")
+        message = self.db.add_outgoing(conversation_id, text, client_id)
+        self.publish("message", message)
+        self._conversation_changed(conversation_id)
+        self._start_sender(conversation_id)
+        return message
+
+    def retry(self, id: int) -> dict:
+        message = self._outgoing(id)
+        if message["status"] != "failed":
+            raise Refused("not_failed", "Only a message that failed can be sent again.", 409)
+        if not self.conversation(message["conversation_id"])["can_send"]:
+            raise Refused("read_only", "You can only read this conversation.", 409)
+        self.db.requeue(message)
+        self._changed(self.db.message(id))
+        self._start_sender(message["conversation_id"])
+        return self.db.message(id)
+
+    def cancel(self, id: int) -> None:
+        message = self._outgoing(id)
+        if message["status"] != "queued":
+            raise Refused("already_sent", "It is too late to cancel this message.", 409)
+        self.db.delete_message(id)
+        self._changed({**message, "status": "cancelled"})
+
+    def _outgoing(self, id: int) -> dict:
+        message = self.db.message(id)
+        if not message or message["direction"] != "out":
+            raise Refused("not_found", "That message does not exist.", 404)
+        return message
+
+    def _changed(self, message: dict) -> None:
+        self.publish("message_status", message)
+        self._conversation_changed(message["conversation_id"])
+
+    def _set(self, id: int, status: str, error: str | None = None) -> None:
+        self.db.set_status(id, status, error)
+        self._changed(self.db.message(id))
+
+    def _start_sender(self, conversation: str) -> None:
+        """Each conversation sends in order, without holding up the others."""
+        if self._tasks and self.connected and conversation not in self._senders:
+            self._senders.add(conversation)
+            self._tasks.create_task(self._send_queued(conversation))
+
+    async def _send_queued(self, id: str) -> None:
+        while message := self.db.next_queued(id):
+            conversation = self.db.conversation(id)
+            self._set(message["id"], "sending")
+            try:
+                if conversation["kind"] == "dm":
+                    await self._send_direct(message, conversation["public_key"])
+                elif conversation["active"]:
+                    values = (conversation["channel_slot"], message["text"], message["sender_ts"])
+                    await self._command("send_channel", *values)
+                    self._set(message["id"], "sent")
+                else:
+                    self._set(message["id"], "failed", "You left this channel.")
+            except RadioError:
+                if not self._is_delivered(message["id"]):
+                    self._set(message["id"], "failed", "The radio refused it.")
+        self._senders.discard(id)
+
+    async def _send_direct(self, message: dict, key: str) -> None:
+        id = message["id"]
+        delivered = self._ack_waiters[id] = asyncio.Event()
+        flooded = False
+        try:
+            for attempt in range(3):
+                if attempt == 2:
+                    if flooded:
+                        break  # the earlier tries already went everywhere
+                    await self._command("reset_path", key)
+                sent = await self._command(
+                    "send_direct", key, message["text"], message["sender_ts"], attempt
+                )
+                flooded = sent.flood
+                self.db.add_ack_code(sent.ack, id)
+                if self._recent_acks.pop(sent.ack, None) is not None:
+                    self._on_ack(sent.ack)
+                if delivered.is_set():
+                    return
+                if attempt == 0:
+                    self._set(id, "sent")
+                try:
+                    await asyncio.wait_for(delivered.wait(), sent.timeout * 1.2)
+                    return
+                except TimeoutError:
+                    pass
+            self._set(id, "failed", "No confirmation came back.")
+        finally:
+            self._ack_waiters.pop(id, None)
+
+    def _is_delivered(self, id: int) -> bool:
+        return self.db.message(id)["status"] == "delivered"
+
+    def _on_ack(self, code: str) -> None:
+        now = time.monotonic()
+        self._recent_acks = {c: t for c, t in self._recent_acks.items() if now - t < 60}
+        message = self.db.message_for_ack(code)
+        if not message:
+            self._recent_acks[code] = now  # it can come before send_direct returns
+            return
+        if message["status"] != "delivered":
+            self._set(message["id"], "delivered")
+        if message["id"] in self._ack_waiters:
+            self._ack_waiters[message["id"]].set()
+
+    # Channels and announcing
+
+    async def _ask(self, name: str, *values):
+        """A command a person is waiting for."""
+        if not self.connected:
+            raise Refused("offline", "The radio is offline. Try again when it is back.", 503)
+        try:
+            return await self._command(name, *values)
+        except (RadioError, RadioLost) as error:
+            raise Refused("radio_error", "The radio did not do that. Try again.", 502) from error
+
+    async def _read_channels(self) -> None:
+        self.slots: list[str | None] = []
+        found = set()
+        complete = True
+        for slot in range(self.info.max_channels):
+            try:
+                name, secret = await self._command("get_channel", slot)
+            except RadioError:
+                self.slots.append(None)  # unknown, so never treated as free
+                complete = False
+                continue
+            self.slots.append(name)
+            if name:
+                self.db.save_channel(channel_id(secret), name, slot, channel_kind(name, secret))
+                found.add(channel_id(secret))
+        for channel in self.db.active_channels():
+            if channel["id"] not in found and complete:
+                self.db.leave_channel(channel["id"])
+        for conversation in self.db.conversations():
+            if conversation["kind"] == "channel":
+                self.publish("conversation", self.describe(conversation))
+
+    async def join_channel(self, kind: str, name: str, key: str | None = None) -> dict:
+        name = name.strip()
+        if kind == "hashtag":
+            name = "#" + name.lstrip("#")
+            if name == "#" or any(c.isspace() for c in name):
+                raise Refused("bad_name", "Give the channel a name without spaces.")
+            secret = hashtag_secret(name)
+        else:
+            if name.startswith("#"):
+                raise Refused("bad_name", "A private channel's name cannot start with #.")
+            try:
+                secret = bytes.fromhex(key.strip()) if key else secrets.token_bytes(16)
+            except ValueError:
+                secret = b""
+            if len(secret) != 16 or secret == bytes(16):
+                raise Refused("bad_key", "The key must be 32 characters, using 0-9 and a-f.")
+        if not name or not name.isprintable():
+            raise Refused("bad_name", "Give the channel a name.")
+        if len(name.encode()) > CHANNEL_NAME_BYTES:
+            raise Refused("bad_name", "That name is too long for the radio.")
+
+        id = channel_id(secret)
+        async with self._channel_lock:
+            existing = self.db.conversation(id)
+            if existing and existing["active"]:
+                return self.describe(existing)
+            if not self.connected:
+                raise Refused("offline", "The radio is offline. Try again when it is back.", 503)
+            if "" not in self.slots:
+                raise Refused("full", "The radio has no free channels. Leave one first.", 409)
+            slot = self.slots.index("")
+            await self._ask("set_channel", slot, name, secret)
+            self.slots[slot] = name
+            self.db.save_channel(id, name, slot, channel_kind(name, secret))
+        self._conversation_changed(id)
+        return self.conversation(id)
+
+    def _channel(self, id: str) -> dict:
+        channel = self.db.conversation(id)
+        if not channel or channel["kind"] != "channel" or not channel["active"]:
+            raise Refused("not_found", "You are not in that channel.", 404)
+        return channel
+
+    async def leave_channel(self, id: str) -> None:
+        async with self._channel_lock:
+            slot = self._channel(id)["channel_slot"]
+            await self._ask("set_channel", slot, "", bytes(16))
+            self.slots[slot] = ""
+            self.db.leave_channel(id)
+        self._conversation_changed(id)
+
+    async def channel_key(self, id: str) -> str:
+        """Read from the radio each time, so the key is never stored here."""
+        channel = self._channel(id)
+        if channel["channel_kind"] != "private":
+            raise Refused("not_private", "Only private channels have a key to share.")
+        _, secret = await self._ask("get_channel", channel["channel_slot"])
+        if channel_id(secret) != id:
+            raise Refused("radio_error", "The radio's channels changed. Try again.", 409)
+        return secret.hex()
+
+    async def announce(self) -> None:
+        await self._ask("advertise")
