@@ -13,6 +13,7 @@
 <script src="/static/qr.js" defer></script>
 <script src="/static/map.js" defer></script>
 <script src="/static/groups.js" defer></script>
+<script src="/static/home.js" defer></script>
 <script src="/static/app.js" defer></script>
 </head>
 <body>
@@ -53,6 +54,7 @@
     </div>
     <div id="results" hidden></div>
     <nav id="tabs" aria-label="Lists">
+      <button id="show-home" aria-pressed="false">Home</button>
       <button id="show-chats" aria-pressed="true">Chats</button>
       <button id="show-people" aria-pressed="false">People</button>
       <button id="show-map" aria-pressed="false">Map</button>
@@ -127,6 +129,20 @@
         <p id="counter" role="status" hidden></p>
       </form>
       <p id="read-only" hidden></p>
+    </div>
+  </section>
+
+  <section id="home" aria-label="Emergency check-in">
+    <div id="home-page">
+      <h2>Emergency check-in</h2>
+      <div id="home-status" role="status"></div>
+      <p class="no-911"><b>This does not reach 911.</b> If any phone works, call 911 first.</p>
+      <div id="home-body"></div>
+      <div id="home-more">
+        <button id="leave-home" type="button" class="secondary">All messages</button>
+        <button type="button" class="secondary" data-connect-phone>Connect a phone</button>
+        <a class="print-card" href="/card">Print emergency instructions</a>
+      </div>
     </div>
   </section>
 

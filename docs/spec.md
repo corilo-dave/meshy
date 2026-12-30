@@ -35,6 +35,8 @@ This spec is written for a coding agent. **Must** marks a requirement. Where the
 
 Emergency preparedness. Most people will open it rarely, and only when other communications are down. Each household has its own radio and usually one operator, but anyone at home may have to connect it and use it. So the simplest path comes first: am I connected, who can I reach, tell them. `start.bat` starts it with a double-click, and `/card` prints one sheet of instructions with the household’s own details. Keep that sheet right when a screen or word it mentions changes. (Added 30 December 2026.)
 
+**The emergency page** opens first (`emergency.py`, `home.js`). It shows whether the radio is ready, two buttons that send a signed check-in to one chosen group or person, the latest from each person with calls for help first, and practice. A check-in is an ordinary message that starts with `OK - `, `NEED HELP - ` or `TEST - `, then the writer’s name, so other MeshCore apps can read and write it. A practice succeeds when the person’s radio confirms it, or when someone writes back in the group within a day of it really being sent. Another practice, a call for help, or a message with this radio’s own name is not an answer. A real check-in is only answered by an ordinary message, because someone else’s check-in may be their own call for help. The owner chooses after how long to be reminded (one month at first). Reminders step aside for two days after a real check-in. Nothing is ever sent without someone pressing Send. (Added 30 December 2026.)
+
 ### Limits the owner should expect
 
 - The phone works only while it can reach the PC over Wi-Fi. The radio stays with the PC.

@@ -45,7 +45,7 @@ function personRow(i, name) {
 async function fill() {
   let names = [];
   try {
-    const [card, state] = await Promise.all([get("/api/card"), get("/api/state")]);
+    const [card, state, emergency] = await Promise.all([get("/api/card"), get("/api/state"), get("/api/emergency")]);
     $("address").textContent = card.address;
     if (card.phones.length) {
       $("phone").hidden = false;
@@ -57,8 +57,9 @@ async function fill() {
     $("bluetooth").textContent = state.radio.name ? `MeshCore-${state.radio.name}` : "the radio";
     for (const part of document.querySelectorAll("[data-for]")) part.hidden = part.dataset.for !== (card.usb ? "serial" : "ble");
     names = state.people.contacts.map((p) => p.name);
-    const groups = state.conversations.filter((c) => c.active && c.channel_kind === "private");
-    if (groups.length === 1) $("group").value = groups[0].title;
+    $("group").value = emergency.target?.title ?? "";
+    const tested = emergency.practice.last_success;
+    if (tested) $("tested").value = new Date(tested.at * 1000).toLocaleDateString([], { day: "numeric", month: "short", year: "numeric" });
   } catch (error) {
     $("problem").textContent = error.message;
     $("problem").hidden = false;

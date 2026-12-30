@@ -1,0 +1,179 @@
+"""Check-ins for an emergency, and practising them.
+
+A check-in is an ordinary message that starts with fixed words, so people using other
+MeshCore apps can read it, and write one by hand. Nothing here proves who wrote it.
+"""
+
+import re
+import time
+
+from .service import ChatService, Refused
+
+WORDS = {"ok": "OK", "help": "NEED HELP", "test": "TEST"}
+KINDS = {word: kind for kind, word in WORDS.items()}
+CHECK_IN = re.compile(r"(OK|NEED HELP|TEST) - ([^:]+)(?:: *(.*))?", re.DOTALL)
+DAY = 24 * 3600
+PRACTISE_EVERY = 30  # days, until the owner chooses something else
+ANSWER_WITHIN = DAY  # a later message is probably about something else
+HELP_FOR = 7 * DAY  # after this, an old call for help is history
+ACTIVE_FOR = 2 * DAY  # a real check-in puts practice reminders aside for this long
+
+
+def read_check_in(text: str) -> tuple[str, str] | None:
+    """The kind of check-in and who signed it, if it is one."""
+    found = CHECK_IN.fullmatch(text.strip())
+    return (KINDS[found[1]], found[2].strip()) if found else None
+
+
+class Emergency:
+    def __init__(self, chat: ChatService):
+        self.chat = chat
+        self.db = chat.db
+
+    # Settings
+
+    def _target(self) -> dict | None:
+        """Who the check-ins go to: a group, a channel or one person."""
+        id = self.db.get("emergency_target") or ""
+        saved = self.db.conversation(id)
+        if saved:
+            found = self.chat.describe(saved)
+        else:
+            person = self.db.contact(id.removeprefix("dm-"))
+            if not person:
+                return None
+            found = {"id": id, "title": person["name"], "kind": "dm", "channel_kind": None}
+            found |= {"limit": 160, "can_send": person["type"] == 1}
+        keep = ("id", "title", "kind", "channel_kind", "limit", "can_send")
+        return {key: found[key] for key in keep}
+
+    def configure(self, target: str | None, days: int | None) -> None:
+        if target is not None:
+            before = self.db.get("emergency_target") or ""
+            self.db.set("emergency_target", target)
+            found = self._target()
+            if not found or not found["can_send"]:
+                self.db.set("emergency_target", before)
+                raise Refused("not_found", "You cannot write to them. Choose someone else.", 404)
+        if days is not None:
+            self.db.set("emergency_days", str(days))
+
+    # Checking in
+
+    def check_in(self, kind: str, name: str, note: str, client_id: str) -> dict:
+        target = self._target()
+        if not target:
+            raise Refused("no_target", "First choose who your check-ins go to.", 409)
+        name = " ".join(name.replace(":", " ").split())
+        if not name:
+            raise Refused("no_name", "Write your name, so that they know who it is.")
+        note = " ".join(note.split())
+        text = f"{WORDS[kind]} - {name}" + (f": {note}" if note else "")
+        return self.chat.send(target["id"], client_id, text)
+
+    # What is known
+
+    def _answer(self, message: dict) -> dict | None:
+        """The first sign that it arrived: their radio confirmed it, or someone wrote back."""
+        if message["status"] == "delivered":
+            title = self.db.conversation(message["conversation_id"])["title"]
+            return {"how": "delivered", "by": title, "at": message["delivered_at"]}
+        if not message["sent_at"]:
+            return None
+        practice = read_check_in(message["text"])[0] == "test"
+        latest = message["sent_at"] + ANSWER_WITHIN
+        for reply in self.db.replies(message, latest):
+            person = self._writer(reply)
+            checked = read_check_in(reply["text"])
+            # Someone's own check-in says nothing about ours: they may be calling for help
+            # too. Only "OK" may answer a practice.
+            if person and (not checked or (practice and checked[0] == "ok")):
+                return {"how": "wrote", "by": person, "at": reply["created_at"]}
+        return None
+
+    def _writer(self, message: dict) -> str | None:
+        """None if nobody can tell, or if it carries this radio's own name."""
+        if message["conversation_id"].startswith("dm-"):
+            return self.db.conversation(message["conversation_id"])["title"]
+        name = message["sender_name"]
+        return name if name != self.chat.name else None
+
+    def _outcome(self, message: dict) -> dict:
+        answer = self._answer(message)
+        if answer:
+            status = "answered"
+        elif message["status"] in ("queued", "sending", "failed"):
+            status = message["status"]
+        else:
+            late = time.time() - (message["sent_at"] or message["created_at"]) > ANSWER_WITHIN
+            status = "unanswered" if late else "waiting"
+        chat = self.db.conversation(message["conversation_id"])["title"]
+        kept = {key: message[key] for key in ("id", "text", "created_at", "conversation_id")}
+        return {**kept, "to": chat, "status": status, "answer": answer}
+
+    def _practice(self) -> dict:
+        tries = self.db.sent_starting_with("TEST - ")
+        days = int(self.db.get("emergency_days") or PRACTISE_EVERY)
+        success = None
+        for message in tries:
+            answer = self._answer(message)
+            if answer:
+                success = answer
+                break
+        return {
+            "days": days,
+            "last_try": self._outcome(tries[0]) if tries else None,
+            "last_success": success,
+            "due": not success or time.time() - success["at"] > days * DAY,
+        }
+
+    def _people(self, target: dict) -> list[dict]:
+        """The latest from everyone who wrote there, calls for help first."""
+        people: dict[str, dict] = {}
+        settled = set()
+        for message in self.db.latest_incoming(target["id"], 500):  # the newest first
+            writer = self._writer(message)
+            if not writer:
+                continue
+            checked = read_check_in(message["text"])
+            if writer not in people:
+                people[writer] = {
+                    "name": writer,
+                    "text": message["text"],
+                    "at": message["created_at"],
+                    "kind": checked[0] if checked else None,
+                    "help": None,
+                }
+            if not checked or checked[0] == "test":
+                continue
+            # One radio can serve a household, so only the same person can say they are OK now.
+            person = (writer, checked[1].casefold())
+            recent = time.time() - message["created_at"] < HELP_FOR
+            if person not in settled and checked[0] == "help" and recent:
+                people[writer]["help"] = people[writer]["help"] or {
+                    "text": message["text"],
+                    "at": message["created_at"],
+                }
+            settled.add(person)
+        return sorted(people.values(), key=lambda p: (p["help"] is None, -p["at"]))
+
+    def overview(self) -> dict:
+        target = self._target()
+        people = self._people(target) if target else []
+        mine = None
+        if target:
+            for message in self.db.sent_in(target["id"], 100):
+                checked = read_check_in(message["text"])
+                if checked and checked[0] != "test":
+                    mine = self._outcome(message)
+                    break
+        latest = [mine["created_at"]] if mine else []
+        latest += [p["at"] for p in people if p["kind"] in ("ok", "help") or p["help"]]
+        return {
+            "target": target,
+            "words": WORDS,
+            "mine": mine,
+            "people": people,
+            "practice": self._practice(),
+            "active": bool(latest) and time.time() - max(latest) < ACTIVE_FOR,
+        }

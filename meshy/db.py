@@ -59,7 +59,8 @@ CREATE TABLE IF NOT EXISTS messages (
     path TEXT,
     delivered_at INTEGER,
     invite_to TEXT,
-    invite TEXT
+    invite TEXT,
+    sent_at INTEGER
 );
 CREATE TABLE IF NOT EXISTS invite_keys (group_id TEXT PRIMARY KEY, key TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS group_people (
@@ -92,6 +93,7 @@ ADDED = (
     ("contacts", "path", "TEXT"),
     ("messages", "invite_to", "TEXT"),
     ("messages", "invite", "TEXT"),
+    ("messages", "sent_at", "INTEGER"),
 )
 
 SESSION_SECONDS = 365 * 24 * 3600
@@ -481,9 +483,40 @@ class Database:
         self.sql.execute(
             "UPDATE messages SET status = ?, error = ? WHERE id = ?", (status, error, id)
         )
-        if status == "delivered":
+        if status in ("sent", "delivered"):
             now = int(time.time())
-            self.sql.execute("UPDATE messages SET delivered_at = ? WHERE id = ?", (now, id))
+            self.sql.execute(f"UPDATE messages SET {status}_at = ? WHERE id = ?", (now, id))
+
+    def sent_starting_with(self, words: str) -> list[dict]:
+        """Our own messages, the newest first."""
+        return self._messages(
+            "WHERE direction = 'out' AND substr(text, 1, ?) = ? ORDER BY id DESC", len(words), words
+        )
+
+    def sent_in(self, conversation: str, limit: int) -> list[dict]:
+        return self._messages(
+            "WHERE direction = 'out' AND conversation_id = ? ORDER BY id DESC LIMIT ?",
+            conversation,
+            limit,
+        )
+
+    def latest_incoming(self, conversation: str, limit: int) -> list[dict]:
+        return self._messages(
+            "WHERE direction = 'in' AND conversation_id = ? ORDER BY id DESC LIMIT ?",
+            conversation,
+            limit,
+        )
+
+    def replies(self, message: dict, latest: int) -> list[dict]:
+        """What came in after a message really went out. It can have waited for the radio,
+        so messages that arrived in between do not count."""
+        return self._messages(
+            "WHERE direction = 'in' AND conversation_id = ? AND created_at > ?"
+            " AND created_at <= ? ORDER BY id LIMIT 100",
+            message["conversation_id"],
+            message["sent_at"],
+            latest,
+        )
 
     def last_delivery(self) -> dict | None:
         """The latest message of ours that someone's radio confirmed."""

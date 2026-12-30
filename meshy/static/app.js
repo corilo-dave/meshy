@@ -76,6 +76,7 @@ async function api(method, path, body) {
 function setReachable(yes) {
   $("banner").hidden = yes;
   $("banner").textContent = yes ? "" : "Can’t reach the PC. Check your Wi-Fi.";
+  drawHomeStatus();
 }
 
 function connect() {
@@ -132,9 +133,11 @@ const onUpdate = {
     }
   },
   message(message) {
+    refreshHome();
     if (message.conversation_id === current) addMessages([message]);
   },
   message_status(message) {
+    refreshHome();
     if (message.conversation_id !== current || !shown.has(message.id)) return;
     if (message.status === "cancelled") shown.delete(message.id);
     else shown.set(message.id, message);
@@ -173,6 +176,7 @@ async function reload() {
   drawSignals();
   updateMap();
   refreshGroup();
+  refreshHome(0);
   if (current) await loadChat();
 }
 
@@ -246,6 +250,7 @@ function drawRadio() {
   $("radio-status").dataset.status = status;
   drawListening();
   drawFacts();
+  drawHomeStatus();
 }
 setInterval(() => {
   if (state && !document.hidden) drawRadio();
@@ -323,7 +328,14 @@ function openChat(id) {
 function followAddress() {
   let id = decodeURIComponent(location.hash.slice(1)) || null;
   const mapping = id === "map";
-  if (mapping) id = null;
+  const homing = id === "home";
+  if (mapping || homing) id = null;
+  $("app").classList.toggle("homing", homing);
+  $("show-home").ariaPressed = String(homing);
+  if (homing) {
+    drawHome();
+    refreshHome(0);
+  }
   $("app").classList.toggle("mapping", mapping);
   $("show-map").ariaPressed = String(mapping);
   if (mapping) openMap();
@@ -947,6 +959,12 @@ function showList(name) {
     $(`show-${list}`).ariaPressed = String(list === name);
   }
 }
+$("show-home").onclick = () => {
+  if (location.hash) history.replaceState(history.state, "", "#home");
+  else history.pushState({ fromList: true }, "", "#home");
+  followAddress();
+};
+$("leave-home").onclick = leaveHome;
 $("show-chats").onclick = () => showList("chats");
 $("show-people").onclick = () => showList("people");
 $("show-map").onclick = () => {
@@ -1436,7 +1454,7 @@ function drawFacts() {
 // A wide screen shows the panel until it is closed, and remembers that. A smaller one
 // shows it only when asked. The width matches app.css.
 const wide = matchMedia("(min-width: 72rem)");
-$("app").classList.toggle("radio-closed", localStorage.getItem("radio-closed") === "yes");
+$("app").classList.toggle("radio-closed", localStorage.getItem("radio-closed") !== "no");
 
 function showRadio(open) {
   if (wide.matches) {
@@ -1499,7 +1517,8 @@ startMap();
 // A scanned code brings the access code along. The part after # never leaves the phone
 // by itself, and it is taken out of the address at once.
 const given = location.hash.startsWith("#code=") ? decodeURIComponent(location.hash.slice(6)) : "";
-if (given) history.replaceState(null, "", "/");
+// The emergency page comes first, for someone who opens this once a year.
+if (given || !location.hash) history.replaceState(null, "", "#home");
 followAddress();
 api("GET", "/state").then(connect, (error) => {
   if (!(error instanceof Unreachable)) {

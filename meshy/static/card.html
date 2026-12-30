@@ -32,15 +32,15 @@
       <p>Double-click the <b>Meshy</b> icon on the desktop. A black window opens: leave it open. Then a web page opens by itself.</p>
       <p>If the page doesn’t open, start a web browser and go to <b class="code" id="address"></b></p>
       <p>If it asks for an access code: <b class="code" id="code"></b></p></li>
-    <li><h2>Wait for “Connected”</h2>
-      <p>Look at the top left, under <b id="radio"></b>. It can take a minute. If it says “Radio offline”, see the other side.</p></li>
-    <li><h2>Write to our group</h2>
-      <p><label>Under <b>Chats</b>, choose <input data-save="group" id="group" placeholder="group name"></label> Type at the bottom and press the arrow.</p>
-      <p>Say <b>who you are</b>, <b>where you are</b>, and <b>whether you’re OK</b> or what you need. Everyone in the house shares this radio, so always sign with your name.</p>
-      <p class="example">Sam at 12 Oak St. All 3 of us OK. No power. Will check again at 6.</p></li>
+    <li><h2>Wait for “Ready”</h2>
+      <p>It is at the top of the page, with the name of our radio: <b id="radio"></b>. It can take a minute. If it says “Radio not connected”, see the other side.</p></li>
+    <li><h2>Press “I’m OK” or “I need help”</h2>
+      <p>Type <b>your own name</b>, because everyone in the house shares this radio. Add <b>where you are</b> and what you need, then press Send.</p>
+      <p><label>It goes to <input data-save="group" id="group" placeholder="group or person"></label></p>
+      <p class="example">OK - Sam: 12 Oak St, all 3 of us. No power. Will check again at 6.</p></li>
     <li><h2>Wait for an answer</h2>
-      <p>In a group, <b>Sent</b> only means that it left this radio. You know it arrived when someone answers. When you write to one person, <b>Delivered</b> means that it reached their radio.</p>
-      <p>No answer? Try again in a few minutes. Moving the radio to an upstairs window helps most.</p></li>
+      <p>The same page shows when someone writes back, and who else has checked in. <b>Sent</b> only means that it left this radio.</p>
+      <p>No answer? Try again in a few minutes. Moving the radio to an upstairs window helps most. To write more, press <b>Open the chat</b>.</p></li>
   </ol>
   <div class="phone" id="phone" hidden>
     <svg id="phone-code" role="img" aria-label="QR code that opens Meshy on a phone"><path></path></svg>
@@ -54,7 +54,7 @@
 
 <section class="sheet">
   <h1>If something is wrong</h1>
-  <h2>“Radio offline”</h2>
+  <h2>“Radio not connected”</h2>
   <ol>
     <li>Is the radio’s screen on? If not, try another cable or power source.</li>
     <li data-for="ble">Turn off Bluetooth on every phone in the house. Only one device can use the radio at a time.</li>
@@ -64,7 +64,7 @@
   </ol>
 
   <h2>A phone can’t open Meshy</h2>
-  <p>Is it on our Wi-Fi, and is the Wi-Fi box switched on? The address may have changed: on the computer, press <b>?</b> at the top of Meshy, then <b>Connect a phone</b>, for a new code.</p>
+  <p>Is it on our Wi-Fi, and is the Wi-Fi box switched on? The address may have changed: on the computer, press <b>Connect a phone</b> at the bottom of the page for a new code.</p>
 
   <h2>No computer, or no power for it: use a phone</h2>
   <ol>
@@ -90,7 +90,7 @@
     <li>The computer’s sign-in is known to the people who may need it.</li>
     <li>The MeshCore app is on a phone, and has been connected to the radio once.</li>
     <li>A power bank for the radio is charged.</li>
-    <li>We sent a test message and got an answer on <input data-save="tested" class="short" placeholder="date" aria-label="Date of the last test"></li>
+    <li>We practised, and got an answer, on <input id="tested" class="short" placeholder="date" aria-label="Date of the last test"></li>
   </ul>
   <p class="printed" id="printed"></p>
 </section>

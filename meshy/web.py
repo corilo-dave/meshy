@@ -31,6 +31,7 @@ from pydantic import BaseModel, Field
 from . import radio
 from .config import Config
 from .db import SESSION_SECONDS, Database
+from .emergency import Emergency
 from .fake_radio import DemoRadio
 from .groups import Groups
 from .service import ChatService, Refused
@@ -123,6 +124,20 @@ class NameMatch(BaseModel):
 
     name: str = Field(max_length=200)
     public_key: str = Field(max_length=64)
+
+
+class CheckIn(BaseModel):
+    kind: Literal["ok", "help", "test"]
+    name: str = Field(max_length=100)
+    note: str = Field(max_length=500)
+    client_id: str = Field(min_length=8, max_length=64)
+
+
+class EmergencySettings(BaseModel):
+    """Who check-ins go to, and after how many days to ask for another practice."""
+
+    target: str | None = Field(default=None, max_length=80)
+    days: int | None = Field(default=None, ge=1, le=366)
 
 
 def database_path(config: Config) -> Path:
@@ -298,6 +313,22 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
                 "fonts": (maps / "fonts").is_dir(),
             },
         }
+
+    def emergency() -> Emergency:
+        return Emergency(chat())
+
+    @api.get("/emergency")
+    async def overview() -> dict:
+        return emergency().overview()
+
+    @api.put("/emergency")
+    async def configure(body: EmergencySettings) -> dict:
+        emergency().configure(body.target, body.days)
+        return emergency().overview()
+
+    @api.post("/emergency/check-in", status_code=202)
+    async def check_in(body: CheckIn) -> dict:
+        return emergency().check_in(body.kind, body.name, body.note, body.client_id)
 
     @api.get("/card")
     async def card() -> dict:
