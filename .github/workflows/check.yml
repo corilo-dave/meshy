@@ -4,10 +4,10 @@ name: Checks
 # connect a self-hosted runner to it: a stranger's pull request could then run code on
 # that PC. These jobs run on GitHub's own machines.
 
+# A push to staging or main runs these from package.yml, before anything is published.
 on:
-  push:
-    branches: [staging, main]
   pull_request:
+  workflow_call:
   workflow_dispatch:
 
 permissions:

@@ -1,7 +1,8 @@
 name: Download
 
-# Builds the ZIP that people download. It only publishes a file on GitHub, and only when the
-# owner presses "Run workflow" on the main branch. It never reaches anyone's PC by itself.
+# Builds the ZIP that people download, and publishes it on GitHub once all checks pass:
+# a push to main as the latest release, which the app links to, and a push to staging as
+# the one preview, which is replaced each time. It never reaches anyone's PC by itself.
 
 on:
   push:
@@ -11,7 +12,14 @@ on:
 permissions:
   contents: read
 
+# One at a time for each branch, so that an older build never replaces a newer one.
+concurrency:
+  group: download-${{ github.ref }}
+
 jobs:
+  checks:
+    uses: ./.github/workflows/check.yml
+
   build:
     name: Build and try it
     runs-on: windows-latest
@@ -44,23 +52,56 @@ jobs:
         with:
           name: Meshy-Windows
           path: dist/Meshy-Windows.zip
-          archive: false
 
-  publish:
-    name: Publish the download
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
-    needs: build
+  release:
+    name: Publish the release
+    if: github.ref == 'refs/heads/main'
+    needs: [checks, build]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v8
         with:
           name: Meshy-Windows
       - env:
           GH_TOKEN: ${{ github.token }}
         run: |
           version="$(date -u +%Y.%m.%d)-${{ github.run_number }}"
-          gh release create "v$version" Meshy-Windows.zip --target "$GITHUB_SHA" \
+          gh release create "v$version" Meshy-Windows.zip --target "$GITHUB_SHA" --latest \
             --title "Meshy $version" --notes-file docs/download.md
+
+  preview:
+    name: Publish the preview
+    if: github.ref == 'refs/heads/staging'
+    needs: [checks, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: Meshy-Windows
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mv Meshy-Windows.zip Meshy-Preview.zip
+          title="Preview, $(date -u '+%Y-%m-%d %H:%M') UTC"
+          {
+            echo "**For testing. It may be half finished.** For everyday use, take the"
+            echo "[latest release](https://github.com/$GITHUB_REPOSITORY/releases/latest)."
+            echo "This page is replaced with every change. The file here is Meshy-Preview.zip."
+            echo
+            cat docs/download.md
+          } > notes.md
+          if gh release view preview > /dev/null 2>&1; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/preview" \
+              -f sha="$GITHUB_SHA" -F force=true > /dev/null
+            gh release upload preview Meshy-Preview.zip --clobber
+            gh release edit preview --title "$title" --notes-file notes.md --prerelease
+          else
+            gh release create preview Meshy-Preview.zip --target "$GITHUB_SHA" --prerelease \
+              --title "$title" --notes-file notes.md
+          fi

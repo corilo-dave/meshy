@@ -26,9 +26,10 @@ inside. [The steps, and the warning Windows may show](docs/download.md).
 **Share it:** *Settings*, *Share Meshy* shows that page as a code to scan. Never give anyone
 your own Meshy folder: it holds your messages and your access code.
 
-**Publish a new version** (for the owner): merge to `main`, then on GitHub open *Actions*,
-*Download*, *Run workflow*. It builds the ZIP from the files in the repository, tries it, and
-puts it on the download page. Every push also builds and tries it, without publishing.
+**New versions.** GitHub builds the ZIP from the files in the repository, runs all tests, and
+tries it. A merge to `main` then puts it on the download page. A push to `staging` replaces the
+[preview](https://github.com/corilo-dave/meshy/releases/tag/preview), which is for testing and
+may be half finished. Nothing updates by itself: extract the new ZIP over the old folder.
 
 ## Run it from the repository
 

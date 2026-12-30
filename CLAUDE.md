@@ -7,8 +7,9 @@
   that, “the radio”.
 - Commit and push to `staging` freely. Merge to `main` only when the owner asks,
   through a pull request with a merge commit. GitHub runs checks and builds the
-  download (`tools/package.py`). It publishes that only when the owner presses *Run workflow*
-  on `main`. Nothing is deployed to anyone. The owner and a collaborator each clone the
+  download (`tools/package.py`). Once all checks pass, a push to `main` publishes it as the
+  latest release, and a push to `staging` replaces the public *preview*. Nothing is deployed
+  to anyone. The owner and a collaborator each clone the
   repository and run it; others use the download.
 - The repository is public. Never connect a self-hosted runner to it, and never
   add a workflow that deploys to someone's PC.

@@ -480,7 +480,7 @@ Finish and test each step before starting the next.
 
 ### Windows setup to document
 
-- **The download** is one ZIP with its own Python (`tools/package.py`, `package.yml`), so nobody has to install anything. Only files in the repository go in. It is not signed, so Windows warns about it once. Extracting a newer one over the same folder keeps `data` and `config.toml`.
+- **The download** is one ZIP with its own Python (`tools/package.py`, `package.yml`), so nobody has to install anything. Only files in the repository go in. It is not signed, so Windows warns about it once. Extracting a newer one over the same folder keeps `data` and `config.toml`. `main` publishes the latest release, which *Share Meshy* links to. `staging` publishes one pre-release with the tag `preview`, which that link never leads to.
 - Install Python and the pinned packages once, while online. Include the steps for installing from a folder of downloaded wheels.
 - Meshy finds and pairs the radio.
 - Allow the phone through the firewall, from an administrator PowerShell window:
