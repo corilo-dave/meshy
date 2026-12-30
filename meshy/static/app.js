@@ -1230,8 +1230,9 @@ function route(hops) {
   return [make("span", { className: "detail", textContent: hopWords(hops) })];
 }
 
-/** Every stop, with the gaps between them drawn to scale. */
-function showRoute(title, stops) {
+/** Every stop, with the gaps between them drawn to scale. `id` is what the chat and the map
+ *  both know the route by, so that it is never shown twice. */
+function showRoute(title, stops, id) {
   const legs = legsOf(stops);
   const longest = Math.max(1, ...legs.map((km) => km ?? 0));
   const list = make("ol", { className: "route" });
@@ -1255,10 +1256,10 @@ function showRoute(title, stops) {
   });
   const placed = stops.filter((stop) => stop.lat !== null);
   const parts = [make("p", { textContent: [hopWords(stops.length - 2), lengthWords(stops)].filter(Boolean).join(" · ") })];
-  if (placed.length > 1) {
+  if (placed.length > 1 && !isKept({ route: { id } })) {
     parts.push(make("button", { type: "button", className: "primary", textContent: "Show on the map", onclick: () => {
       $("sheet").close();
-      routeOnMap(title, stops);
+      routeOnMap(title, stops, id);
     } }));
   }
   parts.push(list, quiet("Repeaters are named by the start of their key, so a name here is a close match, not a certainty. Distances are straight lines between the positions they share."));
@@ -1284,7 +1285,7 @@ function signalDetail(m) {
     button.onclick = () => {
       const title = `Route from ${stops[0].name}`;
       const way = stopsOf(m);
-      if (!mapOpen() || !item()) return showRoute(title, way);
+      if (!mapOpen() || !item()) return showRoute(title, way, m.id);
       keepOnMap(item());
     };
     parts.push(button, ...(item() ? [mapButton(item, item().route.title)] : []));
@@ -1639,7 +1640,7 @@ function showPerson(p) {
       : "Your radio has never heard them. They may be out of reach, or have not announced or written yet."),
     list,
     make("button", { type: "button", className: "primary", textContent: "Message", onclick: () => startDirect(p) }),
-    make("div", {}, ...(ADVANCED && way && p.path ? [choice("Show the route", hopWords(p.hops), () => showRoute(`Route to ${p.name}`, way))] : []), choice("Remove from contacts", "You can add them again later", () => showRemove(chat))),
+    make("div", {}, ...(ADVANCED && way && p.path ? [choice("Show the route", hopWords(p.hops), () => showRoute(`Route to ${p.name}`, way, `to ${p.public_key}`))] : []), choice("Remove from contacts", "You can add them again later", () => showRemove(chat))),
     make("details", { className: "history" }, make("summary", { textContent: "Name history" }), history),
   );
 }

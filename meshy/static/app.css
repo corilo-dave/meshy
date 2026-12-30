@@ -593,6 +593,7 @@ dd { margin: 0; overflow-wrap: anywhere; }
 .report.live { position: relative; cursor: pointer; padding-right: 3rem; }
 .map-it { display: inline-grid; place-items: center; color: var(--quiet); }
 .map-it svg { width: 1.15rem; height: 1.15rem; }
+.report.old .map-it { display: none; }
 .report .map-it { position: absolute; top: 0; right: 0; width: var(--tap); }
 .meta .map-it { min-width: 0; width: 2rem; margin-left: -.7rem; padding: 0; color: var(--quiet); }
 .map-it:hover, .map-it.on-map, .on-map > .map-it, .meta .map-it:is(:hover, .on-map) { color: var(--accent); }

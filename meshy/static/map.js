@@ -468,9 +468,9 @@ function drawRoute(c, stops) {
   c.lineCap = "butt";
 }
 
-function routeOnMap(title, stops, id = title) {
-  const item = { route: { title, stops, id } };
-  if (!kept.some((other) => sameItem(other, item))) keepOnMap(item);
+function routeOnMap(title, stops, id) {
+  if (!mapOpen()) showPanel("map");
+  if (!isKept({ route: { id } })) keepOnMap({ route: { title, stops, id } });
 }
 
 function drawGrid(c, width, height, font) {
@@ -600,7 +600,8 @@ function label(c, name, x, y, taken, font, always) {
 
 const itemKey = (item) => (item.report ? `report ${item.report.id}` : `route ${item.route.id}`);
 const sameItem = (a, b) => itemKey(a) === itemKey(b);
-const lit = () => (hovered && !kept.some((item) => sameItem(item, hovered)) ? [...kept, hovered] : kept);
+const isKept = (item) => kept.some((other) => sameItem(other, item));
+const lit = () => (hovered && !isKept(hovered) ? [...kept, hovered] : kept);
 const litRoutes = () => lit().flatMap((item) => (item.route ? [item.route] : []));
 
 /** The corners that must be in view to see all of it. */
@@ -650,7 +651,7 @@ function hoverOnMap(item) {
 
 /** Keeps something lit, or stops keeping it. */
 function keepOnMap(item) {
-  const had = kept.some((other) => sameItem(other, item));
+  const had = isKept(item);
   kept = kept.filter((other) => !sameItem(other, item));
   if (!had) {
     if (!mapOpen()) showPanel("map");
@@ -682,7 +683,10 @@ function clearMap() {
 function markShown() {
   for (const one of document.querySelectorAll("[data-on-map]")) {
     const item = one.mapItem?.();
-    const on = Boolean(item) && kept.some((other) => sameItem(other, item));
+    // A report that was updated has an earlier card, which is not what the map shows.
+    const old = Boolean(item?.report && one.dataset.message && Number(one.dataset.message) !== item.report.id);
+    const on = Boolean(item) && !old && isKept(item);
+    one.classList.toggle("old", old);
     one.classList.toggle("on-map", on);
     if (one.tagName === "BUTTON") one.ariaPressed = String(on);
   }
@@ -728,14 +732,18 @@ function drawMapCard() {
   const p = state?.people.places.find((place) => place.public_key === chosen);
   $("map-find").value = p ? chosen : "";
   const card = [];
-  // Reports can be removed or replaced.
-  kept = kept.filter((item) => !item.report || services.some((one) => one.id === item.report.id));
+  // A report can be removed, or updated by its sender.
+  kept = kept.flatMap((item) => {
+    if (!item.report) return [item];
+    const report = services.find((one) => reportKey(one) === reportKey(item.report));
+    return report ? [{ report }] : [];
+  });
   const last = kept.at(-1);
   if (!p && last?.report) card.push(...mapReportCard(last.report));
   else if (!p && last) {
-    const { title, stops } = last.route;
+    const { title, stops, id } = last.route;
     const words = [hopWords(stops.length - 2), lengthWords(stops)].filter(Boolean).join(" · ");
-    card.push(make("b", { textContent: title }), make("p", { textContent: words }), make("p", { textContent: "Dashed: passed repeaters whose place is not known." }), make("button", { type: "button", className: "secondary", textContent: "Stop by stop", onclick: () => showRoute(title, stops) }));
+    card.push(make("b", { textContent: title }), make("p", { textContent: words }), make("p", { textContent: "Dashed: passed repeaters whose place is not known." }), make("button", { type: "button", className: "secondary", textContent: "Stop by stop", onclick: () => showRoute(title, stops, id) }));
   } else if (p) {
     const home = me();
     const facts = [KINDS[p.type].name];

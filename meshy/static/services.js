@@ -102,7 +102,7 @@ function chatReport(m) {
     const report = find();
     return report?.position && !report.ended && !report.removed ? { report } : null;
   };
-  tieToMap(card, onIt);
+  tieToMap(card, onIt).dataset.message = m.id;
   card.classList.add("live");
   card.onclick = () => {
     if (!getSelection().isCollapsed) return; // copying the words
@@ -132,6 +132,7 @@ function refreshServices(wait = 300) {
     drawLayers();
     relateMap();
     drawMapCard();
+    markShown();
     if (waiting && reading) centreOnReport(readingNow());
     drawHome();
     redraw();
@@ -637,6 +638,7 @@ function centreOnReport(s, card = false) {
 function showMapReport(report) {
   [chosen, kept] = [null, [{ report }]];
   litChanged();
+  document.querySelector(`#messages [data-message="${report.id}"]`)?.scrollIntoView({ block: "nearest" });
 }
 
 /** What the map's card says about a report. */
