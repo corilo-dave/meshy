@@ -23,6 +23,7 @@
 <script src="/static/receipts.js" defer></script>
 <script src="/static/links.js" defer></script>
 <script src="/static/radio.js" defer></script>
+<script src="/static/alarm.js" defer></script>
 <script src="/static/simple.js" defer></script>
 <script src="/static/guide.js" defer></script>
 <script src="/static/app.js" defer></script>
@@ -284,7 +285,7 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
       </button>
     </header>
-    <div id="map-tools"><select id="map-find" aria-label="Find a radio"></select></div>
+    <div id="map-tools"><select id="map-find" aria-label="Find a radio"></select><button id="place-alert" type="button" class="secondary">Place an alert</button></div>
     <div id="map-area">
       <div id="map-streets" aria-hidden="true"></div>
       <canvas id="map-canvas" role="img" aria-label="Map of the radios that share their position. Use Find a radio to choose one."></canvas>
@@ -366,9 +367,17 @@
   <div id="sheet-body"></div>
 </dialog>
 
+<dialog id="alarm" role="alertdialog" aria-labelledby="alarm-title">
+  <h2 id="alarm-title"></h2>
+  <ul id="alarm-calls"></ul>
+  <p id="alarm-silent" hidden>This device made no sound. Press anywhere once, so that it can next time.</p>
+  <button id="alarm-stop" type="button">I’ve seen it, stop the alarm</button>
+  <p>Stops it on every screen at home. The sender is not told, so answer them.</p>
+</dialog>
+
 <template id="about-bulletins">
   <div class="primer">
-    <p>A bulletin tells others what is happening: power, water, roads, phones, shelters or the weather. <b>Bulletins are a feature of Meshy, not of MeshCore.</b> But each one travels as an ordinary message, so nobody is left out.</p>
+    <p>A bulletin tells others what is happening: power, water, roads, phones, shelters or the weather. In the menu under the cog you choose which are at hand: for an emergency, or for a protest. You see all that others send, whichever you chose. <b>Bulletins are a feature of Meshy, not of MeshCore.</b> But each one travels as an ordinary message, so nobody is left out.</p>
     <h3>With Meshy</h3>
     <p>They see a card, a place on the map, how far it reaches, and how many people say the same.</p>
     <h3>With the MeshCore app, or anything else</h3>
@@ -381,6 +390,8 @@
     <p>For them, the earlier messages stay in the chat, and there is no map, no adding up and no button to confirm. They can answer in their own words. They can also write a bulletin by hand: typed in exactly this way, Meshy shows it as a card.</p>
     <p>For anything else, there is <b>Other</b>: you say what it is, and choose a symbol for the map. They read:</p>
     <p class="key">NOTICE - Granville Bridge: Southbound lane out (bridge) | for now</p>
+    <p>An <b>Alert</b> is the same, but urgent. Meshy sounds an alarm for it, except in open channels, where strangers write. Everyone else reads:</p>
+    <p class="key">ALERT - Main St: Flooding (warning), move uphill | for now</p>
     <p>If the message has a place, they see its two numbers at the end, such as <i>@49.337,-123.040</i>. Anyone who can read the chat can read them.</p>
   </div>
 </template>

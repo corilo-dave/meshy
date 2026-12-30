@@ -13,6 +13,7 @@ from dataclasses import asdict, replace
 from pathlib import Path
 
 from . import radio
+from .alerts import Alerts
 from .config import RadioConfig
 from .db import Database
 from .errors import Refused
@@ -33,12 +34,14 @@ class Radios:
         path: Path,
         publish: Callable[[str, dict], None],
         factory: Callable[[RadioSetup, int], Callable[[], radio.Radio]],
+        speaker: Callable[[bool], None] | None = None,
     ):
         self.config = config
         self.path = path
         self._tell = publish
         self._factory = factory
         self.home = Database(path)
+        self.alerts = Alerts(self.home, publish, speaker)
         self._task: asyncio.Task | None = None
         self._later: set[asyncio.Task] = set()
         self._lock = asyncio.Lock()  # one change at a time
@@ -64,6 +67,7 @@ class Radios:
         self.service = ChatService(self.db, lambda kind, body: self._publish(id, kind, body))
         self.service.radio_chosen = lambda setup=self.setup: setup.current() is not None
         self.service.is_known_elsewhere = lambda key: self._is_elsewhere(id, key)
+        self.service.alarm = self.alerts.hear
 
     def start(self) -> None:
         work = radio.supervise(
@@ -72,6 +76,7 @@ class Radios:
         self._task = asyncio.create_task(work)
 
     async def close(self) -> None:
+        self.alerts.close()
         await self._leave()
         for task in [*self._later, self._task]:
             if task:

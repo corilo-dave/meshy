@@ -402,6 +402,28 @@ nav button:focus-visible { outline-offset: -3px; }
 #map-layers span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 #map-layers small { color: var(--quiet); }
 
+.report.alert { background: var(--panel); border: 2px solid var(--alert); box-shadow: inset 0 .35rem 0 var(--alert); padding-top: 1rem; }
+.kinds .alert, .report-menu .alert { color: var(--bad); }
+.kinds .alert .sky, .report-menu .alert .sky { color: var(--bad); }
+#map-tools { display: flex; flex-wrap: wrap; gap: .5rem; }
+#map-tools select { flex: 1 1 10rem; width: auto; }
+#home-body .has-alert { border: 2px solid var(--alert) !important; }
+#home .has-alert h3, .has-alert b { color: var(--bad); }
+/* An alert or a call for help */
+#alarm { max-width: 34rem; padding: 1.4rem 1.3rem; border: 0; border-radius: var(--round-large); margin: auto; background: var(--alert); color: #fff; text-align: center; }
+#alarm::backdrop { background: rgb(80 0 0 / .8); }
+#alarm h2 { font-size: 2rem; line-height: 1.1; }
+#alarm ul { display: grid; gap: .8rem; margin: 1rem 0; }
+#alarm li { display: grid; gap: .3rem; padding: .9rem; border-radius: var(--round); background: var(--panel); color: var(--ink); text-align: left; }
+#alarm li p { font-size: 1.15rem; font-weight: 600; overflow-wrap: anywhere; }
+#alarm li small { color: var(--quiet); }
+#alarm-stop { width: 100%; min-height: 3.6rem; border: 2px solid #fff; border-radius: var(--round); font: 700 1.2rem/1.2 var(--label); color: #fff; }
+#alarm-stop:focus-visible { outline-color: #fff; }
+#alarm > p { margin-top: .7rem; font-size: .9375rem; }
+.switch { display: flex; align-items: center; gap: .9rem; cursor: pointer; }
+.switch input { flex: none; width: 1.3rem; height: 1.3rem; margin: 0; accent-color: var(--accent); }
+.switch b { display: block; font-weight: 600; }
+.switch small { color: var(--quiet); }
 /* My equipment */
 #radio-body { flex: 1; min-height: 0; overflow-y: auto; padding-bottom: env(safe-area-inset-bottom); }
 .own-radio { display: grid; align-content: start; gap: 1.75rem; padding: 1rem max(1rem, env(safe-area-inset-right)) 1.5rem 1rem; }

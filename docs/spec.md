@@ -330,6 +330,7 @@ Added 30 December 2026 (`devices.py`, `devices.js`), for a repeater that the own
 
 - Login, status and neighbours are the same kind of requests as for rooms and sensors. Everything else is a text command (`send_command`), which only an admin’s radio may send. The answer is a message of type 1 from the repeater.
 - **The own radio** (`radio.js`, `configure` in `service.py`): name, region, place, whether announcements share it, and power. In *My equipment*, and in *Settings* at both levels, because a new household needs the region first. Regions come from the list that the MeshCore app offers, copied into `regions.py`. Never let anyone type a frequency. The list’s “path hash size” is not set.
+- **The alarm** (`alerts.py`, `alarm.js`, 30 December 2026) is for an alert and for `NEED HELP - `, from private messages, private groups and the target of the owner’s check-ins; never from another open channel. The PC sounds it itself, for five minutes at most, and pages show it above everything. “I’ve seen it” stops it for the whole home and tells nobody. Say plainly that a phone only joins in while Meshy is on its screen: waking a locked one needs a push service, so the internet. A simulated radio and the tests never use the speaker.
 - **My equipment** is the panel for what one looks after: the own radio with its figures, the repeaters one manages, and sensors. Each repeater shows its battery, last signal, time on and share of time sending there, as of the last check, with *Check on it*. *People* is for whom one can talk to, so rooms stay there.
 - Every command starts with two characters and `|`, which the repeater repeats, so that an answer is matched to its question. It ignores a command whose time is not later than the last, so `_next_stamp` always counts up.
 - `change()` in `devices.py` is the whole list of what can be changed. Never pass on free text. Left out on purpose: frequency, password, switching off, updates and erasing. A mistake there means a trip to the repeater.
@@ -356,6 +357,8 @@ The first word says what it is. Then come the place, the values, how long it hol
 - How long it holds can be unknown, which is what the form starts with: `| for now`. It counts as old news after a day without an update.
 - A report leaves the map when it ends. It is *late* once the next one is half as long again overdue. The latest of each sender, place and chat counts, and earlier ones make its small chart.
 - **Taking one back.** A message cannot be unsent, so the sender’s Meshy sends `POWER - Lynn Valley: no longer applies | ended`, and every Meshy that hears it drops the report. It counts only from the same sender, in the same conversation, about the same place. A private message and a room prove the sender; in a group or channel it is only a name. On the sender’s own screens the report moves under *Show removed* at once. If the message is waiting or was not confirmed, it says so there, with *Try again*, and the switch says how many. Anyone can hide a report in their own home, which sends nothing.
+- **Two sets of bulletins** (the owner’s choice, 30 December 2026), *Emergency* and *Protest*, only change what the menu offers on a device (`SETS` in `services.js`). Every Meshy reads and shows all kinds. *Alert*, *Road* and *Other* are in both. The kinds in `FAST` count as old after two hours. Choosing *Protest* says plainly what a radio gives away: open channels, being located, names. Never add a kind that is about a certain person.
+- **An alert** is an `ALERT`: like a notice, in the sender’s own words, but urgent (the owner’s choice, 30 December 2026: an alert is not only a call for help). It is the only bulletin that sounds the alarm, comes first in every list, is a filled red sign, and has a map layer of its own. An update of one that somebody here saw stays silent. There is no *Same here*, which would sound it everywhere again.
 - **Other** is a `NOTICE`: a title of up to 24 letters in the sender’s own words, which is also its label on the map, and one of ten symbols (`SYMBOLS`). Several can be at one place, so the title is part of its name when it is updated, removed or confirmed. Keep it to that: no colours, categories or shapes of one’s own. It is never added up.
 - If the place or title of a report changes in an update, the old one is ended too.
 - Nothing proves who sent a report. Always show the sender.
@@ -534,3 +537,14 @@ Version 1 is done when every test passes and the owner can set up the app from t
 - The radio is a Heltec V3 with the Bluetooth companion firmware.
 - Phones and the PC share the home router. The owner has not decided how the PC and router get power in an outage.
 - A friend nearby has a second radio. The tests with it are still to do.
+
+## Later: an app for phones
+
+Discussed on 30 December 2026. The owner put it off. If it is built:
+
+- It is for **both Android and iPhone**, and **complements this server**: the computer stays the home station.
+- What it adds is an alert on a locked phone without the internet, because the radio reaches the phone over Bluetooth, and use away from home. A page in a browser can do neither.
+- A radio talks to one thing at a time, so the app needs a radio of its own, or the household’s while the computer lets go of it. How the messages of both come together is not decided. One way: at home the app shows the computer’s pages over Wi-Fi, and away it talks to a radio itself.
+- Most of the pages could be reused in a shell such as Capacitor. The server’s rules would be written again in JavaScript, with MeshCore’s own `meshcore.js` (MIT). `meshcore-open` (MIT, Flutter) is an app that could be built on instead.
+- **Prove the risky part first:** receiving and sounding an alarm while the phone is locked. Phones pause web code in the background, so this has to be native on each.
+- Both platforms want a registered developer: Apple for any distribution, Google also outside its store. The owner would rather not have their name shown.

@@ -116,6 +116,12 @@ function connect() {
 }
 
 const onUpdate = {
+  alert(alert) {
+    if (!state) return;
+    state.alert = alert;
+    drawAlarm();
+    refreshHome(0);
+  },
   radios({ radios }) {
     if (!state) return;
     state.radios = radios;
@@ -221,6 +227,7 @@ async function reload() {
   $("login").hidden = true;
   $("app").hidden = false;
   setRadio(state.radio);
+  drawAlarm();
   drawList();
   drawPeople();
   drawDevices();
@@ -385,7 +392,7 @@ function drawList() {
   drawListening();
   // Rooms and sensors are not shown at the simple level, so do not count them there.
   const unread = state.conversations.reduce((sum, c) => sum + (c.device && !ADVANCED ? 0 : c.unread), 0);
-  document.title = unread ? `(${unread}) Meshy` : "Meshy";
+  document.title = state.alert.calls.length ? "Alert! Meshy" : unread ? `(${unread}) Meshy` : "Meshy";
 }
 
 // Chat. The open one is in the address, so the phone's back gesture works.
@@ -1074,12 +1081,13 @@ let menu = null;
 
 function toggleMenu(cog) {
   if (menu) return closeMenu();
-  const pair = (words, key, now, options) =>
+  const pair = (words, key, now, options, change = (value) => changeView(key, value)) =>
     make("div", { className: "menu-pair", role: "group", ariaLabel: words }, make("span", { textContent: words }), ...options.map(([value, name]) =>
-      make("button", { type: "button", textContent: name, ariaPressed: String(value === now), onclick: () => (value === now ? closeMenu() : changeView(key, value)) })));
+      make("button", { type: "button", textContent: name, ariaPressed: String(value === now), onclick: () => (value === now ? closeMenu() : change(value)) })));
   menu = make("div", { className: "menu" },
     pair("Colours", "theme", THEME, [["light", "Light"], ["dark", "Dark"]]),
     pair("Screen", "level", LEVEL, [["simple", "Basic"], ["advanced", "Advanced"]]),
+    pair("Bulletins", "bulletins", reportSet(), [["emergency", "Emergency"], ["protest", "Protest"]], chooseSet),
     make("button", { type: "button", className: "menu-page", textContent: "All settings", onclick: () => {
       closeMenu();
       openPage("settings");
@@ -1161,12 +1169,13 @@ function drawSettings() {
     card("Tell others about Meshy",
       choice("Share Meshy", "A link to download it, for a neighbour’s computer", showShareMeshy),
     ),
+    card("Alerts", ...alarmSettings()),
     card("When something is wrong",
       choice("Check everything", "Tests the radio, this computer and your setup", () => showGuide("checkup")),
       choice("Get help", "Works without internet", () => showGuide("trouble")),
       choice("How MeshCore works", "Two-way radios and messages, in plain words", showPrimer),
     ),
-    quiet("The colours, and the basic or advanced screen, are in the menu under the cog. They only change on this device."),
+    quiet("The colours, the basic or advanced screen, and which bulletins are offered are in the menu under the cog. They only change on this device."),
   ));
 }
 
@@ -1503,6 +1512,11 @@ $("clear-picked").onclick = () => {
 $("ask-confirm").onchange = fitText;
 $("add-bulletin").onclick = () => reportMenu($("add-bulletin"), { conversation_id: current, fixed: true });
 $("report-something").onclick = () => reportMenu($("report-something"));
+$("alarm-stop").onclick = stopAlarm;
+$("alarm").oncancel = (event) => {
+  event.preventDefault(); // Escape stops it like the button
+  stopAlarm();
+};
 $("report-something").setAttribute("aria-haspopup", "true");
 $("bulletins-help").onclick = showAboutBulletins;
 $("show-chats").onclick = () => showList("chats");

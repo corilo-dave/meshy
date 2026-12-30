@@ -130,6 +130,7 @@ class ChatService:
         self.nearby = Nearby(db)
         self.radio_chosen: Callable[[], bool] = lambda: True
         self.is_known_elsewhere: Callable[[str], bool] = lambda key: False
+        self.alarm: Callable[[dict, dict, str | None], None] = lambda *_: None
         self._wake = asyncio.Event()
         self.devices = Devices(self)
         self.automatic = Automatic(self)
@@ -488,6 +489,8 @@ class ChatService:
         )
         if saved:
             self.publish("message", saved)
+            target = self.db.get("emergency_target")
+            self.alarm(saved, self.db.conversation(conversation), target)
             if saved["service"]:
                 self.publish("services", {})
             self.conversation_changed(conversation)

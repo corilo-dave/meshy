@@ -319,6 +319,27 @@ async def test_our_report_stays_listed_when_it_fails(chat):
         await until(lambda: bulletins.overview(chat.db)[0]["got"])
 
 
+def test_the_two_sets_offer_what_exists():
+    script = (Path(bulletins.__file__).parent / "static" / "services.js").read_text("utf-8")
+    sets = script[script.index("const SETS") : script.index("const reportSet")]
+    offered = set(re.findall(r'"(\w+)"', sets))
+    assert offered == {kind.lower() for kind in bulletins.KINDS}
+    fast = re.search(r"const FAST = \[(.*)\];", script)[1]
+    assert tuple(re.findall(r'"(\w+)"', fast.upper())) == bulletins.FAST
+
+
+@scenario
+async def test_what_changes_fast_is_old_sooner(chat):
+    async with chat.running():
+        chat.radio.deliver(said("POLICE - Main St: moving in, from the east | for now", 1))
+        chat.radio.deliver(said("POWER - Main St: out | for now", 2))
+        await until(lambda: len(bulletins.overview(chat.db)) == 2)
+        at = int(time.time()) - 3 * 3600
+        chat.db.sql.execute("UPDATE messages SET created_at = ?", (at,))
+        ended = {s["kind"]: s["ended"] for s in bulletins.overview(chat.db)}
+        assert ended == {"police": True, "power": False}
+
+
 def test_a_notice_in_ones_own_words():
     values = {"title": "Lane out, (south)", "symbol": "bridge", "note": "use Cambie"}
     text = bulletins.write("notice", "Main St", values, None, None, (49.27, -123.13))

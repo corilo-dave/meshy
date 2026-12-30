@@ -1,0 +1,117 @@
+"use strict";
+
+// The alarm for an alert or a call for help, on every page that is open. The PC that runs Meshy sounds it
+// by itself (alerts.py), so a page there stays silent. A phone can only do this while Meshy is
+// on its screen: without the internet, no web page can wake a locked phone.
+// Loaded before app.js, which provides the helpers used here.
+
+const alarmSound = new Audio("/alarm.wav");
+alarmSound.loop = true;
+let alarmShown = ""; // the calls that are on screen
+let buzzing = 0;
+let soundReady = false;
+
+const soundHere = () => localStorage.getItem("alarm") !== "off";
+/** The PC does it itself, if it can and may. */
+const pcSounds = () => state.on_pc && state.alert.can_sound && state.alert.sound;
+
+// Browsers only let a page make a sound after a press. So the first press, whatever it is for,
+// plays the silence at the start of the file.
+function readySound() {
+  if (soundReady) return;
+  alarmSound.play().then(() => {
+    soundReady = true;
+    if (!$("alarm").open) alarmSound.pause();
+    alarmSound.currentTime = 0;
+  }, () => {});
+}
+addEventListener("pointerup", readySound);
+addEventListener("keydown", readySound);
+
+function soundAlarm(on) {
+  clearInterval(buzzing);
+  if (!on) {
+    alarmSound.pause();
+    alarmSound.currentTime = 0;
+    navigator.vibrate?.(0);
+    return;
+  }
+  const buzz = () => navigator.vibrate?.([400, 150, 400, 150, 800]);
+  buzz();
+  buzzing = setInterval(buzz, 3000);
+  $("alarm-silent").hidden = true;
+  alarmSound.play().catch(() => ($("alarm-silent").hidden = false));
+}
+
+/** Draws the alert from what the PC says. */
+function drawAlarm() {
+  if (!state) return;
+  const { calls } = state.alert;
+  const box = $("alarm");
+  if (!calls.length) {
+    if (box.open) box.close();
+    if (alarmShown) soundAlarm(false);
+    alarmShown = "";
+    return;
+  }
+  const now_ = calls.map((call) => call.id).join(" ");
+  if (now_ === alarmShown) return;
+  alarmShown = now_;
+  $("alarm-title").textContent = calls.length === 1 ? calls[0].title : `${calls.length} alerts`;
+  $("alarm-calls").replaceChildren(...calls.map((call) => make("li", {},
+    ...(calls.length > 1 ? [make("b", { textContent: call.title })] : []),
+    make("p", { textContent: call.text }),
+    make("small", { textContent: `${call.from && call.from !== call.chat ? `${call.from} in ` : ""}${call.chat} · ${ago(call.at)}` }),
+    make("div", { className: "report-actions" },
+      ...(call.kind === "alert" ? [make("button", { type: "button", className: "primary", textContent: "I got this", onclick: () => answerAlert(call) })] : []),
+      make("button", { type: "button", className: call.kind === "alert" ? "secondary" : "primary", textContent: "Open the chat", onclick: () => openCall(call) })))));
+  if (!box.open) box.showModal(); // above everything, also an open sheet
+  $("alarm-stop").focus();
+  if (soundHere() && !pcSounds()) soundAlarm(true);
+  if (document.hidden && window.Notification?.permission === "granted") {
+    const note = new Notification($("alarm-title").textContent, { body: calls[0].text, requireInteraction: true });
+    note.onclick = () => focus();
+  }
+}
+
+function openCall(call) {
+  stopAlarm();
+  if ($("sheet").open) $("sheet").close();
+  openChat(call.conversation_id);
+}
+
+/** Tells the sender, and stops the alarm at home. */
+function answerAlert(call) {
+  api("POST", `/services/${call.id}/got`, { client_id: uuid() }).then(() => toast("They will see that you got it."), (error) => toast(error.message));
+  openCall(call);
+}
+
+/** For everyone at home: one person saw it. */
+function stopAlarm() {
+  soundAlarm(false);
+  $("alarm").close();
+  alarmShown = "";
+  state.alert.calls = [];
+  api("POST", "/alert/seen").catch((error) => toast(error.message));
+}
+
+function alarmSettings() {
+  const tick = (words, about, checked, change) => {
+    const box = make("input", { type: "checkbox", checked });
+    box.onchange = () => change(box.checked);
+    return make("label", { className: "switch" }, box, make("span", {}, make("b", { textContent: words }), make("small", { textContent: about })));
+  };
+  const { alert, on_pc: here } = state;
+  return [
+    ...(alert.can_sound ? [tick("Sound on the computer", "Also when no page is open. Turn its volume up", alert.sound, (on) => api("PUT", "/alert/sound", { marked: on }).catch((error) => toast(error.message)))] : []),
+    ...(here && alert.can_sound ? [] : [tick("Sound on this device", "Only while Meshy is open and the screen is on", soundHere(), (on) => localStorage.setItem("alarm", on ? "on" : "off"))]),
+    ...(here && window.isSecureContext && window.Notification && Notification.permission === "default" ? [choice("Show a Windows notification too", "When Meshy is behind other windows", () => Notification.requestPermission().then(drawSettings))] : []),
+    choice("Try the sound", here && alert.can_sound ? "A few seconds, on this computer" : "A few seconds, on this device", tryAlarm),
+  ];
+}
+
+function tryAlarm() {
+  if (state.on_pc && state.alert.can_sound) return api("POST", "/alert/try").catch((error) => toast(error.message));
+  soundAlarm(true);
+  setTimeout(() => $("alarm").open || soundAlarm(false), 4000);
+}

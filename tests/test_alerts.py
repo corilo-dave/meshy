@@ -1,0 +1,129 @@
+"""The alarm for a call for help. No test makes a sound: a list stands in for the speaker."""
+
+import time
+import wave
+
+from helpers import ALICE, DM, PUBLIC, dm, scenario, until
+
+from meshy import alerts, bulletins
+from meshy.alerts import Alerts
+from meshy.radio import Incoming
+
+
+def listen(chat):
+    """The alarm, with a list of what the speaker was told."""
+    played = []
+    alarm = Alerts(chat.db, lambda kind, body: chat.events.append((kind, body)), played.append)
+    chat.service.alarm = alarm.hear
+    return alarm, played
+
+
+def names(alarm):
+    return [call["from"] for call in alarm.overview()["calls"]]
+
+
+def now():
+    return int(time.time())
+
+
+@scenario
+async def test_a_call_for_help_sounds_until_someone_saw_it(chat):
+    async with chat.running():
+        alarm, played = listen(chat)
+        chat.radio.deliver(dm("How are you?", now()))
+        chat.radio.deliver(dm("NEED HELP - Ann: at the hall", now() + 1))
+        await until(lambda: names(alarm) == ["Ann"])
+        assert played == [True] and alarm.overview()["calls"][0]["conversation_id"] == DM
+        assert "alert" in [kind for kind, _ in chat.events]
+        alarm.seen()
+        assert played == [True, False] and not names(alarm)
+        assert not chat.radio.calls("send_direct")  # nobody is told
+
+
+@scenario
+async def test_ok_from_the_same_person_ends_it(chat):
+    async with chat.running():
+        alarm, played = listen(chat)
+        chat.radio.deliver(dm("NEED HELP - Ann", now()), dm("NEED HELP - Ben", now() + 1))
+        await until(lambda: len(names(alarm)) == 2)
+        chat.radio.deliver(dm("OK - Ann: found my way", now() + 2))
+        await until(lambda: names(alarm) == ["Ben"])
+        assert played[-1] is True
+        chat.radio.deliver(dm("OK - Ben", now() + 3))
+        await until(lambda: not names(alarm))
+        assert played[-1] is False
+
+
+@scenario
+async def test_an_alert_about_anything(chat):
+    async with chat.running():
+        alarm, played = listen(chat)
+        flood = "ALERT - Main St: Flooding (warning), within 1 km, {} | for now @49.270,-123.130"
+        chat.radio.deliver(dm("NOTICE - Main St: Store closed (shop) | 3h", now()))
+        chat.radio.deliver(dm(flood.format("move uphill"), now() + 1))
+        await until(lambda: alarm.overview()["calls"])
+        (call,) = alarm.overview()["calls"]
+        assert (call["kind"], call["title"]) == ("alert", "Alert: Flooding")
+        assert call["text"] == "Main St, move uphill" and played == [True]
+        alarm.seen()
+        chat.radio.deliver(dm(flood.format("still rising"), now() + 2))
+        await until(lambda: len(chat.texts()) == 3)
+        assert played == [True, False]  # an update of what we saw stays silent
+        chat.radio.deliver(dm("ALERT - Oak St: Gas leak (fire) | 6h", now() + 3))
+        await until(lambda: alarm.overview()["calls"])
+        chat.radio.deliver(dm("ALERT - Oak St, Gas leak: no longer applies | ended", now() + 4))
+        await until(lambda: not alarm.overview()["calls"])
+        assert played == [True, False, True, False]
+        listed = bulletins.overview(chat.db)
+        assert {(s["kind"], s["values"]["title"]) for s in listed} == {
+            ("alert", "Flooding"),
+            ("notice", "Store closed"),
+        }
+        assert next(s for s in listed if s["kind"] == "alert")["values"]["within"] == 1
+
+
+@scenario
+async def test_someone_who_calls_again_is_heard_again(chat):
+    async with chat.running():
+        alarm, played = listen(chat)
+        chat.radio.deliver(dm("NEED HELP - Ann", now()))
+        await until(lambda: names(alarm))
+        alarm.seen()
+        chat.radio.deliver(dm("NEED HELP - Ann: hurry", now() + 1))
+        await until(lambda: names(alarm))
+        assert played == [True, False, True]
+
+
+@scenario
+async def test_strangers_and_old_calls_do_not_set_it_off(chat):
+    async with chat.running():
+        alarm, played = listen(chat)
+        loud = "Mallory: NEED HELP - Mallory: wake up"
+        chat.radio.deliver(Incoming("channel", loud, now(), slot=0))
+        chat.radio.deliver(dm("NEED HELP - Ann", now() - 2 * 24 * 3600))
+        chat.radio.deliver(dm("TEST - Ann", now()))
+        await until(lambda: len(chat.texts()) == 2)
+        assert not played and not names(alarm)
+        chat.db.set("emergency_target", PUBLIC)  # the owner's own people are there
+        chat.radio.deliver(Incoming("channel", loud, now() + 1, slot=0))
+        await until(lambda: names(alarm) == ["Mallory"])
+
+
+@scenario
+async def test_without_sound_it_is_still_shown(chat):
+    async with chat.running():
+        alarm, played = listen(chat)
+        alarm.set_sound(False)
+        chat.radio.deliver(dm("NEED HELP - Ann", now()))
+        await until(lambda: names(alarm))
+        assert not played and not alarm.overview()["sound"]
+        alarm.seen()
+        alarm.try_it()
+        assert played == [True]  # asked for by hand
+        alarm.close()
+        assert played == [True, False] and ALICE
+
+
+def test_the_sound_is_there():
+    with wave.open(str(alerts.SOUND)) as sound:
+        assert 1.5 < sound.getnframes() / sound.getframerate() < 4

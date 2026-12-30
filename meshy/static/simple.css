@@ -99,6 +99,7 @@
 .settings-radio .plain { padding: 0; font-weight: 600; }
 .settings-card { border: 1px solid var(--line); border-radius: var(--round-large); background: var(--panel); overflow: hidden; }
 .settings-card > * { padding: .75rem 1.1rem; }
+.settings-card .switch { border-bottom: 1px solid var(--line); }
 .settings-card .choice { position: relative; padding-right: 2.6rem; font-weight: 600; }
 .settings-card .choice small { font-weight: 400; }
 .settings-card .choice::after { content: ""; position: absolute; right: 1.2rem; top: 50%; width: .5rem; height: .5rem; border: solid var(--accent); border-width: 2px 2px 0 0; transform: translateY(-50%) rotate(45deg); }
