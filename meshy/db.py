@@ -16,9 +16,18 @@ CREATE TABLE IF NOT EXISTS contacts (
     last_advert INTEGER NOT NULL,
     hops INTEGER,
     lat REAL,
-    lon REAL
+    lon REAL,
+    path TEXT
+);
+CREATE TABLE IF NOT EXISTS heard_repeaters (
+    public_key TEXT PRIMARY KEY, name TEXT NOT NULL, lat REAL, lon REAL
 );
 CREATE TABLE IF NOT EXISTS nicknames (public_key TEXT PRIMARY KEY, name TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS name_changes (
+    id INTEGER PRIMARY KEY, public_key TEXT NOT NULL,
+    changed_by TEXT NOT NULL CHECK (changed_by IN ('you', 'radio')),
+    old TEXT NOT NULL, new TEXT NOT NULL, at INTEGER NOT NULL
+);
 CREATE TABLE IF NOT EXISTS found_people (
     public_key TEXT PRIMARY KEY, name TEXT NOT NULL, last_advert INTEGER NOT NULL,
     lat REAL, lon REAL, heard_at INTEGER NOT NULL
@@ -45,7 +54,9 @@ CREATE TABLE IF NOT EXISTS messages (
     client_id TEXT UNIQUE,
     error TEXT,
     snr REAL,
-    hops INTEGER
+    hops INTEGER,
+    path TEXT,
+    delivered_at INTEGER
 );
 CREATE UNIQUE INDEX IF NOT EXISTS one_copy ON messages
     (conversation_id, sender_name, sender_ts, text) WHERE direction = 'in';
@@ -62,6 +73,9 @@ ADDED = (
     ("contacts", "lon", "REAL"),
     ("messages", "snr", "REAL"),
     ("messages", "hops", "INTEGER"),
+    ("messages", "path", "TEXT"),
+    ("messages", "delivered_at", "INTEGER"),
+    ("contacts", "path", "TEXT"),
 )
 
 SESSION_SECONDS = 365 * 24 * 3600
@@ -120,14 +134,19 @@ class Database:
 
     def save_contacts(self, contacts: list[Contact]) -> None:
         """Replace the list, and give messages from unknown senders to people now known."""
+        before = {c["public_key"]: c["name"] for c in self._all("SELECT * FROM contacts")}
         with self._transaction():
+            for c in contacts:
+                if c.type == 1 and before.get(c.public_key, c.name) != c.name:
+                    self._log_name(c.public_key, "radio", before[c.public_key], c.name)
             self.sql.execute("DELETE FROM contacts")
             self.sql.executemany(
                 "INSERT OR REPLACE INTO contacts (public_key, name, type, last_advert, hops,"
-                " lat, lon) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                " lat, lon, path) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                 [
                     (c.public_key, c.name, c.type, c.last_advert, c.hops)
                     + (c.position or (None, None))
+                    + (" ".join(c.path),)
                     for c in contacts
                 ],
             )
@@ -163,29 +182,58 @@ class Database:
         now = int(time.time())
         rows = self._all(
             "SELECT c.*, (SELECT value FROM meta WHERE key = 'added ' || c.public_key)"
-            " AS added_at, (SELECT max(created_at) FROM messages m WHERE"
-            " m.conversation_id = 'dm-' || c.public_key AND"
-            " (m.direction = 'in' OR m.status = 'delivered')) AS last_message_at"
+            " AS added_at, (SELECT max(created_at) FROM messages m WHERE m.direction = 'in'"
+            " AND m.conversation_id = 'dm-' || c.public_key) AS last_message_at,"
+            " (SELECT max(coalesce(delivered_at, created_at)) FROM messages m WHERE"
+            " m.status = 'delivered' AND m.conversation_id = 'dm-' || c.public_key)"
+            " AS last_delivered_at"
             " FROM contacts c WHERE type = 1 ORDER BY name"
         )
         for row in rows:
             # An announcement carries the time of their clock, which can be wrong.
-            row["last_heard"] = max(min(row["last_advert"], now), row.pop("last_message_at") or 0)
+            row["last_heard"] = max(
+                min(row["last_advert"], now),
+                row["last_message_at"] or 0,
+                row["last_delivered_at"] or 0,
+            )
             row["added_at"] = int(row["added_at"]) if row["added_at"] else None
         return self._named(sorted(rows, key=lambda row: -row["last_heard"]))
 
     def set_nickname(self, key: str, name: str) -> None:
         """The owner's own name for someone. The radio cannot keep it: each announcement
         from that person puts their radio's name back."""
-        self.sql.execute("DELETE FROM nicknames WHERE public_key = ?", (key,))
-        if name:
-            self.sql.execute("INSERT INTO nicknames VALUES (?, ?)", (key, name))
+        row = self._one("SELECT name FROM nicknames WHERE public_key = ?", key)
+        old = row["name"] if row else ""
+        if name == old:
+            return
+        with self._transaction():
+            self.sql.execute("DELETE FROM nicknames WHERE public_key = ?", (key,))
+            if name:
+                self.sql.execute("INSERT INTO nicknames VALUES (?, ?)", (key, name))
+            self._log_name(key, "you", old, name)
+
+    def _log_name(self, key: str, by: str, old: str, new: str) -> None:
+        """An empty name of yours means that their radio's name is used."""
+        self.sql.execute(
+            "INSERT INTO name_changes (public_key, changed_by, old, new, at)"
+            " VALUES (?, ?, ?, ?, ?)",
+            (key, by, old, new, int(time.time())),
+        )
+
+    def name_changes(self, key: str) -> list[dict]:
+        """Latest first."""
+        return self._all(
+            "SELECT changed_by, old, new, at FROM name_changes WHERE public_key = ?"
+            " ORDER BY id DESC LIMIT 50",
+            key,
+        )
 
     def _named(self, rows: list[dict], field: str = "name") -> list[dict]:
         """Put nicknames in place of the names that radios give themselves."""
         nicknames = {n["public_key"]: n["name"] for n in self._all("SELECT * FROM nicknames")}
         for row in rows:
             row["radio_name"] = row[field]
+            row["nickname"] = nicknames.get(row["public_key"], "")
             row[field] = nicknames.get(row["public_key"], row[field])
         return rows
 
@@ -200,6 +248,21 @@ class Database:
         self.sql.execute(
             "DELETE FROM found_people WHERE public_key NOT IN"
             " (SELECT public_key FROM found_people ORDER BY heard_at DESC, rowid DESC LIMIT 200)"
+        )
+
+    def save_repeater(self, repeater: Contact) -> None:
+        self.sql.execute(
+            "INSERT OR REPLACE INTO heard_repeaters VALUES (?, ?, ?, ?)",
+            (repeater.public_key, repeater.name, *(repeater.position or (None, None))),
+        )
+
+    def repeaters(self) -> list[dict]:
+        """Everything that may have passed a message on. Paths name them by the start of
+        their key, so that is all a page needs."""
+        return self._all(
+            "SELECT substr(public_key, 1, 8) AS key, name, lat, lon FROM contacts WHERE type != 1"
+            " UNION ALL SELECT substr(public_key, 1, 8), name, lat, lon FROM heard_repeaters"
+            " WHERE public_key NOT IN (SELECT public_key FROM contacts)"
         )
 
     def found(self) -> list[dict]:
@@ -319,13 +382,14 @@ class Database:
         sent: int,
         snr: float | None = None,
         hops: int | None = None,
+        path: tuple[str, ...] = (),
     ) -> dict | None:
         """Save a received message. Returns None if it is a repeat of a saved one."""
         added = self.sql.execute(
             "INSERT OR IGNORE INTO messages"
-            " (conversation_id, direction, sender_name, text, sender_ts, created_at, snr, hops)"
-            " VALUES (?, 'in', ?, ?, ?, ?, ?, ?)",
-            (conversation, sender, text, sent, int(time.time()), snr, hops),
+            " (conversation_id, direction, sender_name, text, sender_ts, created_at, snr, hops,"
+            " path) VALUES (?, 'in', ?, ?, ?, ?, ?, ?, ?)",
+            (conversation, sender, text, sent, int(time.time()), snr, hops, " ".join(path)),
         )
         return self.message(added.lastrowid) if added.rowcount else None
 
@@ -356,6 +420,19 @@ class Database:
         self.sql.execute(
             "UPDATE messages SET status = ?, error = ? WHERE id = ?", (status, error, id)
         )
+        if status == "delivered":
+            now = int(time.time())
+            self.sql.execute("UPDATE messages SET delivered_at = ? WHERE id = ?", (now, id))
+
+    def last_delivery(self) -> dict | None:
+        """The latest message of ours that someone's radio confirmed."""
+        found = self._one(
+            "SELECT conversation_id, coalesce(delivered_at, created_at) AS at FROM messages"
+            " WHERE status = 'delivered' ORDER BY at DESC, id DESC LIMIT 1"
+        )
+        if found:
+            found["name"] = self.conversation(found["conversation_id"])["title"]
+        return found
 
     def delete_message(self, id: int) -> None:
         self.sql.execute("DELETE FROM messages WHERE id = ?", (id,))

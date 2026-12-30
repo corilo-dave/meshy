@@ -55,6 +55,7 @@ def test_everything_needs_a_login(site):
             ("POST", "/api/contacts"),
             ("DELETE", "/api/contacts/x"),
             ("PUT", "/api/contacts/x/nickname"),
+            ("GET", "/api/contacts/x/names"),
             ("GET", f"/api/conversations/{DM}/messages"),
             ("POST", f"/api/conversations/{DM}/messages"),
             ("POST", f"/api/conversations/{DM}/read"),

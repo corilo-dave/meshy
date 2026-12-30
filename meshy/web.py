@@ -280,6 +280,10 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
     async def rename(key: str, body: Nickname) -> dict:
         return chat().rename(key, body.name)
 
+    @api.get("/contacts/{key}/names")
+    async def names(key: str) -> dict:
+        return {"changes": app.state.db.name_changes(key)}
+
     @api.delete("/contacts/{key}", status_code=204)
     async def remove_contact(key: str) -> None:
         await chat().remove_person(key)

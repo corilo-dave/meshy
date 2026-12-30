@@ -110,6 +110,7 @@ class ChatService:
             "frequency": self.info.frequency if self.info else 0,
             "bandwidth": self.info.bandwidth if self.info else 0,
             "spreading": self.info.spreading if self.info else 0,
+            "last_delivery": self.db.last_delivery(),
             "stats": self.stats,
             "position": self.info.position if self.info else None,
         }
@@ -125,6 +126,8 @@ class ChatService:
         if person.type == 1 and short_name(person.name):
             self.db.save_found(person)
             self.publish("contacts", self.people())
+        elif person.type in (2, 3):
+            self.db.save_repeater(person)
 
     def people(self) -> dict:
         return {
@@ -132,6 +135,7 @@ class ChatService:
             "found": self.db.found(),
             "others": self.db.other_contacts(),
             "places": self.db.places(),
+            "repeaters": self.db.repeaters(),
         }
 
     @property
@@ -297,7 +301,13 @@ class ChatService:
             if separator:
                 sender, text = before, after
         saved = self.db.add_incoming(
-            conversation, sender, text, message.timestamp, message.snr, message.hops
+            conversation,
+            sender,
+            text,
+            message.timestamp,
+            message.snr,
+            message.hops,
+            message.path,
         )
         if saved:
             self.publish("message", saved)
@@ -548,6 +558,8 @@ class ChatService:
             return
         if message["status"] != "delivered":
             self._set(message["id"], "delivered")
+            self.publish("radio", self.radio_state())
+            self.publish("contacts", self.people())
         if message["id"] in self._ack_waiters:
             self._ack_waiters[message["id"]].set()
 

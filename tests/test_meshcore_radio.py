@@ -17,6 +17,7 @@ from meshy.radio import (
     RadioLost,
     Sent,
     position,
+    split_path,
 )
 
 KEY = "a1" * 32
@@ -33,6 +34,9 @@ class Device:
         self.commands = self
         self.called = []
         self.answer = Event(EventType.DEVICE_INFO, {"max_channels": 40, "model": "V3", "ver": "1"})
+
+    def set_decrypt_channel_logs(self, on):
+        assert on
 
     def subscribe(self, event_type, handler):
         self.handlers[event_type] = handler
@@ -84,9 +88,9 @@ def use(monkeypatch, script, events=None):
             Event(
                 EventType.CHANNEL_MSG_RECV,
                 {"channel_idx": 3, "txt_type": 0, "sender_timestamp": 5, "text": "Al: hi"}
-                | {"SNR": -2, "path_len": 0},
+                | {"SNR": -2, "path_len": 2, "path_hash_mode": 1, "path": "A1b2c3d4"},
             ),
-            Incoming("channel", "Al: hi", 5, 0, slot=3, snr=-2, hops=0),
+            Incoming("channel", "Al: hi", 5, 0, slot=3, snr=-2, hops=2, path=("a1b2", "c3d4")),
         ),
     ],
 )
@@ -166,6 +170,21 @@ def test_events(monkeypatch):
 )
 def test_positions(lat, lon, expected):
     assert position({"adv_lat": lat, "adv_lon": lon}) == expected
+
+
+@pytest.mark.parametrize(
+    ("path", "hops", "mode", "expected"),
+    [
+        ("a1b2c3", 3, 0, ("a1", "b2", "c3")),
+        ("a1b2c3", 1, 2, ("a1b2c3",)),
+        ("a1b2c3", 2, 0, ()),  # another copy of the message, which came another way
+        ("", 0, 0, ()),
+        (None, 3, 0, ()),
+        ("a1", None, -1, ()),
+    ],
+)
+def test_paths(path, hops, mode, expected):
+    assert split_path(path, hops, mode) == expected
 
 
 def test_unreachable(monkeypatch):

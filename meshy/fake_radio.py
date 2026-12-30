@@ -192,16 +192,27 @@ class DemoRadio(FakeRadio):
         self.people = [
             replace(person, position=spot) for person, spot in zip(self.people, spots, strict=True)
         ]
+        ridge = [
+            ("Seymour", 49.366, -122.948),
+            ("Burnaby", 49.28, -122.92),
+            ("Surrey", 49.19, -122.85),
+        ]
+        self.people += [
+            Contact(fake_key(name), f"{name} repeater", 2, 1_767_000_000, position=(lat, lon))
+            for name, lat, lon in ridge
+        ]
         hill = Contact(fake_key("Hilltop"), "Hilltop repeater", 2, 1_767_000_000, 1)
         self.people.append(replace(hill, position=(49.37, -123.08)))
+        far = tuple(fake_key(name)[:4] for name in ("Surrey", "Burnaby", "Seymour", "Hilltop"))
+        self.far = (*far[:2], "0000", *far[2:])
         self.channels[1] = ("#weather", hashlib.sha256(b"#weather").digest()[:16])
         # Fixed times, so a restart does not add these again.
         hello, weather = "Bob: Good morning, mesh 👋", "Alice: Clear skies on the ridge"
         self.inbox.extend(
             [
                 self._from("Alice", "Hi! This is a simulated radio. Send me something.", 1),
-                Incoming("channel", hello, 1_767_000_002, slot=0, snr=2.25, hops=2),
-                Incoming("channel", weather, 1_767_000_003, slot=1, snr=-5, hops=5),
+                Incoming("channel", hello, 1_767_000_002, slot=0, snr=2.25, hops=2, path=far[2:]),
+                Incoming("channel", weather, 1_767_000_003, slot=1, snr=-5, hops=5, path=self.far),
             ]
         )
 
@@ -248,5 +259,6 @@ class DemoRadio(FakeRadio):
 
     async def send_channel(self, slot: int, text: str, timestamp: int) -> None:
         await super().send_channel(slot, text, timestamp)
-        reply = Incoming("channel", "Bob: Heard you here", timestamp, slot=slot, snr=1.5, hops=3)
+        reply = Incoming("channel", "Bob: Heard you here", timestamp, slot=slot, snr=1.5, hops=5)
+        reply = replace(reply, path=self.far)
         self._later(2.5, [reply])

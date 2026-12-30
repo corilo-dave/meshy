@@ -1,19 +1,20 @@
 /* One dark theme. DIN Alternate is on iPhones and Bahnschrift is on Windows. */
 :root {
   color-scheme: dark;
-  --page: #0d100a;
-  --panel: #151910;
-  --raised: #20261a;
-  --line: #353d2a;
-  --ink: #e6e7d8;
-  --quiet: #a3a98f;
-  --accent: #e3a83a;
+  --page: #0c0e10;
+  --panel: #14171a;
+  --raised: #1e2327;
+  --line: #333a40;
+  --ink: #e6e5dc;
+  --quiet: #a0a5a3;
+  --accent: #dba23f;
   --on-accent: #17130a;
-  --mine: #3b4826;
-  --data: #7f9a45;
-  --off: #3d4531;
-  --good: #8fbf5a;
-  --bad: #ff8a6b;
+  --mine: #26384c;
+  --data: #4a8cd2;
+  --off: #3a4248;
+  --good: #86a870;
+  --bad: #f07866;
+  --alert: #bf3a31;
   --label: "DIN Alternate", Bahnschrift, "Roboto Condensed", "Arial Narrow", system-ui, sans-serif;
   font: 100%/1.4 system-ui, -apple-system, "Segoe UI", sans-serif;
 }
@@ -131,7 +132,7 @@ nav button:focus-visible { outline-offset: -3px; }
 .conversation .last { font-size: .9375rem; color: var(--quiet); min-height: 1.3125rem; }
 .conversation .badge {
   justify-self: end; align-self: center; min-width: 1.5rem; padding: 0 .4rem; border-radius: 2px;
-  background: var(--accent); color: var(--on-accent); font: 700 .875rem/1.4rem var(--label); text-align: center;
+  background: var(--alert); color: #fff; font: 700 .875rem/1.4rem var(--label); text-align: center;
 }
 .conversation.unread .last { color: var(--ink); }
 .conversation.left .name { color: var(--quiet); font-weight: 400; }
@@ -141,17 +142,20 @@ nav button:focus-visible { outline-offset: -3px; }
 .bars { width: 1.125rem; height: .875rem; stroke: none; }
 .bars .on { fill: var(--data); }
 .bars .off { fill: var(--off); }
+.weak .bars .on { fill: var(--bad); }
+.fair .bars .on { fill: var(--accent); }
 .hops { stroke: none; }
-.hops .path { stroke: var(--quiet); stroke-width: 1.5; }
-.hops .repeater { fill: var(--data); }
+.hops .path { stroke: var(--data); stroke-width: 2; stroke-linecap: butt; }
+.hops .path.unknown { stroke: var(--quiet); stroke-width: 1.5; stroke-dasharray: 2 2; }
+.hops .repeater { stroke: var(--ink); stroke-width: 2; stroke-linecap: butt; }
 .hops .end { fill: var(--panel); stroke: var(--ink); stroke-width: 1.5; }
 
 /* Chat, on a faint map grid */
 #open-chat { position: relative; height: 100%; display: flex; flex-direction: column; }
 #chat {
   background:
-    linear-gradient(rgb(163 169 143 / .045) 1px, transparent 1px) 0 0 / 100% 3rem,
-    linear-gradient(90deg, rgb(163 169 143 / .045) 1px, transparent 1px) 0 0 / 3rem 100%,
+    linear-gradient(rgb(160 165 163 / .04) 1px, transparent 1px) 0 0 / 100% 3rem,
+    linear-gradient(90deg, rgb(160 165 163 / .04) 1px, transparent 1px) 0 0 / 3rem 100%,
     var(--page);
 }
 #scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: .75rem max(.75rem, env(safe-area-inset-right)) .75rem max(.75rem, env(safe-area-inset-left)); }
@@ -165,6 +169,7 @@ nav button:focus-visible { outline-offset: -3px; }
 .out .bubble { background: var(--mine); }
 .meta { display: flex; flex-wrap: wrap; align-items: center; gap: .1rem .8rem; font-size: .8125rem; color: var(--quiet); margin-top: .25rem; }
 .out .meta { display: block; }
+.meta .trail { min-height: 2.75rem; margin: -.8rem 0; padding: 0; font-weight: 400; color: inherit; text-decoration: none; max-width: 100%; flex-wrap: wrap; text-align: left; }
 .failed .meta { color: var(--bad); }
 .meta button { min-height: 2.75rem; min-width: 2.75rem; margin: -.8rem 0; padding: 0 .3rem; font-weight: 600; text-decoration: underline; color: var(--accent); }
 #new-below {
@@ -192,8 +197,8 @@ nav button:focus-visible { outline-offset: -3px; }
 #map-area { position: relative; flex: 1; min-height: 0; overflow: hidden; }
 #map-canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; }
 #map-streets, #map-streets canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
-#map-streets { background: #0b1014; overflow: hidden; }
-#map-credit { position: absolute; right: 0; bottom: 0; padding: .1rem .4rem; font-size: .75rem; color: var(--quiet); background: rgb(13 16 10 / .75); pointer-events: none; }
+#map-streets { background: #0c1824; overflow: hidden; }
+#map-credit { position: absolute; right: 0; bottom: 0; padding: .1rem .4rem; font-size: .75rem; color: var(--quiet); background: rgb(12 14 16 / .75); pointer-events: none; }
 #map-canvas:active { cursor: grabbing; }
 #map-zoom { position: absolute; right: .75rem; top: 1.75rem; display: grid; background: var(--panel); border: 1px solid var(--line); }
 #map-zoom button { width: 2.75rem; display: grid; place-items: center; color: var(--accent); }
@@ -223,6 +228,7 @@ nav button:focus-visible { outline-offset: -3px; }
 #signal-bars { position: relative; z-index: 1; height: 100%; display: flex; align-items: flex-end; gap: 2px; touch-action: pan-y; border-bottom: 1px solid var(--quiet); }
 #signal-bars i { flex: 1; min-width: 0; background: var(--data); border-radius: 2px 2px 0 0; }
 #signal-bars i.none { height: 0; }
+#signal-bars i.weak { background: var(--bad); }
 #signal-bars i.picked { background: var(--ink); }
 #signal-axis { position: absolute; inset: 1.75rem 0 0; }
 #signal-axis span { position: absolute; left: 0; right: 0; border-bottom: 1px solid var(--line); font-size: .75rem; line-height: 1.1rem; color: var(--quiet); }
@@ -235,11 +241,16 @@ table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nu
 th, td { text-align: left; padding: .3rem .5rem .3rem 0; border-bottom: 1px solid var(--line); font-size: .8125rem; }
 th { color: var(--quiet); }
 
-#hops-bars { display: grid; gap: .3rem; font-size: .8125rem; }
-#hops-bars li { display: grid; grid-template-columns: 4.6rem minmax(0, 1fr); align-items: center; gap: .5rem; }
-.track { display: flex; align-items: center; gap: .4rem; padding-right: 2.2rem; border-left: 1px solid var(--quiet); }
-.track i { flex: none; height: .8rem; background: var(--data); border-radius: 0 3px 3px 0; }
-.track b { font-weight: 400; }
+#hops-plot { position: relative; padding-top: 1.75rem; }
+#hops-bars { height: 6rem; display: flex; align-items: flex-end; gap: 2px; border-bottom: 1px solid var(--quiet); touch-action: pan-y; }
+#hops-bars i, #hops-axis span { flex: 1 1 0; min-width: 0; }
+#hops-bars i { background: var(--data); border-radius: 2px 2px 0 0; }
+#hops-bars i.picked { background: var(--ink); }
+#hops-axis { display: flex; gap: 2px; font-size: .75rem; color: var(--quiet); padding-top: .15rem; }
+#hops-axis span { display: flex; justify-content: center; white-space: nowrap; }
+#hops-most { position: absolute; right: 0; top: .5rem; font-size: .75rem; color: var(--quiet); }
+#hops-most::before { content: "tallest: "; }
+#hops-tip { position: absolute; top: 0; left: 0; right: 0; font-size: .8125rem; line-height: 1.5rem; text-align: center; background: var(--raised); }
 #announce { display: grid; gap: .5rem; }
 
 /* Sheet: from the bottom on a phone, in the middle on a wide screen */
@@ -281,3 +292,47 @@ dd { margin: 0; overflow-wrap: anywhere; }
   #app.radio-closed { grid-template-columns: 20rem minmax(0, 1fr); }
   #app.radio-closed #radio { display: none; }
 }
+
+/* A route, stop by stop, with the gaps to scale */
+.route { font-size: .9375rem; }
+.stop { position: relative; padding-left: 1.5rem; overflow-wrap: anywhere; }
+.stop::before { content: ""; position: absolute; left: .2rem; top: .35rem; width: .7rem; height: .7rem; background: var(--data); transform: rotate(45deg) scale(.8); }
+.stop.end { font-weight: 600; }
+.stop.end::before { background: none; border: 2px solid var(--ink); border-radius: 50%; transform: none; }
+.leg { display: flex; align-items: center; margin-left: .5rem; padding-left: .95rem; border-left: 2px solid var(--data); font-size: .8125rem; color: var(--quiet); }
+.leg.unknown { border-left: 2px dashed var(--off); }
+
+/* Changing a name in place. The pencil is always there for touch, and stands out on hover. */
+.pencil { flex: none; width: 1rem; height: 1rem; color: var(--quiet); }
+#chat-title.only-heard { display: none; }
+#edit-name, .edit-name {
+  display: flex; align-items: center; gap: .5rem; max-width: 100%; min-height: 2.75rem; margin: -.5rem 0 -.7rem -.4rem; padding: 0 .4rem;
+  font: 700 1.2rem/1.25 var(--label); font-stretch: semi-condensed; text-align: left; cursor: text;
+}
+.edit-name { margin: 0 0 0 -.4rem; justify-self: start; }
+#edit-name span, .edit-name span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border-bottom: 1px dashed transparent; }
+#edit-name:focus-visible { outline-offset: -5px; }
+/* While a name is being edited, the rest of the header makes room. */
+#name-edit:not([hidden]) ~ #chat-about, .titles:has(#name-edit:not([hidden])) ~ #open-channel { display: none; }
+.name-editor { flex: 1; display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; min-width: 0; }
+.name-editor input { flex: 1 1 8rem; width: 8rem; min-width: 0; }
+.name-editor .error { flex-basis: 100%; }
+.person .name-editor { padding: .75rem 1rem; }
+.person .edit { margin-right: 0; }
+@media (hover: hover) {
+  .person .edit { opacity: 0; }
+  .person:hover .edit, .person:focus-within .edit { opacity: 1; }
+  #edit-name:hover span, .edit-name:hover span { border-bottom-color: var(--accent); }
+  #edit-name:hover .pencil, .edit-name:hover .pencil, .person .edit:hover .pencil { color: var(--accent); }
+}
+#toast {
+  position: fixed; z-index: 2; left: 50%; bottom: calc(5.5rem + env(safe-area-inset-bottom)); transform: translateX(-50%); width: max-content; max-width: calc(100% - 2rem);
+  display: flex; align-items: center; gap: .5rem; min-height: 2.75rem; padding: .2rem .4rem .2rem 1rem; font-size: .9375rem;
+  background: var(--raised); border: 1px solid var(--line); border-left: 3px solid var(--data); box-shadow: 0 4px 16px rgb(0 0 0 / .5);
+}
+#toast span { overflow-wrap: anywhere; }
+#toast button { font-weight: 700; }
+.history summary { color: var(--accent); min-height: 2.75rem; line-height: 2.75rem; cursor: pointer; }
+.names li { display: flex; align-items: center; gap: .75rem; min-height: 3.2rem; padding: .4rem 0; border-bottom: 1px solid var(--line); font-size: .9375rem; }
+.names div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.names small { display: block; color: var(--quiet); }

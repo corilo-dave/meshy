@@ -53,6 +53,7 @@ class Contact:
     last_advert: int = 0
     hops: int | None = None  # repeaters on the known route to them; None = no route yet
     position: tuple[float, float] | None = None  # latitude, longitude, if they share it
+    path: tuple[str, ...] = ()  # the repeaters on that route, from us to them
 
 
 @dataclass(frozen=True)
@@ -67,6 +68,7 @@ class Incoming:
     slot: int = -1
     snr: float | None = None  # dB, of the last leg only: from the nearest repeater to us
     hops: int | None = None  # repeaters it passed; None = the radio does not say
+    path: tuple[str, ...] = ()  # those repeaters, from the sender to us, if known
 
 
 @dataclass(frozen=True)
@@ -167,14 +169,25 @@ def position(details: dict) -> tuple[float, float] | None:
     return lat, lon
 
 
+def split_path(path: str | None, hops: int | None, mode: int) -> tuple[str, ...]:
+    """Each repeater is named by the first 1 to 3 bytes of its key, as `mode` says."""
+    size = (mode + 1) * 2
+    # The library can match a message to another copy of it, which came another way.
+    if not path or not hops or mode < 0 or len(path) != hops * size:
+        return ()
+    return tuple(path[i : i + size].lower() for i in range(0, len(path), size))
+
+
 def to_contact(details: dict) -> Contact:
+    hops = details["out_path_len"] if details.get("out_path_len", -1) >= 0 else None
     return Contact(
         details["public_key"],
         details["adv_name"],
         details["type"],
         details["last_advert"],
-        hops=details["out_path_len"] if details.get("out_path_len", -1) >= 0 else None,
+        hops=hops,
         position=position(details),
+        path=split_path(details.get("out_path"), hops, details.get("out_path_hash_mode", -1)),
     )
 
 
@@ -223,6 +236,8 @@ class MeshCoreRadio:
         if device is None:
             raise RadioLost("The radio did not answer. Does it run companion firmware?")
         self._device = device
+        # This adds the path to channel messages. It stays inside the library's memory.
+        device.set_decrypt_channel_logs(True)
 
         for event_type, kind in self.EVENTS.items():
             device.subscribe(event_type, lambda event, kind=kind: on_event(kind, None))
@@ -326,6 +341,8 @@ class MeshCoreRadio:
         if event.type not in (EventType.CONTACT_MSG_RECV, EventType.CHANNEL_MSG_RECV):
             return Incoming("other")
         direct = event.type == EventType.CONTACT_MSG_RECV
+        # 255 means it came by a set route, and then the radio does not count hops.
+        hops = message["path_len"] if message.get("path_len", 255) != 255 else None
         return Incoming(
             kind="dm" if direct else "channel",
             text=message["text"],
@@ -334,8 +351,8 @@ class MeshCoreRadio:
             sender=message["pubkey_prefix"] if direct else "",
             slot=-1 if direct else message["channel_idx"],
             snr=message.get("SNR"),
-            # 255 means it came by a set route, and then the radio does not count hops.
-            hops=message["path_len"] if message.get("path_len", 255) != 255 else None,
+            hops=hops,
+            path=split_path(message.get("path"), hops, message.get("path_hash_mode", -1)),
         )
 
     async def send_direct(self, key: str, text: str, timestamp: int, attempt: int) -> Sent:

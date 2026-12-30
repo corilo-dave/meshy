@@ -4,11 +4,11 @@
 // app.js, which calls startMap() and provides $, make, draw and state.
 
 const KINDS = {
-  1: { name: "Person", plural: "People", color: "#e3a83a" },
-  2: { name: "Repeater", plural: "Repeaters", color: "#8fae52" },
-  3: { name: "Room", plural: "Rooms", color: "#e6e7d8" },
+  1: { name: "Person", plural: "People", color: "#dba23f" },
+  2: { name: "Repeater", plural: "Repeaters", color: "#5f9fe0" },
+  3: { name: "Room", plural: "Rooms", color: "#e6e5dc" },
 };
-const COLOR = { water: "#0b1014", land: "#1b2215", shore: "#56663d", grid: "rgb(163 169 143 / .1)", ring: "rgb(227 168 58 / .3)", quiet: "#a3a98f", ink: "#e6e7d8", halo: "#0d100a" };
+const COLOR = { water: "#0c1824", land: "#191c1e", shore: "#4a555d", grid: "rgb(160 165 163 / .1)", ring: "rgb(219 162 63 / .3)", quiet: "#a0a5a3", ink: "#e6e5dc", halo: "#0c0e10", route: "#f07866" };
 const EARTH_KM = 40075; // around the equator
 
 let land = null; // {fill, water, shore} once loaded
@@ -20,6 +20,7 @@ let streets = null; // the MapLibre map, once it is ready
 let streetsAsked = false;
 let chosen = null; // public key
 let lastTap = null;
+let mapRoute = null; // {title, stops}
 let pulse = 0; // when the radio last heard something
 let frame = 0;
 const hiddenKinds = new Set();
@@ -119,6 +120,10 @@ function fitMap() {
   const middle = me() ?? points[0] ?? origin;
   const near = points.sort((a, b) => distance(middle, a) - distance(middle, b)).slice(0, Math.ceil(points.length * 0.85));
   near.push(middle);
+  fitTo(near);
+}
+
+function fitTo(near) {
   const xs = near.map((p) => worldX(p.lon));
   const ys = near.map((p) => worldY(p.lat));
   const [left, right, top, bottom] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
@@ -148,22 +153,22 @@ function zoom(factor, x = $("map-canvas").clientWidth / 2, y = $("map-canvas").c
 // The street map, for when its files are on the PC. Without them, the shoreline is used.
 
 const LAND_COLORS = {
-  background: COLOR.water, earth: "#181e13", water: COLOR.water, glacier: "#232a20",
-  park_a: "#1e2a16", park_b: "#1e2a16", wood_a: "#1c2715", wood_b: "#1c2715", scrub_a: "#1c2616", scrub_b: "#1c2616",
-  hospital: "#211f18", industrial: "#1d2119", school: "#1f2219", pedestrian: "#20261a", sand: "#25261a", beach: "#25261a",
-  aerodrome: "#1f231c", zoo: "#1e2a16", military: "#25201a", runway: "#343b2b", buildings: "#222919", pier: "#2a3121",
-  railway: "#3c4335", boundaries: "#77705a",
+  background: COLOR.water, earth: "#16191b", water: COLOR.water, glacier: "#22272a",
+  park_a: "#1a201d", park_b: "#1a201d", wood_a: "#191f1c", wood_b: "#191f1c", scrub_a: "#191e1c", scrub_b: "#191e1c",
+  hospital: "#231c1c", industrial: "#1b1e20", school: "#1d1f22", pedestrian: "#1e2224", sand: "#222220", beach: "#222220",
+  aerodrome: "#1c2024", zoo: "#1a201d", military: "#231d1c", runway: "#30363b", buildings: "#1f2426", pier: "#272c2f",
+  railway: "#3a4046", boundaries: "#7a6a62",
 };
 
 function streetFlavor() {
   const flavor = { ...basemaps.namedFlavor("black"), ...LAND_COLORS };
   for (const key of Object.keys(flavor)) {
     if (/_halo$/.test(key)) flavor[key] = COLOR.halo;
-    else if (/_label/.test(key)) flavor[key] = /city|country/.test(key) ? "#a3a98f" : "#838a70";
-    else if (/casing/.test(key)) flavor[key] = "#12160e";
-    else if (/highway/.test(key)) flavor[key] = "#5f6349";
-    else if (/major/.test(key)) flavor[key] = "#4a5139";
-    else if (/^(tunnel|bridges|minor|link|other)/.test(key)) flavor[key] = "#343c29";
+    else if (/_label/.test(key)) flavor[key] = /city|country/.test(key) ? "#a0a5a3" : "#80888a";
+    else if (/casing/.test(key)) flavor[key] = "#101315";
+    else if (/highway/.test(key)) flavor[key] = "#5a5a50";
+    else if (/major/.test(key)) flavor[key] = "#464d52";
+    else if (/^(tunnel|bridges|minor|link|other)/.test(key)) flavor[key] = "#2f363a";
   }
   return flavor;
 }
@@ -285,6 +290,8 @@ function paint(now) {
     }
   }
 
+  if (mapRoute) drawRoute(c);
+
   // Bigger things to tap and read come last, so they are on top.
   const order = [2, 3, 1];
   const shownPlaces = places().sort((a, b) => order.indexOf(a.type) - order.indexOf(b.type));
@@ -316,6 +323,41 @@ function paint(now) {
     const [x, y] = toScreen(p);
     if (p !== target && x > 0 && y > 0 && x < width && y < height) label(c, p.name, x, y, taken, font, false);
   }
+}
+
+/** The way a message took. Dashed where it passed repeaters whose place is not known. */
+function drawRoute(c) {
+  let last = null;
+  let gap = false;
+  c.lineCap = "round";
+  for (const stop of mapRoute.stops) {
+    if (stop.lat === null) {
+      gap = true;
+      continue;
+    }
+    if (last) {
+      for (const [color, line] of [[COLOR.halo, 6], [COLOR.route, 2.5]]) {
+        c.strokeStyle = color;
+        c.lineWidth = line;
+        c.setLineDash(gap ? [3, 7] : []);
+        c.beginPath();
+        c.moveTo(...toScreen(last));
+        c.lineTo(...toScreen(stop));
+        c.stroke();
+      }
+    }
+    last = stop;
+    gap = false;
+  }
+  c.setLineDash([]);
+  c.lineCap = "butt";
+}
+
+function routeOnMap(title, stops) {
+  mapRoute = { title, stops };
+  if (!mapOpen()) $("show-map").onclick();
+  choosePlace(null);
+  fitTo(stops.filter((stop) => stop.lat !== null));
 }
 
 function drawGrid(c, width, height, font) {
@@ -395,7 +437,7 @@ function drawMarker(c, type, x, y) {
 function drawHome(c, x, y, now) {
   const age = (now - pulse) / 1400;
   if (pulse && age < 1 && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
-    c.strokeStyle = `rgb(227 168 58 / ${1 - age})`;
+    c.strokeStyle = `rgb(219 162 63 / ${1 - age})`;
     c.lineWidth = 2;
     c.beginPath();
     c.arc(x, y, 12 + Math.max(0, age) * 45, 0, Math.PI * 2);
@@ -442,7 +484,16 @@ function choosePlace(key, centre = false) {
   chosen = key;
   const p = state.people.places.find((place) => place.public_key === key);
   $("map-find").value = p ? key : "";
-  $("map-card").hidden = !p;
+  $("map-card").hidden = !p && !mapRoute;
+  if (!p && mapRoute) {
+    const clear = make("button", { type: "button", className: "secondary", textContent: "Clear the route" });
+    clear.onclick = () => {
+      mapRoute = null;
+      choosePlace(null);
+    };
+    const words = [hopWords(mapRoute.stops.length - 2), lengthWords(mapRoute.stops)].filter(Boolean).join(" · ");
+    $("map-card").replaceChildren(make("b", { textContent: mapRoute.title }), make("p", { textContent: words }), make("p", { textContent: "Dashed: passed repeaters whose place is not known." }), clear);
+  }
   if (p) {
     const home = me();
     const facts = [KINDS[p.type].name];

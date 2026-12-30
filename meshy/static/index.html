@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <title>Meshy</title>
-<meta name="theme-color" content="#151910">
+<meta name="theme-color" content="#14171a">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Meshy">
 <link rel="icon" href="/static/icon.png">
@@ -91,6 +91,8 @@
         </button>
         <div class="titles">
           <h2 id="chat-title"></h2>
+          <button id="edit-name" type="button" hidden></button>
+          <div id="name-edit" hidden></div>
           <p id="chat-about"></p>
         </div>
         <button id="open-channel" class="icon" aria-label="Options">
@@ -162,7 +164,12 @@
       </figure>
       <figure>
         <figcaption><h3>Hops</h3><p id="hops-about"></p></figcaption>
-        <ul id="hops-bars"></ul>
+        <div id="hops-plot">
+          <span id="hops-most" aria-hidden="true"></span>
+          <div id="hops-bars" role="img"></div>
+          <div id="hops-axis" aria-hidden="true"></div>
+          <p id="hops-tip" role="status" hidden></p>
+        </div>
       </figure>
       <div id="facts"></div>
       <form id="announce">
@@ -175,6 +182,8 @@
     </div>
   </section>
 </div>
+
+<div id="toast" role="status" hidden></div>
 
 <dialog id="sheet" aria-labelledby="sheet-title">
   <header>

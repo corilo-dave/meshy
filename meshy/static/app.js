@@ -318,6 +318,7 @@ function followAddress() {
   current = id;
   shown = new Map();
   hasOlder = false;
+  $("name-edit").hidden = true;
   $("app").classList.toggle("chatting", Boolean(id));
   $("messages").replaceChildren();
   $("no-messages").hidden = true;
@@ -343,7 +344,12 @@ function drawChatFrame() {
   $("open-chat").hidden = !c;
   $("no-chat").hidden = Boolean(c);
   if (!c) return;
+  const person = c.kind === "dm" && state.people.contacts.find((p) => p.public_key === c.public_key);
   $("chat-title").textContent = c.title;
+  $("chat-title").classList.toggle("only-heard", Boolean(person)); // the button shows it
+  $("edit-name").hidden = !person || !$("name-edit").hidden;
+  $("edit-name").replaceChildren(...nameWithPencil(c.title));
+  $("edit-name").ariaLabel = `${c.title}. Change name`;
   const about = {
     public: "Public channel · anyone can read it",
     hashtag: "Open channel · anyone who knows the name can read it",
@@ -647,33 +653,103 @@ function bars(count) {
   return icon;
 }
 
-const hopWords = (hops) => (hops === 0 ? "Direct" : `${hops} ${hops === 1 ? "hop" : "hops"}`);
+const hopWords = (hops) => (hops <= 0 ? "Direct" : `${hops} ${hops === 1 ? "hop" : "hops"}`);
 
-/** The sender, one diamond for each repeater, and you. */
-function hopIcon(hops) {
-  const repeaters = Math.min(hops, 6);
-  const width = 16 + (repeaters + 1) * 11;
-  const icon = draw("svg", { viewBox: `0 0 ${width} 12`, width, height: 12, class: "hops", "aria-hidden": "true" });
-  icon.append(draw("path", { d: `M8 6H${width - 8}`, class: "path" }));
-  for (let i = 1; i <= repeaters; i++) icon.append(draw("path", { d: `M${8 + i * 11} 2l4 4-4 4-4-4z`, class: "repeater" }));
-  for (const x of [5, width - 5]) icon.append(draw("circle", { cx: x, cy: 6, r: 3.5, class: "end" }));
+/** What is known about the repeaters a message passed. A path names each one only by
+ *  the first bytes of its key, so two repeaters can fit one name. */
+function readPath(path) {
+  return (path ? path.split(" ") : []).map((key) => {
+    const fits = state.people.repeaters.filter((r) => r.key.startsWith(key));
+    const one = fits.length === 1 ? fits[0] : null;
+    return { key, name: fits.map((r) => r.name).join(" or ") || "Unknown repeater", lat: one?.lat ?? null, lon: one?.lon ?? null };
+  });
+}
+
+const legsOf = (stops) => stops.slice(1).map((stop, i) => (stop.lat === null || stops[i].lat === null ? null : distance(stops[i], stop)));
+
+/** The stops of a received message, from the sender to you. */
+function stopsOf(m) {
+  const repeaters = m.path ? readPath(m.path) : Array.from({ length: m.hops }, () => ({ name: "Repeater not known", lat: null, lon: null }));
+  const contact = state.people.contacts.find((p) => m.conversation_id === `dm-${p.public_key}`);
+  const sender = { name: contact?.name || m.sender_name || "Sender", lat: contact?.lat ?? null, lon: contact?.lon ?? null };
+  return [sender, ...repeaters, { name: "You", ...(me() ?? { lat: null, lon: null }) }];
+}
+
+/** One mark for every repeater. Gaps grow with distance, and are dashed if not known. */
+function trail(stops) {
+  const legs = legsOf(stops);
+  const gaps = legs.map((km) => (km === null ? 9 : 7 + Math.min(km, 60) * 1.5));
+  const total = gaps.reduce((sum, gap) => sum + gap, 0);
+  const shrink = Math.min(1, 220 / total);
+  const width = total * shrink + 10;
+  const icon = draw("svg", { viewBox: `0 0 ${width} 14`, width, height: 14, class: "hops", "aria-hidden": "true" });
+  const marks = [];
+  let x = 5;
+  gaps.forEach((gap, i) => {
+    const next = x + gap * shrink;
+    icon.append(draw("path", { d: `M${x} 7H${next}`, class: legs[i] === null ? "path unknown" : "path" }));
+    if (i < gaps.length - 1) marks.push(draw("path", { d: `M${next} 3v8`, class: "repeater" }));
+    x = next;
+  });
+  icon.append(...marks, ...[5, x].map((cx) => draw("circle", { cx, cy: 7, r: 3.5, class: "end" })));
   return icon;
+}
+
+/** The known part of the way, such as "62 km" or, if some of it is not known, "62+ km". */
+function lengthWords(stops) {
+  const legs = legsOf(stops);
+  const known = legs.filter((km) => km !== null);
+  if (!known.length) return "";
+  const sum = known.reduce((a, b) => a + b, 0);
+  return known.length === legs.length ? `about ${kilometres(sum)}` : kilometres(sum).replace(" ", "+ ");
 }
 
 function route(hops) {
   if (hops === null || hops === undefined) return [make("span", { className: "detail", textContent: "Route not known" })];
-  return [make("span", { className: "detail" }, hopIcon(hops), hopWords(hops))];
+  return [make("span", { className: "detail", textContent: hopWords(hops) })];
+}
+
+/** Every stop, with the gaps between them drawn to scale. */
+function showRoute(title, stops) {
+  const legs = legsOf(stops);
+  const longest = Math.max(1, ...legs.map((km) => km ?? 0));
+  const list = make("ol", { className: "route" });
+  stops.forEach((stop, i) => {
+    const end = i === 0 || i === stops.length - 1;
+    list.append(make("li", { className: end ? "stop end" : "stop" }, stop.name));
+    if (i === legs.length) return;
+    const leg = make("li", { className: legs[i] === null ? "leg unknown" : "leg", textContent: legs[i] === null ? "distance not known" : kilometres(legs[i]) });
+    leg.style.height = `${legs[i] === null ? 26 : 26 + (legs[i] / longest) * 70}px`;
+    list.append(leg);
+  });
+  const placed = stops.filter((stop) => stop.lat !== null);
+  const parts = [make("p", { textContent: [hopWords(stops.length - 2), lengthWords(stops)].filter(Boolean).join(" · ") })];
+  if (placed.length > 1) {
+    parts.push(make("button", { type: "button", className: "primary", textContent: "Show on the map", onclick: () => {
+      $("sheet").close();
+      routeOnMap(title, stops);
+    } }));
+  }
+  parts.push(list, quiet("Repeaters are named by the start of their key, so a name here is a close match, not a certainty. Distances are straight lines between the positions they share."));
+  openSheet(title, ...parts);
 }
 
 function signalDetail(m) {
   const parts = [];
   if (m.snr !== null) {
     const [count, word] = strength(m.snr);
-    const detail = make("span", { className: "detail" }, bars(count), `${word} ${decibels(m.snr)}`);
+    const detail = make("span", { className: `detail ${word.toLowerCase()}` }, bars(count), `${word} ${decibels(m.snr)}`);
     detail.title = m.hops ? "Signal from the last repeater to your radio" : "Signal at your radio";
     parts.push(detail);
   }
-  if (m.hops !== null) parts.push(...route(m.hops));
+  if (m.hops === 0) parts.push(...route(0));
+  if (m.hops > 0) {
+    const stops = stopsOf(m);
+    const words = [hopWords(m.hops), lengthWords(stops)].filter(Boolean).join(" · ");
+    const button = make("button", { type: "button", className: "detail trail", ariaLabel: `Route: ${words}` }, trail(stops), words);
+    button.onclick = () => showRoute(`Route from ${stops[0].name}`, stopsOf(m));
+    parts.push(button);
+  }
   return parts;
 }
 
@@ -693,6 +769,7 @@ function drawSignals() {
   const columns = recent.map((s) => {
     const column = make("i");
     column.style.height = `${height(s.snr)}%`;
+    if (strength(s.snr)[0] === 1) column.className = "weak";
     return column;
   });
   // Empty places on the left, so the newest is always at the right edge.
@@ -714,20 +791,39 @@ function drawSignals() {
   $("signal-table").replaceChildren(table);
 
   const counted = state.signals.filter((s) => s.hops !== null);
-  const groups = [0, 1, 2, 3, 4, 5].map((hops) => [hopWords(hops), counted.filter((s) => s.hops === hops).length]);
-  groups.push(["6 or more", counted.filter((s) => s.hops >= 6).length]);
-  const most = Math.max(1, ...groups.map(([, count]) => count));
+  const furthest = Math.max(0, ...counted.map((s) => s.hops));
+  hopCounts = Array.from({ length: Math.max(8, furthest + 1) }, (_, hops) => counted.filter((s) => s.hops === hops).length);
+  const middle = counted.map((s) => s.hops).sort((a, b) => a - b)[Math.floor(counted.length / 2)];
   $("hops-about").textContent = counted.length
-    ? `Repeaters passed by the last ${counted.length} transmissions that say.`
+    ? `Repeaters passed by the last ${counted.length} transmissions. Half took ${hopWords(middle).toLowerCase()} or fewer. The furthest took ${furthest}.`
     : "Nothing heard yet that says how far it came.";
+  $("hops-bars").ariaLabel = $("hops-about").textContent;
+  const most = Math.max(1, ...hopCounts);
   $("hops-bars").replaceChildren(
-    ...groups.map(([label, count]) => {
-      const bar = make("i");
-      bar.style.width = `${(count / most) * 100}%`;
-      return make("li", {}, make("span", { textContent: label }), make("span", { className: "track" }, bar, make("b", { textContent: count })));
+    ...hopCounts.map((count) => {
+      const column = make("i");
+      column.style.height = `${(count / most) * 100}%`;
+      return column;
     }),
   );
+  const step = hopCounts.length > 12 ? 5 : 1;
+  $("hops-axis").replaceChildren(...hopCounts.map((_, hops) => make("span", { textContent: hops % step ? "" : hops })));
+  $("hops-most").textContent = most;
+  $("hops-tip").hidden = true;
 }
+
+let hopCounts = [];
+$("hops-bars").onpointermove = $("hops-bars").onpointerdown = (event) => {
+  const box = $("hops-bars").getBoundingClientRect();
+  const hops = Math.max(0, Math.min(hopCounts.length - 1, Math.floor(((event.clientX - box.left) / box.width) * hopCounts.length)));
+  [...$("hops-bars").children].forEach((column, i) => column.classList.toggle("picked", i === hops));
+  $("hops-tip").textContent = `${hopWords(hops)}: ${hopCounts[hops]} transmission${hopCounts[hops] === 1 ? "" : "s"}`;
+  $("hops-tip").hidden = false;
+};
+$("hops-bars").onpointerleave = () => {
+  $("hops-tip").hidden = true;
+  for (const column of $("hops-bars").children) column.classList.remove("picked");
+};
 
 function pointAt(index) {
   const all = [...$("signal-bars").children];
@@ -780,6 +876,120 @@ $("show-map").onclick = () => {
 
 const shortKey = (p) => p.public_key.slice(0, 8);
 
+// Changing the name of a person, in place
+
+function pencil() {
+  return draw("svg", { viewBox: "0 0 24 24", class: "pencil", "aria-hidden": "true" }, draw("path", { d: "M4 20l1-4L16 5l3 3L8 19l-4 1zM13.5 7.5l3 3" }));
+}
+const nameWithPencil = (name) => [make("span", { textContent: name }), pencil()];
+
+/** A text box in place of the name. Enter saves, Escape leaves it as it was. */
+function nameEditor(person, close) {
+  const input = make("input", { value: person.name, maxLength: 60, ariaLabel: `Your name for ${person.radio_name}`, autocomplete: "off", spellcheck: false, enterKeyHint: "done" });
+  const error = make("p", { className: "error" });
+  error.setAttribute("role", "alert");
+  const form = make(
+    "form",
+    { className: "name-editor" },
+    input,
+    make("button", { className: "primary", textContent: "Save" }),
+    make("button", { type: "button", className: "plain", textContent: "Cancel", onclick: close }),
+    error,
+  );
+  form.onsubmit = async (event) => {
+    event.preventDefault();
+    const typed = input.value.trim();
+    try {
+      // Their radio's own name, or nothing, means no name of yours.
+      await rename(person, typed === person.radio_name ? "" : typed);
+      close();
+    } catch (problem) {
+      error.textContent = problem.message;
+    }
+  };
+  form.onkeydown = (event) => {
+    if (event.key !== "Escape") return;
+    event.preventDefault(); // or an open sheet would close as well
+    event.stopPropagation();
+    close();
+  };
+  requestAnimationFrame(() => {
+    input.focus();
+    input.select();
+  });
+  return form;
+}
+
+const setNickname = (key, name) => api("PUT", `/contacts/${key}/nickname`, { name });
+
+async function rename(person, nickname) {
+  const before = person.nickname;
+  if (nickname === before) return person;
+  const after = await setNickname(person.public_key, nickname);
+  await reload();
+  toast(nickname ? `Now called ${after.name}` : `Back to their radio’s name, ${after.name}`, "Undo", async () => {
+    await setNickname(person.public_key, before);
+    await reload();
+    toast(`Undone. Called ${before || person.radio_name} again`);
+  });
+  return after;
+}
+
+let toastTimer = 0;
+function toast(text, label, action) {
+  clearTimeout(toastTimer);
+  const box = $("toast");
+  box.replaceChildren(make("span", { textContent: text }));
+  if (label) {
+    const button = make("button", { type: "button", className: "plain", textContent: label });
+    button.onclick = () => action().catch((error) => toast(error.message));
+    box.append(button);
+  }
+  // An open sheet covers everything else on the page.
+  ($("sheet").open ? $("sheet") : document.body).append(box);
+  box.hidden = false;
+  toastTimer = setTimeout(() => (box.hidden = true), label ? 10000 : 4000);
+}
+$("sheet").addEventListener("close", () => document.body.append($("toast")));
+
+function editChatName() {
+  const person = state.people.contacts.find((p) => p.public_key === conversation()?.public_key);
+  if (!person) return;
+  const close = () => {
+    $("name-edit").hidden = true;
+    drawChatFrame();
+    $("edit-name").focus();
+  };
+  $("name-edit").replaceChildren(nameEditor(person, close));
+  $("name-edit").hidden = false;
+  $("edit-name").hidden = true;
+}
+$("edit-name").onclick = editChatName;
+
+async function showNames(person, box) {
+  const { changes } = await api("GET", `/contacts/${person.public_key}/names`).catch(() => ({ changes: [] }));
+  const names = (name) => name || `their radio’s name`;
+  box.replaceChildren(
+    ...changes.map((change) => {
+      const when = `${dayName(change.at)} at ${clock(change.at)}`;
+      const text = change.changed_by === "you" ? `You changed ${names(change.old)} to ${names(change.new)}` : `Their radio changed its name from ${change.old} to ${change.new}`;
+      const row = make("li", {}, make("div", {}, text, make("small", { textContent: when })));
+      if (change.changed_by === "you" && change.old !== person.nickname) {
+        const back = make("button", { type: "button", className: "secondary", textContent: "Restore", ariaLabel: `Go back to ${names(change.old)}` });
+        back.onclick = () => rename(person, change.old).then(() => reopenPerson(person.public_key)).catch((error) => toast(error.message));
+        row.append(back);
+      }
+      return row;
+    }),
+  );
+  if (!changes.length) box.replaceChildren(make("li", {}, quiet("No changes yet.")));
+}
+
+function reopenPerson(key) {
+  const person = state.people.contacts.find((p) => p.public_key === key);
+  if (person && $("sheet").open) showPerson(person);
+}
+
 const DAY = 86400;
 const now = () => Date.now() / 1000 + clockGap;
 
@@ -803,13 +1013,23 @@ function personRow(p) {
   );
   const about = make("button", { type: "button", className: "icon", ariaLabel: `About ${p.name}`, onclick: () => showPerson(p) });
   about.append(draw("svg", { viewBox: "0 0 24 24", "aria-hidden": "true" }, draw("path", { d: "M12 11v6M12 7.5h.01M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z" })));
-  return make("li", { className: "person" }, row, about);
+  const edit = make("button", { type: "button", className: "icon edit", ariaLabel: `Change the name of ${p.name}`, title: "Change name" }, pencil());
+  const item = make("li", { className: "person" }, row, edit, about);
+  edit.onclick = () => {
+    const close = () => {
+      item.replaceChildren(row, edit, about);
+      drawPeople();
+    };
+    item.replaceChildren(nameEditor(p, close));
+  };
+  return item;
 }
 
 function showPerson(p) {
   const home = me();
   const facts = [
     ["Last heard", p.last_heard ? (now() - p.last_heard < DAY ? ago(p.last_heard) : `${dayName(p.last_heard)} at ${clock(p.last_heard)}`) : "Never"],
+    ["Last delivered", p.last_delivered_at ? `Your message, ${ago(p.last_delivered_at)}` : "None of your messages yet"],
     ["Route", p.hops === null ? "Not known yet" : hopWords(p.hops)],
   ];
   if (home && p.lat !== null) facts.push(["Distance", `${kilometres(distance(home, p))} ${compass(bearing(home, p))}, from the position they share`]);
@@ -819,9 +1039,16 @@ function showPerson(p) {
   const why = p.added_at
     ? `You added them in Meshy on ${dayName(p.added_at)}.`
     : "They were already saved on your radio. Either you added them in the MeshCore app, or your radio saved them by itself when it heard them announce. It does not record which.";
+  // The path runs from you to them.
+  const way = p.hops ? [{ name: "You", ...(home ?? { lat: null, lon: null }) }, ...readPath(p.path), p] : null;
   const chat = { id: `dm-${p.public_key}`, public_key: p.public_key, title: p.name, radio_name: p.radio_name };
+  const name = make("button", { type: "button", className: "edit-name", ariaLabel: `${p.name}. Change name` }, ...nameWithPencil(p.name));
+  name.onclick = () => name.replaceWith(nameEditor(p, () => reopenPerson(p.public_key)));
+  const history = make("ul", { className: "names" });
+  showNames(p, history);
   openSheet(
-    p.name,
+    "About this person",
+    name,
     make("h3", { textContent: "Why are they here?" }),
     quiet(why),
     make("h3", { textContent: "Are they there now?" }),
@@ -830,7 +1057,8 @@ function showPerson(p) {
       : "Your radio has never heard them. They may be out of reach, or have not announced or written yet."),
     list,
     make("button", { type: "button", className: "primary", textContent: "Message", onclick: () => startDirect(p) }),
-    make("div", {}, choice("Change name", "Your own name for them, which only you see", () => showRename(chat)), choice("Remove from contacts", "You can add them again later", () => showRemove(chat))),
+    make("div", {}, ...(way && p.path ? [choice("Show the route", hopWords(p.hops), () => showRoute(`Route to ${p.name}`, way))] : []), choice("Remove from contacts", "You can add them again later", () => showRemove(chat))),
+    make("details", { className: "history" }, make("summary", { textContent: "Name history" }), history),
   );
 }
 
@@ -852,6 +1080,8 @@ function foundRow(p) {
 }
 
 function drawPeople() {
+  // News from the mesh must not throw away a name that is being typed.
+  if ($("people").querySelector(".name-editor")) return;
   const { contacts, found, others } = state.people;
   $("show-people").textContent = contacts.length ? `People (${contacts.length})` : "People";
   // Anyone silent for over a month goes under a heading of their own.
@@ -983,10 +1213,6 @@ function nameForm(key, name, radioName, label, done) {
   return sheetForm(label, [input.row, note], () => api("PUT", `/contacts/${key}/nickname`, { name: input.input.value }), done);
 }
 
-function showRename(c) {
-  openSheet(`Name for ${c.radio_name}`, nameForm(c.public_key, c.title, c.radio_name, "Save name", () => $("sheet").close()));
-}
-
 /** Your contact card. After adding someone, it explains why they need it too. */
 function showCard(person) {
   const { name, public_key } = state.radio;
@@ -1060,7 +1286,10 @@ $("open-channel").onclick = () => {
   const rows = [];
   if (c.kind === "dm") {
     const remove = choice("Remove from contacts", "Your messages stay here to read", () => showRemove(c));
-    const rename = choice("Change name", "Your own name for them, which only you see", () => showRename(c));
+    const rename = choice("Change name", "Your own name for them, which only you see", () => {
+      $("sheet").close();
+      editChatName();
+    });
     const person = state.people.contacts.find((p) => p.public_key === c.public_key);
     const about = choice("About them", "When they were last heard, and why they are here", () => showPerson(person));
     return openSheet(c.title, make("div", {}, ...(person ? [about] : []), rename, choice("Send them my card", "They need it to read your messages", () => showCard()), remove));
@@ -1108,6 +1337,8 @@ function drawFacts() {
   const tiles = [
     ["Heard", radio.heard_count.toLocaleString(), "since Meshy started"],
     ["Last heard", radio.heard_at ? ago(radio.heard_at) : "Nothing yet", ""],
+    ["Last delivered", radio.last_delivery ? ago(radio.last_delivery.at) : "Nothing yet", radio.last_delivery ? `to ${radio.last_delivery.name}` : "your private messages"],
+    ["Last announced", radio.announced_at ? ago(radio.announced_at) : "Not yet", "from Meshy"],
   ];
   if (stats) {
     tiles.push(

@@ -167,10 +167,14 @@ async def test_unread_counts(chat):
 
 @scenario
 async def test_signal_details_are_saved(chat):
-    chat.radio.inbox.extend([dm("a", 1, snr=-3.25, hops=2), dm("b", 2)])
+    chat.radio.inbox.extend([dm("a", 1, snr=-3.25, hops=2, path=("a1", "b2")), dm("b", 2)])
     async with chat.running():
         rows = chat.db.messages(DM, None, 10)
         assert [(m["snr"], m["hops"]) for m in rows] == [(-3.25, 2), (None, None)]
+        assert [m["path"] for m in rows] == ["a1 b2", ""]
+        chat.radio.emit("found", Contact("b2" * 32, "Hill", 2, position=(49.5, -123.1)))
+        hill = {"key": "b2b2b2b2", "name": "Hill", "lat": 49.5, "lon": -123.1}
+        assert chat.service.people()["repeaters"] == [hill]
 
 
 @scenario
@@ -500,6 +504,7 @@ async def test_when_someone_was_last_heard(chat):
         Contact("c3" * 32, "Cy", 1),
     ]
     async with chat.running():
+        assert chat.service.radio_state()["last_delivery"] is None
         people = {p["name"]: p for p in chat.service.people()["contacts"]}
         assert list(people) == ["Bob", "Alice", "Cy"]
         assert people["Bob"]["last_heard"] < 2**32 - 1
@@ -511,6 +516,13 @@ async def test_when_someone_was_last_heard(chat):
         assert chat.service._known(ALICE)["last_heard"] == 1000  # sent is not heard
         await until(lambda: chat.status(id) == "delivered")
         assert chat.service._known(ALICE)["last_heard"] > 1000
+        assert chat.service._known(ALICE)["last_delivered_at"] > 1000
+        last = chat.service.radio_state()["last_delivery"]
+        assert (last["name"], last["conversation_id"]) == ("Alice", DM)
+        # Channels never confirm, so they never count.
+        other = chat.send("hi all", PUBLIC)
+        await until(lambda: chat.status(other) == "sent")
+        assert chat.service.radio_state()["last_delivery"] == last
         dee = "d4" * 32
         assert (await chat.service.open_link(link("Dee", dee)))["person"]["added_at"]
 
@@ -528,6 +540,10 @@ async def test_your_own_name_for_someone(chat):
         chat.radio.emit("contacts")
         await until(lambda: chat.service.conversation(DM)["radio_name"] == "Alice 2")
         assert chat.service.conversation(DM)["title"] == "Al from work"
+        # Both kinds of change are kept, latest first. Saving the same name is not one.
+        chat.service.rename(ALICE, "Al from work")
+        changes = [(c["changed_by"], c["old"], c["new"]) for c in chat.db.name_changes(ALICE)]
+        assert changes == [("radio", "Alice", "Alice 2"), ("you", "", "Al from work")]
         # It outlasts removing and adding them again.
         await chat.service.remove_person(ALICE)
         back = await chat.service.open_link(link("Alice", ALICE))

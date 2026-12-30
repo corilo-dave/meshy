@@ -120,8 +120,9 @@ two ways: it remembers everyone whose announcement the radio hears, and it reads
 `meshcore://` links that the MeshCore apps share. Both people need each other as a
 contact before direct messages work.
 
-You can give anyone your own name in their chat's menu. It is kept in Meshy, tied to
-their key, because the radio replaces stored names with each announcement. In channels,
+Click a person's name to give them your own. Undo appears for ten seconds, and the
+history of names is under *About this person*. Your name is kept in Meshy, tied to their
+key, because the radio replaces stored names with each announcement. In channels,
 the sender's name is only text that they chose, so your names are not used there.
 
 ## The map
@@ -143,6 +144,14 @@ British Columbia, `meshy/static/land.json`. `tools/make_map.py` makes it for oth
 
 That shoreline is GSHHG 2.3.7 by Wessel and Smith (1996), under the GNU LGPL. It is
 not made for navigation, and it leaves out some narrow inlets and rivers.
+
+## Hops and distances
+
+Channel messages carry the start of the key of every repeater they passed. Meshy looks
+these up among the repeaters the radio knows or has heard announce, and measures between
+the positions they share. The rest are drawn dashed. More can be matched over time,
+because repeaters announce themselves about twice a day. Private messages do not carry
+this list, so they show at most a count.
 
 ## Choices the spec left open
 
