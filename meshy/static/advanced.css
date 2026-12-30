@@ -36,13 +36,21 @@
 [data-level=advanced] .check-in { min-height: 4rem; font-size: 1.4rem; }
 [data-level=advanced] #home-body { gap: 1rem; }
 [data-level=advanced] #home-body > section { align-content: start; padding: .9rem; border: 1px solid var(--line); background: var(--panel); }
-@media (min-width: 60rem) {
-  [data-level=advanced] #home-body { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: max-content; align-items: start; }
-  [data-level=advanced] .everyone { grid-column: 2; grid-row: 1 / span 4; }
+[data-level=advanced] #home-body > section { display: flex; flex-direction: column; }
+.check-in-pair { display: grid; gap: .7rem; }
+/* By the room there is, which the side panels change, not by the screen */
+#home { container-type: inline-size; }
+@container (min-width: 34rem) {
+  [data-level=advanced] #home-body { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: dense; }
+  [data-level=advanced] .across { grid-column: 1 / -1; }
+  [data-level=advanced] #home-body > section > button:last-child { margin-top: auto; } /* level with its neighbour's */
+  [data-level=advanced] .across > ul { display: grid; grid-template-columns: 1fr 1fr; gap: 0 1.5rem; }
+  .check-in-pair { grid-template-columns: 1fr 1fr; }
 }
 
 #telemetry { display: grid; gap: .5rem; }
-#telemetry dl { grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr)); gap: 1px; padding: 1px; }
+#telemetry dl { grid-template-columns: repeat(3, 1fr); gap: 1px; padding: 1px; } /* six figures */
+@container (min-width: 46rem) { #telemetry dl { grid-template-columns: repeat(6, 1fr); } }
 #telemetry dl div { padding: .45rem .7rem; background: var(--panel); box-shadow: 0 0 0 1px var(--line); }
 #telemetry dt { font-size: .85rem; }
 #telemetry dd { font: 700 1.3rem/1.3 var(--label); font-variant-numeric: tabular-nums; }

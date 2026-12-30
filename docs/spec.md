@@ -453,6 +453,7 @@ Interface rules:
 
 - Reopening Safari must restore the live connection by itself. When the page becomes visible, reconnect the WebSocket, then reload the state and the open chat.
 - If the PC cannot be reached, show “Can’t reach the PC. Check your Wi-Fi.” and keep the draft text.
+- The advanced home page has no gaps: check-in goes across, the other cards sit in pairs, and one without a partner goes across too. The layout follows the room there is (a container query), because the side panels change it.
 - The check-in buttons are large but quiet: a swatch and coloured words, round and green for OK, square and red for help. The owner found solid colour too heavy.
 - The home page says at both levels that this does not reach 911 or emergency responders, is a community messaging platform, and that a message must be acknowledged. The advice to call 911 first is on the form that asks for help, on the printed sheet and in `help.txt`.
 - Filtering a chat (`drawFiltered`, advanced) searches its whole history on the PC. It stays on from chat to chat until it is closed. Distance is that of a bulletin’s place, of a contact’s own radio, or of the first known repeater. Say how many messages have none; never guess from a name.

@@ -118,9 +118,13 @@ function drawHome() {
   const parts = [target?.can_send ? checkInButtons(target) : chooseFirst(target)];
   const latest = recent ? [myLast(mine)] : [];
   const everyone = target ? [peopleBlock(target, people)] : [];
-  everyone[0]?.classList.add("everyone");
   everyone[0]?.classList.toggle("dot-help", helping);
   parts.push(...(busy ? [...latest, ...everyone, practiceBlock(target, practice, true), servicesBlock()] : [practiceBlock(target, practice, false), ...latest, servicesBlock(), ...everyone]));
+  // The first card goes across. The others sit in pairs, and whatever has no partner, or
+  // needs the room, goes across too, so that there are no gaps.
+  const many = everyone[0] && people.length > 2 ? everyone[0] : null;
+  const pairs = parts.slice(1).filter((part) => part !== many);
+  for (const part of [parts[0], many, pairs.length % 2 ? pairs.at(-1) : null]) part?.classList.add("across");
   $("home-body").replaceChildren(...parts);
   if (focused) $("home-body").querySelector(`[data-focus="${CSS.escape(focused)}"]`)?.focus();
 }
@@ -139,8 +143,7 @@ function checkInButtons(target) {
   const button = (kind) => make("button", { type: "button", className: `check-in ${kind}`, textContent: CHECK_INS[kind].button, data: { focus: kind }, onclick: () => showCheckIn(kind) });
   return block(
     "",
-    button("ok"),
-    button("help"),
+    make("div", { className: "check-in-pair" }, button("ok"), button("help")),
     make("p", { className: "goes-to" }, "Goes to ", make("b", { textContent: target.title }), " ", make("button", { type: "button", className: "plain", textContent: "Change", ariaLabel: `Goes to ${target.title}. Change`, data: { focus: "choose" }, onclick: () => showSetting("checkins") })),
   );
 }
