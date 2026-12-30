@@ -4,9 +4,9 @@ A simple chat app for a [MeshCore](https://github.com/meshcore-dev/MeshCore)
 radio. A small server runs on the Windows PC next to the radio, and a phone uses
 it in the browser over the local network. Once installed, it needs no internet.
 
-**State:** the pipeline, the deployments and an empty server are in place. The
-chat itself is not built yet. [docs/spec.md](docs/spec.md) says what to build and
-in what order.
+**State:** the chat works with a simulated radio, whose pretend people answer you.
+Using the real radio in the chat is the next step in [docs/spec.md](docs/spec.md).
+Until then, a copy set to `ble` or `serial` shows *Radio offline*.
 
 ## Run it for development
 
@@ -18,8 +18,8 @@ Needs Python 3.11 or newer.
     copy config.example.toml config.toml
     python -m meshy
 
-Then open http://localhost:8080/. It uses a simulated radio setting, so no
-hardware is needed.
+Then open http://localhost:8080/ and enter the access code that the server
+prints. The radio is simulated, so no hardware is needed.
 
     ruff check .          code style
     python -m pytest      all tests, including real deployments to a temporary folder
@@ -108,6 +108,19 @@ real radio on staging, pause production, change `transport` in
 Undo all three afterwards.
 
 Each copy writes to `server.log` in its folder.
+
+## Choices the spec left open
+
+- The access code and the logins are kept in the database, in two extra tables.
+  Logins are stored as hashes. Channel keys are never stored: they are read from
+  the radio when someone asks to see one.
+- The simulated radio uses its own file: `meshy.db` becomes `meshy-fake.db`.
+- The login cookie is named after the environment, because browsers share cookies
+  between staging and production on the same PC.
+- Cancelling a queued message deletes it. Open pages are told with the status
+  `cancelled`.
+- A message cut off by a lost connection is marked as not confirmed, never resent
+  by itself.
 
 ## Change a dependency
 

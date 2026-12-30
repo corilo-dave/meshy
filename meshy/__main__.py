@@ -22,10 +22,13 @@ def main() -> None:
     if args.fake_radio:
         config = replace(config, radio=replace(config.radio, transport="fake"))
     # One process, one worker: the radio accepts one owner.
+    host, port = args.host or config.web.host, args.port or config.web.port
+    # Do not wait for open pages when stopping: their live connections never end.
     uvicorn.run(
-        create_app(config),
-        host=args.host or config.web.host,
-        port=args.port or config.web.port,
+        create_app(config, welcome=(host, port)),
+        host=host,
+        port=port,
+        timeout_graceful_shutdown=3,
     )
 
 

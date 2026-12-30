@@ -2,15 +2,94 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <title>Meshy</title>
-<link rel="icon" href="data:,">
+<meta name="theme-color" content="#f4f5f1" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#141815" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Meshy">
+<link rel="icon" href="/static/icon.png">
+<link rel="apple-touch-icon" href="/static/icon.png">
 <link rel="stylesheet" href="/static/app.css">
+<script src="/static/app.js" defer></script>
 </head>
 <body>
-<main>
-<h1>Meshy</h1>
-<p>The server is running. The chat screens are not built yet.</p>
+<noscript>Meshy needs JavaScript.</noscript>
+
+<main id="login" hidden>
+  <form id="login-form">
+    <img src="/static/icon.png" alt="" width="72" height="72">
+    <h1>Meshy</h1>
+    <label for="code">Access code</label>
+    <input id="code" inputmode="numeric" autocomplete="one-time-code" required>
+    <p id="login-error" class="error" role="alert"></p>
+    <button class="primary">Open</button>
+    <p class="quiet">The code is shown on the PC when Meshy starts.</p>
+  </form>
 </main>
+
+<div id="app" hidden>
+  <p id="banner" role="status" hidden></p>
+  <section id="list" aria-label="Conversations">
+    <header>
+      <div class="titles">
+        <h1 id="radio-name">Meshy</h1>
+        <p id="radio-status" role="status"></p>
+      </div>
+      <button id="open-menu" class="icon" aria-label="Menu">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg>
+      </button>
+      <button id="open-new" class="icon" aria-label="New conversation">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+      </button>
+    </header>
+    <ul id="conversations"></ul>
+    <p id="no-conversations" class="empty" hidden>No conversations yet. Use + to start one.</p>
+  </section>
+
+  <section id="chat" aria-label="Chat">
+    <p id="no-chat" class="empty">Choose a conversation.</p>
+    <div id="open-chat" hidden>
+      <header>
+        <button id="back" class="icon" aria-label="Back to conversations">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+        </button>
+        <div class="titles">
+          <h2 id="chat-title"></h2>
+          <p id="chat-about"></p>
+        </div>
+        <button id="open-channel" class="icon" aria-label="Channel options">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg>
+        </button>
+      </header>
+      <div id="scroll">
+        <button id="older" class="plain" hidden>Show earlier messages</button>
+        <ol id="messages"></ol>
+      </div>
+      <button id="new-below" hidden>New messages</button>
+      <form id="composer">
+        <p id="send-error" class="error" role="alert"></p>
+        <div class="row">
+          <textarea id="text" rows="1" aria-label="Message" placeholder="Message" enterkeyhint="enter"></textarea>
+          <button id="send" class="primary" aria-label="Send">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5.5 11.5L12 5l6.5 6.5"/></svg>
+          </button>
+        </div>
+        <p id="counter" role="status" hidden></p>
+      </form>
+      <p id="read-only" hidden></p>
+    </div>
+  </section>
+</div>
+
+<dialog id="sheet" aria-labelledby="sheet-title">
+  <header>
+    <h2 id="sheet-title"></h2>
+    <button id="close-sheet" class="icon" aria-label="Close">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+  </header>
+  <div id="sheet-body"></div>
+</dialog>
 </body>
 </html>
