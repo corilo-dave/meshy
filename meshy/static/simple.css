@@ -57,6 +57,10 @@
 /* Two quiet switches beside "Ready" */
 .view-switch { flex: none; display: flex; align-self: center; color: var(--quiet); }
 .view-switch button { display: grid; place-items: center; width: var(--tap); }
+/* Left out where home is already open */
+#home .view-switch .home { display: none; }
+@media (max-width: 47.99rem) { [data-level=simple] .view-switch .home { display: none; } }
+@media (pointer: fine) { .view-switch button { width: 2.2rem; } }
 .view-switch svg { width: 1.25rem; height: 1.25rem; stroke-width: 1.8; }
 @media (hover: hover) { .view-switch button:hover { color: var(--ink); background: var(--shadow); } }
 

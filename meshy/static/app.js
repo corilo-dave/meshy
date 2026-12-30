@@ -746,17 +746,19 @@ function changeView(key, value) {
   location.reload();
 }
 
-/** Two quiet buttons beside "Ready", at both levels, so there is always a way back. */
+/** Quiet buttons beside "Ready", at both levels: home, the theme and the level. */
 function viewSwitch() {
-  const button = (words, path, key, value) => {
-    const icon = draw("svg", { viewBox: "0 0 24 24", "aria-hidden": "true" }, draw("path", { d: path }));
-    return make("button", { type: "button", title: words, ariaLabel: words, onclick: () => changeView(key, value) }, icon);
-  };
+  const plain = (words, path, onclick) =>
+    make("button", { type: "button", title: words, ariaLabel: words, onclick }, draw("svg", { viewBox: "0 0 24 24", "aria-hidden": "true" }, draw("path", { d: path })));
+  const button = (words, path, key, value) => plain(words, path, () => changeView(key, value));
+  const home = plain("Home", "M3.5 11.5 12 4l8.5 7.5M6 9.5V20h4.5v-5.5h3V20H18V9.5", () => (ADVANCED ? $("show-home").onclick() : goHome()));
+  home.classList.add("home");
   const sun = "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4";
   const moon = "M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z";
   const chart = "M4 20V13M10 20V5M16 20v-9M21 20H3";
   const list = "M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01";
   return make("span", { className: "view-switch" },
+    home,
     THEME === "light" ? button("Dark colours", moon, "theme", "dark") : button("Light colours", sun, "theme", "light"),
     ADVANCED ? button("Simple screen", list, "level", "simple") : button("Advanced screen, with the map and radio figures", chart, "level", "advanced"));
 }
