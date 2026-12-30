@@ -6,6 +6,22 @@
 
 const FEW = 6; // more people than this wait behind "Show everyone"
 let everyoneShown = false;
+const roomForHome = matchMedia("(min-width: 48rem)"); // as in simple.css
+
+/** The buttons are at the foot of the list on a phone, and on the home page beside it. */
+function placeButtons() {
+  if (ADVANCED) return;
+  if (roomForHome.matches) $("plain-news").after($("plain-foot"));
+  else $("plain").append($("plain-foot"));
+  drawPlain();
+}
+roomForHome.addEventListener("change", placeButtons);
+
+function goHome() {
+  if (!location.hash) return;
+  history.replaceState(null, "", "/");
+  followAddress();
+}
 
 const latestFirst = (a, b) => (b.at ?? 0) - (a.at ?? 0) || a.name.localeCompare(b.name);
 
@@ -51,7 +67,12 @@ function drawPlain() {
   drawPlainStatus();
   const focused = document.activeElement?.dataset?.focus;
   const { people, groups, channels } = whoAndWhere();
-  const parts = [...plainNews()];
+  // Beside the list there is room for a home page. Calls for help stay in the list, where
+  // they are seen from any chat.
+  const news = plainNews();
+  const parts = roomForHome.matches ? news.filter((line) => line.classList.contains("needs-help")) : news;
+  if (parts.length) parts.splice(0, parts.length, make("div", { className: "lines" }, ...parts));
+  $("plain-news").replaceChildren(...(roomForHome.matches ? news.filter((line) => !line.classList.contains("needs-help")) : []));
   const section = (title, kind, items, ...more) => {
     if (items.length) parts.push(make("section", {}, make("h2", { textContent: title }), make("ul", {}, ...items.map((item) => plainRow(kind, item))), ...more));
   };
@@ -83,7 +104,7 @@ function plainNews() {
   const news = helping.map((p) => line(`${p.name} needs help`, `${p.help.text} · ${ago(p.help.at)}`, "needs-help", () => openTarget(target)));
   if (mine && now() - mine.created_at < 2 * DAY) news.push(line("Your check-in", outcomeWords(mine), "", () => openTarget(target)));
   if (practice.due && !helping.length && !active && !setupLeft().length) news.push(line("Time to practise", practice.last_success ? `Last worked ${daysAgo(practice.last_success.at)}` : "Try it once, so that you know it works", "due", () => showGuide("practice")));
-  return news.length ? [make("div", { className: "lines" }, ...news)] : [];
+  return news;
 }
 
 const pigeon = (asleep) => draw("svg", { viewBox: "0 0 132 100", class: asleep ? "pigeon asleep" : "pigeon", "aria-hidden": "true" }, draw("use", { href: "#pigeon" }));
@@ -104,9 +125,9 @@ function drawPlainStatus() {
   if (box.dataset.key === key) return;
   box.dataset.key = key;
   box.className = ready && !low ? "ready" : "not-ready";
-  const words = make("div", { role: "status" }, make("b", { textContent: word }), make("p", { textContent: detail }));
+  const words = make("button", { type: "button", className: "go-home", title: "Home", onclick: goHome }, make("span", { role: "status" }, make("b", { textContent: word }), make("span", { textContent: detail })));
   const fix = make("button", { type: "button", className: "secondary", textContent: "Help me fix it", onclick: () => showGuide("fix") });
-  box.replaceChildren(words, ...(reachable && !ready && status !== "connecting" ? [fix] : []), pigeon(!ready));
+  box.replaceChildren(words, viewSwitch(), pigeon(!ready), ...(reachable && !ready && status !== "connecting" ? [fix] : []));
 }
 
 function plainCheckIn(kind) {

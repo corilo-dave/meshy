@@ -1,7 +1,8 @@
 "use strict";
 
 // The guide: one question or one job at a time, in plain words, instead of menus. It walks
-// through setting up, and helps with everything else later. Loaded before app.js.
+// through setting up, and helps with everything else later. It takes the place of a chat, and
+// is in the address as #guide, so the phone's back gesture closes it. Loaded before app.js.
 
 let guide = null; // {step, data, walk, trail}
 
@@ -21,7 +22,32 @@ const setupLeft = () => (did("setup") ? [] : SETUP.filter((step) => !isDone[step
 
 function showGuide(step = "start", data = {}, walk = false) {
   guide = { step, data, walk, trail: [] };
-  drawGuide();
+  if (location.hash !== "#guide") {
+    if (location.hash) history.replaceState(history.state, "", "#guide");
+    else history.pushState({ fromList: true }, "", "#guide");
+    followAddress(); // this draws it
+  } else drawGuide();
+}
+
+/** Leaves the guide, for the list or for whatever comes next. */
+function closeGuide() {
+  if (location.hash === "#guide") {
+    // Not history.back(): that takes a moment, and what comes next would be undone.
+    history.replaceState(null, "", "/");
+    followAddress();
+  }
+}
+
+/** Called when the address changes. */
+function showGuidePane(open) {
+  $("app").classList.toggle("guiding", open);
+  if (!open) {
+    guide = null;
+    $("guide-body").replaceChildren();
+  } else {
+    guide ??= { step: "start", data: {}, walk: false, trail: [] }; // the page was loaded here
+    drawGuide();
+  }
 }
 
 function guideTo(step, data = {}) {
@@ -34,17 +60,18 @@ function guideTo(step, data = {}) {
 function guideOn() {
   const { then } = guide.data;
   if (typeof then === "function") {
-    $("sheet").close();
+    closeGuide();
     return then();
   }
   if (then) return guideTo(then);
-  if (!guide.walk) return $("sheet").close();
+  if (!guide.walk) return closeGuide();
   const at = SETUP.indexOf(STEPS[guide.step].part ?? guide.step);
   const next = SETUP.slice(at + 1).find((step) => !isDone[step]());
   guideTo(next ?? "ready");
 }
 
 function drawGuide() {
+  if (!guide || !state || !emergency) return;
   const step = STEPS[guide.step];
   const part = SETUP.indexOf(step.part ?? guide.step);
   const box = make("div", { className: "guide" });
@@ -66,8 +93,9 @@ function drawGuide() {
     guideOn();
   } }));
   if (nav.children.length) box.append(nav);
-  openSheet(step.title, box);
-  $("sheet").scrollTop = 0;
+  $("guide-title").textContent = step.title;
+  $("guide-body").replaceChildren(box);
+  $("guide-body").scrollTop = 0;
   box.querySelector("input:not([type=checkbox])")?.focus();
 }
 
@@ -75,10 +103,11 @@ const skipWords = (part) => (isDone[SETUP[part]]() ? "Next" : "Skip this");
 
 /** News from the PC redraws only the part that shows it, and never what is being typed. */
 function refreshGuide() {
-  const live = $("sheet").open && $("sheet-body").querySelector(".guide .live");
+  if (guide && !$("guide-body").children.length) return drawGuide(); // it waited for the PC
+  const live = $("guide-body").querySelector(".live");
   const step = guide && STEPS[guide.step];
   if (live && step?.live && !live.contains(document.activeElement)) live.replaceChildren(...step.live(guide.data));
-  const skip = live && $("sheet-body").querySelector(".guide .skip");
+  const skip = live && $("guide-body").querySelector(".skip");
   if (skip) skip.textContent = skipWords(SETUP.indexOf(step.part ?? guide.step));
 }
 
@@ -228,7 +257,6 @@ const STEPS = {
       return [sheetForm("Add them", [link.row], () => api("POST", "/contacts", { link: link.input.value }), async (result) => {
         await reload();
         if (result.person) return guideTo("added", { person: result.person, then: data.then });
-        $("sheet").close();
         openChat(result.channel.id);
       })];
     },
@@ -441,12 +469,12 @@ const STEPS = {
         make("div", { className: "worked" }, pigeon(), make("div", {}, make("b", { textContent: left.length ? "Good work!" : "All done!" }), say(left.length ? "You can come back for the parts you skipped." : "Practise now and then. Meshy reminds you."))),
         big("Finish", () => {
           if (!left.length) localStorage.setItem("guide setup", "done");
-          $("sheet").close();
+          closeGuide();
           drawPlain();
         }),
         ...(left.length ? [other("I don’t need the rest", () => {
           localStorage.setItem("guide setup", "done");
-          $("sheet").close();
+          closeGuide();
           drawPlain();
         })] : []),
       ];
@@ -475,7 +503,7 @@ const STEPS = {
     title: "What do you call them?",
     draw: ({ person }) => [nameForm(person.public_key, person.name, person.radio_name, "Save", async () => {
       await reload();
-      $("sheet").close();
+      closeGuide();
     })],
   },
   remove: {
@@ -489,7 +517,7 @@ const STEPS = {
       doing(big(`Remove ${person.name}`), async () => {
         await api("DELETE", `/contacts/${person.public_key}`);
         await reload();
-        $("sheet").close();
+        closeGuide();
       }),
     ],
   },
@@ -506,9 +534,8 @@ const STEPS = {
       say(c.channel_kind === "private" ? `You need a new invitation to come back to ${c.title}.` : `You can join ${c.title} again at any time.`),
       doing(big(`Leave ${c.title}`), async () => {
         await api("DELETE", `/channels/${c.id}`);
-        if (current === c.id) $("back").onclick();
         await reload();
-        $("sheet").close();
+        closeGuide();
       }),
     ],
   },
@@ -516,8 +543,7 @@ const STEPS = {
     title: "How should it look?",
     draw() {
       const set = (key, value) => () => {
-        localStorage.setItem(key, value);
-        location.reload();
+        changeView(key, value);
       };
       return [
         make("div", {},

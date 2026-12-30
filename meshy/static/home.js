@@ -93,7 +93,7 @@ function drawHomeStatus() {
   if (state.simulated) parts.push("This one is simulated, for trying things out. Nothing is really sent.");
   box.replaceChildren(
     make("div", {}, make("b", { textContent: word }), ...parts.map((textContent) => make("p", { textContent }))),
-    draw("svg", { viewBox: "0 0 132 100", class: ready ? "pigeon" : "pigeon asleep", "aria-hidden": "true" }, draw("use", { href: "#pigeon" })),
+    viewSwitch(),
   );
 }
 

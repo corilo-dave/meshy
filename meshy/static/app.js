@@ -361,7 +361,9 @@ function followAddress() {
   if (!ADVANCED && (id === "map" || id === "home")) id = null; // the simple level has one screen
   const mapping = id === "map";
   const homing = id === "home";
-  if (mapping || homing) id = null;
+  const guiding = !ADVANCED && id === "guide";
+  if (mapping || homing || id === "guide") id = null;
+  showGuidePane(guiding);
   $("app").classList.toggle("homing", homing);
   $("show-home").ariaPressed = String(homing);
   if (homing) {
@@ -729,15 +731,36 @@ document.addEventListener("click", (event) => {
   if (event.target.closest("[data-help]")) showPrimer();
 });
 
+/** The theme and level are read before anything is drawn, so the page starts again. Drafts
+ *  are saved. */
+function changeView(key, value) {
+  localStorage.setItem(key, value);
+  if (["#guide", "#home", "#map"].includes(location.hash)) history.replaceState(null, "", "/");
+  location.reload();
+}
+
+/** Two quiet buttons beside "Ready", at both levels, so there is always a way back. */
+function viewSwitch() {
+  const button = (words, path, key, value) => {
+    const icon = draw("svg", { viewBox: "0 0 24 24", "aria-hidden": "true" }, draw("path", { d: path }));
+    return make("button", { type: "button", title: words, ariaLabel: words, onclick: () => changeView(key, value) }, icon);
+  };
+  const sun = "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4";
+  const moon = "M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z";
+  const chart = "M4 20V13M10 20V5M16 20v-9M21 20H3";
+  const list = "M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01";
+  return make("span", { className: "view-switch" },
+    THEME === "light" ? button("Dark colours", moon, "theme", "dark") : button("Light colours", sun, "theme", "light"),
+    ADVANCED ? button("Simple screen", list, "level", "simple") : button("Advanced screen, with the map and radio figures", chart, "level", "advanced"));
+}
+
 /** Everything that is set once. Each device keeps its own display; the rest is shared. */
 function showSettings() {
   const pick = (key, now, options) =>
     make("div", { className: "pick" }, ...options.map(([value, name, about]) => {
       const button = make("button", { type: "button", ariaPressed: String(value === now) }, name, make("small", { textContent: about }));
       button.onclick = () => {
-        if (value === now) return;
-        localStorage.setItem(key, value);
-        location.reload(); // drafts are saved
+        if (value !== now) changeView(key, value);
       };
       return button;
     }));
@@ -1051,6 +1074,8 @@ $("leave-home").onclick = leaveHome;
 $("plain-ok").onclick = () => plainCheckIn("ok");
 $("plain-help").onclick = () => plainCheckIn("help");
 $("open-guide").onclick = () => showGuide();
+$("close-guide").onclick = closeGuide;
+placeButtons();
 $("more-primer").onclick = showPrimer;
 $("show-chats").onclick = () => showList("chats");
 $("show-people").onclick = () => showList("people");
@@ -1464,8 +1489,8 @@ function showJoin() {
 
 /** Open channels that the radio heard someone use. Drawn only while the sheet shows them. */
 async function refreshNearby(known) {
-  const box = $("sheet-body").querySelector(".nearby");
-  if (!$("sheet").open || !box) return;
+  const box = $("guide-body").querySelector(".nearby") ?? ($("sheet").open ? $("sheet-body").querySelector(".nearby") : null);
+  if (!box) return;
   const found = known ?? (await api("GET", "/nearby").catch(() => null));
   if (!found || !box.isConnected) return;
   const typing = box.querySelector("input")?.value ?? "";

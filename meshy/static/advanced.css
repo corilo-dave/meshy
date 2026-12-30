@@ -31,7 +31,7 @@
 [data-level=advanced] #home h3 { font-size: 1rem; color: var(--quiet); }
 [data-level=advanced] #home-status { min-height: 0; padding: .7rem .9rem; background: var(--panel); border: 1px solid var(--line); border-left: 5px solid var(--bad); }
 [data-level=advanced] #home-status.ready { border-left-color: var(--good); }
-[data-level=advanced] #home-status::before, [data-level=advanced] #home-status .pigeon { display: none; }
+[data-level=advanced] #home-status::before { display: none; }
 [data-level=advanced] #home-status b { font-size: 1.4rem; margin: 0; }
 [data-level=advanced] .check-in { min-height: 4rem; font-size: 1.4rem; }
 [data-level=advanced] #home-body { gap: 1rem; }

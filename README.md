@@ -114,9 +114,8 @@ the sender's name is only text that they chose, so your names are not used there
 ## Display
 
 There are two separate choices, kept on each device: *Simple* or *Advanced*, and *Light* or
-*Dark*. Simple is one screen and a guide: press *Help me*, *I want to change or remove
-something*, *How Meshy looks*. In Advanced, they are in *Settings*, behind the cog. Advanced
-adds the map, signal strength, hops,
+*Dark*. The two small icons beside *Ready* switch them. Simple is one screen and a guide.
+Advanced adds the map, signal strength, hops,
 routes and live radio figures, in a compact layout.
 
 ## Finding channels
