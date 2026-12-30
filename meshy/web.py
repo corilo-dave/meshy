@@ -211,6 +211,11 @@ class Pairing(BaseModel):
     pin: str = Field(max_length=20)
 
 
+class GotIt(BaseModel):
+    message_ids: list[int] = Field(min_length=1, max_length=50)
+    client_id: str = Field(min_length=8, max_length=64)
+
+
 class RepeaterJob(BaseModel):
     job: str = Field(max_length=20)
     value: str = Field(default="", max_length=60)
@@ -560,8 +565,13 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
         chat().conversation(id)
         if find is not None:
             found = app.state.db.find_messages(id, find[:100], max(1, min(limit, 500)))
-            return {"messages": found}
-        return {"messages": app.state.db.messages(id, before, max(1, min(limit, 200)))}
+            return {"messages": chat().with_receipts(id, found)}
+        page = app.state.db.messages(id, before, max(1, min(limit, 200)))
+        return {"messages": chat().with_receipts(id, page)}
+
+    @api.post("/conversations/{id}/got", status_code=202)
+    async def got(id: str, body: GotIt) -> dict:
+        return chat().confirm(id, body.message_ids, body.client_id)
 
     @api.post("/conversations/{id}/messages", status_code=202)
     async def send(id: str, body: NewMessage) -> dict:

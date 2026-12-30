@@ -104,7 +104,7 @@ const isRelated = (p) => p.public_key === chosen || (!lit().length && related.ke
 
 /** The line under the heading: the open chat, or else what the map shows. */
 function mapWords() {
-  if (hovered) return ($("map-about").textContent = hovered.report ? reportWords(hovered.report) : hovered.route.title);
+  if (hovered) return ($("map-about").textContent = hovered.spot ? spotWords(hovered.spot) : hovered.report ? reportWords(hovered.report) : hovered.route.title);
   if (related) return ($("map-about").textContent = related.words);
   const all = state.people.places.filter((p) => KINDS[p.type]);
   const missing = state.people.contacts.length + state.people.others.repeaters + state.people.others.rooms - all.length;
@@ -380,6 +380,7 @@ function paint(now) {
 
   drawReaches(c);
   for (const { stops } of litRoutes()) drawRoute(c, stops);
+  for (const { spot } of lit()) if (spot) drawSpot(c, spot);
   if (related && !lit().length && !target) drawRelated(c, home);
   drawReports(c, font, taken);
 
@@ -438,6 +439,24 @@ function drawRelated(c, home) {
     c.setLineDash([]);
   }
   drawRoute(c, related.stops);
+}
+
+/** A pin, for a place that someone wrote. */
+function drawSpot(c, spot) {
+  const [x, y] = toScreen(spot);
+  c.beginPath();
+  c.arc(x, y - 18, 9, Math.PI * 0.85, Math.PI * 0.15);
+  c.lineTo(x, y);
+  c.closePath();
+  c.fillStyle = COLOR.person;
+  c.strokeStyle = COLOR.halo;
+  c.lineWidth = 3;
+  c.stroke();
+  c.fill();
+  c.beginPath();
+  c.arc(x, y - 18, 3, 0, Math.PI * 2);
+  c.fillStyle = COLOR.halo;
+  c.fill();
 }
 
 /** The way a message took. Dashed where it passed repeaters whose place is not known. */
@@ -598,17 +617,17 @@ function label(c, name, x, y, taken, font, always) {
 
 // Choosing a place
 
-const itemKey = (item) => (item.report ? `report ${item.report.id}` : `route ${item.route.id}`);
+const itemKey = (item) => (item.spot ? `spot ${item.spot.id}` : item.report ? `report ${item.report.id}` : `route ${item.route.id}`);
 const sameItem = (a, b) => itemKey(a) === itemKey(b);
 const isKept = (item) => kept.some((other) => sameItem(other, item));
 const lit = () => (hovered && !isKept(hovered) ? [...kept, hovered] : kept);
 const litRoutes = () => lit().flatMap((item) => (item.route ? [item.route] : []));
 
 /** The corners that must be in view to see all of it. */
-function cornersOf({ report, route: way }) {
+function cornersOf({ report, route: way, spot }) {
   if (way) return way.stops.filter((stop) => stop.lat !== null);
-  const [lat, lon] = report.position;
-  const north = (report.values.within ?? 1) / 111;
+  const [lat, lon] = spot ? [spot.lat, spot.lon] : report.position;
+  const north = (report?.values.within ?? 1) / 111;
   const east = north / Math.cos(radians(lat));
   return [{ lat: lat - north, lon: lon - east }, { lat: lat + north, lon: lon + east }];
 }
@@ -739,7 +758,8 @@ function drawMapCard() {
     return report ? [{ report }] : [];
   });
   const last = kept.at(-1);
-  if (!p && last?.report) card.push(...mapReportCard(last.report));
+  if (!p && last?.spot) card.push(make("b", { textContent: "A place from a message" }), make("p", { textContent: spotWords(last.spot) }), make("p", { textContent: `${last.spot.lat}, ${last.spot.lon}` }));
+  else if (!p && last?.report) card.push(...mapReportCard(last.report));
   else if (!p && last) {
     const { title, stops, id } = last.route;
     const words = [hopWords(stops.length - 2), lengthWords(stops)].filter(Boolean).join(" · ");

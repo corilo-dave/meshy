@@ -167,6 +167,23 @@ under *Join a channel* as *Active near you*. It only listens, and keeps the name
 and a count, never the text. The names are in `meshy/channel_names.txt`, and anyone can add
 more in the app. Private groups have random keys, so they cannot be found.
 
+## In a message
+
+What can be pressed is underlined: a `#channel` opens, or offers to join; an `@[Name]`, or the name
+above a message in a channel, shows which of your contacts uses that name, and lets you mention them;
+two numbers such as `49.2827, -123.1207` show how far that is, and a pin on the map; and web
+addresses, email addresses, phone numbers and MeshCore links do what they say. Web links need the
+internet.
+
+**Got it** below a message chooses it. Choose several, or *Add all new*, and send one short answer
+for all of them. Its sender sees *Got by Bob*. Others read `GOT IT - 3 messages from Alice [k3f9a2bq07xw]`,
+where every four characters stand for one message. Tick *Ask them to confirm* when it matters.
+It is never sent by itself, only once for each message, and not in an open channel after three
+answers, because everyone shares the airtime.
+
+**Passed on by a repeater** means that your radio heard a repeater send your message on, so it got
+out. It costs nothing. It does not mean that anyone read it, and not hearing it proves nothing.
+
 ## Finding a message
 
 At the *Advanced* level, the funnel above a chat looks for words or a name in its whole

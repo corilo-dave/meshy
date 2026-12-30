@@ -575,8 +575,8 @@ function reportForm(before, done) {
   const wind = number("Wind, km/h", before.wind, { min: 0, max: 400 });
   const from = select("From", [["", "Not said"], ...WINDS.map((w) => [w, w])], before.wind_from);
   const note = field("Anything else?", { value: before.note ?? "", placeholder: about.hint, maxLength: 80, autocapitalize: "sentences" });
-  const valid = select("How long is this likely to hold?", [["", "Unknown"], ...HOURS], before.valid ?? "");
-  const every = select("You will share again", [["", "Not planned"], ...HOURS.map(([n, words]) => [n, `Every ${words.replace(/^1 /, "")}`])], before.every);
+  const valid = select("How long will it last?", [["", "Unknown"], ...HOURS], before.valid ?? "");
+  const every = select("Next update", [["", "Not planned"], ...HOURS.map(([n, words]) => [n, `Every ${words.replace(/^1 /, "")}`])], before.every);
   // A notice says it in the sender's own words, with a symbol.
   const notice = before.kind === "notice";
   const title = field("What is it?", { value: before.title ?? "", placeholder: "Store closed", required: notice, maxLength: 24, autocapitalize: "sentences" });
@@ -625,7 +625,7 @@ function reportForm(before, done) {
       ...(position ? [other("Take it off the map", set(null))] : []),
     ];
     spot.hidden = !buttons.length;
-    if (covers && !position) buttons.push(make("small", { textContent: "How far it reaches is drawn on the map once you say where." }));
+    if (ADVANCED && covers && !position) buttons.push(make("small", { textContent: "How far it reaches is drawn on the map once you say where." }));
     spot.replaceChildren(make("span", { textContent: position ? `On the map, at ${position.map((n) => n.toFixed(3)).join(", ")}` : "Not on the map" }), ...buttons);
   };
   const text = make("p", { className: "key" });
@@ -650,11 +650,9 @@ function reportForm(before, done) {
       place.row,
       names,
       note.row,
-      ...(covers ? [within.row] : []),
       spot,
-      valid.row,
-      ...(ADVANCED && !notice ? [every.row] : []),
-      to.row,
+      // Short questions share a line, so that the form fits without scrolling.
+      make("div", { className: "two" }, ...(covers ? [within.row] : []), valid.row, ...(ADVANCED && !notice ? [every.row] : []), to.row),
       ...(before.fixed ? [make("p", {}, "Goes to ", make("b", { textContent: state.conversations.find((c) => c.id === before.conversation_id)?.title ?? "them" }))] : []),
       strangers,
       make("div", {}, quiet("They will see:"), text, room),

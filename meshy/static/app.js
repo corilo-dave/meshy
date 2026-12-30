@@ -143,6 +143,7 @@ const onUpdate = {
   message(message) {
     refreshHome();
     if (message.conversation_id !== current) return;
+    if (message.receipt) return loadChat().catch(() => {}); // it changes other messages
     if (message.direction === "out") newAfter = null; // answered
     // It came while nobody was looking.
     else if (newAfter === null && (document.hidden || !atBottom())) newAfter = message.id - 1;
@@ -152,7 +153,9 @@ const onUpdate = {
     refreshHome();
     if (message.conversation_id !== current || !shown.has(message.id)) return;
     if (message.status === "cancelled") shown.delete(message.id);
-    else shown.set(message.id, message);
+    // The PC sends the message alone here, without who got it.
+    else shown.set(message.id, { ...shown.get(message.id), ...message });
+    if (message.receipt) return loadChat().catch(() => {});
     drawMessages();
   },
   // An open channel was heard in use.
@@ -314,6 +317,7 @@ function preview(conversation) {
   const last = conversation.last_message;
   if (!last) return conversation.active ? "No messages yet" : `You left this ${groupWord(conversation)}`;
   if (last.invite) return `Invited you to ${last.invite.name}`;
+  if (last.receipt) return `${last.direction === "out" ? "You" : last.sender_name || conversation.title}: ${receiptWords(last)}`;
   if (last.service) return `${last.direction === "out" ? "You" : last.sender_name || ""}${last.direction === "out" || last.sender_name ? ": " : ""}${reportWords(last.service)}`;
   if (last.direction === "out") return `You: ${last.text}`;
   return last.sender_name ? `${last.sender_name}: ${last.text}` : last.text;
@@ -583,6 +587,7 @@ function drawMessages() {
   let day = "";
   let lined = false;
   for (const m of [...shown.values()].sort((a, b) => a.id - b.id)) {
+    if (isQuietReceipt(m)) continue;
     if (dayName(m.created_at) !== day) {
       day = dayName(m.created_at);
       rows.push(make("li", { className: "day", textContent: day }));
@@ -600,6 +605,7 @@ function drawMessages() {
   $("no-messages").textContent = channel
     ? "No messages here since Meshy started keeping them. New ones appear by themselves."
     : "No messages yet. Write the first one below.";
+  drawPickedBar();
   relateMap();
   markShown();
   if (follow) $("scroll").scrollTop = $("scroll").scrollHeight;
@@ -682,7 +688,7 @@ function drawFiltered() {
   $("clear-filter").disabled = !$("filter-text").value && !$("filter-far").value && $("filter-sort").value === "new";
   if (!filter.found) return;
   const [most, order] = [Number($("filter-far").value), $("filter-sort").value];
-  const all = filter.found.map((m) => ({ m, far: messageDistance(m) }));
+  const all = filter.found.filter((m) => !isQuietReceipt(m)).map((m) => ({ m, far: messageDistance(m) }));
   const unknown = all.filter(({ far }) => !far).length;
   let rows = most ? all.filter(({ far }) => far && far.km <= most) : all;
   const byDistance = order !== "new";
@@ -715,15 +721,19 @@ function drawFiltered() {
 function drawMessage(m, channel, room) {
   const row = make("li", { className: `message ${m.direction}` });
   if (m.direction === "in" && (channel || room)) {
-    row.append(make("p", { className: "sender", textContent: m.sender_name || "Unknown" }));
+    const name = m.sender_name;
+    row.append(make("p", { className: "sender" }, name && channel ? linkButton(name, "Who is this?", () => showMention(name)) : name || "Unknown"));
   }
-  row.append(...(m.invite ? inviteCard(m) : m.service ? [chatReport(m)] : [make("div", { className: "bubble", textContent: m.text })]));
+  row.classList.toggle("picked", confirming.has(m.id));
+  row.append(...(m.invite ? inviteCard(m) : m.service ? [chatReport(m)] : m.receipt ? [receiptNote(m)] : [make("div", { className: "bubble" }, ...richText(m.text))]));
   const meta = make("p", { className: "meta" }, make("time", { textContent: clock(m.created_at) }));
   if (m.direction === "in") meta.append(...signalDetail(m));
   if (m.direction === "out") {
     // "Not confirmed" would be wrong for a channel, which never confirms.
     const label = m.status === "failed" && channel ? "Not sent" : room && m.status === "delivered" ? "Posted" : STATUS[m.status];
     meta.append(` · ${label}`);
+    const passed = passedWords(m);
+    if (passed) meta.append(make("span", { className: "passed", title: "Your radio heard it being repeated, so it got out", textContent: ` · ${passed}` }));
     row.classList.toggle("failed", m.status === "failed");
     if (m.error) meta.title = m.error;
     // The reason matters more here: having left the group is not a radio problem.
@@ -735,7 +745,8 @@ function drawMessage(m, channel, room) {
       meta.append(" · ", act("Cancel", () => api("DELETE", `/messages/${m.id}`)));
     }
   }
-  row.append(meta);
+  const receipts = receiptParts(m);
+  row.append(meta, ...(receipts.length ? [make("div", { className: "receipts" }, ...receipts)] : []));
   return row;
 }
 
@@ -797,6 +808,7 @@ function markRead() {
 }
 
 function leaveChat() {
+  clearPicked();
   if (filter) filter.found = null; // it stays on for the next chat
   if (readTimer && seenTo) tellRead(current, seenTo);
   clearTimeout(readTimer);
@@ -833,13 +845,20 @@ $("older").onclick = async () => {
 
 // Writing
 
+/** "Please confirm" is only words, so that anyone can ask it and everyone understands. */
+function withRequest(text) {
+  const wanted = $("ask-confirm").querySelector("input").checked && text.trim() && !PLEASE.test(text.trim());
+  return wanted ? `${text.trim().replace(/[.!?]?$/, (end) => end || ".")} Please confirm` : text;
+}
+
 function fitText() {
   const box = $("text");
   const follow = atBottom();
   box.style.height = "auto";
   box.style.height = `${box.scrollHeight + 2}px`;
   const limit = conversation()?.limit ?? 0;
-  const left = limit - new TextEncoder().encode(box.value).length;
+  const left = limit - new TextEncoder().encode(withRequest(box.value)).length;
+  $("ask-confirm").hidden = !box.value.trim() || PLEASE.test(box.value.trim());
   $("counter").hidden = left > 30;
   $("counter").textContent = left < 0 ? `${-left} over the limit` : `${left} left`;
   $("counter").classList.toggle("over", left < 0);
@@ -871,16 +890,20 @@ $("composer").onsubmit = async (event) => {
   event.preventDefault();
   if ($("send").disabled) return;
   const id = current;
-  const text = $("text").value;
+  const written = $("text").value;
+  const text = withRequest(written);
   if (pending?.id !== id || pending.text !== text) pending = { id, text, clientId: uuid() };
   sending = true;
   fitText();
   try {
     const message = await api("POST", `/conversations/${encodeURIComponent(id)}/messages`, { client_id: pending.clientId, text });
     pending = null;
-    if (localStorage.getItem(draftKey(id)) === text) saveDraft(id, "");
+    if (localStorage.getItem(draftKey(id)) === written) saveDraft(id, "");
     if (id === current) {
-      if ($("text").value === text) $("text").value = "";
+      if ($("text").value === written) {
+        $("text").value = "";
+        $("ask-confirm").querySelector("input").checked = false;
+      }
       $("send-error").textContent = "";
       if (!shown.has(message.id)) addMessages([message]);
     }
@@ -1453,6 +1476,12 @@ $("filter").onkeydown = (event) => {
   closeFilter();
 };
 $("add-repeater").onclick = chooseRepeater;
+$("send-picked").onclick = sendPicked;
+$("clear-picked").onclick = () => {
+  clearPicked();
+  drawPicked();
+};
+$("ask-confirm").onchange = fitText;
 $("add-bulletin").onclick = () => reportMenu($("add-bulletin"), { conversation_id: current, fixed: true });
 $("report-something").onclick = () => reportMenu($("report-something"));
 $("report-something").setAttribute("aria-haspopup", "true");
@@ -1809,7 +1838,7 @@ function qrPicture(text, name) {
 }
 
 function linkRows(link) {
-  const box = make("textarea", { value: link, readOnly: true, rows: 3, ariaLabel: "Link", className: "key" });
+  const box = make("textarea", { value: link, readOnly: true, rows: link.length > 70 ? 3 : 1, ariaLabel: "Link", className: "key" });
   const button = make("button", { type: "button", className: "secondary", textContent: "Copy link" });
   button.onclick = () => {
     // The newer way to copy needs HTTPS.

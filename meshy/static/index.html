@@ -20,6 +20,8 @@
 <script src="/static/home.js" defer></script>
 <script src="/static/devices.js" defer></script>
 <script src="/static/services.js" defer></script>
+<script src="/static/receipts.js" defer></script>
+<script src="/static/links.js" defer></script>
 <script src="/static/simple.js" defer></script>
 <script src="/static/guide.js" defer></script>
 <script src="/static/app.js" defer></script>
@@ -198,6 +200,12 @@
         <ol id="messages"></ol>
       </div>
       <button id="new-below" hidden>New messages</button>
+      <div id="picked" role="group" aria-label="Got it" hidden>
+        <span id="picked-count"></span>
+        <button id="pick-new" type="button" class="plain"></button>
+        <button id="send-picked" type="button" class="primary">Send “Got it”</button>
+        <button id="clear-picked" type="button" class="icon" aria-label="Cancel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      </div>
       <form id="composer">
         <p id="send-error" class="error" role="alert"></p>
         <div class="row">
@@ -210,6 +218,7 @@
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5.5 11.5L12 5l6.5 6.5"/></svg>
           </button>
         </div>
+        <label id="ask-confirm" hidden><input type="checkbox"> Ask them to confirm</label>
         <p id="counter" role="status" hidden></p>
       </form>
       <p id="read-only" hidden></p>

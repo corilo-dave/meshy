@@ -9,7 +9,7 @@ import time
 from collections.abc import Iterable
 from pathlib import Path
 
-from . import bulletins
+from . import bulletins, receipts
 from .radio import Contact
 
 SCHEMA = """
@@ -73,6 +73,9 @@ CREATE TABLE IF NOT EXISTS logins (
 CREATE TABLE IF NOT EXISTS repeater_facts (
     public_key TEXT NOT NULL, what TEXT NOT NULL, facts TEXT NOT NULL, at INTEGER NOT NULL,
     PRIMARY KEY (public_key, what)
+);
+CREATE TABLE IF NOT EXISTS passed_on (
+    message_id INTEGER NOT NULL, repeater TEXT NOT NULL, PRIMARY KEY (message_id, repeater)
 );
 CREATE TABLE IF NOT EXISTS readings (
     id INTEGER PRIMARY KEY, public_key TEXT NOT NULL, at INTEGER NOT NULL,
@@ -520,7 +523,7 @@ class Database:
         """All that is known about a channel that was left."""
         inside = "(SELECT id FROM messages WHERE conversation_id = ?)"
         with self.sql:
-            for table in ("ack_codes", "hidden_reports"):
+            for table in ("ack_codes", "hidden_reports", "passed_on"):
                 self.sql.execute(f"DELETE FROM {table} WHERE message_id IN {inside}", (id,))
             for table in ("messages", "group_people", "group_names", "automatic"):
                 self.sql.execute(f"DELETE FROM {table} WHERE conversation_id = ?", (id,))
@@ -558,7 +561,8 @@ class Database:
     def _conversations(self, end: str, *values) -> list[dict]:
         rows = self._all(
             "SELECT c.*, m.id AS message_id, (SELECT count(*) FROM messages u"
-            " WHERE u.conversation_id = c.id AND u.direction = 'in' AND u.id > c.last_read_id)"
+            " WHERE u.conversation_id = c.id AND u.direction = 'in' AND u.id > c.last_read_id"
+            " AND u.text NOT GLOB 'GOT IT - *]')"  # it is shown with the message it is about
             " AS unread FROM conversations c LEFT JOIN messages m ON m.id ="
             " (SELECT max(id) FROM messages WHERE conversation_id = c.id) " + end,
             *values,
@@ -590,6 +594,8 @@ class Database:
         for row in rows:
             row["invite"] = json.loads(row["invite"]) if row["invite"] else None
             row["service"] = bulletins.read(row["text"])
+            row["receipt"] = receipts.read(row["text"])
+            row["passed"] = self.passed_on(row["id"]) if row["direction"] == "out" else []
             if row["author"]:
                 row["sender_name"] = self._author(row["author"])
         return rows
@@ -601,6 +607,47 @@ class Database:
             conversation,
             before if before is not None else 2**62,
             limit,
+        )[::-1]
+
+    def passed_on(self, id: int) -> list[str]:
+        """The repeaters that we heard passing on a message of ours, by the start of their
+        key. It is empty for one that did not say who it is."""
+        rows = self._all("SELECT repeater FROM passed_on WHERE message_id = ?", id)
+        return [row["repeater"] for row in rows]
+
+    def add_passed_on(self, id: int, repeaters: Iterable[str]) -> bool:
+        """True if any of them is new."""
+        before = self.sql.total_changes
+        for repeater in repeaters:
+            self.sql.execute("INSERT OR IGNORE INTO passed_on VALUES (?, ?)", (id, repeater))
+        return self.sql.total_changes > before
+
+    def sent_to_channel(self, text: str, sender_ts: int) -> int | None:
+        row = self._one(
+            "SELECT id FROM messages WHERE direction = 'out' AND sender_ts = ? AND text = ?"
+            " AND conversation_id NOT LIKE 'dm-%' ORDER BY id DESC",
+            sender_ts,
+            text,
+        )
+        return row["id"] if row else None
+
+    def sent_lately_to(self, start: str, since: int) -> int | None:
+        """Our latest private message to someone whose key starts like this."""
+        row = self._one(
+            "SELECT id FROM messages WHERE direction = 'out' AND conversation_id LIKE ?"
+            " AND status != 'queued' AND max(created_at, coalesce(sent_at, 0)) >= ?"
+            " ORDER BY id DESC",
+            f"dm-{start}%",
+            since,
+        )
+        return row["id"] if row else None
+
+    def lately_in(self, conversation: str, seconds: int) -> list[dict]:
+        """The latest thousand, the oldest first."""
+        return self._messages(
+            "WHERE conversation_id = ? AND created_at > ? ORDER BY id DESC LIMIT 1000",
+            conversation,
+            int(time.time()) - seconds,
         )[::-1]
 
     def find_messages(self, conversation: str, words: str, limit: int) -> list[dict]:

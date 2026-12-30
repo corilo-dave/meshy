@@ -10,7 +10,7 @@ from collections import deque
 from collections.abc import Callable
 from dataclasses import asdict
 
-from . import bulletins
+from . import bulletins, receipts
 from .automatic import Automatic
 from .cards import LINK, BadLink, ChannelLink, channel_link, read_link, short_name
 from .db import Database
@@ -19,6 +19,7 @@ from .errors import Refused
 from .nearby import Nearby, hashtag_secret
 from .radio import (
     Contact,
+    Echo,
     GroupPacket,
     Heard,
     Incoming,
@@ -32,6 +33,7 @@ from .radio import (
 log = logging.getLogger("meshy")
 
 TEXT_BYTES = 160
+ECHO_TIME = 180  # seconds in which a repeater can still pass on a private message
 CHANNEL_NAME_BYTES = 31
 PUBLIC_SECRET = bytes.fromhex("8b3387e9c5cdea6ac9e5edbaa115cd72")
 
@@ -162,6 +164,50 @@ class ChatService:
         self.signals.append(signal)
         self.publish("heard", {"signal": signal, "heard_count": self.heard_count})
 
+    def _on_echo(self, echo: Echo) -> None:
+        """A repeater passed on a message of ours: proof that it got out, at no airtime."""
+        if echo.ends:
+            to, sender = echo.ends
+            if not (self.db.get("radio_key") or "").startswith(sender):
+                return
+            id = self.db.sent_lately_to(to, int(time.time()) - ECHO_TIME)
+        else:
+            name, _, text = echo.text.partition(": ")
+            id = self.db.sent_to_channel(text, echo.timestamp) if name == self.name else None
+        if id is not None and self.db.add_passed_on(id, echo.passed):
+            self.publish("message_status", self.db.message(id))
+
+    # “Got it”
+
+    def _is_room(self, conversation: dict) -> bool:
+        contact = self.db.contact(conversation["public_key"] or "")
+        return bool(contact) and contact["type"] == ROOM
+
+    def with_receipts(self, id: str, messages: list[dict]) -> list[dict]:
+        return receipts.annotate(self.db, id, messages, self._is_room(self.conversation(id)))
+
+    def confirm(self, id: str, message_ids: list[int], client_id: str) -> dict:
+        """Say in one message that a person here has seen all of these."""
+        conversation = self.conversation(id)
+        messages = [self.db.message(one) for one in sorted(set(message_ids))]
+        if not messages or not all(
+            m
+            and m["conversation_id"] == id
+            and m["direction"] == "in"
+            and receipts.can_be_confirmed(m)
+            for m in messages
+        ):
+            raise Refused("not_found", "One of those cannot be confirmed.", 404)
+        if len(messages) > receipts.MOST:
+            raise Refused("too_many", f"At most {receipts.MOST} at once.")
+        for message in messages:
+            message["sender_name"] = self.db.signed_as(message)
+        room = self._is_room(conversation)
+        text = receipts.write(messages, room)
+        if len(text.encode()) > conversation["limit"]:
+            text = receipts.write(messages, room, names=False)
+        return self.send(id, client_id, text)
+
     def _on_group_packet(self, packet: GroupPacket) -> None:
         if self.nearby.hear(packet.data, packet.joined):
             self.publish("nearby", {})
@@ -237,6 +283,8 @@ class ChatService:
             self.devices.on_telemetry(value)
         elif kind == "answer":
             self.devices.on_answer(value)
+        elif kind == "echo":
+            self._on_echo(value)
         elif kind == "group":
             self._on_group_packet(value)
         elif kind == "lost":

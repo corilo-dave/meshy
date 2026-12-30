@@ -122,10 +122,21 @@ class Answer:
     facts: dict
 
 
+@dataclass(frozen=True)
+class Echo:
+    """A message that a repeater passes on, and this radio overhears. Of a private one, only
+    the first two characters of both keys can be read."""
+
+    passed: tuple[str, ...]  # the repeaters so far; ("",) if it does not say
+    text: str = ""  # in a channel, with the sender's name in front
+    timestamp: int = 0
+    ends: tuple[str, str] | None = None  # to whom and from whom, of a private message
+
+
 # Called with "waiting", "contacts" or "lost" and None, "ack" and a code, "heard" and
 # a Heard, "found" and the Contact of someone new who announced themselves, or "group"
 # and a GroupPacket. "login" and "telemetry" bring the answers of rooms and sensors,
-# and "answer" the Answer of a repeater.
+# "answer" the Answer of a repeater, and "echo" an Echo.
 EventHandler = Callable[[str, Any], None]
 
 
@@ -236,6 +247,7 @@ def to_contact(details: dict) -> Contact:
 FLOOD_ROUTES = (0, 1)
 TRACE = 9
 GROUP_TEXT = 5
+PRIVATE_TEXT = 2
 
 
 def heard(event) -> Heard:
@@ -253,6 +265,22 @@ def to_login(payload: dict, accepted: bool) -> Login:
         return Login(prefix, payload["acl_permissions"] & 3)
     # Older rooms only say 1 for an admin and 2 for a guest.
     return Login(prefix, {1: 3, 2: 0}.get(payload.get("permissions", 0), 2))
+
+
+def to_echo(packet: dict) -> Echo | None:
+    """None if no repeater was involved, or if it is something else."""
+    passed: tuple[str, ...] = ("",)
+    if packet.get("route_type") in FLOOD_ROUTES:
+        hops, size = packet.get("path_len"), packet.get("path_hash_size") or 1
+        if not hops:
+            return None
+        passed = split_path(packet.get("path"), hops, size - 1) or passed
+    payload = bytes(packet.get("pkt_payload") or b"")
+    if packet.get("payload_type") == PRIVATE_TEXT and len(payload) > 4:
+        return Echo(passed, ends=(payload[:1].hex(), payload[1:2].hex()))
+    if packet.get("payload_type") == GROUP_TEXT and packet.get("message"):
+        return Echo(passed, packet["message"], packet.get("sender_timestamp", 0))
+    return None
 
 
 def can_unseal() -> bool:
@@ -314,6 +342,8 @@ class MeshCoreRadio:
             if packet.get("payload_type") == GROUP_TEXT and packet.get("pkt_payload"):
                 joined = bool(packet.get("chan_name"))
                 on_event("group", GroupPacket(bytes(packet["pkt_payload"]), joined))
+            if echo := to_echo(packet):
+                on_event("echo", echo)
 
         device.subscribe(EventType.RX_LOG_DATA, overheard)
 

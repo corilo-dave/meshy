@@ -8,12 +8,13 @@ from collections import deque
 from collections.abc import Iterable
 from dataclasses import replace
 
-from . import bulletins
+from . import bulletins, receipts
 from .cards import channel_link
 from .nearby import each_block, hashtag_secret
 from .radio import (
     Answer,
     Contact,
+    Echo,
     EventHandler,
     GroupPacket,
     Heard,
@@ -384,10 +385,17 @@ class DemoRadio(FakeRadio):
 
     async def send_channel(self, slot: int, text: str, timestamp: int) -> None:
         await super().send_channel(slot, text, timestamp)
+        echo = f"{self.info.name}: {text}"
+        for wait, path in ((0.6, self.far[-1:]), (1.1, self.far[-2:])):
+            loop = asyncio.get_running_loop()
+            loop.call_later(wait, self.emit, "echo", Echo(path, echo, timestamp))
         words = "Bob: Heard you here"
         report = bulletins.read(text)
         if bulletins.is_report(report):
             words = f"Bob: {bulletins.write_got(report, self.info.name)}"
+        if text.lower().endswith("please confirm"):
+            ours = {"text": text, "sender_ts": timestamp, "sender_name": self.info.name}
+            words = f"Bob: {receipts.write([ours])}"
         reply = Incoming("channel", words, timestamp, slot=slot, snr=1.5, hops=5)
         reply = replace(reply, path=self.far)
         self._later(2.5, [reply])
