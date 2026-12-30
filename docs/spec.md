@@ -537,3 +537,14 @@ Version 1 is done when every test passes and the owner can set up the app from t
 - The radio is a Heltec V3 with the Bluetooth companion firmware.
 - Phones and the PC share the home router. The owner has not decided how the PC and router get power in an outage.
 - A friend nearby has a second radio. The tests with it are still to do.
+
+## Later: an app for phones
+
+Discussed on 30 December 2026. The owner put it off. If it is built:
+
+- It is for **both Android and iPhone**, and **complements this server**: the computer stays the home station.
+- What it adds is an alert on a locked phone without the internet, because the radio reaches the phone over Bluetooth, and use away from home. A page in a browser can do neither.
+- A radio talks to one thing at a time, so the app needs a radio of its own, or the household’s while the computer lets go of it. How the messages of both come together is not decided. One way: at home the app shows the computer’s pages over Wi-Fi, and away it talks to a radio itself.
+- Most of the pages could be reused in a shell such as Capacitor. The server’s rules would be written again in JavaScript, with MeshCore’s own `meshcore.js` (MIT). `meshcore-open` (MIT, Flutter) is an app that could be built on instead.
+- **Prove the risky part first:** receiving and sounding an alarm while the phone is locked. Phones pause web code in the background, so this has to be native on each.
+- Both platforms want a registered developer: Apple for any distribution, Google also outside its store. The owner would rather not have their name shown.
