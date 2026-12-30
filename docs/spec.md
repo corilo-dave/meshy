@@ -28,7 +28,7 @@ This spec is written for a coding agent. **Must** marks a requirement. Where the
 ### Out of scope
 
 - Native apps, app stores, cloud services and user accounts.
-- Telemetry from other nodes, bots, repeater or room-server administration, and saved packet logs. The page does show this radio’s own statistics, the signal and hops of recent transmissions, and an offline street map of radios that share their position.
+- Bots, repeater, room-server or sensor administration, and saved packet logs. The page does show this radio’s own statistics, the signal and hops of recent transmissions, and an offline street map of radios that share their position.
 - Radio setup such as firmware, region, frequency and node name. Do that once with the official MeshCore tools.
 - Push notifications. See the limits below.
 
@@ -324,9 +324,19 @@ By hand, with the second radio and the official MeshCore app:
 - [ ] An invite sent as a direct message arrives. Note whether the app lets the person tap it. If it does not, tell the owner in the invite page that they must copy the link.
 - [ ] A group shared from the official app can be joined in Meshy.
 
+### Rooms and sensors
+
+Added 30 December 2026, for the advanced level only (`devices.py`, `devices.js`). Never show them at the simple level, or count them there.
+
+- A room or sensor only talks to radios that logged in. A wrong password gets no answer, so say that it may be the password or the distance. Requests run in the background: the radio must stay free for messages while an answer is on its way.
+- Never log in or ask for readings without the owner pressing a button. Each request can cross many repeaters. The last password is kept in the database, and never sent to a page.
+- A room’s post names its author by 8 characters of their key, and can be up to 32 posts old. Show it with the time it was written. A post holds 150 bytes. *Posted* means that the room confirmed it.
+- A sensor’s alerts are plain messages and appear in its chat, which is read-only. Readings are kept, the latest 2,000 for each, and drawn as small charts.
+- Not built: administration, posting to a read-only room, subscriptions to a sensor, and automatic polling.
+
 ### Later, if a real member list matters
 
-A MeshCore *room server* is a separate radio that keeps a list of who has logged in, stores history, and attaches the author’s key to each post. It would also take away the second radio used for testing. Meshy does not support rooms, so this would be a separate project.
+A MeshCore *room server* is a separate radio that keeps a list of who has logged in, stores history, and attaches the author’s key to each post. Meshy can use a room, but does not manage one.
 
 ## Data model
 

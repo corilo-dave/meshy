@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from typing import Any, Protocol
 
 from meshcore import EventType, MeshCore
+from meshcore.packets import BinaryReqType
 
 from .config import RadioConfig
 
@@ -63,12 +64,13 @@ class Incoming:
     kind: str  # "dm", "channel" or "other"
     text: str = ""
     timestamp: int = 0
-    text_type: int = 0
+    text_type: int = 0  # 0 = plain, 1 = a reply to a command, 2 = passed on by a room
     sender: str = ""
     slot: int = -1
     snr: float | None = None  # dB, of the last leg only: from the nearest repeater to us
     hops: int | None = None  # repeaters it passed; None = the radio does not say
     path: tuple[str, ...] = ()  # those repeaters, from the sender to us, if known
+    author: str = ""  # who wrote a room's post, by the first 8 characters of their key
 
 
 @dataclass(frozen=True)
@@ -95,9 +97,24 @@ class Sent:
     flood: bool
 
 
+@dataclass(frozen=True)
+class Login:
+    """The answer of a room or sensor. `role` is None if it refused, or else 0 guest,
+    1 read only, 2 read and write, 3 admin."""
+
+    prefix: str  # the first 12 characters of its key, or "" from older firmware
+    role: int | None
+
+
+@dataclass(frozen=True)
+class Telemetry:
+    tag: str
+    readings: tuple[dict, ...]  # each with channel, type and value
+
+
 # Called with "waiting", "contacts" or "lost" and None, "ack" and a code, "heard" and
 # a Heard, "found" and the Contact of someone new who announced themselves, or "group"
-# and a GroupPacket.
+# and a GroupPacket. "login" and "telemetry" bring the answers of rooms and sensors.
 EventHandler = Callable[[str, Any], None]
 
 
@@ -122,6 +139,8 @@ class Radio(Protocol):
     async def send_channel(self, slot: int, text: str, timestamp: int) -> None: ...
     async def reset_path(self, key: str) -> None: ...
     async def advertise(self) -> None: ...
+    async def login(self, key: str, password: str) -> Sent: ...
+    async def request_telemetry(self, key: str) -> Sent: ...
 
 
 class Session(Protocol):
@@ -212,6 +231,16 @@ def heard(event) -> Heard:
     return Heard(packet.get("snr"), packet.get("rssi"), packet.get("path_len") if passed else None)
 
 
+def to_login(payload: dict, accepted: bool) -> Login:
+    prefix = payload.get("pubkey_prefix", "")
+    if not accepted:
+        return Login(prefix, None)
+    if "acl_permissions" in payload:
+        return Login(prefix, payload["acl_permissions"] & 3)
+    # Older rooms only say 1 for an admin and 2 for a guest.
+    return Login(prefix, {1: 3, 2: 0}.get(payload.get("permissions", 0), 2))
+
+
 class MeshCoreRadio:
     """The real radio, over Bluetooth or USB. See `Radio` for what each command does."""
 
@@ -262,6 +291,18 @@ class MeshCoreRadio:
 
         device.subscribe(EventType.RX_LOG_DATA, overheard)
 
+        device.subscribe(
+            EventType.LOGIN_SUCCESS, lambda event: on_event("login", to_login(event.payload, True))
+        )
+        device.subscribe(
+            EventType.LOGIN_FAILED, lambda event: on_event("login", to_login(event.payload, False))
+        )
+        device.subscribe(
+            EventType.TELEMETRY_RESPONSE,
+            lambda event: on_event(
+                "telemetry", Telemetry(event.payload.get("tag", ""), tuple(event.payload["lpp"]))
+            ),
+        )
         device.subscribe(
             EventType.NEW_CONTACT, lambda event: on_event("found", to_contact(event.payload))
         )
@@ -370,6 +411,7 @@ class MeshCoreRadio:
             snr=message.get("SNR"),
             hops=hops,
             path=split_path(message.get("path"), hops, message.get("path_hash_mode", -1)),
+            author=message.get("signature", ""),
         )
 
     async def send_direct(self, key: str, text: str, timestamp: int, attempt: int) -> Sent:
@@ -387,3 +429,15 @@ class MeshCoreRadio:
 
     async def advertise(self) -> None:
         await self._ask(self._device.commands.send_advert(flood=True))
+
+    async def login(self, key: str, password: str) -> Sent:
+        """Only sends it. The library's own wait would keep every other command out."""
+        sent = await self._ask(self._device.commands.send_login(key, password))
+        return Sent("", sent["suggested_timeout"] / 1000, flood=sent["type"] == 1)
+
+    async def request_telemetry(self, key: str) -> Sent:
+        sent = await self._ask(
+            self._device.commands.send_binary_req(key, BinaryReqType.TELEMETRY, min_timeout=120)
+        )
+        timeout = sent["suggested_timeout"] / 1000
+        return Sent(sent["expected_ack"].hex(), timeout, flood=sent["type"] == 1)

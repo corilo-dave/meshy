@@ -55,14 +55,14 @@ def read_link(text: str) -> Contact | ChannelLink:
         contact = Contact(
             public_key=values.get("public_key", "").lower(),
             name=short_name(values.get("name", "")),
-            type={"1": 1, "": 1}.get(values.get("type", ""), 0),
+            type={"1": 1, "": 1, "3": 3, "4": 4}.get(values.get("type", ""), 0),
         )
     else:
         contact = _business_card(link[len("meshcore://") :])
     if not re.fullmatch(r"[0-9a-f]{64}", contact.public_key):
         raise BadLink("That link is not complete. Copy all of it and try again.")
-    if contact.type != 1:
-        raise BadLink("That link is for a repeater or a room, not a person.")
+    if contact.type not in (1, 3, 4):
+        raise BadLink("That link is for a repeater, which nobody can write to.")
     if not contact.name:
         raise BadLink("That link has no name in it.")
     return contact

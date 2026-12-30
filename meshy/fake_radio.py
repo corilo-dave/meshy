@@ -18,11 +18,13 @@ from .radio import (
     GroupPacket,
     Heard,
     Incoming,
+    Login,
     RadioError,
     RadioFull,
     RadioInfo,
     RadioLost,
     Sent,
+    Telemetry,
 )
 
 PUBLIC_SECRET = bytes.fromhex("8b3387e9c5cdea6ac9e5edbaa115cd72")
@@ -66,6 +68,8 @@ class FakeRadio:
         self.online = False
         self.log: list[tuple] = []
         self.sent_codes: list[str] = []
+        self.passwords: dict[str, tuple[str, int]] = {}  # by key: its password and role
+        self.readings: dict[str, tuple[dict, ...]] = {}
         self._busy = False
         self._handler: EventHandler = lambda kind, value: None
 
@@ -186,6 +190,23 @@ class FakeRadio:
     async def advertise(self) -> None:
         await self._command("advertise")
 
+    async def login(self, key: str, password: str) -> Sent:
+        await self._command("login", key)
+        right, role = self.passwords.get(key, (None, 0))
+        if password == right:  # a wrong one gets no answer
+            self._soon("login", Login(key[:12], role))
+        return Sent("", self.ack_timeout, flood=True)
+
+    async def request_telemetry(self, key: str) -> Sent:
+        await self._command("request_telemetry", key)
+        tag = f"tag {len(self.log)}"
+        if key in self.readings:
+            self._soon("telemetry", Telemetry(tag, self.readings[key]))
+        return Sent(tag, self.ack_timeout, flood=True)
+
+    def _soon(self, kind: str, value) -> None:
+        asyncio.get_running_loop().call_later(self.ack_timeout * 0.4, self.emit, kind, value)
+
 
 class DemoRadio(FakeRadio):
     """A small pretend neighbourhood that answers, for trying the screens."""
@@ -218,6 +239,12 @@ class DemoRadio(FakeRadio):
         ]
         hill = Contact(fake_key("Hilltop"), "Hilltop repeater", 2, 1_767_000_000, 1)
         self.people.append(replace(hill, position=(49.37, -123.08)))
+        for kind, name, spot in ((3, "Ridge room", (49.35, -123.1)), (4, "Creek sensor", None)):
+            self.people.append(Contact(fake_key(name), name, kind, 1_767_000_000, 2, spot))
+        self.passwords = {
+            fake_key("Ridge room"): ("hello", 2),
+            fake_key("Creek sensor"): ("hello", 0),
+        }
         far = tuple(fake_key(name)[:4] for name in ("Surrey", "Burnaby", "Seymour", "Hilltop"))
         self.far = (*far[:2], "0000", *far[2:])
         self.channels[1] = ("#weather", hashlib.sha256(b"#weather").digest()[:16])
@@ -268,11 +295,33 @@ class DemoRadio(FakeRadio):
     def _later(self, seconds: float, messages: Iterable[Incoming]) -> None:
         asyncio.get_running_loop().call_later(seconds, self.deliver, *messages)
 
+    async def login(self, key: str, password: str) -> Sent:
+        sent = await super().login(key, password)
+        if key == fake_key("Ridge room") and password == "hello":
+            posts = (("Alice", "Trail is clear up to the lookout"), ("Zoe", "Bridge out at km 4"))
+            self._later(
+                2,
+                [
+                    Incoming("dm", text, 1_767_000_100 + i, 2, key[:12], author=fake_key(who)[:8])
+                    for i, (who, text) in enumerate(posts)
+                ],
+            )
+        return sent
+
+    async def request_telemetry(self, key: str) -> Sent:
+        some = self.random.uniform
+        self.readings[key] = (
+            {"channel": 1, "type": "voltage", "value": round(some(3.7, 4.1), 2)},
+            {"channel": 2, "type": "temperature", "value": round(some(2, 9), 1)},
+            {"channel": 2, "type": "humidity", "value": round(some(60, 95), 1)},
+        )
+        return await super().request_telemetry(key)
+
     async def send_direct(self, key: str, text: str, timestamp: int, attempt: int) -> Sent:
         name = next((c.name for c in self.people if c.public_key == key), "")
         self.default_ack = None if name == self.OUT_OF_RANGE else "late"
         sent = await super().send_direct(key, text, timestamp, attempt)
-        if self.default_ack:
+        if self.default_ack and key != fake_key("Ridge room"):
             answer = f"You said: {text}"[:120]
             if text.startswith("meshcore://channel/"):
                 answer = "Thanks for the invite!"  # never repeat a key

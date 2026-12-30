@@ -12,7 +12,7 @@ const latestFirst = (a, b) => (b.at ?? 0) - (a.at ?? 0) || a.name.localeCompare(
 /** Everyone and everything to write to, each with its latest news. */
 function whoAndWhere() {
   const row = (c) => ({ id: c.id, name: c.title, at: c.last_message?.created_at ?? null, text: c.last_message ? preview(c) : "", unread: c.unread });
-  const chats = state.conversations.filter((c) => c.kind === "dm" && (c.last_message || c.can_send)).map(row);
+  const chats = state.conversations.filter((c) => c.kind === "dm" && !c.device && (c.last_message || c.can_send)).map(row);
   const known = new Set(chats.map((c) => c.id));
   const others = state.people.contacts
     .filter((p) => !known.has(`dm-${p.public_key}`))

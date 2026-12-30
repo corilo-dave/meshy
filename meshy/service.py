@@ -12,6 +12,8 @@ from dataclasses import asdict
 
 from .cards import LINK, BadLink, ChannelLink, channel_link, read_link, short_name
 from .db import Database
+from .devices import KINDS, ROOM, ROOM_TEXT_BYTES, SENSOR, Devices
+from .errors import Refused
 from .nearby import Nearby, hashtag_secret
 from .radio import (
     Contact,
@@ -30,14 +32,6 @@ log = logging.getLogger("meshy")
 TEXT_BYTES = 160
 CHANNEL_NAME_BYTES = 31
 PUBLIC_SECRET = bytes.fromhex("8b3387e9c5cdea6ac9e5edbaa115cd72")
-
-
-class Refused(Exception):
-    """A request that cannot be done, with a message a person can read."""
-
-    def __init__(self, code: str, message: str, status: int = 400):
-        super().__init__(message)
-        self.code, self.message, self.status = code, message, status
 
 
 def channel_id(secret: bytes) -> str:
@@ -107,10 +101,11 @@ class ChatService:
         self.signals: deque[dict] = deque(maxlen=200)
         self.stats: dict | None = None
         self.nearby = Nearby(db)
+        self.devices = Devices(self)
         self._radio: Radio | None = None
         self._lock = asyncio.Lock()  # one radio command at a time
         self._channel_lock = asyncio.Lock()  # one channel change at a time
-        self._tasks: asyncio.TaskGroup | None = None
+        self.tasks: asyncio.TaskGroup | None = None
         self._senders: set[str] = set()
         self._recent_acks: dict[str, float] = {}
         self._ack_waiters: dict[int, asyncio.Event] = {}
@@ -173,13 +168,18 @@ class ChatService:
         if person.type == 1 and short_name(person.name):
             self.db.save_found(person)
             self.publish("contacts", self.people())
-        elif person.type in (2, 3):
+            return
+        if person.type in KINDS and short_name(person.name):
+            self.db.save_found(person)
+            self.publish("contacts", self.people())
+        if person.type in (2, 3):
             self.db.save_repeater(person)
 
     def people(self) -> dict:
         return {
             "contacts": self.db.people(),
             "found": self.db.found(),
+            "devices": self.devices.overview(),
             "others": self.db.other_contacts(),
             "places": self.db.places(),
             "repeaters": self.db.repeaters(),
@@ -191,7 +191,7 @@ class ChatService:
 
     # Connection
 
-    async def _command(self, name: str, *values):
+    async def command(self, name: str, *values):
         async with self._lock:
             if self._radio is None or self._lost.is_set():
                 raise RadioLost("The connection to the radio was lost.")
@@ -208,6 +208,10 @@ class ChatService:
             self._on_found(value)
         elif kind == "heard":
             self._on_heard(value)
+        elif kind == "login":
+            self.devices.on_login(value)
+        elif kind == "telemetry":
+            self.devices.on_telemetry(value)
         elif kind == "group":
             self._on_group_packet(value)
         elif kind == "lost":
@@ -224,30 +228,31 @@ class ChatService:
             self._check_identity(info)
             self.info = info
             try:
-                await self._command("set_time", int(time.time()))
+                await self.command("set_time", int(time.time()))
             except RadioError:
                 log.info("The radio's clock is ahead of this PC. Left as it is.")
             await self._refresh_contacts()
             await self._read_channels()
             await self._pump()
-            async with asyncio.TaskGroup() as self._tasks:
+            async with asyncio.TaskGroup() as self.tasks:
                 self.set_status("connected")
                 log.info("Connected to %s.", info.name)
                 for conversation in self.db.queued_conversations():
                     self._start_sender(conversation)
-                self._tasks.create_task(self._watch_connection())
-                self._tasks.create_task(self._keep_pumping())
-                self._tasks.create_task(self._keep_contacts())
-                self._tasks.create_task(self._check_battery())
+                self.tasks.create_task(self._watch_connection())
+                self.tasks.create_task(self._keep_pumping())
+                self.tasks.create_task(self._keep_contacts())
+                self.tasks.create_task(self._check_battery())
         except ExceptionGroup as group:
             expected = group.subgroup((RadioLost, RadioError))
             if not expected or len(expected.exceptions) != len(group.exceptions):
                 raise  # a bug, so keep the whole traceback
             raise RadioLost(str(expected.exceptions[0])) from None
         finally:
-            self._tasks = None
+            self.tasks = None
             self._radio = None
             self._senders.clear()
+            self.devices.lost()
             for message in self.db.fail_unfinished():
                 self._changed(message)
 
@@ -270,13 +275,13 @@ class ChatService:
         while True:
             # Older firmware has no statistics, so their failure means nothing.
             try:
-                self.stats = await self._command("stats")
+                self.stats = await self.command("stats")
                 self.publish("radio", self.radio_state())
             except RadioError:
                 self.stats = None
             await asyncio.sleep(self.battery_interval)
             try:
-                await self._command("battery")
+                await self.command("battery")
                 failures = 0
             except RadioError:
                 failures += 1
@@ -319,14 +324,19 @@ class ChatService:
                 return
 
     async def _read_one(self) -> bool:
-        message = await self._command("next_message")
+        message = await self.command("next_message")
         if message is None:
             return False
         self._save_incoming(message)
         return True
 
     def _save_incoming(self, message: Incoming) -> None:
-        if message.kind == "other" or message.text_type != 0:
+        contact = self.db.contact_by_prefix(message.sender) if message.kind == "dm" else None
+        kind = contact["type"] if contact else 1
+        expected = 2 if kind == ROOM else 0
+        # Repeaters only answer commands, and Meshy sends them none.
+        readable = kind in (1, ROOM, SENSOR) and message.text_type == expected
+        if message.kind == "other" or not readable:
             log.warning(
                 "Skipped a message that Meshy cannot show (%s, type %s). The radio let go of it.",
                 message.kind,
@@ -335,10 +345,6 @@ class ChatService:
             return
         sender, text = "", message.text
         if message.kind == "dm":
-            contact = self.db.contact_by_prefix(message.sender)
-            if contact and contact["type"] != 1:
-                log.warning("Skipped a message from a repeater or room, not a person.")
-                return
             if contact:
                 conversation = self.db.open_dm(contact)
             else:
@@ -368,16 +374,17 @@ class ChatService:
             message.hops,
             message.path,
             invite,
+            message.author if kind == ROOM else "",
         )
         if saved:
             self.publish("message", saved)
-            self._conversation_changed(conversation)
+            self.conversation_changed(conversation)
             if sender:
                 self.publish("group", {"id": conversation})  # a name was heard there
 
     async def _refresh_contacts(self) -> None:
         self._contacts_changed.clear()
-        self.db.save_contacts(await self._command("contacts"))
+        self.db.save_contacts(await self.command("contacts"))
         self.publish("contacts", self.people())
 
     async def _keep_contacts(self) -> None:
@@ -392,13 +399,13 @@ class ChatService:
     # Adding and removing people
 
     async def add_found(self, key: str) -> dict:
-        """Add someone whose announcement the radio has heard."""
+        """Add a person, room or sensor whose announcement the radio has heard."""
         person = next((p for p in self.db.found() if p["public_key"] == key), None)
         if not person:
             return self._known(key)
         position = (person["lat"], person["lon"]) if person["lat"] is not None else None
-        name = short_name(person["radio_name"])
-        return await self._add(Contact(key, name, 1, person["last_advert"], position=position))
+        name, heard = short_name(person["radio_name"]), person["last_advert"]
+        return await self._add(Contact(key, name, person["type"], heard, position=position))
 
     async def open_link(self, text: str) -> dict:
         """Add the person, or join the channel, that a MeshCore link is for."""
@@ -440,7 +447,8 @@ class ChatService:
         return await self.join_channel("private", link.name, link.key)
 
     def _known(self, key: str) -> dict:
-        person = next((p for p in self.db.people() if p["public_key"] == key), None)
+        known = self.db.people() + self.db.devices()
+        person = next((p for p in known if p["public_key"] == key), None)
         if not person:
             raise Refused("not_found", "Meshy has not heard that person.", 404)
         return person
@@ -454,7 +462,7 @@ class ChatService:
         return self._known(key)
 
     async def _add(self, person: Contact) -> dict:
-        if not self._person(person.public_key):
+        if not self.db.contact(person.public_key):
             try:
                 await self._ask("add_contact", person)
             except RadioFull:
@@ -467,6 +475,7 @@ class ChatService:
     async def remove_person(self, key: str) -> None:
         self._known(key)
         await self._ask("remove_contact", key)
+        self.db.forget_login(key)
         await self._reload_contacts()
 
     async def _reload_contacts(self) -> None:
@@ -481,13 +490,19 @@ class ChatService:
     def describe(self, conversation: dict) -> dict:
         channel = conversation["kind"] == "channel"
         used = len(self.name.encode()) + 2 if channel else 0  # "<node name>: "
+        contact = self.db.contact(conversation["public_key"]) if not channel else None
+        device = KINDS.get(contact["type"]) if contact else None
         known = channel or self._person(conversation["public_key"]) is not None
+        if device:
+            known = self.devices.can_write(conversation["public_key"])
+            used = TEXT_BYTES - ROOM_TEXT_BYTES
         invite = channel_link(conversation["title"], "0" * 32)
         return {
             **{k: v for k, v in conversation.items() if k not in ("last_read_id", "channel_slot")},
             "active": bool(conversation["active"]),
             "can_send": bool(conversation["active"]) and known,
             "limit": TEXT_BYTES - used,
+            "device": device,  # a "room" or "sensor", or None for a person or channel
             # Whether an invite to this group fits in one message
             "invite_fits": len(invite) <= TEXT_BYTES,
         }
@@ -505,13 +520,13 @@ class ChatService:
         contact = self.db.contact(key) if key else None
         return contact if contact and contact["type"] == 1 else None
 
-    def _conversation_changed(self, id: str) -> None:
+    def conversation_changed(self, id: str) -> None:
         self.publish("conversation", self.conversation(id))
 
     def mark_read(self, id: str, message_id: int) -> dict:
         self.conversation(id)
         self.db.mark_read(id, message_id)
-        self._conversation_changed(id)
+        self.conversation_changed(id)
         return self.conversation(id)
 
     # Sending
@@ -540,7 +555,7 @@ class ChatService:
 
     def _queue(self, message: dict) -> dict:
         self.publish("message", message)
-        self._conversation_changed(message["conversation_id"])
+        self.conversation_changed(message["conversation_id"])
         self._start_sender(message["conversation_id"])
         if message["invite_to"]:
             self.publish("group", {"id": message["invite_to"]})
@@ -557,7 +572,7 @@ class ChatService:
         """Made from the radio's key each time it is sent, so the key is never stored here."""
         group = self.db.conversation(id)
         if group and group["active"]:
-            name, secret = await self._command("get_channel", group["channel_slot"])
+            name, secret = await self.command("get_channel", group["channel_slot"])
             if channel_id(secret) == id:
                 link = channel_link(name, secret.hex())
                 if len(link) > TEXT_BYTES:
@@ -593,7 +608,7 @@ class ChatService:
         self.publish("message_status", message)
         if message["invite_to"]:
             self.publish("group", {"id": message["invite_to"]})
-        self._conversation_changed(message["conversation_id"])
+        self.conversation_changed(message["conversation_id"])
 
     def _set(self, id: int, status: str, error: str | None = None) -> None:
         self.db.set_status(id, status, error)
@@ -601,9 +616,9 @@ class ChatService:
 
     def _start_sender(self, conversation: str) -> None:
         """Each conversation sends in order, without holding up the others."""
-        if self._tasks and self.connected and conversation not in self._senders:
+        if self.tasks and self.connected and conversation not in self._senders:
             self._senders.add(conversation)
-            self._tasks.create_task(self._send_queued(conversation))
+            self.tasks.create_task(self._send_queued(conversation))
 
     async def _send_queued(self, id: str) -> None:
         while message := self.db.next_queued(id):
@@ -614,7 +629,7 @@ class ChatService:
                     await self._send_direct(message, conversation["public_key"])
                 elif conversation["active"]:
                     values = (conversation["channel_slot"], message["text"], message["sender_ts"])
-                    await self._command("send_channel", *values)
+                    await self.command("send_channel", *values)
                     self._set(message["id"], "sent")
                 else:
                     self._set(message["id"], "failed", "You left this channel.")
@@ -636,8 +651,8 @@ class ChatService:
                 if attempt == 2:
                     if flooded:
                         break  # the earlier tries already went everywhere
-                    await self._command("reset_path", key)
-                sent = await self._command(
+                    await self.command("reset_path", key)
+                sent = await self.command(
                     "send_direct", key, text, message["sender_ts"], attempt
                 )
                 flooded = sent.flood
@@ -681,7 +696,7 @@ class ChatService:
         if not self.connected:
             raise Refused("offline", "The radio is offline. Try again when it is back.", 503)
         try:
-            return await self._command(name, *values)
+            return await self.command(name, *values)
         except RadioFull:
             raise
         except (RadioError, RadioLost) as error:
@@ -693,7 +708,7 @@ class ChatService:
         complete = True
         for slot in range(self.info.max_channels):
             try:
-                name, secret = await self._command("get_channel", slot)
+                name, secret = await self.command("get_channel", slot)
             except RadioError:
                 self.slots.append(None)  # unknown, so never treated as free
                 complete = False
@@ -741,7 +756,7 @@ class ChatService:
             await self._ask("set_channel", slot, name, secret)
             self.slots[slot] = name
             self.db.save_channel(id, name, slot, channel_kind(name, secret))
-        self._conversation_changed(id)
+        self.conversation_changed(id)
         return self.conversation(id)
 
     def _channel(self, id: str) -> dict:
@@ -762,7 +777,7 @@ class ChatService:
             await self._ask("set_channel", slot, "", bytes(16))
             self.slots[slot] = ""
             self.db.leave_channel(id)
-        self._conversation_changed(id)
+        self.conversation_changed(id)
 
     async def channel_key(self, id: str) -> str:
         """Read from the radio each time, so the key is never stored here."""

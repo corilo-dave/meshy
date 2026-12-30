@@ -66,3 +66,12 @@
 .pick button { display: grid; align-content: start; gap: .2rem; padding: .8rem 1rem; border: 1.5px solid var(--edge); border-radius: var(--round); text-align: left; font-weight: 700; }
 .pick small { font-weight: 400; font-size: .875rem; color: var(--quiet); }
 .pick button[aria-pressed=true] { border: 3px solid var(--accent); background: var(--raised); }
+
+/* Rooms and sensors */
+.face.device { border-radius: 3px; }
+.face.device svg { width: 1.2rem; height: 1.2rem; stroke-width: 1.8; }
+#device-login { flex: none; margin: 0 .75rem calc(.75rem + env(safe-area-inset-bottom)); }
+.device-now { display: grid; gap: .8rem; }
+.readings { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: .5rem; }
+.spark { width: 100%; height: 2rem; margin: .3rem 0 .1rem; stroke: var(--data); overflow: visible; }
+.person .conversation.with-face .when { white-space: nowrap; }

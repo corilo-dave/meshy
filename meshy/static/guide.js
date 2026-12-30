@@ -206,7 +206,7 @@ const STEPS = {
       ];
     },
     live(data) {
-      const found = state.people.found.slice(0, 8);
+      const found = state.people.found.filter((p) => p.type === 1).slice(0, 8);
       const rows = found.map((p) => make("li", { className: "found" }, make("div", {}, make("b", { textContent: p.name }), make("small", { textContent: `Heard ${ago(p.heard_at)}` })),
         doing(other("Add"), async () => {
           const { person } = await api("POST", "/contacts", { public_key: p.public_key });

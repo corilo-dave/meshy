@@ -18,6 +18,7 @@
 <script src="/static/map.js" defer></script>
 <script src="/static/groups.js" defer></script>
 <script src="/static/home.js" defer></script>
+<script src="/static/devices.js" defer></script>
 <script src="/static/simple.js" defer></script>
 <script src="/static/guide.js" defer></script>
 <script src="/static/app.js" defer></script>
@@ -101,6 +102,10 @@
       <ul id="people-list"></ul>
       <h2 id="silent-title" class="section" hidden>Contacts not heard for over a month</h2>
       <ul id="silent-list"></ul>
+      <h2 id="room-title" class="section" hidden>Rooms</h2>
+      <ul id="room-list"></ul>
+      <h2 id="sensor-title" class="section" hidden>Sensors</h2>
+      <ul id="sensor-list"></ul>
       <p id="people-note" class="note"></p>
       <h2 class="section">Heard, not added yet</h2>
       <ul id="found-list"></ul>
@@ -167,6 +172,7 @@
         <p id="counter" role="status" hidden></p>
       </form>
       <p id="read-only" hidden></p>
+      <button id="device-login" type="button" class="primary" hidden>Log in</button>
     </div>
   </section>
 

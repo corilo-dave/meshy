@@ -100,6 +100,12 @@ class NewContact(BaseModel):
     link: str | None = Field(default=None, max_length=2000)
 
 
+class DeviceLogin(BaseModel):
+    """Without a password, the one that worked last time is used."""
+
+    password: str | None = Field(default=None, max_length=100)
+
+
 class Nickname(BaseModel):
     name: str = Field(max_length=200)
 
@@ -380,6 +386,21 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
         if body.public_key:
             return {"person": await chat().add_found(body.public_key)}
         return await chat().open_link(body.link or "")
+
+    # Rooms and sensors. The answers come later, as a "devices" update.
+    @api.get("/devices/{key}")
+    async def device(key: str) -> dict:
+        return chat().devices.history(key)
+
+    @api.post("/devices/{key}/login", status_code=202)
+    async def device_login(key: str, body: DeviceLogin) -> dict:
+        chat().devices.login(key, body.password)
+        return {}
+
+    @api.post("/devices/{key}/readings", status_code=202)
+    async def device_readings(key: str) -> dict:
+        chat().devices.ask_readings(key)
+        return {}
 
     @api.put("/contacts/{key}/nickname")
     async def rename(key: str, body: Nickname) -> dict:

@@ -5,12 +5,13 @@
 
 const NIGHT = THEME === "dark";
 const COLOR = NIGHT
-  ? { person: "#dba23f", repeater: "#5f9fe0", room: "#e6e5dc", water: "#0c1824", land: "#191c1e", shore: "#4a555d", grid: "rgb(160 165 163 / .1)", ring: "rgb(219 162 63 / .3)", pulse: "219 162 63", quiet: "#a0a5a3", ink: "#e6e5dc", halo: "#0c0e10", route: "#f07866" }
-  : { person: "#a8345f", repeater: "#2f6f9f", room: "#25332c", water: "#c7dde2", land: "#f6f5f0", shore: "#8fa9a6", grid: "rgb(37 51 44 / .07)", ring: "rgb(168 52 95 / .35)", pulse: "168 52 95", quiet: "#4f6057", ink: "#25332c", halo: "#ffffff", route: "#5b3f8c" };
+  ? { person: "#dba23f", repeater: "#5f9fe0", room: "#e6e5dc", sensor: "#86c98f", water: "#0c1824", land: "#191c1e", shore: "#4a555d", grid: "rgb(160 165 163 / .1)", ring: "rgb(219 162 63 / .3)", pulse: "219 162 63", quiet: "#a0a5a3", ink: "#e6e5dc", halo: "#0c0e10", route: "#f07866" }
+  : { person: "#a8345f", repeater: "#2f6f9f", room: "#25332c", sensor: "#2f7d4f", water: "#c7dde2", land: "#f6f5f0", shore: "#8fa9a6", grid: "rgb(37 51 44 / .07)", ring: "rgb(168 52 95 / .35)", pulse: "168 52 95", quiet: "#4f6057", ink: "#25332c", halo: "#ffffff", route: "#5b3f8c" };
 const KINDS = {
   1: { name: "Person", plural: "People", color: COLOR.person },
   2: { name: "Repeater", plural: "Repeaters", color: COLOR.repeater },
   3: { name: "Room", plural: "Rooms", color: COLOR.room },
+  4: { name: "Sensor", plural: "Sensors", color: COLOR.sensor },
 };
 const EARTH_KM = 40075; // around the equator
 
@@ -307,7 +308,7 @@ function paint(now) {
   if (mapRoute) drawRoute(c);
 
   // Bigger things to tap and read come last, so they are on top.
-  const order = [2, 3, 1];
+  const order = [2, 4, 3, 1];
   const shownPlaces = places().sort((a, b) => order.indexOf(a.type) - order.indexOf(b.type));
   for (const p of shownPlaces) {
     const [x, y] = toScreen(p);
@@ -436,6 +437,11 @@ function markerPath(c, type, x, y) {
     c.lineTo(x, y + 6);
     c.lineTo(x - 6, y);
     c.closePath();
+  } else if (type === 4) {
+    c.moveTo(x, y - 7);
+    c.lineTo(x + 7, y + 5);
+    c.lineTo(x - 7, y + 5);
+    c.closePath();
   } else c.rect(x - 5, y - 5, 10, 10);
 }
 
@@ -518,6 +524,7 @@ function choosePlace(key, centre = false) {
     if (p.last_advert) facts.push(`last announced ${dayName(p.last_advert)}`);
     const card = [make("b", { textContent: p.name || "No name" }), make("p", { textContent: facts.join(" · ") }), make("p", {}, ...route(p.hops))];
     if (p.type === 1) card.push(make("button", { type: "button", className: "primary", textContent: "Message", onclick: () => startDirect(p) }));
+    if (deviceBy(p.public_key)) card.push(make("button", { type: "button", className: "primary", textContent: "Open", onclick: () => showDevice(p.public_key) }));
     $("map-card").replaceChildren(...card);
     if (centre) {
       view = { x: worldX(p.lon), y: worldY(p.lat), size: Math.max(view.size, 1000000) };
@@ -558,7 +565,7 @@ function updateMap() {
     ...Object.entries(KINDS).map(([type, kind]) => {
       const icon = draw("svg", { viewBox: "-8 -8 16 16", "aria-hidden": "true" });
       Object.assign(icon.style, { fill: kind.color, stroke: "none" });
-      icon.append({ 1: () => draw("circle", { r: 6 }), 2: () => draw("path", { d: "M0-7 7 0 0 7-7 0z" }), 3: () => draw("rect", { x: -5.5, y: -5.5, width: 11, height: 11 }) }[type]());
+      icon.append({ 1: () => draw("circle", { r: 6 }), 2: () => draw("path", { d: "M0-7 7 0 0 7-7 0z" }), 3: () => draw("rect", { x: -5.5, y: -5.5, width: 11, height: 11 }), 4: () => draw("path", { d: "M0-7 7 5-7 5z" }) }[type]());
       const count = all.filter((p) => p.type === Number(type)).length;
       const button = make("button", { type: "button", ariaPressed: String(!hiddenKinds.has(Number(type))) }, icon, `${kind.plural} ${count}`);
       button.onclick = () => {

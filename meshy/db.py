@@ -5,6 +5,7 @@ import json
 import secrets
 import sqlite3
 import time
+from collections.abc import Iterable
 from pathlib import Path
 
 from .radio import Contact
@@ -31,7 +32,7 @@ CREATE TABLE IF NOT EXISTS name_changes (
 );
 CREATE TABLE IF NOT EXISTS found_people (
     public_key TEXT PRIMARY KEY, name TEXT NOT NULL, last_advert INTEGER NOT NULL,
-    lat REAL, lon REAL, heard_at INTEGER NOT NULL
+    lat REAL, lon REAL, heard_at INTEGER NOT NULL, type INTEGER NOT NULL DEFAULT 1
 );
 CREATE TABLE IF NOT EXISTS conversations (
     id TEXT PRIMARY KEY,
@@ -60,8 +61,18 @@ CREATE TABLE IF NOT EXISTS messages (
     delivered_at INTEGER,
     invite_to TEXT,
     invite TEXT,
-    sent_at INTEGER
+    sent_at INTEGER,
+    author TEXT
 );
+CREATE TABLE IF NOT EXISTS logins (
+    public_key TEXT PRIMARY KEY, password TEXT NOT NULL, role INTEGER NOT NULL,
+    at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS readings (
+    id INTEGER PRIMARY KEY, public_key TEXT NOT NULL, at INTEGER NOT NULL,
+    channel INTEGER NOT NULL, type TEXT NOT NULL, value TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS readings_of ON readings (public_key, id);
 CREATE TABLE IF NOT EXISTS listen_names (name TEXT PRIMARY KEY);
 CREATE TABLE IF NOT EXISTS nearby_channels (
     name TEXT PRIMARY KEY, messages INTEGER NOT NULL, first_at INTEGER NOT NULL,
@@ -99,6 +110,8 @@ ADDED = (
     ("messages", "invite_to", "TEXT"),
     ("messages", "invite", "TEXT"),
     ("messages", "sent_at", "INTEGER"),
+    ("messages", "author", "TEXT"),
+    ("found_people", "type", "INTEGER NOT NULL DEFAULT 1"),
 )
 
 SESSION_SECONDS = 365 * 24 * 3600
@@ -264,10 +277,12 @@ class Database:
     def save_found(self, person: Contact) -> None:
         """Remember someone who announced themselves. The latest 200 are kept."""
         self.sql.execute(
-            "INSERT OR REPLACE INTO found_people VALUES (?, ?, ?, ?, ?, ?)",
+            "INSERT OR REPLACE INTO found_people"
+            " (public_key, name, last_advert, lat, lon, heard_at, type)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?)",
             (person.public_key, person.name, person.last_advert)
             + (person.position or (None, None))
-            + (int(time.time()),),
+            + (int(time.time()), person.type),
         )
         self.sql.execute(
             "DELETE FROM found_people WHERE public_key NOT IN"
@@ -290,13 +305,75 @@ class Database:
         )
 
     def found(self) -> list[dict]:
-        """People heard who are not contacts yet, latest first."""
+        """People, rooms and sensors heard that are not contacts yet, latest first."""
         return self._named(
             self._all(
                 "SELECT * FROM found_people WHERE public_key NOT IN"
                 " (SELECT public_key FROM contacts) ORDER BY heard_at DESC, rowid DESC"
             )
         )
+
+    # Rooms and sensors
+
+    def devices(self) -> list[dict]:
+        """Without their passwords, which never leave this PC's own database."""
+        rows = self._all(
+            "SELECT c.*, l.role, l.at AS logged_in_at FROM contacts c LEFT JOIN logins l"
+            " ON l.public_key = c.public_key WHERE c.type IN (3, 4) ORDER BY c.type, c.name"
+        )
+        for row in rows:
+            row["latest"] = self._latest_readings(row["public_key"])
+        return rows
+
+    def login(self, key: str) -> dict | None:
+        return self._one("SELECT * FROM logins WHERE public_key = ?", key)
+
+    def save_login(self, key: str, password: str, role: int) -> None:
+        values = (key, password, role, int(time.time()))
+        self.sql.execute("INSERT OR REPLACE INTO logins VALUES (?, ?, ?, ?)", values)
+
+    def forget_login(self, key: str) -> None:
+        self.sql.execute("DELETE FROM logins WHERE public_key = ?", (key,))
+
+    def save_readings(self, key: str, readings: Iterable[dict]) -> None:
+        now = int(time.time())
+        with self._transaction():
+            self.sql.executemany(
+                "INSERT INTO readings (public_key, at, channel, type, value)"
+                " VALUES (?, ?, ?, ?, ?)",
+                [(key, now, r["channel"], r["type"], json.dumps(r["value"])) for r in readings],
+            )
+            self.sql.execute(
+                "DELETE FROM readings WHERE public_key = ? AND id NOT IN (SELECT id FROM readings"
+                " WHERE public_key = ? ORDER BY id DESC LIMIT 2000)",
+                (key, key),
+            )
+
+    def readings(self, key: str) -> list[dict]:
+        """Oldest first."""
+        rows = self._all(
+            "SELECT at, channel, type, value FROM readings WHERE public_key = ? ORDER BY id", key
+        )
+        return [{**row, "value": json.loads(row["value"])} for row in rows]
+
+    def _latest_readings(self, key: str) -> list[dict]:
+        rows = self._all(
+            "SELECT at, channel, type, value FROM readings WHERE public_key = ? AND at ="
+            " (SELECT max(at) FROM readings WHERE public_key = ?) ORDER BY id",
+            key,
+            key,
+        )
+        return [{**row, "value": json.loads(row["value"])} for row in rows]
+
+    def _author(self, prefix: str) -> str:
+        """The name of whoever wrote a room's post. A room only gives 8 characters of a key."""
+        if (self.get("radio_key") or "").startswith(prefix):
+            return self.get("radio_name") or prefix
+        for table in ("contacts", "found_people"):
+            found = self._all(f"SELECT * FROM {table} WHERE substr(public_key, 1, 8) = ?", prefix)
+            if len(found) == 1:
+                return self._named(found)[0]["name"]
+        return prefix
 
     def places(self) -> list[dict]:
         """Every contact that shares its position, repeaters included."""
@@ -427,6 +504,8 @@ class Database:
         rows = self._all("SELECT * FROM messages " + end, *values)
         for row in rows:
             row["invite"] = json.loads(row["invite"]) if row["invite"] else None
+            if row["author"]:
+                row["sender_name"] = self._author(row["author"])
         return rows
 
     def messages(self, conversation: str, before: int | None, limit: int) -> list[dict]:
@@ -448,14 +527,18 @@ class Database:
         hops: int | None = None,
         path: tuple[str, ...] = (),
         invite: dict | None = None,
+        author: str = "",
     ) -> dict | None:
-        """Save a received message. Returns None if it is a repeat of a saved one."""
+        """Save a received message. Returns None if it is a repeat of a saved one. A room's
+        post has an `author`, and can be old: the room kept it, with the time it was written."""
+        now = int(time.time())
+        written = sent if author and now - 90 * 24 * 3600 < sent < now else now
         added = self.sql.execute(
             "INSERT OR IGNORE INTO messages"
             " (conversation_id, direction, sender_name, text, sender_ts, created_at, snr, hops,"
-            " path, invite) VALUES (?, 'in', ?, ?, ?, ?, ?, ?, ?, ?)",
-            (conversation, sender, text, sent, int(time.time()), snr, hops, " ".join(path))
-            + (json.dumps(invite) if invite else None,),
+            " path, invite, author) VALUES (?, 'in', ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (conversation, sender, text, sent, written, snr, hops, " ".join(path))
+            + (json.dumps(invite) if invite else None, author or None),
         )
         return self.message(added.lastrowid) if added.rowcount else None
 

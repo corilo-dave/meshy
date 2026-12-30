@@ -91,7 +91,8 @@ function connect() {
     try {
       await reload();
       retryDelay = 1000;
-    } catch {
+    } catch (error) {
+      if (!(error instanceof Unreachable)) console.error(error); // a fault in the page itself
       ws.close();
     }
   };
@@ -148,6 +149,13 @@ const onUpdate = {
   nearby() {
     refreshNearby();
   },
+  // A room or sensor answered, or did not.
+  devices({ devices }) {
+    if (!state) return;
+    state.people.devices = devices;
+    drawDevices();
+    if (conversation()?.device) drawChatFrame();
+  },
   // Someone was invited to a group, or a name was heard there.
   group({ id }) {
     refreshGroup(id);
@@ -181,6 +189,7 @@ async function reload() {
   setRadio(state.radio);
   drawList();
   drawPeople();
+  drawDevices();
   drawResults();
   drawSignals();
   updateMap();
@@ -292,6 +301,7 @@ function preview(conversation) {
 
 /** A circle for a person, a square for a group, and # for a channel. */
 function faceOf(c) {
+  if (c.device) return deviceFace(c.device);
   const kind = c.kind === "dm" ? "people" : c.channel_kind === "private" ? "groups" : "channels";
   const face = badgeFor(kind, c.title);
   face.title = { people: "Person", groups: "Private group", channels: "Open channel" }[kind];
@@ -329,7 +339,8 @@ function drawList() {
   drawPlain();
   if (focused) document.querySelector(`[data-id="${CSS.escape(focused)}"]`)?.focus();
   drawListening();
-  const unread = state.conversations.reduce((sum, c) => sum + c.unread, 0);
+  // Rooms and sensors are not shown at the simple level, so do not count them there.
+  const unread = state.conversations.reduce((sum, c) => sum + (c.device && !ADVANCED ? 0 : c.unread), 0);
   document.title = unread ? `(${unread}) Meshy` : "Meshy";
 }
 
@@ -405,11 +416,13 @@ function drawChatFrame() {
     hashtag: "Open channel · anyone who knows the name can read it",
     private: "Private group",
   };
-  $("chat-about").textContent = c.kind === "dm" ? (c.radio_name && c.radio_name !== c.title ? `Radio name: ${c.radio_name}` : "Direct message") : c.active ? about[c.channel_kind] : `You left this ${groupWord(c)}`;
-  $("open-channel").hidden = c.kind === "channel" ? !c.active : !c.can_send;
+  const device = deviceOf(c);
+  $("chat-about").textContent = c.device ? `${c.device === "room" ? "Room" : "Sensor"} · ${device ? deviceWords(device) : "no longer in your contacts"}` : c.kind === "dm" ? (c.radio_name && c.radio_name !== c.title ? `Radio name: ${c.radio_name}` : "Direct message") : c.active ? about[c.channel_kind] : `You left this ${groupWord(c)}`;
+  $("open-channel").hidden = c.device ? !device : c.kind === "channel" ? !c.active : !c.can_send;
+  $("device-login").hidden = !device || device.kind !== "room" || c.can_send;
   $("composer").hidden = !c.can_send;
   $("read-only").hidden = c.can_send;
-  $("read-only").textContent = c.kind === "dm" ? "This person is not in your contacts, so you can’t write to them. Add them under People." : `You left this ${groupWord(c)}. Its history is kept here.`;
+  $("read-only").textContent = c.device ? (!device ? "Your radio no longer knows it." : c.device === "sensor" ? "Its alerts appear here. You can’t write to a sensor." : device.logged_in_at ? "This room lets you read, but not write." : "Log in to read and write here.") : c.kind === "dm" ? "This person is not in your contacts, so you can’t write to them. Add them under People." : `You left this ${groupWord(c)}. Its history is kept here.`;
   fitText();
 }
 
@@ -461,6 +474,7 @@ function addMessages(messages) {
 function drawMessages() {
   const follow = atBottom();
   const channel = conversation()?.kind === "channel";
+  const room = conversation()?.device === "room";
   const rows = [];
   let day = "";
   for (const m of [...shown.values()].sort((a, b) => a.id - b.id)) {
@@ -468,7 +482,7 @@ function drawMessages() {
       day = dayName(m.created_at);
       rows.push(make("li", { className: "day", textContent: day }));
     }
-    rows.push(drawMessage(m, channel));
+    rows.push(drawMessage(m, channel, room));
   }
   $("messages").replaceChildren(...rows);
   $("older").hidden = !hasOlder;
@@ -479,9 +493,9 @@ function drawMessages() {
   if (follow) $("scroll").scrollTop = $("scroll").scrollHeight;
 }
 
-function drawMessage(m, channel) {
+function drawMessage(m, channel, room) {
   const row = make("li", { className: `message ${m.direction}` });
-  if (m.direction === "in" && channel) {
+  if (m.direction === "in" && (channel || room)) {
     row.append(make("p", { className: "sender", textContent: m.sender_name || "Unknown" }));
   }
   row.append(...(m.invite ? inviteCard(m) : [make("div", { className: "bubble", textContent: m.text })]));
@@ -489,7 +503,7 @@ function drawMessage(m, channel) {
   if (m.direction === "in") meta.append(...signalDetail(m));
   if (m.direction === "out") {
     // "Not confirmed" would be wrong for a channel, which never confirms.
-    const label = m.status === "failed" && channel ? "Not sent" : STATUS[m.status];
+    const label = m.status === "failed" && channel ? "Not sent" : room && m.status === "delivered" ? "Posted" : STATUS[m.status];
     meta.append(` · ${label}`);
     row.classList.toggle("failed", m.status === "failed");
     if (m.error) meta.title = m.error;
@@ -1236,10 +1250,12 @@ function showPerson(p) {
   );
 }
 
+const FOUND = { 3: "Room · ", 4: "Sensor · " };
+
 function foundRow(p) {
   const button = make("button", { type: "button", className: "secondary", textContent: "Add", ariaLabel: `Add ${p.name}` });
   // Names can be copied, so show the start of the key, which cannot.
-  const about = make("small", { textContent: `Heard ${ago(p.heard_at)} · key ${shortKey(p)}` });
+  const about = make("small", { textContent: `${FOUND[p.type] ?? ""}Heard ${ago(p.heard_at)} · key ${shortKey(p)}` });
   button.onclick = async () => {
     button.disabled = true;
     try {
@@ -1265,9 +1281,8 @@ function drawPeople() {
   $("silent-title").hidden = !silent.length;
   $("contacts-title").hidden = Boolean(contacts.length) && silent.length === contacts.length;
   const count = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
-  const machines = others.repeaters || others.rooms;
   $("people-note").textContent =
-    (contacts.length ? "" : "Nobody yet. ") + (machines ? `Your radio also knows ${count(others.repeaters, "repeater")} and ${count(others.rooms, "room")}, shown on the map.` : "");
+    (contacts.length ? "" : "Nobody yet. ") + (others.repeaters ? `Your radio also knows ${count(others.repeaters, "repeater")}, shown on the map.` : "");
   $("found-list").replaceChildren(...found.map(foundRow));
   $("found-note").textContent = found.length
     ? "Anyone can use any name. If it matters, check the key with them."
@@ -1339,6 +1354,7 @@ function clearFind() {
 
 function added(person) {
   clearFind();
+  if (person.type !== 1) return reload().then(() => showDevice(person.public_key), () => {});
   reload().catch(() => {});
   showCard(person);
 }
@@ -1497,8 +1513,10 @@ function showPrivate(hasKey) {
   name.input.focus();
 }
 
+$("device-login").onclick = () => showDevice(conversation().public_key);
 $("open-channel").onclick = () => {
   const c = conversation();
+  if (c.device) return showDevice(c.public_key);
   const rows = [];
   if (c.kind === "dm") {
     const remove = choice("Remove from contacts", "Your messages stay here to read", () => showRemove(c));

@@ -127,6 +127,14 @@ under *Join a channel* as *Active near you*. It only listens, and keeps the name
 and a count, never the text. The names are in `meshy/channel_names.txt`, and anyone can add
 more in the app. Private groups have random keys, so they cannot be found.
 
+## Rooms and sensors
+
+At the *Advanced* level, *People* also lists the room servers and sensors your radio knows.
+Open one and log in with the password from its owner. A room then sends the posts you
+missed; press *Log in* again later to catch up. A sensor answers when you press *Get
+readings*. The password is kept in the database on your PC. No answer can mean a wrong
+password or too great a distance: the radio cannot tell which.
+
 ## The map
 
 The map shows every radio that shares its position, and needs no internet. Download the
