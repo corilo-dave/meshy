@@ -402,6 +402,12 @@ nav button:focus-visible { outline-offset: -3px; }
 /* My equipment */
 #radio-body { flex: 1; min-height: 0; overflow-y: auto; padding-bottom: env(safe-area-inset-bottom); }
 .own-radio { display: grid; align-content: start; gap: 1.75rem; padding: 1rem max(1rem, env(safe-area-inset-right)) 1.5rem 1rem; }
+/* Each part of the panel under a dark bar, which stays in sight while its part is read */
+#radio .fold { border: 0; }
+#radio .fold + .fold { margin-top: .9rem; }
+#radio .fold > summary { position: sticky; top: 0; z-index: 1; border: 0; background: var(--toast); color: var(--toast-ink); }
+#radio .fold > summary :is(h2, .count) { color: inherit; }
+#radio .fold > summary::before { border-color: var(--toast-link); }
 #radio h3 { font-size: .9375rem; }
 #radio figcaption { margin-bottom: .7rem; }
 #radio figcaption p, #announced { font-size: .875rem; color: var(--quiet); }
