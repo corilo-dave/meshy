@@ -86,10 +86,10 @@ function connect() {
   }
   const ws = (socket = new WebSocket(`ws://${location.host}/ws`));
   ws.onopen = async () => {
-    retryDelay = 1000;
     // Load after the live updates have started, so nothing falls in between.
     try {
       await reload();
+      retryDelay = 1000;
     } catch {
       ws.close();
     }
@@ -147,10 +147,14 @@ const onUpdate = {
 };
 
 let reloads = 0;
+let pageVersion = null;
 async function reload() {
   const turn = ++reloads;
   const fresh = await api("GET", "/state");
   if (turn !== reloads) return;
+  // Meshy was updated while this page was open. Drafts are saved, so start afresh.
+  pageVersion ??= fresh.page;
+  if (fresh.page !== pageVersion) return location.reload();
   // Keep a chat that was opened but has no messages yet: the PC has not heard of it.
   const fresher = new Set(fresh.conversations.map((c) => c.id));
   const unsent = state?.conversations.filter((c) => c.unsaved && c.id === current && !fresher.has(c.id)) ?? [];

@@ -2,6 +2,7 @@
 
 import asyncio
 import contextlib
+import hashlib
 import hmac
 import logging
 import mimetypes
@@ -41,6 +42,12 @@ mimetypes.add_type("text/javascript", ".js")
 mimetypes.add_type("text/javascript", ".mjs")
 LOGIN_TRIES = 5
 LOGIN_WAIT = 60
+
+
+def page_version() -> str:
+    """Changes when the page's own files do, so that an open page knows to load again."""
+    files = sorted(file for file in STATIC.iterdir() if file.is_file())
+    return hashlib.sha256(b"".join(file.read_bytes() for file in files)).hexdigest()[:12]
 
 
 class Hub:
@@ -178,6 +185,7 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
     hub = app.state.hub = Hub()
     maps = maps_path(config)
+    page = page_version()
     # Browsers share cookies between ports, and one PC can run two copies.
     cookie = f"meshy_{re.sub('[^a-z0-9]', '_', config.environment.lower())}"
     wrong_codes: dict[str, list[float]] = {}
@@ -247,6 +255,7 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
         return {
             "radio": chat().radio_state(),
             "environment": config.environment,
+            "page": page,
             "simulated": config.radio.transport == "fake",
             "conversations": chat().conversations(),
             "people": chat().people(),

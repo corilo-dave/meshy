@@ -11,7 +11,7 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-from meshy import config
+from meshy import config, web
 from meshy.web import create_app
 
 ROOT = Path(__file__).parent.parent
@@ -66,6 +66,15 @@ def test_page_is_served():
     assert response.status_code == 200
     assert "Meshy" in response.text
     assert client().get("/static/app.css").status_code == 200
+
+
+def test_a_changed_page_has_another_version(tmp_path, monkeypatch):
+    monkeypatch.setattr(web, "STATIC", tmp_path)
+    (tmp_path / "app.js").write_text("one")
+    before = web.page_version()
+    assert web.page_version() == before
+    (tmp_path / "app.js").write_text("two")
+    assert web.page_version() != before
 
 
 def test_docs_pages_are_off():
