@@ -255,5 +255,7 @@ def test_sharing_weather(client):
     )
     body |= {"conversation_id": public["id"], "client_id": "a-report"}
     assert client.post("/api/services", json=body).json()["message"]["service"]["place"] == "Hope"
+    body |= {"kind": "power", "values": {"state": "out", "note": "since noon"}, "client_id": None}
+    assert client.post("/api/services", json=body).json()["text"].startswith("POWER - Hope: out,")
     body["values"] = {"sky": "raining frogs"}
     assert client.post("/api/services", json=body).status_code == 422

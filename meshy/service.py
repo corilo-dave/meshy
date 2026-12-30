@@ -604,7 +604,7 @@ class ChatService:
     def report(self, conversation: str, client_id: str, text: str) -> dict:
         """Share a report. It must read back as one, or nobody's Meshy would draw it."""
         if not bulletins.read(text):
-            raise Refused("bad_report", "Give a place, and at least one value.")
+            raise Refused("bad_report", "Say where it is, and what you see.")
         return self.send(conversation, client_id, text)
 
     def _outgoing(self, id: int) -> dict:

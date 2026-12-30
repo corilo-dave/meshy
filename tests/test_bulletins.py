@@ -1,6 +1,8 @@
 """Services: reports that Meshy draws and anyone can read."""
 
+import re
 import time
+from pathlib import Path
 
 import pytest
 from helpers import ALICE, PUBLIC, scenario, until
@@ -68,6 +70,21 @@ def test_what_is_written_reads_back():
     assert report["values"] == {**values, "temperature": 8, "note": "road closed km 4"}
 
 
+@pytest.mark.parametrize("word", bulletins.STATES)
+def test_every_state_reads_back(word):
+    for state, level in bulletins.STATES[word].items():
+        values = {"state": state, "note": "since noon, whole street"}
+        text = bulletins.write(word.lower(), "Oak St", values, 12, None, None)
+        assert text == f"{word} - Oak St: {state}, since noon, whole street | 12h"
+        report = bulletins.read(text)
+        assert report["values"] == {**values, "level": level} and report["kind"] == word.lower()
+
+
+def test_a_state_nobody_knows_is_an_ordinary_message():
+    assert bulletins.read("POWER - Oak St: wobbly | 12h") is None
+    assert bulletins.read("ROAD - Oak St: out | 12h") is None
+
+
 def said(text, second, name="Alice"):
     return Incoming("channel", f"{name}: {text}", second, slot=0)
 
@@ -117,6 +134,16 @@ async def test_sharing_one(chat):
         assert chat.radio.calls("send_channel")[0][2] == FULL  # what the MeshCore app shows
         (mine,) = bulletins.overview(chat.db)
         assert mine["mine"] and mine["due"] - mine["at"] == 3 * 3600
-        with pytest.raises(Refused, match="at least one value"):
+        with pytest.raises(Refused, match="Say where"):
             chat.service.report(PUBLIC, "client-other", "WEATHER - Hope: | 3h")
         assert ALICE not in str(mine)
+
+
+def test_the_page_offers_the_same_states():
+    script = (Path(bulletins.__file__).parent / "static" / "services.js").read_text("utf-8")
+    for word, states in bulletins.STATES.items():
+        line = re.search(rf"^  {word.lower()}: {{ title.*$", script, re.M)[0]
+        offered = re.findall(r'\["([^"]+)", "[^"]+", "(\w+)"\]', line)
+        assert dict(offered) == states, word
+        for state in states:
+            assert re.search(rf'{word.lower()}: {{[^}}]*"?{state}"?: "', script), (word, state)

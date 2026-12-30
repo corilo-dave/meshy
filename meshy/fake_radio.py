@@ -255,6 +255,8 @@ class DemoRadio(FakeRadio):
             text = f"Alice: WEATHER - Lynn Valley: {report} | 6h, every 3h @49.337,-123.040"
             when = 1_767_000_000 + second
             self.inbox.append(Incoming("channel", text, when, slot=1, snr=4, hops=1))
+        power = "Bob: POWER - Kitsilano: out, since noon | 12h @49.268,-123.160"
+        self.inbox.append(Incoming("channel", power, 1_767_000_007, slot=0, snr=2, hops=2))
         self.inbox.extend(
             [
                 self._from("Bob", f"Come and join us {group}", 4),

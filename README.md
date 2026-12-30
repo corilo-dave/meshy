@@ -134,15 +134,18 @@ missed; press *Log in* again later to catch up. A sensor answers when you press 
 readings*. The password is kept in the database on your PC. No answer can mean a wrong
 password or too great a distance: the radio cannot tell which.
 
-## Services
+## Reports
 
-A service is a report that Meshy draws, such as the weather. At the *Advanced* level, press
-*Share the weather* on the home page. Others with Meshy see a card, and a sign on the map
-until the report ends. In the MeshCore app it is a normal sentence:
+People can report the power, water, roads, phones, shelters and the weather. Press *Report
+something* on the home page (*Advanced*), or *Help me*, *I want to report what's happening*
+(*Simple*). Others with Meshy see a card, and a sign on the map until the report ends. In
+the MeshCore app it is a normal sentence:
 
+    POWER - Lynn Valley: out, since noon | 12h
     WEATHER - Deep Cove: 8C, rain, wind SW 20 | 6h, every 3h @49.328,-122.953
 
-Anyone can also type one by hand. The shape is described in `meshy/bulletins.py`.
+Anyone can also type one by hand. The shape is described in `meshy/bulletins.py`. Nothing
+proves who sent a report, so Meshy always shows the name.
 
 ## The map
 

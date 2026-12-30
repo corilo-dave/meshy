@@ -93,7 +93,7 @@ function drawGuide() {
     guideOn();
   } }));
   if (nav.children.length) box.append(nav);
-  $("guide-title").textContent = step.title;
+  $("guide-title").textContent = typeof step.title === "function" ? step.title(guide.data) : step.title;
   $("guide-body").replaceChildren(box);
   $("guide-body").scrollTop = 0;
   box.querySelector("input:not([type=checkbox])")?.focus();
@@ -148,6 +148,7 @@ const STEPS = {
         parts.push(quiet("Or tell me what you need:"));
       }
       parts.push(make("div", {},
+        choice("I want to report what’s happening", "Power, water, roads, weather and more", () => guideTo("report")),
         choice("I want to reach someone", "Add a person, start a group, or find a local channel", () => guideTo("reach")),
         choice("I want to be ready for an emergency", "Practise, choose who hears from you, print the instructions", () => guideTo("prepare")),
         choice("I want to change or remove something", "Names, people, groups, and how Meshy looks", () => guideTo("change")),
@@ -479,6 +480,22 @@ const STEPS = {
         })] : []),
       ];
     },
+  },
+
+  // Reports
+
+  report: {
+    title: "What’s happening?",
+    draw: () => [say("Tell others what you see, so that everyone knows more."), ...reportKinds((kind) => guideTo("reportOne", { kind }))],
+  },
+  reportOne: {
+    title: ({ kind }) => REPORTS[kind].question,
+    draw: (data) => reportForm(data, () => (services.length ? guideTo("reports") : closeGuide())),
+  },
+  reports: {
+    title: "What people report",
+    draw: () => [big("Report something", () => guideTo("report"))],
+    live: () => (services.length ? [make("ul", { className: "services" }, ...services.map((s) => make("li", {}, reportCard(s, s.at, make("small", { textContent: `${s.mine ? "Yours" : `From ${s.from || "an unknown sender"}`}, ${ago(s.at)}` })), ...(s.mine ? [other("Update it", () => guideTo("reportOne", fromService(s)))] : []))))] : [quiet("Nothing has been reported lately.")]),
   },
 
   // Later

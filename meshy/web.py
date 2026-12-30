@@ -147,7 +147,10 @@ class EmergencySettings(BaseModel):
     days: int | None = Field(default=None, ge=1, le=366)
 
 
-class Weather(BaseModel):
+class ReportValues(BaseModel):
+    """`state` is for everything but the weather."""
+
+    state: str | None = Field(default=None, max_length=20)
     temperature: float | None = Field(default=None, ge=-60, le=60)
     sky: Literal[bulletins.SKIES] | None = None
     wind: int | None = Field(default=None, ge=0, le=400)
@@ -158,9 +161,9 @@ class Weather(BaseModel):
 
 
 class Report(BaseModel):
-    kind: Literal["weather"]
+    kind: Literal["weather", "power", "water", "road", "phones", "shelter"]
     place: str = Field(max_length=30)
-    values: Weather
+    values: ReportValues
     valid: int = Field(ge=1, le=240)  # hours
     every: int | None = Field(default=None, ge=1, le=240)
     position: tuple[float, float] | None = None

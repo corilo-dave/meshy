@@ -1,6 +1,7 @@
 """Services: reports in a fixed shape that Meshy draws, and anyone else can still read.
 
     WEATHER - Deep Cove: 8C, rain, wind SW 20, river rising | 6h, every 3h @49.328,-122.953
+    POWER - Lynn Valley: out, since noon | 12h
 
 The first word says what it is, and so how to draw it. After the bar come how long it holds,
 when to expect the next one, and where it is about. All but the place, one value and the
@@ -19,6 +20,14 @@ if TYPE_CHECKING:
 
 SKIES = ("clear", "partly cloudy", "cloudy", "fog", "drizzle", "rain", "heavy rain")
 SKIES += ("snow", "storm", "smoke")
+# What people report about their surroundings: its possible states, and how good each is.
+STATES = {
+    "POWER": {"out": "bad", "flickering": "poor", "on": "good"},
+    "WATER": {"out": "bad", "boil first": "poor", "on": "good"},
+    "ROAD": {"closed": "bad", "difficult": "poor", "open": "good"},
+    "PHONES": {"out": "bad", "weak": "poor", "working": "good"},
+    "SHELTER": {"closed": "bad", "full": "poor", "open": "good"},
+}
 WINDS = ("N", "NE", "E", "SE", "S", "SW", "W", "NW")
 KEPT = 24 * 3600  # an ended report stays listed this long
 LOOK_BACK = 14 * 24 * 3600
@@ -34,7 +43,7 @@ SHAPE = re.compile(
 class Kind:
     read: Callable[[str], dict | None]
     write: Callable[[dict], str]
-    chart: str  # the value to draw over time
+    chart: str | None = None  # the value to draw over time
 
 
 def _number(pattern: str, text: str, low: float, high: float) -> float | None:
@@ -86,7 +95,22 @@ def write_weather(values: dict) -> str:
     return ", ".join(parts)
 
 
+def status(states: dict[str, str]) -> Kind:
+    """A kind of report that starts with one of a few states. The rest is a note."""
+
+    def read_status(body: str) -> dict | None:
+        state, _, note = (part.strip() for part in body.partition(","))
+        level = states.get(state)
+        return {"state": state, "level": level, "note": note} if level else None
+
+    def write_status(values: dict) -> str:
+        return ", ".join(filter(None, (values.get("state"), _clean(values.get("note") or ""))))
+
+    return Kind(read_status, write_status)
+
+
 KINDS = {"WEATHER": Kind(read_weather, write_weather, "temperature")}
+KINDS |= {word: status(states) for word, states in STATES.items()}
 
 
 def _clean(text: str) -> str:
@@ -147,7 +171,8 @@ def overview(db: "Database") -> list[dict]:
         author = "" if mine else message["sender_name"]
         chat = message["conversation_id"]
         key = (chat, mine, author, report["kind"], report["place"].casefold())
-        value = report["values"].get(KINDS[report["kind"].upper()].chart)
+        chart = KINDS[report["kind"].upper()].chart
+        value = report["values"].get(chart) if chart else None
         point = {"at": message["created_at"], "value": value}
         if key in services:
             services[key]["history"].insert(0, point)

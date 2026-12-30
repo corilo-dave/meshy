@@ -95,16 +95,21 @@ function drawPlain() {
   refreshGuide();
 }
 
+const plainLine = (title, detail, className, onclick) => make("button", { type: "button", className: `line ${className}`, data: { focus: `line ${title}` }, onclick }, make("b", { textContent: title }), make("span", { textContent: detail }));
+
 /** What matters now, above everything else: calls for help, your check-in, practice. */
 function plainNews() {
-  if (!emergency?.target) return [];
+  const open = services.filter((s) => !s.ended);
+  const rest = open.length > 1 ? ` and ${open.length - 1} more` : "";
+  const reports = open.length ? [plainLine("What people report", `${reportWords(open[0])}${rest}`, "", () => showGuide("reports"))] : [];
+  if (!emergency?.target) return reports;
   const { target, mine, people, practice, active } = emergency;
-  const line = (title, detail, className, onclick) => make("button", { type: "button", className: `line ${className}`, data: { focus: `line ${title}` }, onclick }, make("b", { textContent: title }), make("span", { textContent: detail }));
+  const line = plainLine;
   const helping = people.filter((p) => p.help);
   const news = helping.map((p) => line(`${p.name} needs help`, `${p.help.text} · ${ago(p.help.at)}`, "needs-help", () => openTarget(target)));
   if (mine && now() - mine.created_at < 2 * DAY) news.push(line("Your check-in", outcomeWords(mine), "", () => openTarget(target)));
   if (practice.due && !helping.length && !active && !setupLeft().length) news.push(line("Time to practise", practice.last_success ? `Last worked ${daysAgo(practice.last_success.at)}` : "Try it once, so that you know it works", "due", () => showGuide("practice")));
-  return news;
+  return [...news, ...reports];
 }
 
 const pigeon = (asleep) => draw("svg", { viewBox: "0 0 132 100", class: asleep ? "pigeon asleep" : "pigeon", "aria-hidden": "true" }, draw("use", { href: "#pigeon" }));

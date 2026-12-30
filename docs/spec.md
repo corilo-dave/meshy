@@ -330,7 +330,10 @@ Added 30 December 2026, at the owner’s request (`bulletins.py`, `services.js`)
 
 ```text
 WEATHER - Deep Cove: 8C, rain, wind SW 20, river rising | 6h, every 3h @49.328,-122.953
+POWER - Lynn Valley: out, since noon | 12h
 ```
+
+Sensors measure by themselves, and reports come from people. **Report** asks what is happening (power, water, road, phones, shelter or weather), then for the details, and sends it to a person, group, channel or room. It is in the guide at the simple level, and on the home page at the advanced one. The states of each kind are in `STATES` in `bulletins.py`, and the page must offer the same ones.
 
 The first word says what it is. Then come the place, the values, how long it holds, when to expect the next one, and where it is about.
 
@@ -339,9 +342,10 @@ The first word says what it is. Then come the place, the values, how long it hol
 - **Never change what an existing shape means.** Other households may run an older Meshy. Add a new word instead. Unknown words stay ordinary messages.
 - A report leaves the map when it ends. It is *late* once the next one is half as long again overdue. The latest of each sender, place and chat counts, and earlier ones make its small chart.
 - Nothing proves who sent a report. Always show the sender.
-- Cards are drawn at both levels. The list, the map and sharing are at the advanced level.
+- Reporting, cards and the list are at both levels. The map is at the advanced level.
+- Warn before a report goes where strangers can read it: a place can give away a home.
 
-Build order: (1) weather, shared by hand (built); (2) shared automatically from a sensor, only after the owner turns it on, at most once an hour, and easy to stop; (3) more kinds, such as closed roads, water and shelters.
+Build order: (1) reports by hand (built); (2) shared automatically from a sensor, only after the owner turns it on, at most once an hour, and easy to stop; (3) more kinds, when people ask for them.
 
 ### Rooms and sensors
 
