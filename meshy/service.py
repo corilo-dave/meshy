@@ -662,6 +662,10 @@ class ChatService:
         self.db.hide_report(id)
         self.publish("services", {})
 
+    def unhide_report(self, id: int) -> None:
+        self.db.unhide_report(id)
+        self.publish("services", {})
+
     def _outgoing(self, id: int) -> dict:
         message = self.db.message(id)
         if not message or message["direction"] != "out":

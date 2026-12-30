@@ -223,6 +223,10 @@ def is_report(service: dict | None) -> bool:
 
 
 def overview(db: "Database") -> list[dict]:
+    return [service for service in everything(db) if not service["removed"]]
+
+
+def everything(db: "Database") -> list[dict]:
     """The latest report of each service, the newest first, with how its value changed.
 
     Only the sender can take a report back, so the same sender, conversation and place have
@@ -231,7 +235,7 @@ def overview(db: "Database") -> list[dict]:
 
     A report of ours is listed even if it did not get through, with its status. `got` says
     who confirmed the latest version of a report, and `confirmed` what became of our own
-    confirmation."""
+    confirmation. `removed` is "sender" if they took it back, or "here" if it is hidden."""
     now = int(time.time())
     hidden = db.hidden_reports()
     withdrawn = set()
@@ -257,7 +261,7 @@ def overview(db: "Database") -> list[dict]:
                 removals.setdefault(key, message["status"])
             else:
                 withdrawn.add(key)
-        if key in withdrawn or report["withdrawn"]:
+        if report["withdrawn"]:
             continue
         chart = KINDS[report["kind"].upper()].chart
         value = report["values"].get(chart) if chart else None
@@ -273,6 +277,7 @@ def overview(db: "Database") -> list[dict]:
         about = (chat, report["kind"], report["place"].casefold())
         got = [r for r in receipts if r["about"] == about and r["to"] in (None, signed)]
         ours = next((r["status"] for r in got if r["mine"]), None)
+        gone = "sender" if key in withdrawn else "here" if message["id"] in hidden else None
         services[key] = {
             **report,
             "id": message["id"],
@@ -282,6 +287,7 @@ def overview(db: "Database") -> list[dict]:
             "status": message["status"] if mine else None,
             "error": message["error"] if mine else None,
             "removal": removals.get(key),
+            "removed": gone,
             "got": list(dict.fromkeys(r["who"] for r in got if not r["mine"])),
             "confirmed": None if mine else ours,
             "at": message["created_at"],
@@ -292,8 +298,7 @@ def overview(db: "Database") -> list[dict]:
             "late": bool(due) and now > due + every / 2,
             "history": [point],
         }
-    shown = [s for s in services.values() if s["id"] not in hidden]
-    return [s for s in shown if now < max(s["until"], s["due"] or 0) + KEPT]
+    return [s for s in services.values() if now < max(s["until"], s["due"] or 0) + KEPT]
 
 
 def _who(message: dict) -> dict:

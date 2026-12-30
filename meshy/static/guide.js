@@ -633,7 +633,11 @@ const STEPS = {
   reports: {
     title: "Bulletins",
     draw: () => [big("Report something", () => guideTo("report"))],
-    live: () => (services.length ? [make("ul", { className: "services" }, ...reportRows((before) => guideTo("reportOne", before)))] : [quiet("Nothing has been reported lately.")]),
+    live() {
+      const open = (before) => guideTo("reportOne", before);
+      const rows = [...reportRows(open), ...removedPart((s) => reportRow(s, open))];
+      return [...(services.length ? [] : [quiet("Nothing is reported now.")]), ...(rows.length ? [make("ul", { className: "services" }, ...rows)] : [])];
+    },
   },
 
   // Later

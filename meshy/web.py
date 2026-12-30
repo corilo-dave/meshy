@@ -563,9 +563,11 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
 
     @api.get("/services")
     async def services() -> dict:
-        found = bulletins.overview(app.state.db)
+        everything = bulletins.everything(app.state.db)
+        found = [service for service in everything if not service["removed"]]
         return {
             "services": found,
+            "removed": [service for service in everything if service["removed"]],
             "summary": bulletins.summary(found),
             "automatic": chat().automatic.overview(),
         }
@@ -581,6 +583,10 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
     @api.post("/services/{id}/hide", status_code=204)
     async def hide_report(id: int) -> None:
         chat().hide_report(id)
+
+    @api.delete("/services/{id}/hide", status_code=204)
+    async def unhide_report(id: int) -> None:
+        chat().unhide_report(id)
 
     @api.post("/automatic", status_code=204)
     async def start_automatic(body: AutomaticReport) -> None:

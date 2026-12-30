@@ -71,7 +71,10 @@
     </header>
     <div id="finder">
       <input id="find" type="search" aria-label="Find a person or channel, or paste a link" placeholder="Find a name" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
-      <button id="open-radio" class="icon" aria-label="Radio status">
+      <button id="open-map" class="icon" title="Map" aria-label="Map" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4 3.5 6.5v13L9 17l6 2.5 5.5-2.5V4L15 6.5zM9 4v13M15 6.5v13"/></svg>
+      </button>
+      <button id="open-radio" class="icon" title="Radio status" aria-label="Radio status" aria-pressed="false">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 13v8M12 10h.01M8.5 13.5a5 5 0 1 1 7 0M5.6 16.4a9 9 0 1 1 12.8 0"/></svg>
       </button>
       <button id="open-new" class="icon" aria-label="New conversation">
@@ -82,17 +85,16 @@
     <nav id="tabs" aria-label="Lists">
       <button id="show-chats" aria-pressed="true">Chats</button>
       <button id="show-people" aria-pressed="false">People</button>
-      <button id="show-map" aria-pressed="false">Map</button>
+      <button id="show-bulletins" aria-pressed="false">Bulletins</button>
     </nav>
     <div id="chats">
       <p id="listening" class="note" hidden></p>
-      <details id="bulletins-fold" class="fold">
-        <summary><h2>Bulletins</h2> <span class="count"></span></summary>
-        <ul id="bulletins-list"></ul>
-        <p id="bulletins-note" class="note"></p>
-        <div class="fold-foot"><button id="report-something" type="button" class="secondary">Report something</button></div>
-      </details>
       <ul id="conversations"></ul>
+    </div>
+    <div id="bulletins" hidden>
+      <div class="pair"><button id="report-something" type="button" class="secondary">Report something</button></div>
+      <ul id="bulletins-list"></ul>
+      <p id="bulletins-note" class="note"></p>
     </div>
     <div id="people" hidden>
       <div class="pair">
@@ -170,6 +172,9 @@
           <div id="name-edit" hidden></div>
           <p id="chat-about"></p>
         </div>
+        <button id="chat-map" class="icon" aria-label="Show on the map">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4 3.5 6.5v13L9 17l6 2.5 5.5-2.5V4L15 6.5zM9 4v13M15 6.5v13"/></svg>
+        </button>
         <button id="open-channel" class="icon" aria-label="Options">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg>
         </button>
@@ -193,6 +198,16 @@
       <p id="read-only" hidden></p>
       <button id="device-login" type="button" class="primary" hidden>Log in</button>
     </div>
+  </section>
+
+  <section id="bulletin" aria-labelledby="bulletin-title">
+    <header>
+      <button id="leave-bulletin" class="icon" aria-label="Back to the list">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+      </button>
+      <div class="titles"><h2 id="bulletin-title">Bulletin</h2></div>
+    </header>
+    <div id="bulletin-body"></div>
   </section>
 
   <section id="settings" aria-labelledby="settings-title">
@@ -231,15 +246,18 @@
 
   <section id="map" aria-label="Map">
     <header>
-      <button id="leave-map" class="icon" aria-label="Back to conversations">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
-      </button>
       <div class="titles">
         <h2>Map</h2>
-        <p id="map-about"></p>
+        <p id="map-about" role="status"></p>
       </div>
-      <select id="map-find" aria-label="Find a radio"></select>
+      <button id="map-grow" class="icon" title="Make the map larger" aria-label="Make the map larger" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/></svg>
+      </button>
+      <button id="close-map" class="icon" aria-label="Close the map">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
     </header>
+    <div id="map-tools"><select id="map-find" aria-label="Find a radio"></select></div>
     <div id="map-area">
       <div id="map-streets" aria-hidden="true"></div>
       <canvas id="map-canvas" role="img" aria-label="Map of the radios that share their position. Use Find a radio to choose one."></canvas>

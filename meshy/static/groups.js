@@ -81,6 +81,7 @@ function showGroup(c) {
 
 /** Draws the list again if it is open, for one group or for whichever is shown. */
 function refreshGroup(id) {
+  if (!id || id === current) relateGroup();
   const box = $("sheet-body").querySelector(".group-people");
   if ($("sheet").open && box && (!id || id === box.dataset.id)) loadGroup(box);
 }
@@ -168,7 +169,7 @@ function invitedRow(c, p) {
 
 function showOnMap(key) {
   $("sheet").close();
-  if (!mapOpen()) $("show-map").onclick();
+  if (!mapOpen()) showPanel("map");
   if (!view) fitMap();
   choosePlace(key, true);
 }

@@ -166,7 +166,7 @@ posts.
 ## Bulletins
 
 People can report the power, water, roads, phones, shelters and the weather. Open
-*Bulletins*, on the main screen (*Simple*) or above the chats (*Advanced*), and press *Report
+*Bulletins*, on the main screen (*Simple*) or beside *Chats* and *People* (*Advanced*), and press *Report
 something*. Others with Meshy see a card, and a sign on the map until the report ends. In
 the MeshCore app it is a normal sentence:
 
@@ -185,7 +185,8 @@ an open-ended report is still true.
 and drawn as a see-through circle if the report has a place on the map.
 
 *Remove it*, on your own report, tells everyone that it no longer applies. You can *Hide*
-someone else's on your own screens, but only they can remove it for everyone.
+someone else's on your own screens, but only they can remove it for everyone. *Show removed*
+lists both kinds for a day or so, and brings back what you hid.
 
 When several people report the same place, Meshy adds them up. *Same here* agrees with
 someone's report in a few seconds.
@@ -206,6 +207,12 @@ street from Tacoma to Whistler. Add `--box west,south,east,north` for another re
 The files are not committed. The maps are made by
 [Protomaps](https://protomaps.com) from OpenStreetMap data, and the page must keep the
 credit it shows.
+
+The map is a panel beside the chat, like *Radio status*: the buttons next to *Find a name*
+open and close them, one at a time. It follows the open chat. You see a line to that person
+or room, the way the latest message came, and the chat's bulletins, and the rest is faint. In
+a group, it shows the people you matched or marked. In an open channel it never guesses who
+is writing, because anyone can use any name. The arrows make the map larger.
 
 *Layers*, on the map, turns off what you don't need: each kind of radio, the bulletins of
 each group, channel or person, and the circles. Everything is on again when you open the page.

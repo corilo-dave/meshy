@@ -99,6 +99,10 @@ async def test_removing_and_hiding(chat):
         chat.service.hide_report(theirs)
         assert [s["id"] for s in bulletins.overview(chat.db)] == [mine]
         assert len(chat.radio.calls("send_channel")) == 1  # hiding tells nobody
+        assert [s["removed"] for s in bulletins.everything(chat.db)] == ["here", None]
+        chat.service.unhide_report(theirs)
+        assert len(bulletins.overview(chat.db)) == 2
+        chat.service.hide_report(theirs)
         chat.radio.deliver(said("ROAD - Hope: open | for now", 2))
         await until(lambda: len(bulletins.overview(chat.db)) == 2)
         ended = chat.service.end_report(mine, "client-end")["id"]
@@ -106,6 +110,8 @@ async def test_removing_and_hiding(chat):
         sent = chat.radio.calls("send_channel")[-1][2]
         assert sent == "POWER - Hope: no longer applies | ended"
         assert [s["mine"] for s in bulletins.overview(chat.db)] == [False]
+        (gone,) = [s for s in bulletins.everything(chat.db) if s["removed"]]
+        assert (gone["id"], gone["removed"]) == (mine, "sender")
 
 
 @scenario

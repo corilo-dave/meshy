@@ -5,8 +5,10 @@
 // Loaded before app.js, which provides the helpers used here.
 
 let services = [];
+let removed = []; // taken back by their sender, or hidden here
 let summaries = []; // what several people say about one place
 let automatic = []; // sensors whose weather is shared by itself
+let servicesLoaded = false;
 let servicesTimer = 0;
 let mapPicker = null; // called with the place that is tapped on the map
 
@@ -97,11 +99,16 @@ function refreshServices(wait = 300) {
   servicesTimer = setTimeout(async () => {
     const fresh = await api("GET", "/services").catch(() => null);
     if (!fresh) return;
+    const waiting = !servicesLoaded;
     services = fresh.services;
+    servicesLoaded = true;
+    removed = fresh.removed ?? [];
     summaries = fresh.summary ?? [];
     automatic = fresh.automatic ?? [];
     drawBulletins();
     drawLayers();
+    relateMap();
+    if (waiting && reading) centreOnReport(readingNow());
     drawHome();
     redraw();
   }, wait);
@@ -118,6 +125,7 @@ const askAgain = (s) => s.mine && !unsent(s) && (s.ended || (!s.valid && now() -
 /** Whether it got through, as [words, class]. Only a private message or a room can tell. */
 function reportNews(s) {
   const chat = chatOf(s);
+  if (s.removed) return [s.removed === "here" ? "Hidden on your screens" : s.mine ? "You removed it" : "Its sender removed it", ""];
   const got = s.got.map((name) => name || chat?.title || "someone");
   const confirmed = got.length ? `${listed.format(got.length > 4 ? [...got.slice(0, 3), `${got.length - 3} more`] : got)} got this` : "";
   if (!s.mine) return s.confirmed === "failed" ? ["Your “got this” was not confirmed", "late"] : s.confirmed ? ["You said you got this", ""] : [confirmed, ""];
@@ -172,56 +180,90 @@ function bulletinRow(s) {
     make("b", { textContent: reportWords(s) }),
     make("small", { textContent: `${reportRoute(s)} · ${ago(s.at)}` }),
     ...(news || askAgain(s) ? [make("small", { className: askAgain(s) ? "late" : tone, textContent: askAgain(s) ? "Is this still true?" : news })] : []));
-  const action = s.mine ? [make("button", { type: "button", className: "plain", textContent: "Update", ariaLabel: `Update ${reportWords(s)}`, data: { focus: `update ${s.id}` }, onclick: () => showReportSheet(fromService(s)) })] : gotButton(s, "plain");
-  return make("li", { className: "bulletin" }, reportIcon(s.kind, s.values), about, ...action);
+  const action = s.removed ? [] : s.mine ? [make("button", { type: "button", className: "plain", textContent: "Update", ariaLabel: `Update ${reportWords(s)}`, data: { focus: `update ${s.id}` }, onclick: () => showReportSheet(fromService(s)) })] : gotButton(s, "plain");
+  return make("li", { className: `bulletin${reading?.id === s.id ? " current" : ""}` }, reportIcon(s.kind, s.values), about, ...action);
 }
 
-const SIDEBAR_ROWS = 4;
-
+/** The tab: what holds now, then what has ended. */
 function drawBulletins() {
-  const sheet = $("sheet").open && $("sheet-body").querySelector(".one-bulletin");
-  if (sheet) fillBulletin(sheet);
-  if (!ADVANCED) return;
+  if (!ADVANCED || !state) return;
+  drawReading();
   const current = services.filter((s) => !s.ended || unsent(s));
-  countFold("bulletins", current.length, true);
-  const focused = document.activeElement?.dataset?.focus;
-  const more = current.length > SIDEBAR_ROWS ? [make("li", {}, make("button", { type: "button", className: "plain", textContent: `Show all ${current.length}`, onclick: () => openPage("home") }))] : [];
-  const inside = $("bulletins-list").contains(document.activeElement);
-  $("bulletins-list").replaceChildren(...current.slice(0, SIDEBAR_ROWS).map(bulletinRow), ...more);
-  $("bulletins-note").textContent = current.length ? "" : "Nothing is reported now.";
-  if (inside && focused) $("bulletins-list").querySelector(`[data-focus="${CSS.escape(focused)}"]`)?.focus();
+  $("show-bulletins").textContent = current.length ? `Bulletins (${current.length})` : "Bulletins";
+  const focused = $("bulletins-list").contains(document.activeElement) && document.activeElement.dataset.focus;
+  const ended = services.filter((s) => !current.includes(s));
+  $("bulletins-list").replaceChildren(...current.map(bulletinRow), ...ended.map((s) => {
+    const row = bulletinRow(s);
+    row.classList.add("ended");
+    return row;
+  }), ...removedPart(bulletinRow));
+  $("bulletins-note").textContent = services.length ? "" : "Nothing is reported now. Power out? Road closed? Tell others.";
+  if (focused) $("bulletins-list").querySelector(`[data-focus="${CSS.escape(focused)}"]`)?.focus();
 }
 
-function fillBulletin(box) {
-  const s = services.find((one) => String(one.id) === box.dataset.id);
-  if (!s) return $("sheet").close(); // it was removed or replaced
-  const focused = document.activeElement?.dataset?.focus;
-  box.replaceChildren(make("ul", { className: "services" }, reportRow(s, showReportSheet)), ...(chatOf(s) ? [other("Open the chat", () => {
-    $("sheet").close();
-    openChat(s.conversation_id);
-  })] : []));
-  if (focused) box.querySelector(`[data-focus="${CSS.escape(focused)}"]`)?.focus();
+/** A switch, and what it shows. It is only there when something was removed. */
+function removedPart(row) {
+  if (!removed.length) return [];
+  const on = localStorage.getItem("show removed") === "yes";
+  const box = make("input", { type: "checkbox", checked: on, data: { focus: "show removed" } });
+  box.onchange = () => {
+    localStorage.setItem("show removed", box.checked ? "yes" : "no");
+    drawBulletins();
+    drawHome();
+  };
+  const rows = on ? removed.map(row) : [];
+  for (const one of rows) one.classList.add("ended");
+  return [make("li", { className: "show-removed" }, make("label", {}, box, `Show removed (${removed.length})`)), ...rows];
 }
 
-function showBulletin(s) {
-  const box = make("div", { className: "one-bulletin", data: { id: String(s.id) } });
-  fillBulletin(box);
-  openSheet("Bulletin", box);
+// One bulletin, in the place of a chat. It stays open when its sender updates it.
+
+let reading = null; // {id, key}
+
+const reportKey = (s) => [s.conversation_id, s.mine, s.from, s.kind, s.place.toLowerCase()].join("|");
+const readBulletin = (id) => ({ id, key: null });
+const showBulletin = (s) => openPage(`bulletin-${s.id}`);
+
+function readingNow() {
+  const s = reading && [...services, ...removed].find((one) => one.id === reading.id || (reading.key && reportKey(one) === reading.key));
+  if (s) Object.assign(reading, { id: s.id, key: reportKey(s) });
+  return s;
+}
+
+function drawReading() {
+  if (!reading) return;
+  const s = readingNow();
+  const focused = document.activeElement?.dataset?.focus;
+  const inside = $("bulletin-body").contains(document.activeElement);
+  if (!s) return $("bulletin-body").replaceChildren(make("div", {}, quiet(services.length || servicesLoaded ? "This is no longer reported. Its sender removed it, or it ended." : "Loading…")));
+  const box = make("div", {}, make("ul", { className: "services" }, reportRow(s, showReportSheet, false)));
+  const actions = make("div", { className: "report-actions" });
+  if (s.position && !s.ended && !s.removed) actions.append(other("Show on the map", () => showReportOnMap(s)));
+  if (chatOf(s)) actions.append(other("Open the chat", () => openChat(s.conversation_id)));
+  box.append(actions);
+  $("bulletin-body").replaceChildren(box);
+  if (inside && focused) box.querySelector(`[data-focus="${CSS.escape(focused)}"]`)?.focus();
 }
 
 // The full list, on the home page or in the guide
 
 /** One report, with who sent it. `open` shows the form, filled in. */
-function reportRow(s, open) {
+function reportRow(s, open, mapLink = true) {
   const chat = chatOf(s);
   const [reached, tone] = reportNews(s);
-  const news = s.late ? "The next one is late" : s.ended ? "Ended" : "";
-  const row = make("li", { className: s.ended ? "ended" : "" }, reportCard(s, s.at,
+  const news = s.removed ? "" : s.late ? "The next one is late" : s.ended ? "Ended" : "";
+  const row = make("li", { className: s.ended ? "ended" : "" }, reportCard(mapLink && !s.removed ? s : { ...s, position: null }, s.at,
     ...(s.history.filter((point) => typeof point.value === "number").length > 1 ? [historyLine(s)] : []),
     make("small", {}, `${reportRoute(s)} · ${ago(s.at)}`, ...(news ? [" · ", make("b", { className: s.late ? "late" : "", textContent: news })] : [])),
     ...(reached ? [make("small", { className: `reached ${tone}`, textContent: reached })] : [])));
   const button = (words, before, className = "secondary") => make("button", { type: "button", className, textContent: words, data: { focus: `${words} ${s.id}` }, onclick: () => open(before) });
   const actions = make("div", { className: "report-actions" });
+  if (s.removed) {
+    if (s.removed === "here") actions.append(reportButton(s, "Show it again", "secondary", () => api("DELETE", `/services/${s.id}/hide`)));
+    else if (s.mine) actions.append(other("Report it again", () => open(fromService(s))));
+    if (actions.childElementCount) row.append(actions);
+    return row;
+  }
   if (s.status === "failed" && chat?.can_send) actions.append(reportButton(s, "Send again", "primary", () => api("POST", `/messages/${s.id}/retry`)));
   if (askAgain(s) && chat?.can_send) {
     row.append(make("p", { className: "still", textContent: "Is this still true?" }));
@@ -313,7 +355,8 @@ function servicesBlock() {
   const box = block(
     "Bulletins",
     ...automatic.map(automaticRow),
-    ...(rows.length ? [make("ul", { className: "services" }, ...rows)] : [quiet("What people report, such as a power cut or the weather, is shown here and on the map.")]),
+    ...(rows.length ? [] : [quiet("What people report, such as a power cut or the weather, is shown here and on the map.")]),
+    ...(rows.length ? [make("ul", { className: "services" }, ...rows)] : []),
     make("button", { type: "button", className: "secondary", textContent: "Report something", data: { focus: "share" }, onclick: () => showReportSheet() }),
   );
   box.classList.add("all-services");
@@ -519,7 +562,7 @@ const onMap = () => mappable().filter((s) => !hiddenChats.has(s.conversation_id)
 
 function pickOnMap(done, cancel) {
   $("sheet").close();
-  if (!mapOpen()) $("show-map").onclick();
+  if (!mapOpen()) showPanel("map");
   mapPicker = (p) => {
     mapPicker = null;
     choosePlace(null);
@@ -535,19 +578,24 @@ function pickOnMap(done, cancel) {
 
 function showReportOnMap({ kind, place, position: [lat, lon] }) {
   if ($("sheet").open) $("sheet").close();
-  if (!mapOpen()) $("show-map").onclick();
-  if (!view) fitMap();
-  const service = mappable().find((s) => s.kind === kind && s.place === place && s.lat === lat && s.lon === lon);
+  if (!mapOpen()) showPanel("map");
+  centreOnReport(mappable().find((s) => s.kind === kind && s.place === place && s.position[0] === lat && s.position[1] === lon), true);
+}
+
+/** Moves the map to a report, if the map is open and the report has a place. */
+function centreOnReport(s, card = false) {
+  if (!s?.position || s.ended || s.removed || !mapOpen()) return;
   const { clientWidth, clientHeight } = $("map-canvas");
-  const reach = service?.values.within;
+  if (!clientWidth) return requestAnimationFrame(() => $("map-canvas").clientWidth && centreOnReport(s, card)); // it is just opening
+  const [lat, lon] = s.position;
   // All of its circle, or else close enough to see the streets around it
-  const size = reach ? (Math.min(clientWidth, clientHeight) * 0.35 * EARTH_KM * Math.cos(radians(lat))) / reach : Math.max(view.size, 400000);
+  const reach = s.values.within;
+  const size = reach ? (Math.min(clientWidth, clientHeight) * 0.35 * EARTH_KM * Math.cos(radians(lat))) / reach : 400000;
+  fitUntil = 0;
   view = { x: worldX(lon), y: worldY(lat), size };
   limitView();
-  if (service) {
-    hiddenChats.delete(service.conversation_id);
-    showMapReport(service);
-  }
+  hiddenChats.delete(s.conversation_id);
+  if (card && !reading) showMapReport(s);
   drawLayers();
   redraw();
 }
@@ -559,19 +607,22 @@ function showMapReport(s) {
   $("map-card").replaceChildren(card, make("p", { textContent: `${reportRoute(s)} · ${ago(s.at)}` }), other(s.mine ? "Update or remove it" : "Answer it", () => showBulletin(s)));
 }
 
+const unrelated = (s) => Boolean(related) && (related.bulletin ? s.id !== related.bulletin : s.conversation_id !== related.id);
+
 /** How far each report reaches, as its sender estimates: a see-through circle. */
 function drawReaches(c) {
   if (!showReaches) return;
   const style = getComputedStyle(document.documentElement);
   for (const s of onMap()) {
     if (!s.values.within) continue;
+    const strong = unrelated(s) ? 0.35 : 1;
     const color = s.values.level ? style.getPropertyValue(LEVEL_COLOR[s.values.level]).trim() : COLOR.repeater;
     c.beginPath();
     c.arc(...toScreen(s), (s.values.within * view.size) / (EARTH_KM * Math.cos(radians(s.lat))), 0, Math.PI * 2);
     c.fillStyle = c.strokeStyle = color;
-    c.globalAlpha = 0.16;
+    c.globalAlpha = 0.16 * strong;
     c.fill();
-    c.globalAlpha = 0.7;
+    c.globalAlpha = 0.7 * strong;
     c.lineWidth = 1.5;
     c.setLineDash([5, 4]); // an estimate, not a border
     c.stroke();
@@ -596,6 +647,7 @@ function drawReports(c, font, taken) {
     const covered = () => signs.find((sign) => left < sign.right && left + width > sign.left && top < sign.top + 32 && top + 32 > sign.top);
     for (let hit = covered(); hit; hit = covered()) top = hit.top - 33;
     signs.push({ s, left, right: left + width, top });
+    c.globalAlpha = unrelated(s) ? FAINT : 1;
     c.beginPath();
     c.roundRect(left, top, width, 30, ADVANCED ? 3 : 10);
     if (top === y - 42) {
@@ -620,6 +672,7 @@ function drawReports(c, font, taken) {
     c.fillStyle = COLOR.ink;
     c.textBaseline = "middle";
     if (words) c.fillText(words, left + 29, top + 16);
+    c.globalAlpha = 1;
     taken.push([left, top, left + width, y]);
   }
 }

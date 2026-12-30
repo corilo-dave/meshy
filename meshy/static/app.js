@@ -360,21 +360,68 @@ const conversation = () => state?.conversations.find((c) => c.id === current);
 const draftKey = (id) => `draft ${id}`;
 
 function openChat(id) {
+  uncover();
   if (id === current) return;
   if (location.hash) history.replaceState(history.state, "", `#${id}`);
   else history.pushState({ fromList: true }, "", `#${id}`);
   followAddress();
 }
 
+// The side panel of the advanced level: the map, the radio's status, or neither. Beside
+// the chat on a wide screen, and over it on a small one.
+
+const wide = matchMedia("(min-width: 72rem)");
+const panelOpen = () => ["map", "radio"].find((name) => $("app").classList.contains(`${name}-open`)) ?? null;
+
+function showPanel(name) {
+  if (!ADVANCED) return;
+  const before = panelOpen();
+  for (const one of ["map", "radio"]) {
+    $("app").classList.toggle(`${one}-open`, one === name);
+    $(`open-${one}`).ariaPressed = String(one === name);
+  }
+  if (name !== "map") {
+    growMap(false);
+    mapPicker = null;
+  }
+  if (wide.matches) localStorage.setItem("panel", name ?? "none");
+  // The button that opened a panel stays where it is only on a wide screen.
+  if (!name && before) $(`open-${before}`).focus();
+  else if (name && !wide.matches) $(`close-${name}`).focus();
+  if (name === "map") openMap();
+  if (name === "radio" && state) reload().catch(() => {}); // the last check for messages is not sent live
+}
+
+function growMap(on) {
+  $("app").classList.toggle("map-wide", on);
+  const words = on ? "Make the map smaller" : "Make the map larger";
+  $("map-grow").ariaPressed = String(on);
+  $("map-grow").ariaLabel = $("map-grow").title = words;
+}
+
+/** What was just opened must be seen: a panel or a large map would cover it. */
+function uncover() {
+  growMap(false);
+  if (!wide.matches) for (const name of ["map", "radio"]) {
+    $("app").classList.remove(`${name}-open`);
+    $(`open-${name}`).ariaPressed = "false";
+  }
+}
+
 function followAddress() {
   let id = decodeURIComponent(location.hash.slice(1)) || null;
-  if (!ADVANCED && (id === "map" || id === "home")) id = null; // the simple level has one screen
-  const mapping = id === "map";
+  if (id === "map") { // where the map was before it was a panel
+    id = ADVANCED ? "home" : null;
+    history.replaceState(history.state, "", id ? "#home" : "/");
+  }
+  if (!ADVANCED && id === "home") id = null; // the simple level has one screen
+  uncover();
   const homing = id === "home";
   const guiding = id === "guide";
   const setting = id === "settings";
-  if (mapping || homing || setting || id === "guide") id = null;
-  for (const [name, open] of [["setting", setting], ["homing", homing], ["mapping", mapping], ["chatting", Boolean(id)]]) $("app").classList.toggle(name, open);
+  reading = ADVANCED && id?.startsWith("bulletin-") ? readBulletin(Number(id.slice(9))) : null;
+  if (homing || setting || guiding || id?.startsWith("bulletin-")) id = null;
+  for (const [name, open] of [["setting", setting], ["homing", homing], ["reading", Boolean(reading)], ["chatting", Boolean(id)]]) $("app").classList.toggle(name, open);
   showGuidePane(guiding);
   lightIcons(); // before anything is drawn, so that they are right even if that fails
   drawSettings();
@@ -382,8 +429,8 @@ function followAddress() {
     drawHome();
     refreshHome(0);
   }
-  $("show-map").ariaPressed = String(mapping);
-  if (mapping) openMap();
+  drawBulletins();
+  if (reading) centreOnReport(readingNow());
   if (id === current) return;
   current = id;
   shown = new Map();
@@ -394,14 +441,14 @@ function followAddress() {
   $("send-error").textContent = "";
   $("new-below").hidden = true;
   $("text").value = id ? localStorage.getItem(draftKey(id)) || "" : "";
+  relateMap(true);
   if (!state) return;
   drawList();
   drawChatFrame();
   if (id) loadChat().catch(() => {});
 }
 
-$("back").onclick = $("leave-map").onclick = () => {
-  mapPicker = null;
+$("back").onclick = () => {
   if (history.state?.fromList) return history.back();
   history.replaceState(null, "", "/");
   followAddress();
@@ -503,6 +550,7 @@ function drawMessages() {
   $("no-messages").textContent = channel
     ? "No messages here since Meshy started keeping them. New ones appear by themselves."
     : "No messages yet. Write the first one below.";
+  relateMap();
   if (follow) $("scroll").scrollTop = $("scroll").scrollHeight;
 }
 
@@ -1163,7 +1211,7 @@ $("signal-bars").onpointerleave = $("signal-bars").onblur = () => {
 
 function showList(name) {
   clearFind();
-  for (const list of ["chats", "people"]) {
+  for (const list of ["chats", "people", "bulletins"]) {
     $(list).hidden = list !== name;
     $(`show-${list}`).ariaPressed = String(list === name);
   }
@@ -1182,12 +1230,14 @@ $("more-primer").onclick = showPrimer;
 $("report-something").onclick = () => showReportSheet();
 $("show-chats").onclick = () => showList("chats");
 $("show-people").onclick = () => showList("people");
-$("show-map").onclick = () => {
-  if (location.hash === "#map") return $("leave-map").onclick();
-  if (location.hash) history.replaceState(history.state, "", "#map");
-  else history.pushState({ fromList: true }, "", "#map");
-  followAddress();
-};
+$("show-bulletins").onclick = () => showList("bulletins");
+$("leave-bulletin").onclick = () => $("back").onclick();
+for (const name of ["map", "radio"]) {
+  $(`open-${name}`).onclick = () => showPanel(panelOpen() === name ? null : name);
+  $(`close-${name}`).onclick = () => showPanel(null);
+}
+$("chat-map").onclick = () => showPanel("map");
+$("map-grow").onclick = () => growMap(!$("app").classList.contains("map-wide"));
 
 const shortKey = (p) => p.public_key.slice(0, 8);
 
@@ -1399,7 +1449,7 @@ function foundRow(p) {
 
 // The parts of the People list open and close. Each device remembers which are open.
 for (const fold of document.querySelectorAll(".fold")) {
-  fold.open = (localStorage.getItem(fold.id) ?? (["people-fold", "bulletins-fold"].includes(fold.id) ? "open" : "closed")) === "open";
+  fold.open = (localStorage.getItem(fold.id) ?? (fold.id === "people-fold" ? "open" : "closed")) === "open";
   fold.ontoggle = () => localStorage.setItem(fold.id, fold.open ? "open" : "closed");
 }
 
@@ -1726,22 +1776,13 @@ function drawFacts() {
 
 // A wide screen shows the panel until it is closed, and remembers that. A smaller one
 // shows it only when asked. The width matches app.css.
-const wide = matchMedia("(min-width: 72rem)");
-$("app").classList.toggle("radio-closed", !ADVANCED || localStorage.getItem("radio-closed") === "yes");
-
-function showRadio(open) {
-  if (wide.matches) {
-    $("app").classList.toggle("radio-closed", !open);
-    localStorage.setItem("radio-closed", open ? "no" : "yes");
-  }
-  $("app").classList.toggle("radio-open", open && !wide.matches);
-  (open ? $("close-radio") : $("open-radio")).focus();
-  if (open) reload().catch(() => {}); // the last check for messages is not sent live
+// Each device remembers its panel. On a small screen it starts closed, as it would cover all.
+if (wide.matches) {
+  const saved = localStorage.getItem("panel") ?? (localStorage.getItem("radio-closed") === "yes" ? "none" : "radio");
+  if (saved !== "none") showPanel(saved);
 }
-$("open-radio").onclick = () => showRadio(true);
-$("close-radio").onclick = () => showRadio(false);
 addEventListener("keydown", (event) => {
-  if (event.key === "Escape" && !$("sheet").open && $("app").classList.contains("radio-open")) showRadio(false);
+  if (event.key === "Escape" && !$("sheet").open && !wide.matches && panelOpen()) showPanel(null);
 });
 
 $("announce").onsubmit = async (event) => {

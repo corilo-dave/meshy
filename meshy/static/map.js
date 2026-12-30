@@ -33,7 +33,7 @@ const hiddenChats = new Set();
 let showReaches = true;
 
 const places = () => state.people.places.filter((p) => KINDS[p.type] && !hiddenKinds.has(p.type));
-const mapOpen = () => $("app").classList.contains("mapping");
+const mapOpen = () => $("app").classList.contains("map-open");
 
 function me() {
   const position = state.radio.position;
@@ -42,6 +42,72 @@ function me() {
 
 function redraw() {
   if (!frame) frame = requestAnimationFrame(paint);
+}
+
+// The open chat, on the map
+
+const FAINT = 0.3; // what has nothing to do with the open chat
+let related = null; // {id, keys, stops, words}, or null if no chat is open
+let groupKeys = { id: null, keys: [] };
+let fitUntil = 0; // a chat that was just opened may move the map, until it is touched
+
+/** Who the owner knows to be in the open group: those they matched to a name, or marked. */
+async function relateGroup() {
+  const c = conversation();
+  if (!ADVANCED || c?.channel_kind !== "private" || !c.active) return;
+  const people = await api("GET", `/channels/${c.id}/people`).catch(() => null);
+  if (!people || c.id !== current) return;
+  const keys = people.invited.filter((p) => p.marked_at || p.matched.length).map((p) => p.public_key);
+  const matched = people.heard.map((name) => name.match?.public_key).filter(Boolean);
+  groupKeys = { id: c.id, keys: [...new Set([...keys, ...matched])] };
+  relateMap();
+}
+
+/** Finds what belongs to the open chat. A name in a channel proves nothing, so it is never
+ *  taken for a contact: a channel only has its bulletins and the way its latest message came. */
+function relateMap(opened = false) {
+  if (!ADVANCED || !state) return;
+  const c = conversation();
+  if (!c) {
+    related = readingNow()?.position && !readingNow().removed ? { id: null, bulletin: reading.id, keys: new Set(), placed: [], stops: [], words: reportWords(readingNow()) } : null;
+    mapWords();
+    return redraw();
+  }
+  if (opened) {
+    fitUntil = performance.now() + 2000;
+    mapRoute = null;
+    choosePlace(null);
+    if (c.channel_kind === "private") relateGroup();
+  }
+  const keys = c.public_key ? [c.public_key] : groupKeys.id === c.id ? groupKeys.keys : [];
+  const placed = state.people.places.filter((p) => keys.includes(p.public_key));
+  const latest = [...shown.values()].filter((m) => m.direction === "in" && m.hops !== null).sort((a, b) => b.id - a.id)[0];
+  const stops = latest ? stopsOf(latest) : [];
+  const bulletins = mappable().filter((s) => s.conversation_id === c.id);
+  const words = [];
+  const home = me();
+  if (c.public_key) words.push(!placed.length ? "shares no position" : home ? `${kilometres(distance(home, placed[0]))} ${compass(bearing(home, placed[0]))}` : "on the map");
+  else if (keys.length) words.push(`${placed.length} of ${keys.length} people you know here share a position`);
+  if (latest) words.push(latest.hops ? `latest message took ${hopWords(latest.hops)}` : "latest message came directly");
+  if (bulletins.length) words.push(`${bulletins.length} ${bulletins.length === 1 ? "bulletin" : "bulletins"}`);
+  related = { id: c.id, keys: new Set(keys), placed, stops, words: [c.title, ...words].join(" · ") };
+  mapWords();
+  const points = [...placed, ...bulletins, ...stops.filter((stop) => stop.lat !== null && stop.name !== "You")];
+  if (points.length && mapOpen() && $("map-canvas").clientWidth && performance.now() < fitUntil) fitTo([...(home ? [home] : []), ...points]);
+  redraw();
+}
+
+const isRelated = (p) => related.keys.has(p.public_key) || related.stops.some((stop) => stop.lat !== null && stop.lat === p.lat && stop.lon === p.lon);
+
+/** The line under the heading: the open chat, or else what the map shows. */
+function mapWords() {
+  if (related) return ($("map-about").textContent = related.words);
+  const all = state.people.places.filter((p) => KINDS[p.type]);
+  const missing = state.people.contacts.length + state.people.others.repeaters + state.people.others.rooms - all.length;
+  const notes = [`${all.length} radios on the map`];
+  if (missing > 0) notes.push(`${missing} share no position`);
+  if (!me()) notes.push("yours has no position set");
+  $("map-about").textContent = notes.join(" · ");
 }
 
 // Geography
@@ -309,7 +375,8 @@ function paint(now) {
   }
 
   drawReaches(c);
-  if (mapRoute) drawRoute(c);
+  if (mapRoute) drawRoute(c, mapRoute.stops);
+  else if (related) drawRelated(c, home);
   drawReports(c, font, taken);
 
   // Bigger things to tap and read come last, so they are on top.
@@ -318,7 +385,9 @@ function paint(now) {
   for (const p of shownPlaces) {
     const [x, y] = toScreen(p);
     if (x < -20 || y < -20 || x > width + 20 || y > height + 20) continue;
+    c.globalAlpha = related && !isRelated(p) ? FAINT : 1;
     drawMarker(c, p.type, x, y);
+    c.globalAlpha = 1;
     taken.push([x - 7, y - 7, x + 7, y + 7]);
   }
   if (home) {
@@ -339,18 +408,40 @@ function paint(now) {
     c.stroke();
     label(c, target.name, x, y, taken, font, true);
   }
-  for (const p of shownPlaces.reverse()) {
+  // The names that belong to the open chat get their place first.
+  const near = (p) => Boolean(related) && isRelated(p);
+  for (const p of shownPlaces.reverse().sort((a, b) => near(b) - near(a))) {
     const [x, y] = toScreen(p);
-    if (p !== target && x > 0 && y > 0 && x < width && y < height) label(c, p.name, x, y, taken, font, false);
+    if (p === target || x < 0 || y < 0 || x > width || y > height) continue;
+    c.globalAlpha = related && !near(p) ? FAINT : 1;
+    label(c, p.name, x, y, taken, font, related?.keys.has(p.public_key) ?? false);
+    c.globalAlpha = 1;
   }
 }
 
+/** From you to whoever the open chat is with, and the way its latest message came. */
+function drawRelated(c, home) {
+  if (home) {
+    c.strokeStyle = COLOR.person;
+    c.lineWidth = 1.5;
+    c.setLineDash([2, 5]);
+    c.beginPath();
+    for (const p of related.placed) {
+      c.moveTo(...toScreen(home));
+      c.lineTo(...toScreen(p));
+    }
+    c.stroke();
+    c.setLineDash([]);
+  }
+  drawRoute(c, related.stops);
+}
+
 /** The way a message took. Dashed where it passed repeaters whose place is not known. */
-function drawRoute(c) {
+function drawRoute(c, stops) {
   let last = null;
   let gap = false;
   c.lineCap = "round";
-  for (const stop of mapRoute.stops) {
+  for (const stop of stops) {
     if (stop.lat === null) {
       gap = true;
       continue;
@@ -375,7 +466,7 @@ function drawRoute(c) {
 
 function routeOnMap(title, stops) {
   mapRoute = { title, stops };
-  if (!mapOpen()) $("show-map").onclick();
+  if (!mapOpen()) showPanel("map");
   choosePlace(null);
   fitTo(stops.filter((stop) => stop.lat !== null));
 }
@@ -601,12 +692,7 @@ function updateMap() {
     make("option", { value: "", textContent: "Find a radio…" }),
     ...all.map((p) => make("option", { value: p.public_key, textContent: `${p.name || "No name"} (${KINDS[p.type].name.toLowerCase()})` })),
   );
-  const total = state.people.contacts.length + state.people.others.repeaters + state.people.others.rooms;
-  const missing = total - all.length;
-  const notes = [`${all.length} radios on the map`];
-  if (missing > 0) notes.push(`${missing} share no position`);
-  if (!me()) notes.push("yours has no position set");
-  $("map-about").textContent = notes.join(" · ");
+  relateMap();
   drawLayers();
   if (mapOpen()) openMap();
   choosePlace(all.some((p) => p.public_key === chosen) ? chosen : null);
@@ -623,6 +709,11 @@ function openMap() {
   if (!streetsAsked && state?.maps.world && state.maps.fonts) {
     streetsAsked = true;
     loadStreets().catch((error) => console.warn("The street map did not load.", error));
+  }
+  if (reading) centreOnReport(readingNow());
+  else if (current && !mapRoute && !chosen) {
+    fitUntil = performance.now() + 2000;
+    requestAnimationFrame(() => relateMap()); // once the panel has its size
   }
   redraw();
 }
@@ -645,6 +736,7 @@ function startMap() {
     fingers.set(event.pointerId, now);
     moved += Math.hypot(now[0] - before[0], now[1] - before[1]);
     if (moved < 6) return;
+    fitUntil = 0;
     const share = other ? 0.5 : 1; // each of two fingers moves the middle by half
     view.x -= ((now[0] - before[0]) * share) / view.size;
     view.y -= ((now[1] - before[1]) * share) / view.size;
@@ -662,12 +754,12 @@ function startMap() {
   canvas.onpointercancel = (event) => fingers.delete(event.pointerId);
   canvas.addEventListener("wheel", (event) => {
     event.preventDefault();
+    fitUntil = 0;
     if (view) zoom(Math.exp(-Math.max(-150, Math.min(150, event.deltaY)) / 300), event.offsetX, event.offsetY);
   }, { passive: false });
   $("map-in").onclick = () => zoom(1.6);
   $("map-out").onclick = () => zoom(1 / 1.6);
   $("map-fit").onclick = fitMap;
-  $("map-layers").open = innerWidth >= 768; // on a phone it would cover the map
   $("map-find").onchange = (event) => {
     const p = state.people.places.find((place) => place.public_key === event.target.value);
     if (p) hiddenKinds.delete(p.type);

@@ -146,12 +146,18 @@ svg { display: block; fill: none; stroke: currentColor; stroke-width: 2; stroke-
   padding: calc(.45rem + env(safe-area-inset-top)) 1rem .45rem; background: var(--alert); color: #fff;
 }
 #banner:not([hidden]) ~ section { --top: 0px; }
-#list, #chat, #radio { grid-row: 2; grid-column: 1; min-width: 0; min-height: 0; }
+#list, #chat, #radio, #bulletin { grid-row: 2; grid-column: 1; min-width: 0; min-height: 0; }
 #list, #radio { display: flex; flex-direction: column; background: var(--panel); }
-#chat, #radio { display: none; }
+#chat, #radio, #bulletin { display: none; }
+.reading #list, .reading #chat { display: none; }
+.reading #bulletin { display: flex; flex-direction: column; background: var(--page); }
+#bulletin-body { flex: 1; min-height: 0; overflow-y: auto; padding: 1.2rem 1rem calc(1.5rem + env(safe-area-inset-bottom)); }
+#bulletin-body > div { display: grid; gap: .8rem; max-width: 34rem; margin: 0 auto; }
+#bulletin-body .services { grid-template-columns: minmax(0, 1fr); }
 .chatting #list { display: none; }
 .chatting #chat { display: block; }
-#app.radio-open #radio { display: flex; z-index: 1; }
+#app.radio-open #radio, #app.map-open #map { display: flex; z-index: 1; }
+#finder .icon[aria-pressed=true] { background: var(--accent); color: var(--on-accent); }
 #app header {
   flex: none; display: flex; align-items: center; gap: .25rem;
   min-height: 3.75rem; border-bottom: 1px solid var(--line); background: var(--panel);
@@ -172,8 +178,8 @@ nav { flex: none; display: flex; border-bottom: 1px solid var(--line); }
 nav button { flex: 1 1 auto; white-space: nowrap; border-radius: 0; color: var(--quiet); font-size: 1rem; border-bottom: 3px solid transparent; }
 nav button[aria-pressed=true] { color: var(--ink); border-bottom-color: var(--pink); }
 nav button:focus-visible { outline-offset: -3px; }
-#chats, #people { flex: 1; min-height: 0; overflow-y: auto; padding-bottom: env(safe-area-inset-bottom); }
-.searching #chats, .searching #people { display: none; }
+#chats, #people, #bulletins { flex: 1; min-height: 0; overflow-y: auto; padding-bottom: env(safe-area-inset-bottom); }
+.searching :is(#chats, #people, #bulletins) { display: none; }
 .note { color: var(--quiet); font-size: .9375rem; padding: .8rem 1rem; }
 #listening { background: var(--raised); color: var(--ink); }
 #finder { flex: none; padding: .6rem max(1rem, env(safe-area-inset-right)) .6rem max(1rem, env(safe-area-inset-left)); border-bottom: 1px solid var(--line); }
@@ -284,8 +290,6 @@ nav button:focus-visible { outline-offset: -3px; }
 
 /* Map */
 #map { display: none; grid-row: 2; grid-column: 1; min-width: 0; min-height: 0; flex-direction: column; background: var(--panel); }
-.mapping #map { display: flex; }
-.mapping #list, .mapping #chat { display: none; }
 
 /* The emergency page. Large and plain: it may be read in the dark by someone in a hurry. */
 #home { display: none; grid-row: 2; grid-column: 1; min-width: 0; min-height: 0; overflow-y: auto; background: var(--page); }
@@ -343,8 +347,9 @@ nav button:focus-visible { outline-offset: -3px; }
 /* The same dot, on what it is about */
 :is(.dot-due, .dot-help) > h3::after, .line.dot-due b::after, #open-guide.dot-due::after { content: ""; display: inline-block; width: .55rem; height: .55rem; margin-left: .5rem; border-radius: 50%; background: var(--due); }
 .dot-help > h3::after { background: var(--bad); }
-#map header { padding-left: max(.25rem, env(safe-area-inset-left)); }
-#map-find { flex: 0 1 auto; min-width: 0; max-width: min(26rem, 60%); min-height: var(--tap); padding: 0 .5rem; font-size: 1rem; background: var(--page); color: var(--ink); border: 1px solid var(--line); border-radius: var(--round); }
+#map-tools { flex: none; padding: .5rem 1rem; border-bottom: 1px solid var(--line); }
+#map-grow { display: none; }
+#map-find { width: 100%; min-height: var(--tap); padding: 0 .5rem; font-size: 1rem; background: var(--page); color: var(--ink); border: 1px solid var(--line); border-radius: var(--round); }
 #map-area { position: relative; flex: 1; min-height: 0; overflow: hidden; }
 #map-canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; }
 #map-streets, #map-streets canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
@@ -438,21 +443,26 @@ dd { margin: 0; overflow-wrap: anywhere; }
   #chat, .chatting #chat { display: block; grid-column: 2; }
   #radio { grid-column: 2; justify-self: end; width: min(100%, 22rem); border-left: 1px solid var(--line); }
   #map { grid-column: 2; }
-  .mapping #list, .homing #list { display: flex; }
+  .homing #list, .reading #list { display: flex; }
+  #bulletin { grid-column: 2; }
+  #bulletin header { padding-left: 1.25rem; }
   .homing #home { grid-column: 2; }
   #leave-home, #home header .icon { display: none; }
-  #back, #leave-map { display: none; }
+  #back, #chat-map, #leave-bulletin { display: none; }
   #map header { padding-left: 1.25rem; }
   #chat header { padding-left: 1.25rem; }
-  .conversation.current { background: var(--raised); box-shadow: inset 4px 0 0 var(--pink); }
+  .conversation.current, .bulletin.current { background: var(--raised); box-shadow: inset 4px 0 0 var(--pink); }
   dialog { margin: auto; border-radius: var(--round-large); }
 }
 @media (min-width: 72rem) {
-  #app { grid-template-columns: 20rem minmax(0, 1fr) 21rem; }
-  #radio { display: flex; grid-column: 3; width: auto; justify-self: stretch; }
-  #app:not(.radio-closed) #open-radio { display: none; }
-  #app.radio-closed { grid-template-columns: 20rem minmax(0, 1fr); }
-  #app.radio-closed #radio { display: none; }
+  #app { grid-template-columns: 20rem minmax(0, 1fr); }
+  #app.radio-open { grid-template-columns: 20rem minmax(0, 1fr) 21rem; }
+  #app.map-open { grid-template-columns: 20rem minmax(0, 1fr) minmax(24rem, 38%); }
+  #radio, #map { grid-column: 3; width: auto; justify-self: stretch; border-left: 1px solid var(--line); }
+  #map-grow { display: grid; }
+  #app.map-open.map-wide { grid-template-columns: 20rem minmax(0, 1fr); }
+  .map-wide #map { grid-column: 2; border-left: 0; }
+  .map-wide > :is(#chat, #home, #guide, #settings, #bulletin) { display: none !important; }
 }
 
 /* A route, stop by stop, with the gaps to scale */
@@ -586,7 +596,9 @@ dd { margin: 0; overflow-wrap: anywhere; }
 .bulletin small.good { color: var(--good); }
 .bulletin small.late { color: var(--warn); font-weight: 600; }
 .bulletin > .plain { flex: none; padding: 0 .6rem; font-size: .875rem; font-weight: 600; }
-.fold-foot { padding: .6rem 1rem; }
-.fold-foot button { width: 100%; }
-.one-bulletin { display: grid; gap: .8rem; }
+.bulletin.ended { opacity: .6; }
+.show-removed label { display: flex; align-items: center; gap: .6rem; min-height: var(--tap); font-size: .9375rem; cursor: pointer; }
+.show-removed input { width: 1.15rem; height: 1.15rem; margin: 0; accent-color: var(--accent); }
+#bulletins .show-removed { padding: 0 1rem; border-bottom: 1px solid var(--line); }
+.services > .show-removed { grid-column: 1 / -1; }
 .report-actions .secondary, .report-actions .primary { flex: 1; white-space: nowrap; }

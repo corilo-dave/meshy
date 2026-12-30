@@ -687,6 +687,9 @@ class Database:
         rows = self._all("SELECT message_id FROM hidden_reports")
         return frozenset(row["message_id"] for row in rows)
 
+    def unhide_report(self, message_id: int) -> None:
+        self.sql.execute("DELETE FROM hidden_reports WHERE message_id = ?", (message_id,))
+
     def hide_report(self, message_id: int) -> None:
         self.sql.execute("INSERT OR IGNORE INTO hidden_reports VALUES (?)", (message_id,))
 
