@@ -180,7 +180,8 @@ menu can delete its history.
 
 ## Rooms and sensors
 
-At the *Advanced* level, *People* also lists the room servers and sensors your radio knows.
+At the *Advanced* level, *People* also lists the room servers your radio knows, and *My
+equipment* the sensors.
 Press a heading to open or close its list.
 Open one and log in with the password from its owner. A room then sends the posts you
 missed; press *Log in* again later to catch up. A sensor answers when you press *Get
@@ -190,7 +191,8 @@ posts.
 
 ## A repeater you look after
 
-At the *Advanced* level, open *People*, *Repeaters you manage*, *Manage a repeater*, and log in
+At the *Advanced* level, open *My equipment*, the button beside
+*Find a name*, press *Manage a repeater*, and log in
 with its admin password. Then you can check its battery, noise and traffic, see whom it hears,
 make it announce itself, set its clock, change its name, place and transmit power, stop or start
 repeating, and restart it. It all goes over the air, so your radio must be able to reach it, and
@@ -251,7 +253,7 @@ The files are not committed. The maps are made by
 [Protomaps](https://protomaps.com) from OpenStreetMap data, and the page must keep the
 credit it shows.
 
-The map is a panel beside the chat, like *Radio status*: the buttons next to *Find a name*
+The map is a panel beside the chat, like *My equipment*: the buttons next to *Find a name*
 open and close them. A very wide screen fits both, a laptop one, and a phone shows it in full. It follows the open chat. You see a line to that person
 or room, the way the latest message came, and the chat's bulletins, and the rest is faint. In
 a group, it shows the people you matched or marked. In an open channel it never guesses who

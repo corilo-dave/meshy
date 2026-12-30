@@ -1675,8 +1675,10 @@ function foundRow(p) {
 
 // The parts of the People list open and close. Each device remembers which are open.
 for (const fold of document.querySelectorAll(".fold")) {
-  fold.open = (localStorage.getItem(fold.id) ?? (fold.id === "people-fold" ? "open" : "closed")) === "open";
-  fold.ontoggle = () => localStorage.setItem(fold.id, fold.open ? "open" : "closed");
+  const equipment = Boolean(fold.closest("#radio")); // all of it is worth seeing at once
+  const key = equipment ? `equipment ${fold.id}` : fold.id;
+  fold.open = (localStorage.getItem(key) ?? (equipment || fold.id === "people-fold" ? "open" : "closed")) === "open";
+  fold.ontoggle = () => localStorage.setItem(key, fold.open ? "open" : "closed");
 }
 
 function countFold(name, count, always = false) {
@@ -1960,7 +1962,7 @@ function showLeave(c) {
   openSheet(`Leave ${c.title}?`, form);
 }
 
-// Radio status: beside the chat on a wide screen, over it on a smaller one
+// My equipment: beside the chat on a wide screen, over it on a smaller one
 
 function duration(seconds) {
   if (seconds < 3600) return `${Math.floor(seconds / 60)} min`;
@@ -1970,6 +1972,7 @@ function duration(seconds) {
 
 function drawFacts() {
   const { radio, simulated } = state;
+  $("own-fold").querySelector(".count").textContent = noRadio() ? "None yet" : radio.name || RADIO[radio.status];
   const stats = radio.stats;
   const tiles = [
     ["Heard", radio.heard_count.toLocaleString(), "since Meshy started"],

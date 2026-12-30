@@ -44,7 +44,7 @@ function drawDevices() {
   const { devices } = state.people;
   for (const kind of ["room", "sensor", "repeater"]) {
     const rows = devices.filter((d) => d.kind === kind);
-    countFold(kind, rows.length, kind === "repeater" && state.people.manageable.length > 0);
+    countFold(kind, rows.length, kind === "repeater");
     $(`${kind}-list`).replaceChildren(...rows.map(deviceRow));
   }
   const box = $("sheet").open && $("sheet-body").querySelector(".device-now");
