@@ -965,6 +965,8 @@ $("show-home").onclick = () => {
   followAddress();
 };
 $("leave-home").onclick = leaveHome;
+$("install").hidden = isIcon || !(isApple || isAndroid);
+$("install").onclick = showInstall;
 $("show-chats").onclick = () => showList("chats");
 $("show-people").onclick = () => showList("people");
 $("show-map").onclick = () => {

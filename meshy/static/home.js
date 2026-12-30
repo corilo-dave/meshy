@@ -243,6 +243,36 @@ function showCheckIn(kind) {
   (name.input.value ? note : name).input.focus();
 }
 
+// An icon on the phone. Browsers only install by themselves from HTTPS sites, so this shows
+// the steps. An iPhone keeps the logins of an icon apart from the browser's, so while the
+// steps are open the address carries the access code, and the icon saves that address.
+
+const isApple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+const isAndroid = /Android/.test(navigator.userAgent);
+const isIcon = navigator.standalone === true || matchMedia("(display-mode: standalone)").matches;
+
+async function showInstall() {
+  let code;
+  try {
+    code = (await api("GET", "/card")).access_code;
+  } catch (error) {
+    return toast(error.message);
+  }
+  const steps = isApple
+    ? ["Tap the Share button: a square with an arrow pointing up. If you don’t see it, tap ••• first.", "Scroll down and tap Add to Home Screen.", "Tap Add."]
+    : ["Tap the browser’s menu: ⋮, usually at the top right.", "Tap Add to Home screen. Some phones call it Install.", "Tap Add."];
+  openSheet(
+    "Add Meshy to this phone",
+    quiet("Keep this open while you do these steps."),
+    make("ol", { className: "steps" }, ...steps.map((textContent) => make("li", { textContent }))),
+    quiet(`The icon opens ${location.host} and signs in by itself. It works on this home’s Wi-Fi, while Meshy is running on the computer. If the computer’s address changes, scan its code and add the icon again.`),
+  );
+  history.replaceState(history.state, "", `#code=${encodeURIComponent(code)}`);
+  $("sheet").addEventListener("close", () => {
+    if (location.hash.startsWith("#code=")) history.replaceState(history.state, "", "#home");
+  }, { once: true });
+}
+
 function leaveHome() {
   history.pushState(null, "", "/");
   followAddress();

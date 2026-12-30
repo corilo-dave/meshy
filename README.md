@@ -46,7 +46,8 @@ the radio, so they no longer reach the phone app.
 browser, several at once. Double-click `allow-phones.bat` once and choose *Yes*
 (`start.bat` does this when it installs). Then open the *?* in Meshy, choose *Connect a
 phone*, and point the phone's camera at the code: it opens Meshy and signs in. Everyone
-writes as the same radio, so sign your messages.
+writes as the same radio, so sign your messages. On the phone, *Add Meshy to this phone*, at
+the bottom of the Home page, shows how to put an icon on the home screen.
 
 An older `config.toml` may say `host = "127.0.0.1"`, which keeps Meshy to this PC. Change
 it to `"0.0.0.0"`. Turn off sleep in Windows while you use it. If the router gives the PC

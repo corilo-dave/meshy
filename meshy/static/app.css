@@ -226,6 +226,8 @@ nav button:focus-visible { outline-offset: -3px; }
 .heard-from .needs-help { padding: .7rem .8rem; border: 2px solid var(--bad); }
 .period { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
 .period select { min-height: 2.75rem; padding: 0 .5rem; font-size: 1rem; background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: 3px; }
+.steps { list-style: decimal; padding-left: 1.5rem; }
+.steps li { padding: .35rem 0; }
 #home-more { display: grid; gap: .6rem; padding-top: 1rem; border-top: 1px solid var(--line); }
 #home-more .print-card { border-color: var(--line); }
 #show-home.alarm::after, #show-home.due::after { content: ""; display: inline-block; width: .55rem; height: .55rem; margin-left: .4rem; border-radius: 50%; background: var(--accent); }
