@@ -140,6 +140,10 @@ const onUpdate = {
     else shown.set(message.id, message);
     drawMessages();
   },
+  // Someone was invited to a group, or a name was heard there.
+  group({ id }) {
+    refreshGroup(id);
+  },
   // A name may have changed, or an unknown sender may now be a known person.
   contacts() {
     reload().catch(() => {});
@@ -168,6 +172,7 @@ async function reload() {
   drawResults();
   drawSignals();
   updateMap();
+  refreshGroup();
   if (current) await loadChat();
 }
 
@@ -354,7 +359,11 @@ function drawChatFrame() {
   if (!c) return;
   const person = c.kind === "dm" && state.people.contacts.find((p) => p.public_key === c.public_key);
   $("chat-title").textContent = c.title;
-  $("chat-title").classList.toggle("only-heard", Boolean(person)); // the button shows it
+  const group = c.active && c.channel_kind === "private";
+  $("chat-title").classList.toggle("only-heard", Boolean(person || group)); // a button shows it
+  $("open-group").hidden = !group;
+  $("open-group").firstElementChild.textContent = c.title;
+  $("open-group").ariaLabel = `${c.title}. People in this group`;
   $("edit-name").hidden = !person || !$("name-edit").hidden;
   $("edit-name").replaceChildren(...nameWithPencil(c.title));
   $("edit-name").ariaLabel = `${c.title}. Change name`;
@@ -1013,6 +1022,7 @@ function editChatName() {
   $("edit-name").hidden = true;
 }
 $("edit-name").onclick = editChatName;
+$("open-group").onclick = () => showGroup(conversation());
 
 async function showNames(person, box) {
   const { changes } = await api("GET", `/contacts/${person.public_key}/names`).catch(() => ({ changes: [] }));
@@ -1081,7 +1091,7 @@ function showPerson(p) {
     ["Route", p.hops === null ? "Not known yet" : hopWords(p.hops)],
   ];
   if (home && p.lat !== null) facts.push(["Distance", `${kilometres(distance(home, p))} ${compass(bearing(home, p))}, from the position they share`]);
-  facts.push(["Radio name", p.radio_name], ["Key", shortKey(p)]);
+  facts.push(["Radio name", p.radio_name], ["Key", `${shortKey(p)}…${p.public_key.slice(-4)}`]);
   const list = make("dl");
   for (const [name, value] of facts) list.append(make("dt", { textContent: name }), make("dd", { textContent: value }));
   const why = p.added_at
@@ -1344,70 +1354,10 @@ $("open-channel").onclick = () => {
     return openSheet(c.title, make("div", {}, ...(person ? [about] : []), rename, choice("Send them my card", "They need it to read your messages", () => showCard()), remove));
   }
   if (c.channel_kind === "private") rows.push(choice("Invite someone", "In a direct message, or with a QR code", () => showInvite(c)));
+  if (c.channel_kind === "private") rows.push(choice("People in this group", "Who you invited, and names heard", () => showGroup(c)));
   rows.push(choice(`Leave this ${groupWord(c)}`, "Its messages stay here to read", () => showLeave(c)));
   openSheet(c.title, make("div", {}, ...rows));
 };
-
-const INVITE_WARNING = "Anyone with this invite can read and write in the group, and can pass it on.";
-
-/** First who it is for, then how to send it. */
-function showInvite(c) {
-  const list = make("div");
-  const find = make("input", { type: "search", placeholder: "Find a contact", ariaLabel: "Find a contact", autocomplete: "off", spellcheck: false });
-  const people = state.people.contacts;
-  const draw = () => {
-    const wanted = find.value.trim().toLowerCase();
-    const found = people.filter((p) => `${p.name}\n${p.radio_name}`.toLowerCase().includes(wanted));
-    const about = (p) => heardWords(p) + (p.name === p.radio_name ? "" : ` · ${p.radio_name}`);
-    list.replaceChildren(...found.map((p) => choice(p.name || "No name", about(p), () => showInviteWays(c, p))));
-    if (!found.length) list.append(quiet(people.length ? "No contact has that name." : "You have no contacts yet."));
-  };
-  find.oninput = draw;
-  draw();
-  openSheet(
-    `Invite to ${c.title}`,
-    quiet(INVITE_WARNING),
-    make("button", { type: "button", className: "secondary", textContent: "Someone not in my contacts", onclick: () => showKey(c) }),
-    ...(people.length > 6 ? [find] : []),
-    list,
-  );
-}
-
-function showInviteWays(c, person) {
-  const clientId = uuid(); // pressing the button again must not send a second invite
-  const code = make("button", { type: "button", className: "secondary", textContent: "Show the QR code", onclick: () => showKey(c, person) });
-  const send = c.invite_fits
-    ? sheetForm("Send in a direct message", [], () => api("POST", `/channels/${c.id}/invites`, { public_key: person.public_key, how: "message", client_id: clientId }), (sent) => joined(sent.conversation))
-    : quiet("This group’s name makes the link too long for a direct message, so use the QR code.");
-  openSheet(
-    `Invite ${person.name}`,
-    make("p", { textContent: `To the group ${c.title}` }),
-    quiet(INVITE_WARNING),
-    send,
-    quiet("If they are beside you, they can scan the code instead."),
-    code,
-  );
-}
-
-/** The code, link and key. For a contact, it also notes that they were shown it. */
-async function showKey(c, person) {
-  const box = make("div", {}, quiet("Loading…"));
-  openSheet(`Join ${c.title}`, box);
-  try {
-    if (person) await api("POST", `/channels/${c.id}/invites`, { public_key: person.public_key, how: "qr" });
-    const { key } = await api("GET", `/channels/${c.id}/key`);
-    const link = `meshcore://channel/add?name=${encodeURIComponent(c.title)}&secret=${key}`;
-    box.replaceWith(
-      quiet(`Scan this in the MeshCore app, or send the link. ${INVITE_WARNING}`),
-      qrPicture(link, `QR code to join ${c.title}`),
-      ...linkRows(link),
-      quiet("The key by itself:"),
-      make("p", { className: "key", textContent: key }),
-    );
-  } catch (error) {
-    box.replaceChildren(make("p", { className: "error", textContent: error.message }));
-  }
-}
 
 function showLeave(c) {
   const warning = c.channel_kind === "private" ? "You need its key to come back. Save the key first if you might want to." : "You can join again at any time.";

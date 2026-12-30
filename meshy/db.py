@@ -68,6 +68,10 @@ CREATE TABLE IF NOT EXISTS group_people (
     invited_at INTEGER NOT NULL, message_id INTEGER, marked_at INTEGER,
     PRIMARY KEY (conversation_id, public_key)
 );
+CREATE TABLE IF NOT EXISTS group_names (
+    conversation_id TEXT NOT NULL, sender_name TEXT NOT NULL, public_key TEXT NOT NULL,
+    PRIMARY KEY (conversation_id, sender_name)
+);
 CREATE UNIQUE INDEX IF NOT EXISTS one_copy ON messages
     (conversation_id, sender_name, sender_ts, text) WHERE direction = 'in';
 CREATE INDEX IF NOT EXISTS by_conversation ON messages (conversation_id, id);
@@ -509,9 +513,52 @@ class Database:
         )
 
     def invited(self, group: str) -> list[dict]:
-        return self._all(
-            "SELECT * FROM group_people WHERE conversation_id = ? ORDER BY invited_at", group
+        return self._named(
+            self._all(
+                "SELECT * FROM group_people WHERE conversation_id = ? ORDER BY invited_at", group
+            )
         )
+
+    def mark_invited(self, group: str, key: str, marked: bool) -> None:
+        self.sql.execute(
+            "UPDATE group_people SET marked_at = ? WHERE conversation_id = ? AND public_key = ?",
+            (int(time.time()) if marked else None, group, key),
+        )
+
+    def forget_invited(self, group: str, key: str) -> None:
+        self.sql.execute(
+            "DELETE FROM group_people WHERE conversation_id = ? AND public_key = ?", (group, key)
+        )
+
+    def names_heard(self, group: str) -> list[dict]:
+        """Sender names in a group's received messages, the latest first."""
+        return self._all(
+            "SELECT g.name, g.messages, g.first_at, m.created_at AS last_at, m.hops, m.snr"
+            " FROM (SELECT sender_name AS name, count(*) AS messages,"
+            " min(created_at) AS first_at, max(id) AS latest FROM messages"
+            " WHERE conversation_id = ? AND direction = 'in' AND sender_name != ''"
+            " GROUP BY sender_name) g JOIN messages m ON m.id = g.latest ORDER BY m.id DESC",
+            group,
+        )
+
+    def matches(self, group: str) -> list[dict]:
+        """Which contact the owner said each name is."""
+        return self._named(
+            self._all(
+                "SELECT n.sender_name, n.public_key, coalesce(c.name, p.name, 'Someone removed')"
+                " AS name FROM group_names n LEFT JOIN contacts c ON c.public_key = n.public_key"
+                " LEFT JOIN group_people p ON p.public_key = n.public_key"
+                " AND p.conversation_id = n.conversation_id WHERE n.conversation_id = ?",
+                group,
+            )
+        )
+
+    def set_match(self, group: str, name: str, key: str) -> None:
+        self.sql.execute(
+            "DELETE FROM group_names WHERE conversation_id = ? AND sender_name = ?", (group, name)
+        )
+        if key:
+            self.sql.execute("INSERT INTO group_names VALUES (?, ?, ?)", (group, name, key))
 
     def next_queued(self, conversation: str) -> dict | None:
         return self._one(

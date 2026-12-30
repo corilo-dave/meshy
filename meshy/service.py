@@ -353,6 +353,8 @@ class ChatService:
         if saved:
             self.publish("message", saved)
             self._conversation_changed(conversation)
+            if sender:
+                self.publish("group", {"id": conversation})  # a name was heard there
 
     async def _refresh_contacts(self) -> None:
         self._contacts_changed.clear()
@@ -521,30 +523,16 @@ class ChatService:
         self.publish("message", message)
         self._conversation_changed(message["conversation_id"])
         self._start_sender(message["conversation_id"])
+        if message["invite_to"]:
+            self.publish("group", {"id": message["invite_to"]})
         return message
 
-    def invite(self, id: str, key: str, how: str, client_id: str | None = None) -> dict:
-        """Send someone an invite to a private group, or note that they were shown its code."""
-        group = self.describe(self._private(id))
-        person = self._person(key)
-        if not person:
-            raise Refused("not_found", "That person is not in your contacts.", 404)
-        if how == "qr":
-            self.db.save_invited(id, person, "qr")
-            return {"message": None, "conversation": None}
-        if not client_id:
-            raise Refused("invalid", "That request is not valid.", 422)
-        message = self.db.message_by_client(client_id)
-        if not message:
-            if not group["invite_fits"]:
-                text = "This group’s name makes the link too long to send. Show the QR code."
-                raise Refused("too_long", text)
-            chat = self.db.open_dm(person)
-            text = f"Invitation to {group['title']}"
-            message = self.db.add_outgoing(chat, text, client_id, invite_to=id)
-            self.db.save_invited(id, person, "message", message["id"])
-            self._queue(message)
-        return {"message": message, "conversation": self.conversation(message["conversation_id"])}
+    def send_invite(self, group: str, title: str, person: dict, client_id: str) -> dict:
+        chat = self.db.open_dm(person)
+        text = f"Invitation to {title}"
+        message = self.db.add_outgoing(chat, text, client_id, invite_to=group)
+        self.db.save_invited(group, person, "message", message["id"])
+        return self._queue(message)
 
     async def _invite_link(self, id: str) -> str:
         """Made from the radio's key each time it is sent, so the key is never stored here."""
@@ -584,6 +572,8 @@ class ChatService:
 
     def _changed(self, message: dict) -> None:
         self.publish("message_status", message)
+        if message["invite_to"]:
+            self.publish("group", {"id": message["invite_to"]})
         self._conversation_changed(message["conversation_id"])
 
     def _set(self, id: int, status: str, error: str | None = None) -> None:
@@ -743,7 +733,7 @@ class ChatService:
             raise Refused("not_found", "You are not in that channel.", 404)
         return channel
 
-    def _private(self, id: str) -> dict:
+    def private_group(self, id: str) -> dict:
         channel = self._channel(id)
         if channel["channel_kind"] != "private":
             raise Refused("not_private", "Only private groups have invites.")
@@ -759,7 +749,7 @@ class ChatService:
 
     async def channel_key(self, id: str) -> str:
         """Read from the radio each time, so the key is never stored here."""
-        channel = self._private(id)
+        channel = self.private_group(id)
         _, secret = await self._ask("get_channel", channel["channel_slot"])
         if channel_id(secret) != id:
             raise Refused("radio_error", "The radio's channels changed. Try again.", 409)

@@ -202,3 +202,16 @@ def test_inviting(client, site):
     assert "ab" * 16 not in str(history)
     joined = client.post(f"/api/messages/{history[-1]['id']}/join").json()
     assert joined["title"] == "Hikers" and joined["can_send"]
+
+
+def test_people_in_a_group(client):
+    made = client.post("/api/channels", json={"kind": "private", "name": "Family"}).json()
+    path, alice = f"/api/channels/{made['id']}", fake_key("Alice")
+    client.post(f"{path}/invites", json={"public_key": alice, "how": "qr"})
+    assert client.put(f"{path}/people/{alice}", json={"marked": True}).status_code == 204
+    view = client.get(f"{path}/people").json()
+    assert view["invited"][0]["marked_at"] and view["heard"] == []
+    body = {"name": "Nobody", "public_key": alice}
+    assert client.put(f"{path}/names", json=body).status_code == 404
+    assert client.delete(f"{path}/people/{alice}").status_code == 204
+    assert client.get(f"{path}/people").json()["invited"] == []

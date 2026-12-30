@@ -352,3 +352,17 @@ dd { margin: 0; overflow-wrap: anywhere; }
 .primer dd { color: var(--quiet); margin-bottom: .6rem; }
 .primer .leg { min-height: 2rem; }
 .primer .leg b { color: var(--accent); }
+
+/* People in this group */
+#open-group { margin: -.5rem 0 -.7rem -.4rem; cursor: pointer; }
+.group-people { display: grid; gap: .8rem; }
+.group-people h3 { margin-top: .6rem; }
+.group-people li { padding: .7rem 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.group-people li p { color: var(--quiet); font-size: .875rem; }
+.group-people li .told { color: var(--ink); }
+.group-people li .alarm { color: var(--bad); font-weight: 600; }
+.group-people .about { padding: 0; min-height: 2.75rem; margin: -.6rem 0; font-weight: 700; text-align: left; text-decoration: underline; text-decoration-color: var(--accent); text-underline-offset: .25em; }
+#sheet-body .tick { display: flex; align-items: center; gap: .7rem; min-height: 2.75rem; font-weight: 400; }
+.tick input { flex: none; width: 1.35rem; height: 1.35rem; min-height: 0; margin: 0; padding: 0; accent-color: var(--accent); }
+.row-actions { display: flex; flex-wrap: wrap; gap: 0 1.2rem; }
+.row-actions button { padding: 0; }

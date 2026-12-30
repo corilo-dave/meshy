@@ -32,6 +32,7 @@ from . import radio
 from .config import Config
 from .db import SESSION_SECONDS, Database
 from .fake_radio import DemoRadio
+from .groups import Groups
 from .service import ChatService, Refused
 
 log = logging.getLogger("meshy")
@@ -111,6 +112,17 @@ class Invite(BaseModel):
     public_key: str = Field(max_length=64)
     how: Literal["message", "qr"]
     client_id: str | None = Field(default=None, min_length=8, max_length=64)
+
+
+class Marked(BaseModel):
+    marked: bool
+
+
+class NameMatch(BaseModel):
+    """An empty key removes the match."""
+
+    name: str = Field(max_length=200)
+    public_key: str = Field(max_length=64)
 
 
 def database_path(config: Config) -> Path:
@@ -250,6 +262,9 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
     def chat() -> ChatService:
         return app.state.service
 
+    def groups() -> Groups:
+        return Groups(chat())
+
     @api.get("/state")
     async def state() -> dict:
         return {
@@ -328,7 +343,23 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
 
     @api.post("/channels/{id}/invites")
     async def invite(id: str, body: Invite) -> dict:
-        return chat().invite(id, body.public_key, body.how, body.client_id)
+        return groups().invite(id, body.public_key, body.how, body.client_id)
+
+    @api.get("/channels/{id}/people")
+    async def group_people(id: str) -> dict:
+        return groups().people(id)
+
+    @api.put("/channels/{id}/people/{key}", status_code=204)
+    async def mark(id: str, key: str, body: Marked) -> None:
+        groups().mark(id, key, body.marked)
+
+    @api.delete("/channels/{id}/people/{key}", status_code=204)
+    async def forget(id: str, key: str) -> None:
+        groups().forget(id, key)
+
+    @api.put("/channels/{id}/names", status_code=204)
+    async def match(id: str, body: NameMatch) -> None:
+        groups().match(id, body.name, body.public_key)
 
     @api.post("/advert", status_code=204)
     async def advert() -> None:

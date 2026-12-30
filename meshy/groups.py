@@ -1,0 +1,109 @@
+"""Who is in a private group, as far as anyone can tell.
+
+MeshCore has no member list: a group is only a name and a key. So this keeps three
+kinds of fact apart: what the owner did (invites), what the owner said (marks and
+matches), and what was heard (names, which anyone can make up). None of them may
+change a contact, or who a message is shown as coming from.
+"""
+
+from .service import ChatService, Refused
+
+
+class Groups:
+    def __init__(self, chat: ChatService):
+        self.chat = chat
+        self.db = chat.db
+
+    def _changed(self, id: str) -> None:
+        self.chat.publish("group", {"id": id})
+
+    def _contact(self, key: str) -> dict:
+        person = self.db.contact(key)
+        if not person or person["type"] != 1:
+            raise Refused("not_found", "That person is not in your contacts.", 404)
+        return person
+
+    def invite(self, id: str, key: str, how: str, client_id: str | None = None) -> dict:
+        """Send someone an invite, or note that they were shown the group's code."""
+        group = self.chat.describe(self.chat.private_group(id))
+        person = self._contact(key)
+        if how == "qr":
+            self.db.save_invited(id, person, "qr")
+            self._changed(id)
+            return {"message": None, "conversation": None}
+        if not client_id:
+            raise Refused("invalid", "That request is not valid.", 422)
+        message = self.db.message_by_client(client_id)
+        if not message:
+            if not group["invite_fits"]:
+                text = "This group’s name makes the link too long to send. Show the QR code."
+                raise Refused("too_long", text)
+            message = self.chat.send_invite(id, group["title"], person, client_id)
+        chat = self.chat.conversation(message["conversation_id"])
+        return {"message": message, "conversation": chat}
+
+    def people(self, id: str) -> dict:
+        self.chat.private_group(id)
+        contacts = {person["public_key"]: person for person in self.db.people()}
+        matches = self.db.matches(id)
+        return {
+            "id": id,
+            "you": self.chat.name,
+            "invited": [self._invited(row, contacts, matches) for row in self.db.invited(id)],
+            "heard": [self._heard(row, contacts, matches) for row in self.db.names_heard(id)],
+        }
+
+    def _invited(self, row: dict, contacts: dict, matches: list[dict]) -> dict:
+        known = contacts.get(row["public_key"])
+        message = self.db.message(row["message_id"])
+        return {
+            "public_key": row["public_key"],
+            "name": known["name"] if known else row["name"],
+            "radio_name": known["radio_name"] if known else row["radio_name"],
+            "contact": known is not None,
+            "how": row["how"],
+            "invited_at": row["invited_at"],
+            "status": message["status"] if message else None,
+            "marked_at": row["marked_at"],
+            "matched": [m["sender_name"] for m in matches if m["public_key"] == row["public_key"]],
+            "last_heard": known["last_heard"] if known else None,
+            "hops": known["hops"] if known else None,
+            "shares_position": bool(known) and known["lat"] is not None,
+        }
+
+    def _heard(self, row: dict, contacts: dict, matches: list[dict]) -> dict:
+        yours = row["name"] == self.chat.name
+        match = next((m for m in matches if m["sender_name"] == row["name"]), None)
+        same = [p for p in contacts.values() if p["radio_name"] == row["name"]]
+        # Only offered. The same name proves nothing, so the owner has to say yes.
+        maybe = same[0] if len(same) == 1 and not match and not yours else None
+        return {
+            **row,
+            "yours": yours,
+            "match": match and {"public_key": match["public_key"], "name": match["name"]},
+            "maybe": maybe and {"public_key": maybe["public_key"], "name": maybe["name"]},
+        }
+
+    def mark(self, id: str, key: str, marked: bool) -> None:
+        self._change_invited(id, key, lambda: self.db.mark_invited(id, key, marked))
+
+    def forget(self, id: str, key: str) -> None:
+        """Remove the owner's note. The person can still read the group."""
+        self._change_invited(id, key, lambda: self.db.forget_invited(id, key))
+
+    def _change_invited(self, id: str, key: str, change) -> None:
+        self.chat.private_group(id)
+        if key not in [row["public_key"] for row in self.db.invited(id)]:
+            raise Refused("not_found", "That person is not on this list.", 404)
+        change()
+        self._changed(id)
+
+    def match(self, id: str, name: str, key: str) -> None:
+        """Note that a name heard here is a certain contact. An empty key undoes it."""
+        self.chat.private_group(id)
+        if name not in [row["name"] for row in self.db.names_heard(id)]:
+            raise Refused("not_found", "That name has not been heard here.", 404)
+        if key:
+            self._contact(key)
+        self.db.set_match(id, name, key)
+        self._changed(id)

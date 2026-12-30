@@ -250,7 +250,7 @@ Open it from the group’s menu and by tapping its title. The heading reads like
 | **Invited by you** | Contacts the owner invited | Your name for them and their radio’s name; how and when invited; for a direct message, its status; whether you marked them as in the group; when their radio was last heard; last known hops; whether they share a position, with a link to the map |
 | **Names heard here** | Sender names in this group’s received messages | The name; number of messages; first and last heard; hops and signal of the latest; “Name not verified” |
 
-- Tapping a contact opens the existing *About them* page. Add the first and last 4 characters of their key there, so two people with the same name can be told apart.
+- Tapping a contact opens the existing *About them* page. It shows the first 8 and last 4 characters of their key, so two people with the same name can be told apart.
 - **Mark as in the group** is a switch the owner sets, for example after seeing them join. Show it as “You marked them as in the group”.
 - **Match a name.** The owner can say that a heard name is a certain contact. Show it on both rows as “Matched by you”. When the name equals the radio name of exactly one contact, offer “Is this Ann?”, but never match by itself.
 - A match is only a label in this view. It must not change *last heard*, contacts, nicknames in the chat, or who a message is shown as coming from.
@@ -294,7 +294,7 @@ All of them refuse anything but a private channel. Send a `group` WebSocket even
 Put each step on staging before the next.
 
 1. Invites by direct message, and the *Join* card. (Built. Invites are already noted in `group_people`, ready for step 2.)
-2. The people view, with marking and matching.
+2. The people view, with marking and matching. (Built, in `groups.py` and `groups.js`.)
 3. *Start again with a new key*.
 
 ### Tests for groups
