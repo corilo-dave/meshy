@@ -3,13 +3,14 @@
 import asyncio
 import hashlib
 import logging
+import re
 import secrets
 import time
 from collections import deque
 from collections.abc import Callable
 from dataclasses import asdict
 
-from .cards import BadLink, ChannelLink, read_link, short_name
+from .cards import BadLink, ChannelLink, channel_link, read_link, short_name
 from .db import Database
 from .radio import (
     Contact,
@@ -51,6 +52,32 @@ def channel_kind(name: str, secret: bytes) -> str:
     if name.startswith("#") and secret == hashtag_secret(name):
         return "hashtag"
     return "private"
+
+
+def with_invite(message: dict | None) -> dict | None:
+    """Say which group a received private message invites the owner to, if any."""
+    if not message:
+        return None
+    invite = None
+    if message["direction"] == "in" and message["conversation_id"].startswith("dm-"):
+        invite = _read_invite(message["text"])
+    return {**message, "invite": invite}
+
+
+def _read_invite(text: str) -> dict | None:
+    try:
+        link = read_link(text)
+    except BadLink:
+        return None
+    if not isinstance(link, ChannelLink) or not re.fullmatch(r"[0-9a-fA-F]{32}", link.key):
+        return None
+    name, secret = link.name.strip(), bytes.fromhex(link.key)
+    if not name or not name.isprintable() or len(name.encode()) > CHANNEL_NAME_BYTES:
+        return None
+    kind = channel_kind(name, secret)
+    if secret == bytes(16) or (kind == "private" and name.startswith("#")):
+        return None
+    return {"group": channel_id(secret), "name": name, "kind": kind, "region": bool(link.region)}
 
 
 class ChatService:
@@ -310,7 +337,7 @@ class ChatService:
             message.path,
         )
         if saved:
-            self.publish("message", saved)
+            self.publish("message", with_invite(saved))
             self._conversation_changed(conversation)
 
     async def _refresh_contacts(self) -> None:
@@ -345,7 +372,7 @@ class ChatService:
         except BadLink as error:
             raise Refused("bad_link", str(error)) from None
         if isinstance(link, ChannelLink):
-            return {"channel": await self._join_link(link)}
+            return {"channel": await self._join_link(link), "region": bool(link.region)}
         if link.public_key == self.db.get("radio_key"):
             raise Refused("own_link", "That is your own link. Send it to someone else.")
         # Without the time of an announcement, the radio takes the next one as news.
@@ -403,11 +430,15 @@ class ChatService:
         channel = conversation["kind"] == "channel"
         used = len(self.name.encode()) + 2 if channel else 0  # "<node name>: "
         known = channel or self._person(conversation["public_key"]) is not None
+        invite = channel_link(conversation["title"], "0" * 32)
         return {
             **{k: v for k, v in conversation.items() if k not in ("last_read_id", "channel_slot")},
             "active": bool(conversation["active"]),
             "can_send": bool(conversation["active"]) and known,
             "limit": TEXT_BYTES - used,
+            "last_message": with_invite(conversation["last_message"]),
+            # Whether an invite to this group fits in one message
+            "invite_fits": len(invite) <= TEXT_BYTES,
         }
 
     def conversations(self) -> list[dict]:
@@ -454,11 +485,48 @@ class ChatService:
         if size > conversation["limit"]:
             over = size - conversation["limit"]
             raise Refused("too_long", f"The message is {over} bytes too long for the radio.")
-        message = self.db.add_outgoing(conversation_id, text, client_id)
+        return self._queue(self.db.add_outgoing(conversation_id, text, client_id))
+
+    def _queue(self, message: dict) -> dict:
         self.publish("message", message)
-        self._conversation_changed(conversation_id)
-        self._start_sender(conversation_id)
+        self._conversation_changed(message["conversation_id"])
+        self._start_sender(message["conversation_id"])
         return message
+
+    def invite(self, id: str, key: str, how: str, client_id: str | None = None) -> dict:
+        """Send someone an invite to a private group, or note that they were shown its code."""
+        group = self.describe(self._private(id))
+        person = self._person(key)
+        if not person:
+            raise Refused("not_found", "That person is not in your contacts.", 404)
+        if how == "qr":
+            self.db.save_invited(id, person, "qr")
+            return {"message": None, "conversation": None}
+        if not client_id:
+            raise Refused("invalid", "That request is not valid.", 422)
+        message = self.db.message_by_client(client_id)
+        if not message:
+            if not group["invite_fits"]:
+                text = "This group’s name makes the link too long to send. Show the QR code."
+                raise Refused("too_long", text)
+            chat = self.db.open_dm(person)
+            text = f"Invitation to {group['title']}"
+            message = self.db.add_outgoing(chat, text, client_id, invite_to=id)
+            self.db.save_invited(id, person, "message", message["id"])
+            self._queue(message)
+        return {"message": message, "conversation": self.conversation(message["conversation_id"])}
+
+    async def _invite_link(self, id: str) -> str:
+        """Made from the radio's key each time it is sent, so the key is never stored here."""
+        group = self.db.conversation(id)
+        if group and group["active"]:
+            name, secret = await self._command("get_channel", group["channel_slot"])
+            if channel_id(secret) == id:
+                link = channel_link(name, secret.hex())
+                if len(link) > TEXT_BYTES:
+                    raise Refused("too_long", "The group’s name is now too long for an invite.")
+                return link
+        raise Refused("left", "You are no longer in that group, so its invite was not sent.")
 
     def retry(self, id: int) -> dict:
         message = self._outgoing(id)
@@ -514,10 +582,14 @@ class ChatService:
             except RadioError:
                 if not self._is_delivered(message["id"]):
                     self._set(message["id"], "failed", "The radio refused it.")
+            except Refused as error:
+                self._set(message["id"], "failed", error.message)
         self._senders.discard(id)
 
     async def _send_direct(self, message: dict, key: str) -> None:
-        id = message["id"]
+        id, text = message["id"], message["text"]
+        if message["invite_to"]:
+            text = await self._invite_link(message["invite_to"])
         delivered = self._ack_waiters[id] = asyncio.Event()
         flooded = False
         try:
@@ -527,7 +599,7 @@ class ChatService:
                         break  # the earlier tries already went everywhere
                     await self._command("reset_path", key)
                 sent = await self._command(
-                    "send_direct", key, message["text"], message["sender_ts"], attempt
+                    "send_direct", key, text, message["sender_ts"], attempt
                 )
                 flooded = sent.flood
                 self.db.add_ack_code(sent.ack, id)
@@ -607,7 +679,7 @@ class ChatService:
             secret = hashtag_secret(name)
         else:
             if name.startswith("#"):
-                raise Refused("bad_name", "A private channel's name cannot start with #.")
+                raise Refused("bad_name", "A private group's name cannot start with #.")
             try:
                 secret = bytes.fromhex(key.strip()) if key else secrets.token_bytes(16)
             except ValueError:
@@ -641,6 +713,12 @@ class ChatService:
             raise Refused("not_found", "You are not in that channel.", 404)
         return channel
 
+    def _private(self, id: str) -> dict:
+        channel = self._channel(id)
+        if channel["channel_kind"] != "private":
+            raise Refused("not_private", "Only private groups have invites.")
+        return channel
+
     async def leave_channel(self, id: str) -> None:
         async with self._channel_lock:
             slot = self._channel(id)["channel_slot"]
@@ -651,9 +729,7 @@ class ChatService:
 
     async def channel_key(self, id: str) -> str:
         """Read from the radio each time, so the key is never stored here."""
-        channel = self._channel(id)
-        if channel["channel_kind"] != "private":
-            raise Refused("not_private", "Only private channels have a key to share.")
+        channel = self._private(id)
         _, secret = await self._ask("get_channel", channel["channel_slot"])
         if channel_id(secret) != id:
             raise Refused("radio_error", "The radio's channels changed. Try again.", 409)

@@ -238,7 +238,7 @@ Replace the page behind *Invite someone*. The owner first picks who it is for, t
 
 Before either one, say: “Anyone with this invite can read and write in the group, and can pass it on.”
 
-**Receiving.** When a direct message contains a channel link, show a card with the group’s name and a *Join* button instead of the raw link. Never join by itself. `POST /api/contacts` already accepts such a link. If the link has a `region_scope`, join, but say that Meshy does not use regions and some repeaters may not pass its messages on.
+**Receiving.** (Built: the server adds `invite` to such a message, with the group’s ID and name, so the page can say *Open* when the owner is already in it.) When a direct message contains a channel link, show a card with the group’s name and a *Join* button instead of the raw link. Never join by itself. `POST /api/contacts` already accepts such a link. If the link has a `region_scope`, join, but say that Meshy does not use regions and some repeaters may not pass its messages on.
 
 ### People in this group
 
@@ -281,7 +281,7 @@ Work out heard names from `messages`, not from a second copy. Add the two column
 | Method and path | Purpose |
 | --- | --- |
 | `GET /api/channels/{id}/people` | The three sections above |
-| `POST /api/channels/{id}/invites` | `{public_key, how, client_id?}`: send the message, or record that the code was shown |
+| `POST /api/channels/{id}/invites` | `{public_key, how, client_id?}`: send the message, or record that the code was shown. Returns `message` and `conversation`, both empty for a code |
 | `PUT /api/channels/{id}/people/{key}` | `{marked}` |
 | `DELETE /api/channels/{id}/people/{key}` | Remove the owner’s note |
 | `PUT /api/channels/{id}/names` | `{name, public_key}`; an empty key removes the match |
@@ -293,7 +293,7 @@ All of them refuse anything but a private channel. Send a `group` WebSocket even
 
 Put each step on staging before the next.
 
-1. Invites by direct message, and the *Join* card.
+1. Invites by direct message, and the *Join* card. (Built. Invites are already noted in `group_people`, ready for step 2.)
 2. The people view, with marking and matching.
 3. *Start again with a new key*.
 

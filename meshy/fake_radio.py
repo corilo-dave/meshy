@@ -7,6 +7,7 @@ from collections import deque
 from collections.abc import Iterable
 from dataclasses import replace
 
+from .cards import channel_link
 from .radio import (
     Contact,
     EventHandler,
@@ -208,8 +209,10 @@ class DemoRadio(FakeRadio):
         self.channels[1] = ("#weather", hashlib.sha256(b"#weather").digest()[:16])
         # Fixed times, so a restart does not add these again.
         hello, weather = "Bob: Good morning, mesh 👋", "Alice: Clear skies on the ridge"
+        group = channel_link("Ridge hikers", fake_key("Ridge hikers")[:32])
         self.inbox.extend(
             [
+                self._from("Bob", f"Come and join us {group}", 4),
                 self._from("Alice", "Hi! This is a simulated radio. Send me something.", 1),
                 Incoming("channel", hello, 1_767_000_002, slot=0, snr=2.25, hops=2, path=far[2:]),
                 Incoming("channel", weather, 1_767_000_003, slot=1, snr=-5, hops=5, path=self.far),
@@ -253,7 +256,10 @@ class DemoRadio(FakeRadio):
         self.default_ack = None if name == self.OUT_OF_RANGE else "late"
         sent = await super().send_direct(key, text, timestamp, attempt)
         if self.default_ack:
-            reply = Incoming("dm", f"You said: {text}"[:120], timestamp, sender=key[:12], snr=8)
+            answer = f"You said: {text}"[:120]
+            if text.startswith("meshcore://channel/"):
+                answer = "Thanks for the invite!"  # never repeat a key
+            reply = Incoming("dm", answer, timestamp, sender=key[:12], snr=8)
             self._later(2.5, [reply])
         return sent
 

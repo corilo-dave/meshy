@@ -15,7 +15,15 @@ from typing import Literal
 from urllib.parse import urlsplit
 
 import anyio
-from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request, WebSocket
+from fastapi import (
+    APIRouter,
+    Depends,
+    FastAPI,
+    HTTPException,
+    Request,
+    WebSocket,
+    WebSocketDisconnect,
+)
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
@@ -25,7 +33,7 @@ from . import radio
 from .config import Config
 from .db import SESSION_SECONDS, Database
 from .fake_radio import DemoRadio
-from .service import ChatService, Refused
+from .service import ChatService, Refused, with_invite
 
 log = logging.getLogger("meshy")
 
@@ -98,6 +106,12 @@ class NewChannel(BaseModel):
     kind: Literal["hashtag", "private"]
     name: str = Field(max_length=200)
     key: str | None = Field(default=None, max_length=200)
+
+
+class Invite(BaseModel):
+    public_key: str = Field(max_length=64)
+    how: Literal["message", "qr"]
+    client_id: str | None = Field(default=None, min_length=8, max_length=64)
 
 
 def database_path(config: Config) -> Path:
@@ -292,7 +306,8 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
     @api.get("/conversations/{id}/messages")
     async def messages(id: str, before: int | None = None, limit: int = 50) -> dict:
         chat().conversation(id)
-        return {"messages": app.state.db.messages(id, before, max(1, min(limit, 200)))}
+        page = app.state.db.messages(id, before, max(1, min(limit, 200)))
+        return {"messages": [with_invite(message) for message in page]}
 
     @api.post("/conversations/{id}/messages", status_code=202)
     async def send(id: str, body: NewMessage) -> dict:
@@ -321,6 +336,10 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
     @api.get("/channels/{id}/key")
     async def key(id: str) -> dict:
         return {"key": await chat().channel_key(id)}
+
+    @api.post("/channels/{id}/invites")
+    async def invite(id: str, body: Invite) -> dict:
+        return chat().invite(id, body.public_key, body.how, body.client_id)
 
     @api.post("/advert", status_code=204)
     async def advert() -> None:
@@ -356,8 +375,10 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
             async with anyio.create_task_group() as tasks:
 
                 async def forward() -> None:
-                    while (update := await queue.get()) is not None:
-                        await page.send_json(update)
+                    # The browser can vanish while an update is on its way to it.
+                    with contextlib.suppress(WebSocketDisconnect):
+                        while (update := await queue.get()) is not None:
+                            await page.send_json(update)
                     tasks.cancel_scope.cancel()
 
                 async def until_closed() -> None:
@@ -367,7 +388,7 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
 
                 tasks.start_soon(forward)
                 tasks.start_soon(until_closed)
-        with contextlib.suppress(RuntimeError):
+        with contextlib.suppress(RuntimeError, WebSocketDisconnect):
             await page.close()
 
     app.mount("/static", StaticFiles(directory=STATIC), name="static")

@@ -6,7 +6,7 @@ card", which is a whole announcement written as hexadecimal.
 
 import re
 from dataclasses import dataclass
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs, quote, urlsplit
 
 from .radio import Contact
 
@@ -21,6 +21,11 @@ class BadLink(ValueError):
 class ChannelLink:
     name: str
     key: str
+    region: str = ""  # some repeaters only pass on messages marked with theirs
+
+
+def channel_link(name: str, key: str) -> str:
+    return f"meshcore://channel/add?name={quote(name, safe='')}&secret={key}"
 
 
 def short_name(name: str) -> str:
@@ -35,11 +40,16 @@ def read_link(text: str) -> Contact | ChannelLink:
     if not found:
         raise BadLink("That is not a MeshCore link. It should start with meshcore://")
     link = found.group()
-    parts = urlsplit(link)
+    try:
+        parts = urlsplit(link)
+    except ValueError:
+        raise BadLink("That MeshCore link cannot be read. Ask for a new one.") from None
     values = {key: value[0] for key, value in parse_qs(parts.query).items()}
     kind = (parts.netloc.lower(), parts.path.rstrip("/").lower())
     if kind == ("channel", "/add"):
-        return ChannelLink(values.get("name", ""), values.get("secret", ""))
+        return ChannelLink(
+            values.get("name", ""), values.get("secret", ""), values.get("region_scope", "")
+        )
     if kind == ("contact", "/add"):
         contact = Contact(
             public_key=values.get("public_key", "").lower(),
