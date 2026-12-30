@@ -680,7 +680,7 @@ function trail(stops) {
   const legs = legsOf(stops);
   const gaps = legs.map((km) => (km === null ? 9 : 7 + Math.min(km, 60) * 1.5));
   const total = gaps.reduce((sum, gap) => sum + gap, 0);
-  const shrink = Math.min(1, 220 / total);
+  const shrink = Math.min(1, 165 / total); // leaves room for the words on a phone
   const width = total * shrink + 10;
   const icon = draw("svg", { viewBox: `0 0 ${width} 14`, width, height: 14, class: "hops", "aria-hidden": "true" });
   const marks = [];
@@ -714,8 +714,18 @@ function showRoute(title, stops) {
   const legs = legsOf(stops);
   const longest = Math.max(1, ...legs.map((km) => km ?? 0));
   const list = make("ol", { className: "route" });
+  const unknown = (i) => i > 0 && i < stops.length - 1 && stops[i].name === "Unknown repeater";
   stops.forEach((stop, i) => {
     const end = i === 0 || i === stops.length - 1;
+    if (unknown(i) && unknown(i - 1)) return; // counted with the first of them
+    let last = i;
+    while (unknown(i) && unknown(last + 1)) last++;
+    if (last > i) {
+      const row = make("li", { className: "stop", textContent: `${last - i + 1} unknown repeaters` });
+      const leg = make("li", { className: "leg unknown", textContent: "distance not known" });
+      leg.style.height = "26px";
+      return list.append(row, leg);
+    }
     list.append(make("li", { className: end ? "stop end" : "stop" }, stop.name));
     if (i === legs.length) return;
     const leg = make("li", { className: legs[i] === null ? "leg unknown" : "leg", textContent: legs[i] === null ? "distance not known" : kilometres(legs[i]) });
