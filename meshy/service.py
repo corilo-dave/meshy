@@ -5,10 +5,12 @@ import hashlib
 import logging
 import secrets
 import time
+from collections import deque
 from collections.abc import Callable
+from dataclasses import asdict
 
 from .db import Database
-from .radio import Incoming, Radio, RadioError, RadioInfo, RadioLost
+from .radio import Heard, Incoming, Radio, RadioError, RadioInfo, RadioLost
 
 log = logging.getLogger("meshy")
 
@@ -47,7 +49,6 @@ class ChatService:
     battery_interval = 60.0
     contacts_interval = 10.0
     read_retry_delay = 0.5
-    heard_interval = 3.0  # tell the pages at most this often
 
     def __init__(self, db: Database, publish: Callable[[str, dict], None]):
         self.db = db
@@ -58,7 +59,8 @@ class ChatService:
         self.heard_at: int | None = None
         self.heard_count = 0
         self.checked_at: int | None = None
-        self._heard_shown = 0.0
+        self.signals: deque[dict] = deque(maxlen=200)
+        self.stats: dict | None = None
         self._radio: Radio | None = None
         self._lock = asyncio.Lock()  # one radio command at a time
         self._channel_lock = asyncio.Lock()  # one channel change at a time
@@ -94,17 +96,26 @@ class ChatService:
             "heard_count": self.heard_count,
             "checked_at": self.checked_at,
             "announced_at": int(self.db.get("announced_at") or 0) or None,
+            "frequency": self.info.frequency if self.info else 0,
+            "bandwidth": self.info.bandwidth if self.info else 0,
+            "spreading": self.info.spreading if self.info else 0,
+            "stats": self.stats,
+            "position": self.info.position if self.info else None,
         }
 
-    def _on_heard(self) -> None:
+    def _on_heard(self, heard: Heard) -> None:
         self.heard_at = int(time.time())
         self.heard_count += 1
-        if time.monotonic() - self._heard_shown >= self.heard_interval:
-            self._heard_shown = time.monotonic()
-            self.publish("radio", self.radio_state())
+        signal = {"at": self.heard_at, **asdict(heard)}
+        self.signals.append(signal)
+        self.publish("heard", {"signal": signal, "heard_count": self.heard_count})
 
     def people(self) -> dict:
-        return {"contacts": self.db.people(), "others": self.db.other_contacts()}
+        return {
+            "contacts": self.db.people(),
+            "others": self.db.other_contacts(),
+            "places": self.db.places(),
+        }
 
     @property
     def name(self) -> str:
@@ -126,7 +137,7 @@ class ChatService:
         elif kind == "contacts":
             self._contacts_changed.set()
         elif kind == "heard":
-            self._on_heard()
+            self._on_heard(value)
         elif kind == "lost":
             self._lost.set()
 
@@ -184,6 +195,12 @@ class ChatService:
     async def _check_battery(self) -> None:
         failures = 0
         while True:
+            # Older firmware has no statistics, so their failure means nothing.
+            try:
+                self.stats = await self._command("stats")
+                self.publish("radio", self.radio_state())
+            except RadioError:
+                self.stats = None
             await asyncio.sleep(self.battery_interval)
             try:
                 await self._command("battery")
@@ -260,7 +277,9 @@ class ChatService:
             before, separator, after = text.partition(": ")
             if separator:
                 sender, text = before, after
-        saved = self.db.add_incoming(conversation, sender, text, message.timestamp)
+        saved = self.db.add_incoming(
+            conversation, sender, text, message.timestamp, message.snr, message.hops
+        )
         if saved:
             self.publish("message", saved)
             self._conversation_changed(conversation)

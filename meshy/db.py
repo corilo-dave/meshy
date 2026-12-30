@@ -13,7 +13,10 @@ CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS sessions (token_hash TEXT PRIMARY KEY, created_at INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS contacts (
     public_key TEXT PRIMARY KEY, name TEXT NOT NULL, type INTEGER NOT NULL,
-    last_advert INTEGER NOT NULL
+    last_advert INTEGER NOT NULL,
+    hops INTEGER,
+    lat REAL,
+    lon REAL
 );
 CREATE TABLE IF NOT EXISTS conversations (
     id TEXT PRIMARY KEY,
@@ -35,7 +38,9 @@ CREATE TABLE IF NOT EXISTS messages (
     created_at INTEGER NOT NULL,
     status TEXT,
     client_id TEXT UNIQUE,
-    error TEXT
+    error TEXT,
+    snr REAL,
+    hops INTEGER
 );
 CREATE UNIQUE INDEX IF NOT EXISTS one_copy ON messages
     (conversation_id, sender_name, sender_ts, text) WHERE direction = 'in';
@@ -44,6 +49,15 @@ CREATE TABLE IF NOT EXISTS ack_codes (
     code TEXT PRIMARY KEY, message_id INTEGER NOT NULL, created_at INTEGER NOT NULL
 );
 """
+
+# Columns added after the first version, for databases made before them
+ADDED = (
+    ("contacts", "hops", "INTEGER"),
+    ("contacts", "lat", "REAL"),
+    ("contacts", "lon", "REAL"),
+    ("messages", "snr", "REAL"),
+    ("messages", "hops", "INTEGER"),
+)
 
 SESSION_SECONDS = 365 * 24 * 3600
 
@@ -62,6 +76,9 @@ class Database:
         self.sql.execute("PRAGMA synchronous = FULL")
         self.sql.execute("PRAGMA foreign_keys = ON")
         self.sql.executescript(SCHEMA)
+        for table, column, kind in ADDED:
+            if column not in [row["name"] for row in self._all(f"PRAGMA table_info({table})")]:
+                self.sql.execute(f"ALTER TABLE {table} ADD COLUMN {column} {kind}")
 
     def close(self) -> None:
         self.sql.close()
@@ -101,8 +118,13 @@ class Database:
         with self._transaction():
             self.sql.execute("DELETE FROM contacts")
             self.sql.executemany(
-                "INSERT OR REPLACE INTO contacts VALUES (?, ?, ?, ?)",
-                [(c.public_key, c.name, c.type, c.last_advert) for c in contacts],
+                "INSERT OR REPLACE INTO contacts (public_key, name, type, last_advert, hops,"
+                " lat, lon) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                [
+                    (c.public_key, c.name, c.type, c.last_advert, c.hops)
+                    + (c.position or (None, None))
+                    for c in contacts
+                ],
             )
             self.sql.execute(
                 "UPDATE conversations SET title = (SELECT name FROM contacts c"
@@ -132,6 +154,10 @@ class Database:
 
     def people(self) -> list[dict]:
         return self._all("SELECT * FROM contacts WHERE type = 1 ORDER BY last_advert DESC, name")
+
+    def places(self) -> list[dict]:
+        """Every contact that shares its position, repeaters included."""
+        return self._all("SELECT * FROM contacts WHERE lat IS NOT NULL ORDER BY name")
 
     def other_contacts(self) -> dict:
         """How many contacts are not people. They only pass messages on."""
@@ -227,13 +253,21 @@ class Database:
             limit,
         )[::-1]
 
-    def add_incoming(self, conversation: str, sender: str, text: str, sent: int) -> dict | None:
+    def add_incoming(
+        self,
+        conversation: str,
+        sender: str,
+        text: str,
+        sent: int,
+        snr: float | None = None,
+        hops: int | None = None,
+    ) -> dict | None:
         """Save a received message. Returns None if it is a repeat of a saved one."""
         added = self.sql.execute(
             "INSERT OR IGNORE INTO messages"
-            " (conversation_id, direction, sender_name, text, sender_ts, created_at)"
-            " VALUES (?, 'in', ?, ?, ?, ?)",
-            (conversation, sender, text, sent, int(time.time())),
+            " (conversation_id, direction, sender_name, text, sender_ts, created_at, snr, hops)"
+            " VALUES (?, 'in', ?, ?, ?, ?, ?, ?)",
+            (conversation, sender, text, sent, int(time.time()), snr, hops),
         )
         return self.message(added.lastrowid) if added.rowcount else None
 

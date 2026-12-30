@@ -1,3 +1,4 @@
+import json
 import re
 from pathlib import Path
 
@@ -55,6 +56,13 @@ def test_health_is_only_for_this_pc():
 def test_docs_pages_are_off():
     for path in ("/docs", "/redoc", "/openapi.json"):
         assert client().get(path).status_code == 404
+
+
+def test_map_data_is_shipped():
+    land = json.loads((STATIC / "land.json").read_text(encoding="utf-8"))
+    west, south, east, north = land["box"]
+    assert west < east and south < north
+    assert land["shapes"]
 
 
 def test_pages_use_no_other_host():

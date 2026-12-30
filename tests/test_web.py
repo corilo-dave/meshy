@@ -153,6 +153,6 @@ def test_simulated_radio_has_its_own_history(site):
 def test_page_never_builds_html_from_text():
     from meshy.web import STATIC
 
-    script = (STATIC / "app.js").read_text(encoding="utf-8")
+    script = "".join(file.read_text(encoding="utf-8") for file in sorted(STATIC.glob("*.js")))
     for unsafe in ("innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "randomUUID"):
         assert unsafe not in script.replace("crypto.randomUUID() needs", "")

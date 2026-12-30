@@ -237,6 +237,7 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
             "version": running,
             "conversations": chat().conversations(),
             "people": chat().people(),
+            "signals": list(chat().signals),
         }
 
     @api.get("/contacts")

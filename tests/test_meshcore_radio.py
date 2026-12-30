@@ -7,7 +7,7 @@ from meshcore import EventType, MeshCore
 from meshcore.events import Event
 
 from meshy.config import RadioConfig
-from meshy.radio import Incoming, MeshCoreRadio, RadioError, RadioLost, Sent
+from meshy.radio import Heard, Incoming, MeshCoreRadio, RadioError, RadioLost, Sent, position
 
 KEY = "a1" * 32
 INFO = {"name": "Base", "public_key": KEY, "manual_add_contacts": True}
@@ -65,16 +65,18 @@ def use(monkeypatch, script, events=None):
         (
             Event(
                 EventType.CONTACT_MSG_RECV,
-                {"pubkey_prefix": KEY[:12], "txt_type": 0, "sender_timestamp": 5, "text": "hi"},
+                {"pubkey_prefix": KEY[:12], "txt_type": 0, "sender_timestamp": 5, "text": "hi"}
+                | {"SNR": 3.5, "path_len": 255},
             ),
-            Incoming("dm", "hi", 5, 0, KEY[:12]),
+            Incoming("dm", "hi", 5, 0, KEY[:12], snr=3.5, hops=None),
         ),
         (
             Event(
                 EventType.CHANNEL_MSG_RECV,
-                {"channel_idx": 3, "txt_type": 0, "sender_timestamp": 5, "text": "Al: hi"},
+                {"channel_idx": 3, "txt_type": 0, "sender_timestamp": 5, "text": "Al: hi"}
+                | {"SNR": -2, "path_len": 0},
             ),
-            Incoming("channel", "Al: hi", 5, 0, slot=3),
+            Incoming("channel", "Al: hi", 5, 0, slot=3, snr=-2, hops=0),
         ),
     ],
 )
@@ -115,10 +117,26 @@ def test_events(monkeypatch):
     async def script(radio, device):
         device.handlers[EventType.ACK](Event(EventType.ACK, {"code": "01020304"}))
         device.handlers[EventType.MESSAGES_WAITING](Event(EventType.MESSAGES_WAITING, {}))
+        for route in (1, 2):
+            packet = {"snr": 1.5, "rssi": -99, "path_len": 3, "route_type": route}
+            device.handlers[EventType.RX_LOG_DATA](Event(EventType.RX_LOG_DATA, packet))
         device.handlers[EventType.DISCONNECTED](Event(EventType.DISCONNECTED, {}))
 
     use(monkeypatch, script, events)
-    assert events[1:] == [("ack", "01020304"), ("waiting", None), ("lost", None)]
+    assert events[1:] == [
+        ("ack", "01020304"),
+        ("waiting", None),
+        ("heard", Heard(1.5, -99, 3)),
+        ("heard", Heard(1.5, -99, None)),  # its list is of repeaters still to come
+        ("lost", None),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("lat", "lon", "expected"), [(49.5, -123.1, (49.5, -123.1)), (0, 0, None), (900, 1, None)]
+)
+def test_positions(lat, lon, expected):
+    assert position({"adv_lat": lat, "adv_lon": lon}) == expected
 
 
 def test_unreachable(monkeypatch):

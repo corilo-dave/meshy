@@ -28,6 +28,13 @@ function make(tag, props = {}, ...children) {
   return element;
 }
 
+function draw(tag, props = {}, ...children) {
+  const element = document.createElementNS(document.querySelector("svg").namespaceURI, tag);
+  for (const [key, value] of Object.entries(props)) element.setAttribute(key, value);
+  element.append(...children);
+  return element;
+}
+
 // crypto.randomUUID() needs HTTPS, and this page is plain HTTP.
 function uuid() {
   const bytes = crypto.getRandomValues(new Uint8Array(16));
@@ -105,6 +112,15 @@ const onUpdate = {
     if (!state) return;
     setRadio(radio);
   },
+  heard({ signal, heard_count }) {
+    if (!state) return;
+    state.signals.push(signal);
+    if (state.signals.length > 200) state.signals.shift();
+    Object.assign(state.radio, { heard_at: signal.at, heard_count });
+    drawRadio();
+    drawSignals();
+    heardOnMap();
+  },
   conversation(conversation) {
     if (!state) return;
     const others = state.conversations.filter((c) => c.id !== conversation.id);
@@ -145,6 +161,8 @@ async function reload() {
   setRadio(state.radio);
   drawList();
   drawPeople();
+  drawSignals();
+  updateMap();
   if (current) await loadChat();
 }
 
@@ -179,7 +197,7 @@ $("login-form").onsubmit = async (event) => {
 // Conversation list
 
 function clock(seconds) {
-  return new Date(seconds * 1000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  return new Date(seconds * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 }
 
 function dayName(seconds) {
@@ -212,12 +230,12 @@ function drawRadio() {
   const { name, status, heard_at } = state.radio;
   let line = RADIO[status];
   if (state.simulated) line += " · simulated";
-  if (status === "connected") line += heard_at ? ` · heard the mesh ${ago(heard_at)}` : " · listening";
+  if (status === "connected") line += heard_at ? ` · heard ${ago(heard_at)}` : " · listening";
   $("radio-name").textContent = name || "Meshy";
-  $("radio-status").textContent = line;
+  $("radio-status").replaceChildren(line);
   $("radio-status").dataset.status = status;
   drawListening();
-  if ($("radio-facts")) $("radio-facts").replaceWith(radioFacts());
+  drawFacts();
 }
 setInterval(() => {
   if (state && !document.hidden) drawRadio();
@@ -282,13 +300,18 @@ const draftKey = (id) => `draft ${id}`;
 
 function openChat(id) {
   if (id === current) return;
-  if (current) history.replaceState(null, "", `#${id}`);
+  if (location.hash) history.replaceState(history.state, "", `#${id}`);
   else history.pushState({ fromList: true }, "", `#${id}`);
   followAddress();
 }
 
 function followAddress() {
-  const id = decodeURIComponent(location.hash.slice(1)) || null;
+  let id = decodeURIComponent(location.hash.slice(1)) || null;
+  const mapping = id === "map";
+  if (mapping) id = null;
+  $("app").classList.toggle("mapping", mapping);
+  $("show-map").ariaPressed = String(mapping);
+  if (mapping) openMap();
   if (id === current) return;
   current = id;
   shown = new Map();
@@ -305,7 +328,7 @@ function followAddress() {
   if (id) loadChat().catch(() => {});
 }
 
-$("back").onclick = () => {
+$("back").onclick = $("leave-map").onclick = () => {
   if (history.state?.fromList) return history.back();
   history.replaceState(null, "", "/");
   followAddress();
@@ -404,7 +427,8 @@ function drawMessage(m, channel) {
     row.append(make("p", { className: "sender", textContent: m.sender_name || "Unknown" }));
   }
   row.append(make("div", { className: "bubble", textContent: m.text }));
-  const meta = make("p", { className: "meta", textContent: clock(m.created_at) });
+  const meta = make("p", { className: "meta" }, make("time", { textContent: clock(m.created_at) }));
+  if (m.direction === "in") meta.append(...signalDetail(m));
   if (m.direction === "out") {
     // "Not confirmed" would be wrong for a channel, which never confirms.
     const label = m.status === "failed" && channel ? "Not sent" : STATUS[m.status];
@@ -595,6 +619,144 @@ $("open-new").onclick = () =>
     ),
   );
 
+// Signal and hops
+
+// The weakest signal LoRa can still read, in dB, by spreading factor.
+const FLOOR = { 7: -7.5, 8: -10, 9: -12.5, 10: -15, 11: -17.5, 12: -20 };
+const signalFloor = () => FLOOR[state.radio.spreading] ?? -20;
+const decibels = (value) => `${String(value).replace("-", "−")} dB`;
+
+/** How far a signal is above the weakest readable one, as 1 to 4 bars and a word. */
+function strength(snr) {
+  const margin = snr - signalFloor();
+  if (margin >= 14) return [4, "Strong"];
+  if (margin >= 9) return [3, "Good"];
+  if (margin >= 4) return [2, "Fair"];
+  return [1, "Weak"];
+}
+
+function bars(count) {
+  const icon = draw("svg", { viewBox: "0 0 18 14", class: "bars", "aria-hidden": "true" });
+  for (let i = 0; i < 4; i++) {
+    const height = 5 + i * 3;
+    icon.append(draw("rect", { x: i * 4.7, y: 14 - height, width: 3.2, height, class: i < count ? "on" : "off" }));
+  }
+  return icon;
+}
+
+const hopWords = (hops) => (hops === 0 ? "Direct" : `${hops} ${hops === 1 ? "hop" : "hops"}`);
+
+/** The sender, one diamond for each repeater, and you. */
+function hopIcon(hops) {
+  const repeaters = Math.min(hops, 6);
+  const width = 16 + (repeaters + 1) * 11;
+  const icon = draw("svg", { viewBox: `0 0 ${width} 12`, width, height: 12, class: "hops", "aria-hidden": "true" });
+  icon.append(draw("path", { d: `M8 6H${width - 8}`, class: "path" }));
+  for (let i = 1; i <= repeaters; i++) icon.append(draw("path", { d: `M${8 + i * 11} 2l4 4-4 4-4-4z`, class: "repeater" }));
+  for (const x of [5, width - 5]) icon.append(draw("circle", { cx: x, cy: 6, r: 3.5, class: "end" }));
+  return icon;
+}
+
+function route(hops) {
+  if (hops === null || hops === undefined) return [make("span", { className: "detail", textContent: "Route not known" })];
+  return [make("span", { className: "detail" }, hopIcon(hops), hopWords(hops))];
+}
+
+function signalDetail(m) {
+  const parts = [];
+  if (m.snr !== null) {
+    const [count, word] = strength(m.snr);
+    const detail = make("span", { className: "detail" }, bars(count), `${word} ${decibels(m.snr)}`);
+    detail.title = m.hops ? "Signal from the last repeater to your radio" : "Signal at your radio";
+    parts.push(detail);
+  }
+  if (m.hops !== null) parts.push(...route(m.hops));
+  return parts;
+}
+
+const SHOWN = 48;
+const recentSignals = () => state.signals.filter((s) => s.snr !== null).slice(-SHOWN);
+
+function drawSignals() {
+  const recent = recentSignals();
+  const low = signalFloor();
+  const high = 15;
+  const height = (snr) => Math.max(3, Math.min(100, ((snr - low) / (high - low)) * 100));
+  const latest = recent.at(-1);
+  $("signal-about").textContent = latest
+    ? `Last ${recent.length} transmissions heard. Latest: ${strength(latest.snr)[1].toLowerCase()}, ${decibels(latest.snr)}.`
+    : "Nothing heard yet.";
+  $("signal-bars").ariaLabel = $("signal-about").textContent;
+  const columns = recent.map((s) => {
+    const column = make("i");
+    column.style.height = `${height(s.snr)}%`;
+    return column;
+  });
+  // Empty places on the left, so the newest is always at the right edge.
+  $("signal-bars").replaceChildren(...Array.from({ length: SHOWN - recent.length }, () => make("i", { className: "none" })), ...columns);
+  $("signal-axis").replaceChildren(
+    ...[10, 0, low].map((value) => {
+      const tick = make("span", { textContent: value === low ? `${decibels(low)}, unreadable` : decibels(value) });
+      tick.style.bottom = `${value === low ? 0 : height(value)}%`;
+      return tick;
+    }),
+  );
+  $("signal-tip").hidden = true;
+
+  const table = make("table", {}, make("tr", {}, ...["Time", "Signal", "Power", "Hops"].map((textContent) => make("th", { textContent }))));
+  for (const s of recent.slice().reverse()) {
+    const cells = [clock(s.at), decibels(s.snr), s.rssi === null ? "" : `${s.rssi} dBm`, s.hops === null ? "Not known" : hopWords(s.hops)];
+    table.append(make("tr", {}, ...cells.map((textContent) => make("td", { textContent }))));
+  }
+  $("signal-table").replaceChildren(table);
+
+  const counted = state.signals.filter((s) => s.hops !== null);
+  const groups = [0, 1, 2, 3, 4, 5].map((hops) => [hopWords(hops), counted.filter((s) => s.hops === hops).length]);
+  groups.push(["6 or more", counted.filter((s) => s.hops >= 6).length]);
+  const most = Math.max(1, ...groups.map(([, count]) => count));
+  $("hops-about").textContent = counted.length
+    ? `Repeaters passed by the last ${counted.length} transmissions that say.`
+    : "Nothing heard yet that says how far it came.";
+  $("hops-bars").replaceChildren(
+    ...groups.map(([label, count]) => {
+      const bar = make("i");
+      bar.style.width = `${(count / most) * 100}%`;
+      return make("li", {}, make("span", { textContent: label }), make("span", { className: "track" }, bar, make("b", { textContent: count })));
+    }),
+  );
+}
+
+function pointAt(index) {
+  const all = [...$("signal-bars").children];
+  const recent = recentSignals();
+  const place = Math.max(all.length - recent.length, Math.min(all.length - 1, index));
+  const signal = recent[place - (all.length - recent.length)];
+  for (const column of all) column.classList.remove("picked");
+  if (!signal) return;
+  all[place].classList.add("picked");
+  const parts = [clock(signal.at), `${strength(signal.snr)[1]} ${decibels(signal.snr)}`];
+  if (signal.rssi !== null) parts.push(`${signal.rssi} dBm`);
+  if (signal.hops !== null) parts.push(hopWords(signal.hops));
+  $("signal-tip").textContent = parts.join(" · ");
+  $("signal-tip").hidden = false;
+}
+let picked = SHOWN - 1;
+$("signal-bars").onpointermove = $("signal-bars").onpointerdown = (event) => {
+  const box = $("signal-bars").getBoundingClientRect();
+  pointAt((picked = Math.floor(((event.clientX - box.left) / box.width) * SHOWN)));
+};
+$("signal-bars").onkeydown = (event) => {
+  const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
+  if (!step) return;
+  event.preventDefault();
+  picked = Math.max(SHOWN - recentSignals().length, Math.min(SHOWN - 1, picked + step));
+  pointAt(picked);
+};
+$("signal-bars").onpointerleave = $("signal-bars").onblur = () => {
+  $("signal-tip").hidden = true;
+  for (const column of $("signal-bars").children) column.classList.remove("picked");
+};
+
 // People
 
 function showList(name) {
@@ -605,6 +767,12 @@ function showList(name) {
 }
 $("show-chats").onclick = () => showList("chats");
 $("show-people").onclick = () => showList("people");
+$("show-map").onclick = () => {
+  if (location.hash === "#map") return $("leave-map").onclick();
+  if (location.hash) history.replaceState(history.state, "", "#map");
+  else history.pushState({ fromList: true }, "", "#map");
+  followAddress();
+};
 $("search").oninput = () => drawPeople();
 
 function drawPeople() {
@@ -622,7 +790,7 @@ function drawPeople() {
           "button",
           { className: "conversation", onclick: () => startDirect(p) },
           make("span", { className: "name", textContent: p.name || "No name" }),
-          make("span"),
+          make("span", { className: "when" }, ...route(p.hops)),
           // The time comes from their radio, whose clock can be wrong.
           make("span", { className: "last", textContent: p.last_advert ? `Last announced ${dayName(p.last_advert)}` : "Never announced" }),
         ),
@@ -635,7 +803,7 @@ function drawPeople() {
   if (state.radio.manual_add_contacts) notes.push("Your radio only adds new people that you approve in the MeshCore phone app.");
   const count = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
   if (others.repeaters || others.rooms) {
-    notes.push(`It also knows ${count(others.repeaters, "repeater")} and ${count(others.rooms, "room")}, which you can’t message here.`);
+    notes.push(`It also knows ${count(others.repeaters, "repeater")} and ${count(others.rooms, "room")}, shown on the map.`);
   }
   $("people-note").textContent = notes.join(" ");
 }
@@ -706,35 +874,72 @@ function showLeave(c) {
   openSheet(`Leave ${c.title}?`, form);
 }
 
-// Your radio: whether it works, and announcing
+// Radio status: beside the chat on a wide screen, over it on a smaller one
 
-function radioFacts() {
-  const { radio, version } = state;
+function duration(seconds) {
+  if (seconds < 3600) return `${Math.floor(seconds / 60)} min`;
+  if (seconds < 86400) return `${Math.floor(seconds / 3600)} h ${Math.floor((seconds % 3600) / 60)} min`;
+  return `${Math.floor(seconds / 86400)} d ${Math.floor((seconds % 86400) / 3600)} h`;
+}
+
+function drawFacts() {
+  const { radio, version, simulated } = state;
+  const stats = radio.stats;
+  const tiles = [
+    ["Heard", radio.heard_count.toLocaleString(), "since Meshy started"],
+    ["Last heard", radio.heard_at ? ago(radio.heard_at) : "Nothing yet", ""],
+  ];
+  if (stats) {
+    tiles.push(
+      ["Battery", `${(stats.battery_mv / 1000).toFixed(2)} V`, stats.battery_mv < 3500 ? "Low" : ""],
+      ["Background noise", `${stats.noise_floor} dBm`.replace("-", "−"), "lower is better"],
+      ["Radio on for", duration(stats.uptime), ""],
+      ["Received / sent", `${stats.received.toLocaleString()} / ${stats.sent.toLocaleString()}`, "since it was switched on"],
+    );
+  }
+  $("tiles").replaceChildren(
+    ...tiles.map(([label, value, note]) =>
+      make("div", { className: "tile" }, make("span", { textContent: label }), make("b", { textContent: value }), make("small", { textContent: note })),
+    ),
+  );
   const rows = [
-    ["Status", RADIO[radio.status] + (radio.detail ? `. ${radio.detail}` : "")],
-    ["Heard the mesh", radio.heard_at ? `${ago(radio.heard_at)} (${radio.heard_count} since Meshy started)` : "Not since Meshy started"],
+    ["Status", RADIO[radio.status] + (radio.detail ? `. ${radio.detail}` : "") + (simulated ? ". Simulated, so nothing goes on the air" : "")],
     ["Checked for messages", radio.checked_at ? ago(radio.checked_at) : "Not yet"],
-    ["Last announced", radio.announced_at ? ago(radio.announced_at) : "Not yet from Meshy"],
+    ["Frequency", radio.frequency ? `${radio.frequency} MHz, ${radio.bandwidth} kHz, SF${radio.spreading}` : "Unknown"],
     ["Model", radio.model || "Unknown"],
     ["Firmware", radio.version || "Unknown"],
     ["Meshy version", version.slice(0, 12)],
   ];
-  const list = make("dl", { id: "radio-facts" });
+  const list = make("dl");
   for (const [name, value] of rows) list.append(make("dt", { textContent: name }), make("dd", { textContent: value }));
-  return list;
+  $("facts").replaceChildren(list);
+  $("announced").textContent = radio.announced_at ? `Last announced ${ago(radio.announced_at)}.` : "Not announced from Meshy yet.";
 }
 
-$("open-radio").onclick = async () => {
-  openSheet(
-    state.radio.name || "Your radio",
-    radioFacts(),
-    quiet(state.simulated
-      ? "This is a simulated radio. Nothing goes on the air."
-      : "“Heard the mesh” counts every transmission your radio picks up, including ones not meant for you."),
-    sheetForm("Announce me", [quiet("Announcing sends your radio’s name across the mesh, so others can add you. Once in a while is enough.")],
-      () => api("POST", "/advert"), () => reload().catch(() => {})),
-  );
-  reload().catch(() => {}); // the last check for messages is not sent live
+function showRadio(open) {
+  $("app").classList.toggle("radio-open", open);
+  (open ? $("close-radio") : $("open-radio")).focus();
+  if (open) reload().catch(() => {}); // the last check for messages is not sent live
+}
+$("open-radio").onclick = () => showRadio(true);
+$("close-radio").onclick = () => showRadio(false);
+addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && !$("sheet").open && $("app").classList.contains("radio-open")) showRadio(false);
+});
+
+$("announce").onsubmit = async (event) => {
+  event.preventDefault();
+  const button = $("announce").querySelector("button");
+  button.disabled = true;
+  $("announce-error").textContent = "";
+  try {
+    await api("POST", "/advert");
+    await reload();
+  } catch (error) {
+    $("announce-error").textContent = error.message;
+  } finally {
+    button.disabled = false;
+  }
 };
 
 // Keep the text box above the phone's keyboard, which does not resize the page on iOS.
@@ -764,6 +969,7 @@ addEventListener("online", () => {
   if (state) connect();
 });
 
+startMap();
 followAddress();
 api("GET", "/state").then(connect, (error) => {
   if (!(error instanceof Unreachable)) return;

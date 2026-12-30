@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <title>Meshy</title>
-<meta name="theme-color" content="#f4f5f1" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#141815" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#151910">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Meshy">
 <link rel="icon" href="/static/icon.png">
 <link rel="apple-touch-icon" href="/static/icon.png">
 <link rel="stylesheet" href="/static/app.css">
+<script src="/static/map.js" defer></script>
 <script src="/static/app.js" defer></script>
 </head>
 <body>
@@ -36,7 +36,7 @@
         <h1 id="radio-name">Meshy</h1>
         <p id="radio-status" role="status"></p>
       </div>
-      <button id="open-radio" class="icon" aria-label="Your radio">
+      <button id="open-radio" class="icon" aria-label="Radio status">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 13v8M12 10h.01M8.5 13.5a5 5 0 1 1 7 0M5.6 16.4a9 9 0 1 1 12.8 0"/></svg>
       </button>
       <button id="open-new" class="icon" aria-label="New conversation">
@@ -46,6 +46,7 @@
     <nav aria-label="Lists">
       <button id="show-chats" aria-pressed="true">Chats</button>
       <button id="show-people" aria-pressed="false">People</button>
+      <button id="show-map" aria-pressed="false">Map</button>
     </nav>
     <div id="chats">
       <p id="listening" class="note" hidden></p>
@@ -90,6 +91,62 @@
         <p id="counter" role="status" hidden></p>
       </form>
       <p id="read-only" hidden></p>
+    </div>
+  </section>
+
+  <section id="map" aria-label="Map">
+    <header>
+      <button id="leave-map" class="icon" aria-label="Back to conversations">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+      </button>
+      <div class="titles">
+        <h2>Map</h2>
+        <p id="map-about"></p>
+      </div>
+      <select id="map-find" aria-label="Find a radio"></select>
+    </header>
+    <div id="map-area">
+      <canvas id="map-canvas" role="img" aria-label="Map of the radios that share their position. Use Find a radio to choose one."></canvas>
+      <div id="map-zoom">
+        <button id="map-in" aria-label="Zoom in"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+        <button id="map-out" aria-label="Zoom out"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+        <button id="map-fit" aria-label="Show everything"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
+      </div>
+      <div id="map-card" role="status" hidden></div>
+    </div>
+    <div id="map-kinds" role="group" aria-label="Show on the map"></div>
+  </section>
+
+  <section id="radio" aria-label="Radio status">
+    <header>
+      <h2>Radio status</h2>
+      <button id="close-radio" class="icon" aria-label="Close radio status">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </header>
+    <div id="radio-body">
+      <div id="tiles"></div>
+      <figure id="signal-figure">
+        <figcaption><h3>Signal strength</h3><p id="signal-about"></p></figcaption>
+        <div id="signal-plot">
+          <div id="signal-bars" tabindex="0" role="img"></div>
+          <div id="signal-axis" aria-hidden="true"></div>
+          <p id="signal-tip" role="status" hidden></p>
+        </div>
+        <details><summary>Show as a table</summary><div id="signal-table"></div></details>
+      </figure>
+      <figure>
+        <figcaption><h3>Hops</h3><p id="hops-about"></p></figcaption>
+        <ul id="hops-bars"></ul>
+      </figure>
+      <div id="facts"></div>
+      <form id="announce">
+        <h3>Announce</h3>
+        <p id="announced"></p>
+        <p class="quiet">Sends your radio’s name across the mesh, so others can add you. Once in a while is enough.</p>
+        <p id="announce-error" class="error" role="alert"></p>
+        <button class="primary">Announce me</button>
+      </form>
     </div>
   </section>
 </div>

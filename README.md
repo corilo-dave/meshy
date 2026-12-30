@@ -113,8 +113,21 @@ Undo all three afterwards.
 
 Each copy writes to `server.log` in its folder.
 
+## The map
+
+The map shows every radio that shares its position. It is drawn from
+`meshy/static/land.json`, so it needs no internet. That file covers the south coast
+of British Columbia. Elsewhere the map still shows the radios and distances, only
+without the shoreline. To cover another area, see `tools/make_map.py`.
+
+The shoreline is GSHHG 2.3.7 by Wessel and Smith (1996), under the GNU LGPL. It is
+not made for navigation, and it leaves out some narrow inlets and rivers.
+
 ## Choices the spec left open
 
+- Signal strength is shown in words by how far it is above the weakest signal the
+  radio can read at its spreading factor: 4, 9 and 14 dB start fair, good and strong.
+  For a message that came through repeaters, it is the last leg only.
 - The access code and the logins are kept in the database, in two extra tables.
   Logins are stored as hashes. Channel keys are never stored: they are read from
   the radio when someone asks to see one.

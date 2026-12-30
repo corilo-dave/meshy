@@ -8,7 +8,7 @@ import pytest
 
 from meshy.db import Database
 from meshy.fake_radio import FakeRadio, fake_key
-from meshy.radio import Contact, Incoming, supervise
+from meshy.radio import Contact, Heard, Incoming, supervise
 from meshy.service import ChatService, Refused, channel_id
 
 ALICE = fake_key("Alice")
@@ -163,6 +163,42 @@ async def test_unread_counts(chat):
         assert chat.service.mark_read(DM, 10**9)["unread"] == 0
         chat.radio.deliver(dm("c", 3))
         await until(lambda: chat.service.conversation(DM)["unread"] == 1)
+
+
+@scenario
+async def test_signal_details_are_saved(chat):
+    chat.radio.inbox.extend([dm("a", 1, snr=-3.25, hops=2), dm("b", 2)])
+    async with chat.running():
+        rows = chat.db.messages(DM, None, 10)
+        assert [(m["snr"], m["hops"]) for m in rows] == [(-3.25, 2), (None, None)]
+
+
+@scenario
+async def test_firmware_without_statistics_stays_connected(chat):
+    chat.battery_interval = 0.01
+    chat.radio.errors["stats"] = 10**6
+    async with chat.running():
+        await until(lambda: len(chat.radio.calls("battery")) > 5)
+        assert chat.service.connected and chat.service.stats is None
+
+
+def test_an_older_database_is_upgraded(tmp_path):
+    path = tmp_path / "old.db"
+    old = Database(path)
+    columns = (("messages", "snr"), ("messages", "hops"), ("contacts", "hops"), ("contacts", "lat"))
+    for table, column in columns:
+        old.sql.execute(f"ALTER TABLE {table} DROP COLUMN {column}")
+    id = old.open_unknown_dm("a1" * 6)
+    values = (id, "in", "kept", 1, 1)
+    old.sql.execute(
+        "INSERT INTO messages (conversation_id, direction, text, sender_ts, created_at)"
+        " VALUES (?, ?, ?, ?, ?)",
+        values,
+    )
+    old.close()
+    new = Database(path)
+    assert [(m["text"], m["snr"]) for m in new.messages(id, None, 10)] == [("kept", None)]
+    new.close()
 
 
 # Sending
@@ -378,10 +414,12 @@ async def test_shows_that_the_radio_is_working(chat):
         assert before["checked_at"] and before["heard_at"] is None
         assert before["announced_at"] is None
         chat.events.clear()
-        for _ in range(3):
-            chat.radio.emit("heard")
-        assert chat.service.radio_state()["heard_count"] == 3
-        assert len(chat.events) == 1  # a busy mesh must not flood the pages
+        chat.radio.emit("heard", Heard(4.5, -90, 2))
+        assert chat.service.radio_state()["heard_count"] == 1
+        signal = chat.events[0][1]["signal"]
+        assert (signal["snr"], signal["rssi"], signal["hops"]) == (4.5, -90, 2)
+        assert list(chat.service.signals) == [signal]
+        await until(lambda: chat.service.radio_state()["stats"])
         await chat.service.announce()
         assert chat.service.radio_state()["announced_at"]
     async with chat.running():
@@ -404,6 +442,14 @@ async def test_people_are_apart_from_repeaters(chat):
         people = chat.service.people()
         assert [p["name"] for p in people["contacts"]] == ["Alice"]
         assert people["others"] == {"repeaters": 1, "rooms": 1}
+
+
+@scenario
+async def test_places_are_only_those_shared(chat):
+    chat.radio.people.append(Contact("b2" * 32, "Hill", 2, position=(49.5, -123.1)))
+    async with chat.running():
+        places = chat.service.people()["places"]
+        assert [(p["name"], p["lat"], p["lon"]) for p in places] == [("Hill", 49.5, -123.1)]
 
 
 # Channels

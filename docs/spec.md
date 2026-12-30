@@ -24,7 +24,7 @@ This spec is written for a coding agent. **Must** marks a requirement. Where the
 ### Out of scope
 
 - Native apps, app stores, cloud services and user accounts.
-- Maps, telemetry, bots, repeater or room-server administration, and packet logs.
+- Telemetry from other nodes, bots, repeater or room-server administration, and saved packet logs. The page does show this radio’s own statistics, the signal and hops of recent transmissions, and an offline map of radios that share their position.
 - Radio setup such as firmware, region, frequency and node name. Do that once with the official MeshCore tools.
 - Push notifications. See the limits below.
 
@@ -266,7 +266,7 @@ Interface rules:
 - Reopening Safari must restore the live connection by itself. When the page becomes visible, reconnect the WebSocket, then reload the state and the open chat.
 - If the PC cannot be reached, show “Can’t reach the PC. Check your Wi-Fi.” and keep the draft text.
 - Follow new messages only when the reader is already at the bottom. Otherwise show a “New messages” button.
-- Use 16-pixel or larger text in inputs so iOS does not zoom, tap targets of at least 44 pixels, safe-area padding, and light and dark themes from the system setting.
+- Use 16-pixel or larger text in inputs so iOS does not zoom, tap targets of at least 44 pixels, safe-area padding, and one dark, military-style theme (the owner’s choice, December 2026).
 - Do not use browser features that need HTTPS, including service workers, `crypto.randomUUID()` and the async clipboard API. Build the UUID from `crypto.getRandomValues()`.
 
 ## Build order

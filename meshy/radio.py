@@ -35,6 +35,10 @@ class RadioInfo:
     manual_add_contacts: bool = False
     model: str = ""
     version: str = ""
+    frequency: float = 0  # MHz
+    bandwidth: float = 0  # kHz
+    spreading: int = 0  # LoRa spreading factor, 7 to 12
+    position: tuple[float, float] | None = None  # latitude, longitude
 
 
 @dataclass(frozen=True)
@@ -43,6 +47,8 @@ class Contact:
     name: str
     type: int  # 1 = person
     last_advert: int = 0
+    hops: int | None = None  # repeaters on the known route to them; None = no route yet
+    position: tuple[float, float] | None = None  # latitude, longitude, if they share it
 
 
 @dataclass(frozen=True)
@@ -55,6 +61,17 @@ class Incoming:
     text_type: int = 0
     sender: str = ""
     slot: int = -1
+    snr: float | None = None  # dB, of the last leg only: from the nearest repeater to us
+    hops: int | None = None  # repeaters it passed; None = the radio does not say
+
+
+@dataclass(frozen=True)
+class Heard:
+    """One transmission the radio picked up, from anyone."""
+
+    snr: float | None = None  # dB
+    rssi: int | None = None  # dBm
+    hops: int | None = None
 
 
 @dataclass(frozen=True)
@@ -64,8 +81,8 @@ class Sent:
     flood: bool
 
 
-# Called with "waiting", "contacts", "heard" or "lost" and None, or "ack" and a code.
-# "heard" means the radio picked up any transmission, from anyone.
+# Called with "waiting", "contacts" or "lost" and None, "ack" and a code, or "heard" and
+# a Heard.
 EventHandler = Callable[[str, Any], None]
 
 
@@ -79,6 +96,7 @@ class Radio(Protocol):
     async def close(self) -> None: ...
     async def set_time(self, now: int) -> None: ...
     async def battery(self) -> int: ...
+    async def stats(self) -> dict: ...
     async def contacts(self) -> list[Contact]: ...
     async def get_channel(self, slot: int) -> tuple[str, bytes]: ...
     async def set_channel(self, slot: int, name: str, secret: bytes) -> None: ...
@@ -135,6 +153,25 @@ async def supervise(
         await sleep(delay)
 
 
+def position(details: dict) -> tuple[float, float] | None:
+    """Radios that share no position send zeros. Others can send any number at all."""
+    lat, lon = details.get("adv_lat", 0), details.get("adv_lon", 0)
+    if (lat, lon) == (0, 0) or abs(lat) > 90 or abs(lon) > 180:
+        return None
+    return lat, lon
+
+
+FLOOD_ROUTES = (0, 1)
+TRACE = 9
+
+
+def heard(event) -> Heard:
+    packet = event.payload
+    # Only a flooded packet lists the repeaters it has passed. Others list those to come.
+    passed = packet.get("route_type") in FLOOD_ROUTES and packet.get("payload_type") != TRACE
+    return Heard(packet.get("snr"), packet.get("rssi"), packet.get("path_len") if passed else None)
+
+
 class MeshCoreRadio:
     """The real radio, over Bluetooth or USB. See `Radio` for what each command does."""
 
@@ -143,7 +180,6 @@ class MeshCoreRadio:
         EventType.ADVERTISEMENT: "contacts",
         EventType.NEW_CONTACT: "contacts",
         EventType.PATH_UPDATE: "contacts",
-        EventType.RX_LOG_DATA: "heard",
         EventType.DISCONNECTED: "lost",
     }
 
@@ -175,6 +211,8 @@ class MeshCoreRadio:
             device.subscribe(event_type, lambda event, kind=kind: on_event(kind, None))
         device.subscribe(EventType.ACK, lambda event: on_event("ack", event.payload.get("code")))
 
+        device.subscribe(EventType.RX_LOG_DATA, lambda event: on_event("heard", heard(event)))
+
         details = await self._ask(device.commands.send_device_query())
         info = device.self_info
         return RadioInfo(
@@ -184,6 +222,10 @@ class MeshCoreRadio:
             manual_add_contacts=info.get("manual_add_contacts", False),
             model=details.get("model", ""),
             version=details.get("ver", ""),
+            frequency=info.get("radio_freq", 0),
+            bandwidth=info.get("radio_bw", 0),
+            spreading=info.get("radio_sf", 0),
+            position=position(info),
         )
 
     async def close(self) -> None:
@@ -208,10 +250,32 @@ class MeshCoreRadio:
     async def battery(self) -> int:
         return (await self._ask(self._device.commands.get_bat())).get("level", 0)
 
+    async def stats(self) -> dict:
+        commands = self._device.commands
+        core = await self._ask(commands.get_stats_core())
+        air = await self._ask(commands.get_stats_radio())
+        packets = await self._ask(commands.get_stats_packets())
+        return {
+            "battery_mv": core["battery_mv"],
+            "uptime": core["uptime_secs"],
+            "noise_floor": air["noise_floor"],
+            "sending_seconds": air["tx_air_secs"],
+            "received": packets["recv"],
+            "sent": packets["sent"],
+        }
+
     async def contacts(self) -> list[Contact]:
         found = await self._ask(self._device.commands.get_contacts(lastmod=0))
         return [
-            Contact(key, c["adv_name"], c["type"], c["last_advert"]) for key, c in found.items()
+            Contact(
+                key,
+                c["adv_name"],
+                c["type"],
+                c["last_advert"],
+                hops=c["out_path_len"] if c.get("out_path_len", -1) >= 0 else None,
+                position=position(c),
+            )
+            for key, c in found.items()
         ]
 
     async def get_channel(self, slot: int) -> tuple[str, bytes]:
@@ -236,6 +300,9 @@ class MeshCoreRadio:
             text_type=message["txt_type"],
             sender=message["pubkey_prefix"] if direct else "",
             slot=-1 if direct else message["channel_idx"],
+            snr=message.get("SNR"),
+            # 255 means it came by a set route, and then the radio does not count hops.
+            hops=message["path_len"] if message.get("path_len", 255) != 255 else None,
         )
 
     async def send_direct(self, key: str, text: str, timestamp: int, attempt: int) -> Sent:

@@ -2,10 +2,12 @@
 
 import asyncio
 import hashlib
+import random
 from collections import deque
 from collections.abc import Iterable
+from dataclasses import replace
 
-from .radio import Contact, EventHandler, Incoming, RadioError, RadioInfo, RadioLost, Sent
+from .radio import Contact, EventHandler, Heard, Incoming, RadioError, RadioInfo, RadioLost, Sent
 
 PUBLIC_SECRET = bytes.fromhex("8b3387e9c5cdea6ac9e5edbaa115cd72")
 
@@ -49,7 +51,8 @@ class FakeRadio:
 
     def deliver(self, *messages: Incoming) -> None:
         self.inbox.extend(messages)
-        self.emit("heard")
+        for message in messages:
+            self.emit("heard", Heard(message.snr, -90, message.hops))
         self.emit("waiting")
 
     def drop(self) -> None:
@@ -99,6 +102,17 @@ class FakeRadio:
         await self._command("battery")
         return 4100
 
+    async def stats(self) -> dict:
+        await self._command("stats")
+        return {
+            "battery_mv": 4020,
+            "uptime": 93_600,
+            "noise_floor": -112,
+            "sending_seconds": 74,
+            "received": 1840,
+            "sent": 126,
+        }
+
     async def contacts(self) -> list[Contact]:
         await self._command("contacts")
         return list(self.people)
@@ -145,25 +159,57 @@ class DemoRadio(FakeRadio):
     def __init__(self):
         super().__init__("Demo radio", delay=0.05)
         self.ack_timeout = 2.0
+        self.info = replace(self.info, frequency=910.525, bandwidth=62.5, spreading=7)
+        self.info = replace(self.info, position=(49.2965, -123.14))
+        self.random = random.Random(7)
         names = ("Alice", "Bob", self.OUT_OF_RANGE)
         self.people = [
-            Contact(fake_key(name), name, 1, 1_767_000_000 + i) for i, name in enumerate(names)
+            Contact(fake_key(name), name, 1, 1_767_000_000 + i, hops=(0, 2, None)[i])
+            for i, name in enumerate(names)
         ]
-        self.people.append(Contact(fake_key("Hilltop"), "Hilltop repeater", 2, 1_767_000_000))
-        weather = hashlib.sha256(b"#weather").digest()[:16]
-        self.channels[1] = ("#weather", weather)
+        spots = [(49.327, -123.07), (49.263, -123.23), (49.38, -123.33)]
+        self.people = [
+            replace(person, position=spot) for person, spot in zip(self.people, spots, strict=True)
+        ]
+        hill = Contact(fake_key("Hilltop"), "Hilltop repeater", 2, 1_767_000_000, 1)
+        self.people.append(replace(hill, position=(49.37, -123.08)))
+        self.channels[1] = ("#weather", hashlib.sha256(b"#weather").digest()[:16])
         # Fixed times, so a restart does not add these again.
+        hello, weather = "Bob: Good morning, mesh 👋", "Alice: Clear skies on the ridge"
         self.inbox.extend(
             [
                 self._from("Alice", "Hi! This is a simulated radio. Send me something.", 1),
-                Incoming("channel", "Bob: Good morning, mesh 👋", 1_767_000_002, slot=0),
-                Incoming("channel", "Alice: Clear skies on the ridge", 1_767_000_003, slot=1),
+                Incoming("channel", hello, 1_767_000_002, slot=0, snr=2.25, hops=2),
+                Incoming("channel", weather, 1_767_000_003, slot=1, snr=-5, hops=5),
             ]
         )
 
+    async def connect(self, on_event: EventHandler) -> RadioInfo:
+        info = await super().connect(on_event)
+        for _ in range(30):
+            self._overhear()
+        self._chatter = asyncio.create_task(self._keep_overhearing())
+        return info
+
+    async def close(self) -> None:
+        self._chatter.cancel()
+        await super().close()
+
+    def _overhear(self) -> None:
+        """Pretend traffic between other people."""
+        hops = self.random.choice([0, 1, 1, 2, 2, 2, 3, 3, 4, 6, None])
+        snr = round(self.random.uniform(-6, 12) * 4) / 4
+        self.emit("heard", Heard(snr, round(-108 + snr * 2), hops))
+
+    async def _keep_overhearing(self) -> None:
+        while True:
+            await asyncio.sleep(self.random.uniform(2, 9))
+            self._overhear()
+
     @staticmethod
     def _from(name: str, text: str, second: int) -> Incoming:
-        return Incoming("dm", text, 1_767_000_000 + second, sender=fake_key(name)[:12])
+        when = 1_767_000_000 + second
+        return Incoming("dm", text, when, sender=fake_key(name)[:12], snr=9.5, hops=0)
 
     def _later(self, seconds: float, messages: Iterable[Incoming]) -> None:
         asyncio.get_running_loop().call_later(seconds, self.deliver, *messages)
@@ -173,10 +219,11 @@ class DemoRadio(FakeRadio):
         self.default_ack = None if name == self.OUT_OF_RANGE else "late"
         sent = await super().send_direct(key, text, timestamp, attempt)
         if self.default_ack:
-            reply = Incoming("dm", f"You said: {text}"[:120], timestamp, sender=key[:12])
+            reply = Incoming("dm", f"You said: {text}"[:120], timestamp, sender=key[:12], snr=8)
             self._later(2.5, [reply])
         return sent
 
     async def send_channel(self, slot: int, text: str, timestamp: int) -> None:
         await super().send_channel(slot, text, timestamp)
-        self._later(2.5, [Incoming("channel", "Bob: Heard you here", timestamp, slot=slot)])
+        reply = Incoming("channel", "Bob: Heard you here", timestamp, slot=slot, snr=1.5, hops=3)
+        self._later(2.5, [reply])
