@@ -115,7 +115,7 @@ async def test_removing_and_hiding(chat):
 
 
 @scenario
-async def test_a_removal_that_did_not_arrive_leaves_the_report(chat):
+async def test_a_removal_counts_here_at_once(chat):
     async with chat.running():
         text = "POWER - Hope: out | for now"
         id = chat.service.report(DM, "client-dm", text)["id"]
@@ -123,8 +123,12 @@ async def test_a_removal_that_did_not_arrive_leaves_the_report(chat):
         chat.radio.acks.extend([None, None, None])
         ended = chat.service.end_report(id, "client-end")["id"]
         await until(lambda: chat.status(ended) == "failed")
-        (report,) = bulletins.overview(chat.db)  # it is still on their screen
-        assert report["removal"] == "failed"
+        assert not bulletins.overview(chat.db)
+        (report,) = bulletins.everything(chat.db)  # it may still be on their screen
+        assert (report["removed"], report["removal"]) == ("sender", "failed")
+        again = chat.service.end_report(id, "client-again")["id"]
+        await until(lambda: chat.status(again) == "delivered")
+        assert bulletins.everything(chat.db)[0]["removal"] is None
 
 
 def test_nobody_knows_how_long():

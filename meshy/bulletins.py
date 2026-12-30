@@ -235,11 +235,12 @@ def everything(db: "Database") -> list[dict]:
 
     A report of ours is listed even if it did not get through, with its status. `got` says
     who confirmed the latest version of a report, and `confirmed` what became of our own
-    confirmation. `removed` is "sender" if they took it back, or "here" if it is hidden."""
+    confirmation. `removed` is "sender" if they took it back, or "here" if it is hidden.
+    One of ours counts as removed at once, and `removal` says if others may not know yet."""
     now = int(time.time())
     hidden = db.hidden_reports()
     withdrawn = set()
-    removals: dict[tuple, str] = {}  # of ours, that did not get through
+    removals: dict[tuple, str] = {}  # of ours, that did not get through (yet)
     receipts: list[dict] = []
     services: dict[tuple, dict] = {}
     words = ["GOT IT - ", *(f"{word} - " for word in KINDS)]
@@ -252,15 +253,15 @@ def everything(db: "Database") -> list[dict]:
             about = (message["conversation_id"], report["kind"], report["place"].casefold())
             receipts.append({"about": about, "mine": mine, "to": report["to"], **_who(message)})
             continue
-        unsent = mine and message["status"] in UNSENT
         author = "" if mine else message["sender_name"]
         chat = message["conversation_id"]
         key = (chat, mine, author, report["kind"], report["place"].casefold())
-        if report["withdrawn"] and key not in services:
-            if unsent:
-                removals.setdefault(key, message["status"])
-            else:
-                withdrawn.add(key)
+        if report["withdrawn"] and key not in services and key not in withdrawn:
+            withdrawn.add(key)
+            # Only a private message is confirmed, so in a channel "sent" is the end of it.
+            waiting = ("sending", "sent") if chat.startswith("dm-") else ("sending",)
+            if mine and message["status"] in (*UNSENT, *waiting):
+                removals[key] = "sending" if message["status"] in waiting else message["status"]
         if report["withdrawn"]:
             continue
         chart = KINDS[report["kind"].upper()].chart

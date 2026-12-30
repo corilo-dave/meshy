@@ -150,11 +150,10 @@ const askAgain = (s) => s.mine && !unsent(s) && (s.ended || (!s.valid && now() -
 /** Whether it got through, as [words, class]. Only a private message or a room can tell. */
 function reportNews(s) {
   const chat = chatOf(s);
-  if (s.removed) return [s.removed === "here" ? "Hidden on your screens" : s.mine ? "You removed it" : "Its sender removed it", ""];
+  if (s.removed) return [s.removed === "here" ? "Hidden on your screens" : s.mine ? { queued: "Removed here. Others hear of it once the radio is back", sending: "Removed here. Telling the others", failed: "Removed here, but not confirmed, so others may still see it" }[s.removal] ?? "You removed it" : "Its sender removed it", s.removal ? "late" : ""];
   const got = s.got.map((name) => name || chat?.title || "someone");
   const confirmed = got.length ? `${listed.format(got.length > 4 ? [...got.slice(0, 3), `${got.length - 3} more`] : got)} got this` : "";
   if (!s.mine) return s.confirmed === "failed" ? ["Your “got this” was not confirmed", "late"] : s.confirmed ? ["You said you got this", ""] : [confirmed, ""];
-  if (s.removal) return [s.removal === "queued" ? "Waiting to be removed" : "Removing it was not confirmed, so others may still see it", "late"];
   if (s.status === "queued") return ["Waiting for the radio. Nobody has it yet", "late"];
   if (s.status === "sending") return ["Sending", ""];
   if (s.status === "failed") return chat?.kind === "dm" && /confirm/.test(s.error ?? "") ? ["Not confirmed, so it may not have arrived", "late"] : ["Not sent", "late"];
@@ -231,6 +230,7 @@ function drawBulletins() {
 function removedPart(row) {
   if (!removed.length) return [];
   const on = localStorage.getItem("show removed") === "yes";
+  const open = removed.filter((s) => s.removal === "failed").length;
   const box = make("input", { type: "checkbox", checked: on, data: { focus: "show removed" } });
   box.onchange = () => {
     localStorage.setItem("show removed", box.checked ? "yes" : "no");
@@ -239,7 +239,7 @@ function removedPart(row) {
   };
   const rows = on ? removed.map(row) : [];
   for (const one of rows) one.classList.add("ended");
-  return [make("li", { className: "show-removed" }, make("label", {}, box, `Show removed (${removed.length})`)), ...rows];
+  return [make("li", { className: "show-removed" }, make("label", {}, box, `Show removed (${removed.length})`, ...(open ? [make("small", { className: "late", textContent: `${open} not confirmed` })] : []))), ...rows];
 }
 
 // One bulletin, in the place of a chat. It stays open when its sender updates it.
@@ -286,7 +286,11 @@ function reportRow(s, open) {
   const actions = make("div", { className: "report-actions" });
   if (s.removed) {
     if (s.removed === "here") actions.append(reportButton(s, "Show it again", "secondary", () => api("DELETE", `/services/${s.id}/hide`)));
-    else if (s.mine) actions.append(other("Report it again", () => open(fromService(s))));
+    else if (s.mine && s.removal === "failed" && chat?.can_send) {
+      const clientId = uuid();
+      actions.append(reportButton(s, "Try again", "secondary", () => api("POST", `/services/${s.id}/end`, { client_id: clientId }), "Telling them again."));
+    }
+    if (s.mine && s.removed === "sender") actions.append(other("Report it again", () => open(fromService(s))));
     if (actions.childElementCount) row.append(actions);
     return row;
   }
