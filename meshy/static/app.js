@@ -675,6 +675,31 @@ $("open-primer").onclick = $("more-primer").onclick = () => {
   $("sheet").scrollTop = 0;
 };
 
+// Letting another phone at home in: its camera opens the page and signs in.
+
+document.addEventListener("click", (event) => {
+  if (event.target.closest("[data-connect-phone]")) showConnectPhone();
+});
+
+async function showConnectPhone() {
+  const box = make("div", {}, quiet("Loading…"));
+  openSheet("Connect a phone", box);
+  try {
+    const { phones, access_code } = await api("GET", "/card");
+    if (!phones.length) return box.replaceChildren(quiet("Meshy is set to work only on this computer. In config.toml, change host to \"0.0.0.0\", then start Meshy again."));
+    box.replaceWith(
+      make("p", { textContent: "Connect the phone to the same Wi-Fi as the computer, then point its camera at this code." }),
+      qrPicture(`${phones[0]}/#code=${encodeURIComponent(access_code)}`, "QR code that opens Meshy on a phone"),
+      quiet("Or type this address in the phone’s browser:"),
+      ...phones.map((address) => make("p", { className: "key", textContent: address })),
+      quiet(`The access code is ${access_code}. Anyone with it can read your messages and write as your radio.`),
+      quiet("Doesn’t open? On the computer, double-click allow-phones in the Meshy folder. If the phone says the Wi-Fi has no internet, choose to stay connected."),
+    );
+  } catch (error) {
+    box.replaceChildren(make("p", { className: "error", textContent: error.message }));
+  }
+}
+
 // Signal and hops
 
 // The weakest signal LoRa can still read, in dB, by spreading factor.
@@ -1471,9 +1496,17 @@ addEventListener("online", () => {
 });
 
 startMap();
+// A scanned code brings the access code along. The part after # never leaves the phone
+// by itself, and it is taken out of the address at once.
+const given = location.hash.startsWith("#code=") ? decodeURIComponent(location.hash.slice(6)) : "";
+if (given) history.replaceState(null, "", "/");
 followAddress();
 api("GET", "/state").then(connect, (error) => {
-  if (!(error instanceof Unreachable)) return;
+  if (!(error instanceof Unreachable)) {
+    if (!given) return;
+    $("code").value = given;
+    return $("login-form").requestSubmit();
+  }
   $("app").hidden = false;
   retryTimer = setTimeout(() => location.reload(), 5000);
 });

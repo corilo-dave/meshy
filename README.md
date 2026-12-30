@@ -10,6 +10,18 @@ hand in [docs/spec.md](docs/spec.md) are still to do.
 
 ## Run it
 
+**On Windows, the short way:** install [Python](https://www.python.org/downloads/) 3.11 or
+newer, get this repository, and double-click `start.bat`. The first time, it installs what
+Meshy needs from the internet. After that it starts Meshy and opens the page, with no
+internet needed. For an icon on the desktop, right-click `start.bat`, choose *Show more
+options*, *Send to*, *Desktop (create shortcut)*, and name it Meshy.
+
+**For the rest of the household,** open the *?* at the top of Meshy and choose *Print
+emergency instructions*. That is one sheet, filled in with your own radio, address and
+access code, for someone who has never used it.
+
+**By hand:**
+
 Needs [Git](https://git-scm.com) and Python 3.11 or newer. In PowerShell, once, while online:
 
     git clone https://github.com/corilo-dave/meshy.git
@@ -30,13 +42,16 @@ pair it in Windows Settings, disconnect the MeshCore phone app, and set `transpo
 `config.toml` to `"ble"` (Bluetooth) or `"serial"` (USB). Meshy takes waiting messages off
 the radio, so they no longer reach the phone app.
 
-**Your phone.** Set `host` in `config.toml` to `"0.0.0.0"`, and let devices on your own
-network in, once, from a PowerShell window opened with *Run as administrator*:
+**Phones at home.** Anyone on your network with the access code can use Meshy in their
+browser, several at once. Double-click `allow-phones.bat` once and choose *Yes*
+(`start.bat` does this when it installs). Then open the *?* in Meshy, choose *Connect a
+phone*, and point the phone's camera at the code: it opens Meshy and signs in. Everyone
+writes as the same radio, so sign your messages.
 
-    New-NetFirewallRule -DisplayName "Meshy phone" -Direction Inbound -Protocol TCP -LocalPort 8080 -RemoteAddress LocalSubnet -Action Allow
-
-Restart Meshy and open the address it prints. Turn off sleep in Windows while you use it.
-Never forward this port from the internet.
+An older `config.toml` may say `host = "127.0.0.1"`, which keeps Meshy to this PC. Change
+it to `"0.0.0.0"`. Turn off sleep in Windows while you use it. If the router gives the PC
+a new address, printed codes stop working, so reserve its address in the router if you
+can. Never forward this port from the internet.
 
 **Update it.** Stop Meshy, then:
 

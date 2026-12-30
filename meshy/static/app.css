@@ -366,3 +366,5 @@ dd { margin: 0; overflow-wrap: anywhere; }
 .tick input { flex: none; width: 1.35rem; height: 1.35rem; min-height: 0; margin: 0; padding: 0; accent-color: var(--accent); }
 .row-actions { display: flex; flex-wrap: wrap; gap: 0 1.2rem; }
 .row-actions button { padding: 0; }
+.print-card { display: block; min-height: 2.75rem; line-height: 2.75rem; text-align: center; border: 1px solid var(--accent); color: var(--accent); font-weight: 600; text-decoration: none; }
+#explain .print-card { margin-top: .8rem; }

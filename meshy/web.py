@@ -152,15 +152,28 @@ def access_code(config: Config, db: Database) -> str:
     return code
 
 
-def print_welcome(config: Config, code: str, host: str, port: int) -> None:
-    addresses = ["localhost"]
-    if host == "0.0.0.0":
-        with contextlib.suppress(OSError):
-            found = socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET)
-            addresses = sorted({str(entry[4][0]) for entry in found}) or addresses
+def phone_addresses(host: str, port: int) -> list[str]:
+    """Where other devices on the network find Meshy, the likeliest first. Empty if the
+    config keeps it to this PC."""
+    if host != "0.0.0.0":
+        return []
+    names = []
+    with contextlib.suppress(OSError), socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as trial:
+        trial.connect(("192.0.2.1", 9))  # sends nothing, but shows which network is in use
+        names.append(trial.getsockname()[0])
+    with contextlib.suppress(OSError):
+        found = socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET)
+        names += sorted({str(entry[4][0]) for entry in found})
+    usable = [n for n in dict.fromkeys(names) if not n.startswith(("127.", "169.254.", "0."))]
+    # This name stays the same when the router hands out another address. Most phones
+    # understand it, but not all.
+    return [f"http://{name}:{port}" for name in [*usable, f"{socket.gethostname().lower()}.local"]]
+
+
+def print_welcome(code: str, host: str, port: int) -> None:
     print("\nOpen Meshy in a browser:")
-    for address in addresses:
-        print(f"  http://{address}:{port}")
+    for address in [f"http://localhost:{port}", *phone_addresses(host, port)]:
+        print(f"  {address}")
     print(f"Access code: {code}\n", flush=True)
 
 
@@ -184,7 +197,7 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
         app.state.code = access_code(config, db)
         app.state.service = ChatService(db, hub.publish)
         if welcome:
-            print_welcome(config, app.state.code, *welcome)
+            print_welcome(app.state.code, *welcome)
         radio_task = asyncio.create_task(
             radio.supervise(make_radio or make_radio_factory(config), app.state.service)
         )
@@ -239,6 +252,10 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
     def index() -> FileResponse:
         return FileResponse(STATIC / "index.html")
 
+    @app.get("/card")
+    def card_page() -> FileResponse:
+        return FileResponse(STATIC / "card.html")
+
     @app.post("/api/login")
     async def login(body: Login, request: Request) -> Response:
         address = request.client.host if request.client else ""
@@ -280,6 +297,17 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
                 "region": (maps / "region.pmtiles").is_file(),
                 "fonts": (maps / "fonts").is_dir(),
             },
+        }
+
+    @api.get("/card")
+    async def card() -> dict:
+        """For letting someone in. This shows the access code on purpose."""
+        host, port = welcome or (config.web.host, config.web.port)
+        return {
+            "address": f"http://localhost:{port}",
+            "phones": phone_addresses(host, port),
+            "access_code": app.state.code,
+            "usb": config.radio.transport == "serial",
         }
 
     @api.get("/contacts")

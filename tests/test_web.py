@@ -10,7 +10,7 @@ from starlette.websockets import WebSocketDisconnect
 from meshy.config import Config, DataConfig, RadioConfig, WebConfig
 from meshy.fake_radio import FakeRadio, fake_key
 from meshy.radio import Incoming
-from meshy.web import create_app, database_path
+from meshy.web import create_app, database_path, phone_addresses
 
 DM = f"dm-{fake_key('Alice')}"
 SCRIPT = "<script>alert(1)</script>"
@@ -179,6 +179,19 @@ def test_page_never_builds_html_from_text():
     script = "".join(file.read_text(encoding="utf-8") for file in sorted(STATIC.glob("*.js")))
     for unsafe in ("innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "randomUUID"):
         assert unsafe not in script.replace("crypto.randomUUID() needs", "")
+
+
+def test_printed_instructions(client, site):
+    assert client.get("/card").status_code == 200
+    card = client.get("/api/card").json()
+    assert card["access_code"] == "123456" and card["usb"] is False
+    assert card["address"] == "http://localhost:8000"
+    assert card["phones"] and all(a.endswith(":8000") for a in card["phones"])
+    assert not any(part in str(card["phones"]) for part in ("127.0.0.1", "169.254.", "localhost"))
+    assert phone_addresses("127.0.0.1", 8000) == []
+    client.cookies.clear()
+    assert client.get("/api/card").status_code == 401
+    assert "123456" not in client.get("/card").text
 
 
 def test_inviting(client, site):

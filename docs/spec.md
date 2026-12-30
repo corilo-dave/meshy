@@ -31,6 +31,10 @@ This spec is written for a coding agent. **Must** marks a requirement. Where the
 - Radio setup such as firmware, region, frequency and node name. Do that once with the official MeshCore tools.
 - Push notifications. See the limits below.
 
+### Who it is for
+
+Emergency preparedness. Most people will open it rarely, and only when other communications are down. Each household has its own radio and usually one operator, but anyone at home may have to connect it and use it. So the simplest path comes first: am I connected, who can I reach, tell them. `start.bat` starts it with a double-click, and `/card` prints one sheet of instructions with the household’s own details. Keep that sheet right when a screen or word it mentions changes. (Added 30 December 2026.)
+
 ### Limits the owner should expect
 
 - The phone works only while it can reach the PC over Wi-Fi. The radio stays with the PC.

@@ -1,0 +1,49 @@
+/* The printed instructions: dark ink on white paper, one sheet, both sides. */
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: #d9dad6; color: #111; font: 1rem/1.4 "Segoe UI", system-ui, sans-serif; }
+nav { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1.2rem; padding: 1rem; background: #14181a; color: #eee; }
+nav p { flex: 1 1 20rem; margin: 0; }
+nav a { color: #e8b65c; min-height: 2.75rem; line-height: 2.75rem; }
+nav button { min-height: 2.75rem; padding: 0 1.4rem; border: 0; background: #dba23f; color: #111; font: inherit; font-weight: 700; }
+#problem { flex-basis: 100%; color: #ff9d8f; }
+.sheet { max-width: 50rem; margin: 1.2rem auto; padding: 1.6rem; background: #fff; }
+h1 { margin: 0 0 .4rem; font-size: 1.7rem; line-height: 1.15; }
+h2 { margin: 1.1rem 0 .25rem; font-size: 1.1rem; }
+p { margin: .25rem 0; }
+.lead { font-size: 1.05rem; }
+.warning { margin: .7rem 0; padding: .5rem .8rem; border: 3px solid #111; font-size: 1.1rem; }
+ol, ul { margin: .25rem 0; padding-left: 1.4rem; }
+li { margin: .2rem 0; }
+.steps { list-style: none; padding: 0; counter-reset: step; }
+.steps > li { position: relative; margin: 0; padding: .7rem 0 .7rem 3.2rem; border-top: 1px solid #999; counter-increment: step; break-inside: avoid; }
+.steps > li::before { content: counter(step); position: absolute; left: 0; top: .75rem; width: 2.3rem; height: 2.3rem; border-radius: 50%; background: #111; color: #fff; font: 700 1.3rem/2.3rem system-ui, sans-serif; text-align: center; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+.steps h2 { margin: 0 0 .15rem; font-size: 1.25rem; }
+.phone { display: flex; align-items: center; gap: 1rem; margin-top: .4rem; padding: .5rem .9rem .5rem .3rem; border: 2px solid #111; break-inside: avoid; }
+.phone svg { flex: none; display: block; width: 9rem; shape-rendering: crispEdges; }
+.phone h2 { margin-top: 0; }
+.code { font-family: ui-monospace, Consolas, monospace; font-size: 1.15em; overflow-wrap: anywhere; }
+.example { padding: .4rem .8rem; border-left: 4px solid #111; font-style: italic; }
+input { width: 18rem; max-width: 100%; min-height: 2.75rem; padding: 0 .4rem; border: 0; border-bottom: 2px solid #555; border-radius: 0; background: #fff6df; color: #111; font: inherit; font-weight: 600; }
+input.short { width: 10rem; }
+table { width: 100%; border-collapse: collapse; }
+th { text-align: left; font-size: .85rem; }
+td { width: 50%; padding: .1rem .6rem .1rem 0; }
+td input { width: 100%; }
+.checks { list-style: none; padding: 0; }
+.checks li { padding-left: 1.7rem; text-indent: -1.7rem; }
+.checks li::before { content: "☐ "; font-size: 1.25rem; line-height: 1; }
+.printed { color: #555; font-size: .8rem; }
+
+@media print {
+  @page { margin: 11mm 13mm; }
+  nav { display: none; }
+  body { background: none; font-size: 10.5pt; line-height: 1.28; }
+  .steps > li { padding-top: .5rem; padding-bottom: .45rem; }
+  .steps > li::before { top: .5rem; }
+  .sheet { max-width: none; margin: 0; padding: 0; }
+  .sheet + .sheet { break-before: page; }
+  input { min-height: 0; height: 1.75rem; background: none; border-bottom: 1px solid #111; }
+  input::placeholder { color: transparent; }
+  h2 { margin-top: .8rem; }
+}

@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Emergency radio instructions</title>
+<link rel="icon" href="/static/icon.png">
+<link rel="stylesheet" href="/static/card.css">
+<script src="/static/qr.js" defer></script>
+<script src="/static/card.js" defer></script>
+</head>
+<body>
+<nav>
+  <p><b>Check this, fill in the boxes, then print it.</b> Keep it with the radio. It shows your access code, so don’t post it online. What you type is saved in this browser.</p>
+  <p id="problem" role="alert" hidden></p>
+  <a href="/">Back to Meshy</a>
+  <button id="print" type="button">Print</button>
+</nav>
+
+<main>
+<section class="sheet">
+  <h1>When phones and the internet are down</h1>
+  <p class="lead">This radio sends short text messages to other radios nearby. Anyone in the house can use it. You can’t break anything.</p>
+  <p class="warning"><b>It does not reach 911.</b> If any phone works, call 911 first.</p>
+
+  <ol class="steps">
+    <li><h2>Turn on the radio</h2>
+      <p data-for="ble">Plug it into any USB power, near the computer. Its small screen lights up.</p>
+      <p data-for="serial" hidden>Plug it into the computer with its USB cable. Its small screen lights up.</p>
+      <label>It is kept <input data-save="place" placeholder="where?"></label></li>
+    <li><h2>Start Meshy on the computer</h2>
+      <p>Double-click the <b>Meshy</b> icon on the desktop. A black window opens: leave it open. Then a web page opens by itself.</p>
+      <p>If the page doesn’t open, start a web browser and go to <b class="code" id="address"></b></p>
+      <p>If it asks for an access code: <b class="code" id="code"></b></p></li>
+    <li><h2>Wait for “Connected”</h2>
+      <p>Look at the top left, under <b id="radio"></b>. It can take a minute. If it says “Radio offline”, see the other side.</p></li>
+    <li><h2>Write to our group</h2>
+      <p><label>Under <b>Chats</b>, choose <input data-save="group" id="group" placeholder="group name"></label> Type at the bottom and press the arrow.</p>
+      <p>Say <b>who you are</b>, <b>where you are</b>, and <b>whether you’re OK</b> or what you need. Everyone in the house shares this radio, so always sign with your name.</p>
+      <p class="example">Sam at 12 Oak St. All 3 of us OK. No power. Will check again at 6.</p></li>
+    <li><h2>Wait for an answer</h2>
+      <p>In a group, <b>Sent</b> only means that it left this radio. You know it arrived when someone answers. When you write to one person, <b>Delivered</b> means that it reached their radio.</p>
+      <p>No answer? Try again in a few minutes. Moving the radio to an upstairs window helps most.</p></li>
+  </ol>
+  <div class="phone" id="phone" hidden>
+    <svg id="phone-code" role="img" aria-label="QR code that opens Meshy on a phone"><path></path></svg>
+    <div>
+      <h2>Or use your own phone at home</h2>
+      <p>First do steps 1 and 2: the radio and the computer must be on. Connect to our Wi-Fi <input data-save="wifi" class="short" placeholder="Wi-Fi name" aria-label="Wi-Fi name"> then point the camera at this code. If the phone says there is no internet, stay connected.</p>
+      <p>Or type <b class="code" id="phone-address"></b></p>
+    </div>
+  </div>
+</section>
+
+<section class="sheet">
+  <h1>If something is wrong</h1>
+  <h2>“Radio offline”</h2>
+  <ol>
+    <li>Is the radio’s screen on? If not, try another cable or power source.</li>
+    <li data-for="ble">Turn off Bluetooth on every phone in the house. Only one device can use the radio at a time.</li>
+    <li data-for="ble">Bring the radio next to the computer.</li>
+    <li data-for="serial" hidden>Unplug the USB cable and plug it in again.</li>
+    <li>Press the radio’s small <b>RST</b> button once and wait a minute. Meshy tries again by itself.</li>
+  </ol>
+
+  <h2>A phone can’t open Meshy</h2>
+  <p>Is it on our Wi-Fi, and is the Wi-Fi box switched on? The address may have changed: on the computer, press <b>?</b> at the top of Meshy, then <b>Connect a phone</b>, for a new code.</p>
+
+  <h2>No computer, or no power for it: use a phone</h2>
+  <ol>
+    <li>Close Meshy, or turn off the computer. Otherwise it holds the radio.</li>
+    <li>On the phone, turn on Bluetooth and open the <b>MeshCore</b> app. It must already be installed.</li>
+    <li>Connect to <b id="bluetooth"></b>. If it asks for a code, look on the radio’s screen, or use <input data-save="pin" class="short" placeholder="code" aria-label="Pairing code"></li>
+    <li>The same people and groups are there, because the radio remembers them. Older messages stay in Meshy.</li>
+  </ol>
+
+  <h2>Make the batteries last</h2>
+  <p>The radio only gets messages while it is on. To save power, turn everything off and check in at set times:
+    <input data-save="times" placeholder="for example 8:00, 12:00 and 18:00" aria-label="Check-in times"></p>
+
+  <h2>Our people</h2>
+  <table>
+    <thead><tr><th>Name in Meshy</th><th>Who and where they are</th></tr></thead>
+    <tbody id="people"></tbody>
+  </table>
+
+  <h2>Ready before it’s needed</h2>
+  <ul class="checks">
+    <li>This sheet is with the radio, and everyone at home has tried it once.</li>
+    <li>The computer’s sign-in is known to the people who may need it.</li>
+    <li>The MeshCore app is on a phone, and has been connected to the radio once.</li>
+    <li>A power bank for the radio is charged.</li>
+    <li>We sent a test message and got an answer on <input data-save="tested" class="short" placeholder="date" aria-label="Date of the last test"></li>
+  </ul>
+  <p class="printed" id="printed"></p>
+</section>
+</main>
+</body>
+</html>

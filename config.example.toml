@@ -8,7 +8,7 @@ serial_port = "COM3"
 serial_baud = 115200
 
 [web]
-host = "127.0.0.1"
+host = "0.0.0.0"           # phones on your network too; "127.0.0.1" = only this PC
 port = 8080
 access_code = ""           # empty = generate six digits on first run and save them
 
