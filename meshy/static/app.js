@@ -94,6 +94,9 @@ function connect() {
       const step = sessionStorage.getItem("open guide");
       sessionStorage.removeItem("open guide");
       if (step) showGuide(step);
+      const words = sessionStorage.getItem("say");
+      sessionStorage.removeItem("say");
+      if (words) toast(words);
     } catch (error) {
       if (!(error instanceof Unreachable)) console.error(error); // a fault in the page itself
       ws.close();
@@ -1141,14 +1144,14 @@ function drawSettings() {
   gets.classList.toggle("pointed", pointed === "checkins");
   $("settings-body").replaceChildren(make("div", {},
     make("section", { className: `settings-radio ${working ? "working" : ""}` },
-      make("h3", { textContent: "Your radio" }),
+      make("h3", { textContent: state.radios.length > 1 ? "Active radio" : "Your radio" }),
       make("p", { className: "settings-name", textContent: none ? "None yet" : radio.name || "Not reached yet" }),
       ...(none ? [] : [make("p", { className: "settings-state", textContent: RADIO[radio.status] })]),
       ...(none || working ? [] : [make("button", { type: "button", className: "primary", textContent: "Help me fix it", onclick: () => showGuide("fix") })]),
-      ...(working ? [make("button", { type: "button", className: "secondary", textContent: "Name, region and place", onclick: showRadioSettings })] : []),
+      ...(working ? [make("button", { type: "button", className: "secondary", textContent: "Name, region and place", onclick: () => showRadioSettings() })] : []),
       make("button", { type: "button", className: none ? "primary" : "plain", textContent: none ? "Connect your radio" : "Add a radio", onclick: () => showGuide(none ? "radio" : "find") }),
     ),
-    ...(state.radios.length > 1 ? [card("Your radios", ...radioRows())] : []),
+    ...(state.radios.length > 1 ? [make("section", { className: "radio-cards" }, make("h3", { textContent: "Other radios" }), ...radioCards(false))] : []),
     card("Check-ins", gets, practicePeriod()),
     card("Your phones and paper",
       ...(canInstall ? [choice("Add Meshy to this phone", "Puts an icon on its home screen", showInstall)] : []),
@@ -2023,6 +2026,7 @@ function drawFacts() {
   drawRadioSettings();
   drawRadios();
   $("own-fold").querySelector(".count").textContent = noRadio() ? "None yet" : radio.name || RADIO[radio.status];
+  $("own-fold").querySelector("h2").textContent = state.radios.length > 1 ? "Active radio" : "Your radio";
   const stats = radio.stats;
   const tiles = [
     ["Heard", radio.heard_count.toLocaleString(), "since Meshy started"],

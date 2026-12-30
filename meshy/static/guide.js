@@ -132,6 +132,18 @@ function doing(button, action) {
 const myCardLink = () => `meshcore://contact/add?name=${encodeURIComponent(state.radio.name)}&public_key=${state.radio.public_key}&type=1`;
 const inviteIds = {}; // so that pressing Invite twice sends one message
 
+/** The first radio is used at once. Any other is only added to the list. */
+async function takeRadio(transport, where, then) {
+  if (!state.radios.some((r) => r.key)) {
+    await api("PUT", "/radio", { transport, where });
+    state.radio.chosen = true;
+    return guideTo("connecting", { then });
+  }
+  toast("Connecting to it. This can take a minute.");
+  const { radio } = await api("POST", "/radios", { transport, where });
+  guideTo("radioAdded", { radio });
+}
+
 const STEPS = {
   // Where to begin
 
@@ -261,11 +273,7 @@ const STEPS = {
     title: "Which one is yours?",
     draw(data) {
       const box = make("div", { className: "guide" });
-      const use = (transport, where) => async () => {
-        await api("PUT", "/radio", { transport, where });
-        state.radio.chosen = true;
-        guideTo("connecting", { then: data.then });
-      };
+      const use = (transport, where) => () => takeRadio(transport, where, data.then);
       const look = async () => {
         again.disabled = true;
         box.replaceChildren(make("p", { className: "looking", role: "status", textContent: "Looking for radios nearby…" }));
@@ -285,7 +293,7 @@ const STEPS = {
       };
       const again = other("Look again", look);
       setTimeout(look); // once it is on the page
-      return [quiet(state.radio.status === "connected" ? `${state.radio.name} is in use now, so it is not in this list. If you choose another, Meshy uses that one instead. Each radio keeps its own messages, people and groups, and you can go back at any time.` : "This takes about ten seconds."), box, again];
+      return [quiet(state.radio.status === "connected" ? `${state.radio.name} is in use now, so it is not in this list. Another one is added to your list. You choose afterwards whether it becomes the active one.` : "This takes about ten seconds."), box, again];
     },
   },
   pin: {
@@ -297,11 +305,8 @@ const STEPS = {
         say(`Look at the screen of ${radio.name.replace(/^MeshCore-/, "")}. It shows a number with six digits. A radio without a screen usually has 123456.`),
         sheetForm("Connect", [pin.row], async () => {
           await api("POST", "/radio/pair", { address: radio.address, pin: pin.input.value });
-          await api("PUT", "/radio", { transport: "ble", where: radio.address });
-        }, () => {
-          state.radio.chosen = true;
-          guideTo("connecting", { then });
-        }),
+          await takeRadio("ble", radio.address, then);
+        }, () => {}),
         quiet("Connecting can take up to a minute."),
         other("It doesn’t work", () => guideTo("windows", { radio, then })),
       ];
@@ -319,6 +324,18 @@ const STEPS = {
         make("li", { textContent: "Type the number on the radio’s screen, and press Connect." })),
       big("Done. Find it again", () => guideTo("find", { then })),
     ],
+  },
+  // Another radio is only added. Which one is active is a separate choice.
+  radioAdded: {
+    part: "radio",
+    title: "It’s in Meshy now",
+    draw: ({ radio }) => (radio.now
+      ? [say(`That is ${radio.name}, which is active already.`), big("Good", closeGuide)]
+      : [make("div", { className: "worked" }, pigeon(), make("div", {}, make("b", { textContent: radio.name }), say("It is in your list, and not active yet."))),
+        say(`${state.radio.name || "Your other radio"} stays active until you change it.`),
+        activateButton(radio),
+        other("Set it up first", () => visitRadio(radio)),
+        other("Later", closeGuide)]),
   },
   connecting: {
     part: "radio",

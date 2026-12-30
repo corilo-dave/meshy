@@ -70,9 +70,10 @@ pairs it with the number on its screen. If that fails, it opens the Bluetooth se
 Windows.
 
 **More than one radio.** *Settings*, *Add a radio*, or the same button in *My equipment*. One is in
-use at a time. Each keeps its own messages, people and groups, in a file of its own in `data`,
-and you can switch back at any time. While a radio is not in use, new messages wait on it, as many
-as it can hold.
+active at a time, and is marked so. *Activate* changes over, and every open page follows. Each
+radio keeps its own messages, people and groups, in a file of its own in `data`. For a radio that is
+not active, new messages wait on the radio, as many as it can hold. *Set up* changes the name,
+region and place of any of them: Meshy visits it for a moment, and the active one stays connected.
 
 Firmware for Bluetooth and for USB is not the same. With the Bluetooth one, a cable only
 gives power. Meshy takes waiting messages off the radio, so they no longer reach the phone

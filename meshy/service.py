@@ -51,6 +51,28 @@ def hashtag_name(name: str) -> str:
     return name
 
 
+def radio_change(change: str, values: dict, info: RadioInfo | None) -> tuple[str, tuple]:
+    """The command for one setting of a radio, once it is certain that it makes sense."""
+    if change == "name":
+        name = values["name"].strip()
+        if not name or not name.isprintable() or ":" in name:
+            raise Refused("bad_name", "Give it a name, without a colon.")
+        if len(name.encode()) > 31:
+            raise Refused("bad_name", "That name is too long for the radio.")
+        return "set_name", (name,)
+    if change == "position":
+        return "set_position", (values["lat"], values["lon"], values["share"])
+    if change == "power":
+        most = (info.max_power if info else 0) or 22
+        if not 1 <= values["power"] <= most:
+            raise Refused("bad_power", f"This radio takes 1 to {most} dBm.")
+        return "set_power", (values["power"],)
+    region = regions.find(values["region"])
+    if not region:
+        raise Refused("bad_region", "Meshy does not know that region.")
+    return "set_region", (region,)
+
+
 def channel_kind(name: str, secret: bytes) -> str:
     if secret == PUBLIC_SECRET:
         return "public"
@@ -928,26 +950,9 @@ class ChatService:
         return secret.hex()
 
     async def configure(self, change: str, **values) -> None:
-        """Change one setting of the owner's radio, and read back what it took."""
-        if change == "name":
-            name = values["name"].strip()
-            if not name or not name.isprintable() or ":" in name:
-                raise Refused("bad_name", "Give it a name, without a colon.")
-            if len(name.encode()) > 31:
-                raise Refused("bad_name", "That name is too long for the radio.")
-            await self._ask("set_name", name)
-        elif change == "position":
-            await self._ask("set_position", values["lat"], values["lon"], values["share"])
-        elif change == "power":
-            most = (self.info.max_power if self.info else 0) or 22
-            if not 1 <= values["power"] <= most:
-                raise Refused("bad_power", f"This radio takes 1 to {most} dBm.")
-            await self._ask("set_power", values["power"])
-        elif change == "region":
-            region = regions.find(values["region"])
-            if not region:
-                raise Refused("bad_region", "Meshy does not know that region.")
-            await self._ask("set_region", region)
+        """Change one setting of the radio in use, and read back what it took."""
+        command, arguments = radio_change(change, values, self.info)
+        await self._ask(command, *arguments)
         self.info = await self._ask("read_info")
         self.db.set("radio_name", self.info.name)
         self.publish("radio", self.radio_state())

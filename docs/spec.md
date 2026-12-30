@@ -405,7 +405,7 @@ A MeshCore *room server* is a separate radio that keeps a list of who has logged
 - Add a unique index on incoming messages over `conversation_id`, `sender_name`, `sender_ts` and `text`. Use an empty string, not `NULL`, for a missing sender name.
 - Store times as UTC Unix seconds. The browser converts them to local time.
 - Unread means incoming messages with an ID above `last_read_id`.
-- Tie the database to the radio’s public key, and never mix histories. Each radio of the owner has its own database (`radios.py`): the first is `meshy.db`, which also holds the logins, the access code and the list of radios; others are `meshy-radio2.db` and so on. One radio is in use at a time (the owner’s choice, 30 December 2026). A radio that is found is known for certain by its key once it connects: a new one gets a new database, and one that Meshy knows, reached another way, goes to its own. The fake radio must use its own database file.
+- Tie the database to the radio’s public key, and never mix histories. Each radio of the owner has its own database (`radios.py`): the first is `meshy.db`, which also holds the logins, the access code and the list of radios; others are `meshy-radio2.db` and so on. One radio is active at a time (the owner’s choice, 30 December 2026). Another can be added and set up without making it active: Meshy opens a second connection for a minute, only for its settings (`_visit`), and never fetches its messages, because reading takes them off the radio. A radio that is found is known for certain by its key once it connects: a new one gets a new database, and one that Meshy knows, reached another way, goes to its own. The fake radio must use its own database file.
 
 ## Web API
 

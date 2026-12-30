@@ -126,3 +126,10 @@ def test_page_files_do_not_share_names():
             assert name not in found, f"{name} is in both {found.get(name)} and {file}"
             found[name] = file
     assert len(found) > 100
+
+
+def test_every_step_of_the_guide_has_a_name_of_its_own():
+    """Of two steps with one name, the later one would silently win."""
+    guide = (STATIC / "guide.js").read_text(encoding="utf-8")
+    names = re.findall(r"^  (\w+): \{$", guide[guide.index("const STEPS") :], re.M)
+    assert len(names) > 30 and len(names) == len(set(names))

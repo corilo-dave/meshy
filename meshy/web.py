@@ -257,10 +257,13 @@ def maps_path(config: Config) -> Path:
     return Path(config.data.path).parent / "maps"
 
 
-def make_radio_factory(setup: RadioSetup, id: int = 1):
+def make_radio_factory(setup: RadioSetup, id: int = 1, demos: dict | None = None):
     if setup.fake:
-        demo = DemoRadio("Demo radio" if id == 1 else f"Demo radio {id}")
-        return lambda: demo
+        demos = {} if demos is None else demos
+        name = "Demo radio" if id == 1 else f"Demo radio {id}"
+        if id not in demos:
+            demos[id] = DemoRadio(name)
+        return lambda: demos[id]
 
     def make() -> radio.Radio:
         chosen = setup.current()
@@ -324,7 +327,11 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
 
     @contextlib.asynccontextmanager
     async def lifespan(app: FastAPI):
-        factory = make_radio_factory if make_radio is None else lambda setup, id: make_radio
+        demos: dict[int, DemoRadio] = {}  # the simulated radios remember what they were told
+
+        def factory(setup: RadioSetup, id: int):
+            return make_radio or make_radio_factory(setup, id, demos)
+
         app.state.radios = radios = Radios(
             config.radio, database_path(config), hub.publish, factory
         )
@@ -699,21 +706,31 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
     async def list_regions() -> dict:
         return {"regions": [asdict(region) for region in regions.REGIONS]}
 
-    @api.put("/radio/name", status_code=204)
-    async def set_radio_name(body: Nickname) -> None:
-        await chat().configure("name", name=body.name)
+    # Any radio in the list can be set up. Only one is in use, and only that one's messages
+    # are fetched.
+    @api.post("/radios")
+    async def add_radio(body: RadioChoice) -> dict:
+        return {"radio": await app.state.radios.add(body.transport, body.where)}
 
-    @api.put("/radio/position", status_code=204)
-    async def set_radio_position(body: OwnPosition) -> None:
-        await chat().configure("position", **body.model_dump())
+    @api.get("/radios/{id}/settings")
+    async def radio_settings(id: int) -> dict:
+        return await app.state.radios.settings(id)
 
-    @api.put("/radio/power", status_code=204)
-    async def set_radio_power(body: Power) -> None:
-        await chat().configure("power", power=body.power)
+    @api.put("/radios/{id}/name", status_code=204)
+    async def set_radio_name(id: int, body: Nickname) -> None:
+        await app.state.radios.configure(id, "name", name=body.name)
 
-    @api.put("/radio/region", status_code=204)
-    async def set_radio_region(body: Nickname) -> None:
-        await chat().configure("region", region=body.name)
+    @api.put("/radios/{id}/position", status_code=204)
+    async def set_radio_position(id: int, body: OwnPosition) -> None:
+        await app.state.radios.configure(id, "position", **body.model_dump())
+
+    @api.put("/radios/{id}/power", status_code=204)
+    async def set_radio_power(id: int, body: Power) -> None:
+        await app.state.radios.configure(id, "power", power=body.power)
+
+    @api.put("/radios/{id}/region", status_code=204)
+    async def set_radio_region(id: int, body: Nickname) -> None:
+        await app.state.radios.configure(id, "region", region=body.name)
 
     @api.post("/advert", status_code=204)
     async def advert() -> None:

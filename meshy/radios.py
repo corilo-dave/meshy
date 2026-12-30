@@ -9,7 +9,7 @@ import asyncio
 import json
 import logging
 from collections.abc import Callable
-from dataclasses import replace
+from dataclasses import asdict, replace
 from pathlib import Path
 
 from . import radio
@@ -17,11 +17,13 @@ from .config import RadioConfig
 from .db import Database
 from .errors import Refused
 from .radio_setup import RadioSetup
-from .service import ChatService
+from .service import ChatService, radio_change
 
 log = logging.getLogger("meshy")
 
 FIRST = 1
+REACH_SECONDS = 60  # Bluetooth can take a while
+VISIT_SECONDS = 60  # without a request, before Meshy lets go of a radio that is not in use
 
 
 class Radios:
@@ -40,6 +42,9 @@ class Radios:
         self._task: asyncio.Task | None = None
         self._later: set[asyncio.Task] = set()
         self._lock = asyncio.Lock()  # one change at a time
+        # A radio that is not in use, while it is being set up: its id, itself and its facts
+        self._visited: tuple[int, radio.Radio, radio.RadioInfo] | None = None
+        self._leaving: asyncio.Task | None = None
         known = json.loads(self.home.get("radios") or "[]")
         self.known: dict[int, dict] = {entry["id"]: entry for entry in known}
         if FIRST not in self.known:
@@ -55,11 +60,7 @@ class Radios:
     def _open(self, id: int) -> None:
         self.now = id
         self.db = self.home if id == FIRST else Database(self._file(id))
-        # config.toml is about the first radio. The others were chosen on the page.
-        config = self.config
-        if id != FIRST and config.transport != "fake":
-            config = replace(config, transport="ask")
-        self.setup = RadioSetup(config, self.db)
+        self.setup = RadioSetup(self._config_of(id), self.db)
         self.service = ChatService(self.db, lambda kind, body: self._publish(id, kind, body))
         self.service.radio_chosen = lambda setup=self.setup: setup.current() is not None
         self.service.is_known_elsewhere = lambda key: self._is_elsewhere(id, key)
@@ -71,6 +72,7 @@ class Radios:
         self._task = asyncio.create_task(work)
 
     async def close(self) -> None:
+        await self._leave()
         for task in [*self._later, self._task]:
             if task:
                 task.cancel()
@@ -97,6 +99,137 @@ class Radios:
                 self._save()
                 self._tell("radios", {"radios": self.overview()})
         self._tell(kind, body)
+
+    # Setting up a radio that is not in use. Its messages are left alone: they wait on it.
+
+    async def add(self, transport: str, where: str) -> dict:
+        """Get to know a radio, without using it. Returns its place in the list."""
+        RadioSetup.check(transport, where)
+        async with self._lock:
+            id = max(self.known) + 1
+            fresh = Database(self._file(id))
+            setup = RadioSetup(self._config_of(id), fresh)
+            setup.choose(transport, where)
+            keep = False
+            try:
+                info = await self._visit(id, setup)
+                keys = {entry["key"]: entry["id"] for entry in self.known.values()}
+                same = keys.get(info.public_key)
+                if same:  # we know it, but not that it is reached this way
+                    await self._leave()
+                    await self._set_where(same, transport, where)
+                    return self._entry(same)
+                keep = True
+                self.known[id] = {"id": id, "name": info.name, "key": info.public_key}
+                self._save()
+            finally:
+                fresh.close()
+                if not keep:
+                    self._delete(id)
+            self._tell("radios", {"radios": self.overview()})
+            return self._entry(id)
+
+    async def settings(self, id: int) -> dict:
+        async with self._lock:
+            self._must_know(id)
+            if id == self.now:
+                info = self.service.info
+                if not info or not self.service.connected:
+                    message = "The radio is offline. Try again when it is back."
+                    raise Refused("offline", message, 503)
+                return {**asdict(info), "id": id}
+            return {**asdict(await self._visit(id)), "id": id}
+
+    async def configure(self, id: int, change: str, **values) -> None:
+        async with self._lock:
+            self._must_know(id)
+            if id == self.now:
+                return await self.service.configure(change, **values)
+            command, arguments = radio_change(change, values, await self._visit(id))
+            other = self._visited[1]
+            try:
+                await getattr(other, command)(*arguments)
+                info = await other.read_info()
+            except (radio.RadioError, radio.RadioLost) as error:
+                await self._leave()
+                message = "The radio did not do that. Try again."
+                raise Refused("radio_error", message, 502) from error
+            self._visited = (id, other, info)
+            if info.name != self.known[id]["name"]:
+                self.known[id] = {**self.known[id], "name": info.name}
+                self._save()
+            self._tell("radios", {"radios": self.overview()})
+
+    def _entry(self, id: int) -> dict:
+        return {**self.known[id], "now": id == self.now}
+
+    def _must_know(self, id: int) -> None:
+        if id not in self.known:
+            raise Refused("not_found", "Meshy does not know that radio.", 404)
+
+    def _config_of(self, id: int) -> RadioConfig:
+        """config.toml is about the first radio. The others were chosen on the page."""
+        if id == FIRST or self.config.transport == "fake":
+            return self.config
+        return replace(self.config, transport="ask")
+
+    async def _visit(self, id: int, setup: RadioSetup | None = None) -> radio.RadioInfo:
+        """Connects beside the radio in use, or keeps the connection of a moment ago."""
+        if self._visited and self._visited[0] != id:
+            await self._leave()
+        if not self._visited:
+            db = None
+            if setup is None:
+                db = self.home if id == FIRST else Database(self._file(id))
+                setup = RadioSetup(self._config_of(id), db)
+            other = None
+            try:
+                other = self._factory(setup, id)()
+                info = await asyncio.wait_for(other.connect(lambda *_: None), REACH_SECONDS)
+            except (radio.RadioError, radio.RadioLost, TimeoutError) as error:
+                log.warning("Could not reach a radio to set it up: %s", error)
+                if other:
+                    await self._hang_up(other)
+                message = "Meshy could not reach it. Is it on, close by, and not used by a phone?"
+                raise Refused("not_reached", message, 502) from error
+            finally:
+                if db is not None and db is not self.home:
+                    db.close()
+            self._visited = (id, other, info)
+        if self._leaving:
+            self._leaving.cancel()
+        self._leaving = asyncio.create_task(self._leave_later())
+        return self._visited[2]
+
+    async def _leave_later(self) -> None:
+        await asyncio.sleep(VISIT_SECONDS)
+        self._leaving = None
+        async with self._lock:
+            await self._leave()
+
+    async def _leave(self) -> None:
+        if self._leaving:
+            self._leaving.cancel()
+            self._leaving = None
+        if self._visited:
+            other, self._visited = self._visited[1], None
+            await self._hang_up(other)
+
+    @staticmethod
+    async def _hang_up(other: radio.Radio) -> None:
+        try:
+            await other.close()
+        except Exception:
+            log.warning("Closing a radio failed", exc_info=True)
+
+    async def _set_where(self, id: int, transport: str, where: str) -> None:
+        if id == self.now:
+            self.setup.choose(transport, where)
+            return
+        db = self.home if id == FIRST else Database(self._file(id))
+        RadioSetup(self.config, db).choose(transport, where)
+        if db is not self.home:
+            db.close()
 
     # Changing radios
 
@@ -135,6 +268,7 @@ class Radios:
         async with self._lock:
             if id == FIRST or id == self.now:
                 raise Refused("in_use", "Meshy still needs that one.", 409)
+            await self._leave()
             if not self.known.pop(id, None):
                 raise Refused("not_found", "Meshy does not know that radio.", 404)
             self._save()
@@ -167,6 +301,7 @@ class Radios:
     async def _switch(self, id: int) -> None:
         """The new one takes over first, so that a page never asks a closed database. Then the
         old connection ends, because two radios can be the same one by another way."""
+        await self._leave()
         task, db = self._task, self.db
         self._open(id)
         self._save()

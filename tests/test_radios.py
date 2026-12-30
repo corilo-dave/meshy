@@ -9,7 +9,7 @@ from helpers import until
 from meshy.config import RadioConfig
 from meshy.errors import Refused
 from meshy.fake_radio import FakeRadio
-from meshy.radio import Incoming
+from meshy.radio import Incoming, RadioLost
 from meshy.radios import Radios
 
 ONE, TWO, THREE = (f"AA:BB:CC:DD:EE:0{n}" for n in (1, 2, 3))
@@ -23,7 +23,10 @@ def run(tmp_path, script):
     def factory(setup, id):
         def make():
             now = setup.current()
-            return found[now.ble_address if now.transport == "ble" else now.serial_port]
+            place = now.ble_address if now.transport == "ble" else now.serial_port
+            if place not in found:
+                raise RadioLost("Nothing is there.")
+            return found[place]
 
         return make
 
@@ -103,5 +106,45 @@ def test_one_that_does_not_answer_is_no_dead_end(tmp_path):
             assert list(tmp_path.glob("*radio2*")) == []
             with pytest.raises(Refused):
                 await radios.forget(1)  # it holds the logins
+
+    run(tmp_path, script)
+
+
+def test_setting_up_a_radio_that_is_not_in_use(tmp_path):
+    async def script(started, found, events):
+        async with started() as radios:
+            found[TWO].deliver(Incoming("channel", "Bob: for two", 1, slot=0))
+            added = await radios.add("ble", TWO)
+            assert (added["id"], added["name"], added["now"]) == (2, "Two", False)
+            assert names(radios) == [("One", True), ("Two", False)]
+            await radios.configure(2, "name", name="Cabin")
+            await radios.configure(2, "region", region="Canada")
+            assert (await radios.settings(2))["frequency"] == 910.525
+            assert found[TWO].info.name == "Cabin" and found[ONE].info.name == "One"
+            assert radios.service.connected and radios.service.name == "One"
+            assert names(radios) == [("One", True), ("Cabin", False)]
+            assert len(found[TWO].inbox) == 1  # its message still waits there
+            assert not found[TWO].calls("next_message")
+            with pytest.raises(Refused, match="colon"):
+                await radios.configure(2, "name", name="a: b")
+            await radios.configure(1, "name", name="Home")  # the one in use, the same way
+            assert radios.service.name == "Home"
+            await radios.use(2)
+            await using(radios, "Cabin")
+            await until(lambda: not found[TWO].inbox)
+
+    run(tmp_path, script)
+
+
+def test_adding_does_not_leave_anything_behind(tmp_path):
+    async def script(started, found, events):
+        async with started() as radios:
+            with pytest.raises(Refused, match="could not reach"):
+                await radios.add("ble", THREE)
+            same = await radios.add("serial", "COM7")  # the first one, on a cable
+            assert same["id"] == 1 and names(radios) == [("One", True)]
+            assert radios.setup.current().transport == "serial"
+            assert list(tmp_path.glob("*radio2*")) == []
+            assert radios.service.connected  # and it was never disturbed
 
     run(tmp_path, script)

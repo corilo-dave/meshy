@@ -406,8 +406,15 @@ nav button:focus-visible { outline-offset: -3px; }
 #radio-body { flex: 1; min-height: 0; overflow-y: auto; padding-bottom: env(safe-area-inset-bottom); }
 .own-radio { display: grid; align-content: start; gap: 1.75rem; padding: 1rem max(1rem, env(safe-area-inset-right)) 1.5rem 1rem; }
 #radio-settings:empty { display: none; }
-#radio-list { display: grid; gap: .5rem; }
-#radio-list .choice { padding: .5rem 0; }
+#radio-list { display: grid; gap: .6rem; padding: .9rem 1rem; }
+.radio-cards { display: grid; gap: .6rem; }
+.radio-card { display: grid; gap: .6rem; padding: .8rem 1rem; border: 1.5px solid var(--line); border-radius: var(--round-large); background: var(--panel); }
+.radio-card.active { border: 2px solid var(--good); background: var(--sky); }
+.radio-card b { display: block; font: 700 1.1rem/1.25 var(--label); overflow-wrap: anywhere; }
+.radio-card small { display: inline-flex; align-items: center; gap: .4rem; color: var(--quiet); font-size: .875rem; }
+.radio-card small::before { content: ""; width: .6rem; height: .6rem; border: 1.5px solid var(--quiet); border-radius: 50%; }
+.radio-card.active small { color: var(--ink); font-weight: 600; }
+.radio-card.active small::before { border-color: var(--good); background: var(--good); }
 .settings-radio .secondary { margin-top: .6rem; }
 /* Each part of the panel under a dark bar, which stays in sight while its part is read */
 #radio .fold { border: 0; }
