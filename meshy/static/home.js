@@ -48,8 +48,10 @@ function drawTelemetry() {
   ];
   const recent = recentSignals();
   const low = signalFloor();
+  const shade = shadeByHops(recent);
   const columns = recent.map((s) => {
-    const column = make("i", { className: hopStep(s.hops), title: `${clock(s.at)} · ${decibels(s.snr)}${s.hops === null ? "" : ` · ${hopWords(s.hops)}`}` });
+    const column = make("i", { title: `${clock(s.at)} · ${decibels(s.snr)}${s.hops === null ? "" : ` · ${hopWords(s.hops)}`}` });
+    shade(column, s);
     column.style.height = `${Math.max(4, Math.min(100, ((s.snr - low) / (15 - low)) * 100))}%`;
     return column;
   });
@@ -58,9 +60,8 @@ function drawTelemetry() {
   $("telemetry").replaceChildren(
     make("dl", {}, ...figures.map(([name, value]) => make("div", {}, make("dt", { textContent: name }), make("dd", { textContent: value })))),
     make("figure", {},
-      make("figcaption", {}, make("span", { textContent: "Live traffic: height is signal, colour is hops" }), make("span", { textContent: words })),
-      make("div", { id: "live", role: "img", ariaLabel: `The last ${recent.length} transmissions heard. Latest: ${words}` }, ...Array.from({ length: SHOWN - recent.length }, () => make("i", { className: "none" })), ...columns),
-      hopKey()),
+      make("figcaption", {}, make("span", { textContent: "Live traffic: taller is stronger, fainter is more hops" }), make("span", { textContent: words })),
+      make("div", { id: "live", role: "img", ariaLabel: `The last ${recent.length} transmissions heard. Latest: ${words}` }, ...Array.from({ length: SHOWN - recent.length }, () => make("i", { className: "none" })), ...columns)),
   );
 }
 

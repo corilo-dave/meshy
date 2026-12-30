@@ -50,7 +50,6 @@
 #telemetry figcaption { display: flex; justify-content: space-between; gap: 1rem; font-size: .85rem; color: var(--quiet); }
 #live { display: flex; align-items: flex-end; gap: 2px; height: 4.5rem; margin-top: .4rem; border-bottom: 1px solid var(--quiet); }
 #live i { flex: 1 1 0; min-width: 0; }
-#telemetry .hop-key { margin-top: .5rem; }
 #live i.none { height: 0; }
 #live i:last-child { animation: arrive .6s ease-out; transform-origin: bottom; }
 @keyframes arrive { from { transform: scaleY(0); } }

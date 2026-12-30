@@ -902,10 +902,18 @@ function signalDetail(m) {
   return parts;
 }
 
-/** How far a transmission came. Its height already says how strong the last leg was. */
-const HOP_STEPS = [["hop0", "Direct"], ["hop1", "1–2 hops"], ["hop3", "3–4"], ["hop5", "5 or more"], ["hopx", "Not known"]];
-const hopStep = (hops) => (hops === null ? "hopx" : hops <= 0 ? "hop0" : hops <= 2 ? "hop1" : hops <= 4 ? "hop3" : "hop5");
-const hopKey = () => make("p", { className: "hop-key" }, ...HOP_STEPS.map(([step, words]) => make("span", {}, make("i", { className: step }), words)));
+/** Shades each bar by how far it came: strong for the fewest hops in view, faint for the most.
+ *  The scale follows what is heard, because one mesh has 0 to 4 hops and another 4 to 35. */
+function shadeByHops(signals) {
+  const known = signals.map((s) => s.hops).filter((hops) => hops !== null);
+  const size = (hops) => Math.log(hops + 2); // 4 and 8 hops differ more than 30 and 34
+  const least = size(Math.min(...known));
+  const range = size(Math.max(...known)) - least;
+  return (column, { hops }) => {
+    if (hops === null) return column.classList.add("unknown");
+    column.style.setProperty("--faint", `${range ? Math.round(((size(hops) - least) / range) * 100) : 0}%`);
+  };
+}
 
 const SHOWN = 48;
 const recentSignals = () => state.signals.filter((s) => s.snr !== null).slice(-SHOWN);
@@ -917,13 +925,14 @@ function drawSignals() {
   const height = (snr) => Math.max(3, Math.min(100, ((snr - low) / (high - low)) * 100));
   const latest = recent.at(-1);
   $("signal-about").textContent = latest
-    ? `Last ${recent.length} transmissions heard. Latest: ${strength(latest.snr)[1].toLowerCase()}, ${decibels(latest.snr)}.`
+    ? `Last ${recent.length} transmissions heard. Latest: ${strength(latest.snr)[1].toLowerCase()}, ${decibels(latest.snr)}. Fainter bars passed more repeaters.`
     : "Nothing heard yet.";
   $("signal-bars").ariaLabel = $("signal-about").textContent;
+  const shade = shadeByHops(recent);
   const columns = recent.map((s) => {
     const column = make("i");
     column.style.height = `${height(s.snr)}%`;
-    column.className = hopStep(s.hops);
+    shade(column, s);
     return column;
   });
   // Empty places on the left, so the newest is always at the right edge.
@@ -936,7 +945,6 @@ function drawSignals() {
     }),
   );
   $("signal-tip").hidden = true;
-  if (!$("signal-key").children.length) $("signal-key").append(hopKey());
 
   const table = make("table", {}, make("tr", {}, ...["Time", "Signal", "Power", "Hops"].map((textContent) => make("th", { textContent }))));
   for (const s of recent.slice().reverse()) {
