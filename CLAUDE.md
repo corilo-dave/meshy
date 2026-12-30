@@ -10,9 +10,7 @@
 - Before pushing, run `ruff check .` and `python -m pytest`.
 - Keep these working:
   - `python -m meshy --config FILE [--host H] [--port P] [--fake-radio]`
-  - `GET /healthz` for 127.0.0.1, returning the text of the `VERSION` file as `version`
-  - `--fake-radio` never opens the real radio. Each release is tried this way while
-    the live copy still holds it.
+  - `--fake-radio` never opens the real radio, so it can run beside a copy that holds it.
   - relative paths in the config are relative to the working directory
 - The page may not load anything from another host. It must work with no internet.
 - Never commit an access code, a channel key or a message database.

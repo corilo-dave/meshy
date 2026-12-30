@@ -10,7 +10,7 @@ from collections import deque
 from collections.abc import Callable
 from dataclasses import asdict
 
-from .cards import BadLink, ChannelLink, channel_link, read_link, short_name
+from .cards import LINK, BadLink, ChannelLink, channel_link, read_link, short_name
 from .db import Database
 from .radio import (
     Contact,
@@ -54,17 +54,18 @@ def channel_kind(name: str, secret: bytes) -> str:
     return "private"
 
 
-def with_invite(message: dict | None) -> dict | None:
-    """Say which group a received private message invites the owner to, if any."""
-    if not message:
-        return None
-    invite = None
-    if message["direction"] == "in" and message["conversation_id"].startswith("dm-"):
-        invite = _read_invite(message["text"])
-    return {**message, "invite": invite}
+def take_invite(text: str) -> tuple[str, dict | None, str]:
+    """The text to save, the group it invites the owner to if any, and that group's key.
+    A private group's link is replaced, so that its key is not kept in the history."""
+    invite = read_invite(text)
+    if not invite or invite["kind"] != "private":
+        return text, invite, ""
+    key = read_link(text).key.lower()
+    # The group's ID is always the same, so a repeat of this message is still recognised.
+    return LINK.sub(f"meshcore://channel/{invite['group']}", text, count=1), invite, key
 
 
-def _read_invite(text: str) -> dict | None:
+def read_invite(text: str) -> dict | None:
     try:
         link = read_link(text)
     except BadLink:
@@ -109,6 +110,8 @@ class ChatService:
         self._contacts_changed = asyncio.Event()
         self._lost = asyncio.Event()
         db.fail_unfinished()
+        for message in db.raw_links():  # saved by an earlier version
+            db.replace_link(message["id"], *take_invite(message["text"]))
 
     # Status
 
@@ -210,6 +213,7 @@ class ChatService:
             await self._pump()
             async with asyncio.TaskGroup() as self._tasks:
                 self.set_status("connected")
+                log.info("Connected to %s.", info.name)
                 for conversation in self.db.queued_conversations():
                     self._start_sender(conversation)
                 self._tasks.create_task(self._watch_connection())
@@ -304,13 +308,17 @@ class ChatService:
 
     def _save_incoming(self, message: Incoming) -> None:
         if message.kind == "other" or message.text_type != 0:
-            log.info("Skipped a %s message of type %s", message.kind, message.text_type)
+            log.warning(
+                "Skipped a message that Meshy cannot show (%s, type %s). The radio let go of it.",
+                message.kind,
+                message.text_type,
+            )
             return
         sender, text = "", message.text
         if message.kind == "dm":
             contact = self.db.contact_by_prefix(message.sender)
             if contact and contact["type"] != 1:
-                log.info("Skipped a message from a contact of type %s", contact["type"])
+                log.warning("Skipped a message from a repeater or room, not a person.")
                 return
             if contact:
                 conversation = self.db.open_dm(contact)
@@ -327,6 +335,11 @@ class ChatService:
             before, separator, after = text.partition(": ")
             if separator:
                 sender, text = before, after
+        invite = None
+        if message.kind == "dm":
+            text, invite, key = take_invite(text)
+            if key:
+                self.db.keep_key(invite["group"], key)
         saved = self.db.add_incoming(
             conversation,
             sender,
@@ -335,9 +348,10 @@ class ChatService:
             message.snr,
             message.hops,
             message.path,
+            invite,
         )
         if saved:
-            self.publish("message", with_invite(saved))
+            self.publish("message", saved)
             self._conversation_changed(conversation)
 
     async def _refresh_contacts(self) -> None:
@@ -377,6 +391,23 @@ class ChatService:
             raise Refused("own_link", "That is your own link. Send it to someone else.")
         # Without the time of an announcement, the radio takes the next one as news.
         return {"person": await self._add(link)}
+
+    async def accept(self, id: int) -> dict:
+        """Join the channel that a received message invites the owner to."""
+        message = self.db.message(id)
+        invite = message and message["invite"]
+        if not invite:
+            raise Refused("not_found", "That message is not an invite.", 404)
+        if invite["kind"] == "hashtag":
+            return await self.join_channel("hashtag", invite["name"])
+        existing = self.db.conversation(invite["group"])
+        if existing and existing["active"]:
+            return self.describe(existing)
+        public = PUBLIC_SECRET.hex() if invite["kind"] == "public" else None
+        key = public or self.db.kept_key(invite["group"])
+        if not key:
+            raise Refused("used", "This invite was already used. Ask for a new one.", 409)
+        return await self.join_channel("private", invite["name"], key)
 
     async def _join_link(self, link: ChannelLink) -> dict:
         if link.name.startswith("#"):
@@ -436,7 +467,6 @@ class ChatService:
             "active": bool(conversation["active"]),
             "can_send": bool(conversation["active"]) and known,
             "limit": TEXT_BYTES - used,
-            "last_message": with_invite(conversation["last_message"]),
             # Whether an invite to this group fits in one message
             "invite_fits": len(invite) <= TEXT_BYTES,
         }

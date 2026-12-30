@@ -9,7 +9,7 @@ import pytest
 from meshy.db import Database
 from meshy.fake_radio import FakeRadio, fake_key
 from meshy.radio import Contact, Heard, Incoming, supervise
-from meshy.service import ChatService, Refused, channel_id, with_invite
+from meshy.service import ChatService, Refused, channel_id, take_invite
 
 ALICE = fake_key("Alice")
 DM = f"dm-{ALICE}"
@@ -725,19 +725,75 @@ async def test_an_invite_must_fit(chat):
         chat.service.invite(over, ALICE, "qr")
 
 
+KEY = "ab" * 16
+INVITE = f"meshcore://channel/add?name=Hike+club&secret={KEY}"
+
+
+def everything(chat):
+    """All that is saved, including what is only in the files, and all that pages were told."""
+    files = [f for f in chat.path.parent.iterdir() if f.name.startswith("chat.db")]
+    return "\n".join(chat.db.sql.iterdump()) + str(chat.events), b"".join(
+        f.read_bytes() for f in files
+    )
+
+
 @scenario
 async def test_a_received_invite_joins_nothing_by_itself(chat):
     async with chat.running():
-        link = f"meshcore://channel/add?name=Hike+club&secret={'ab' * 16}"
-        chat.radio.deliver(dm(f"Join us {link}&region_scope=bc"))
-        await until(lambda: chat.texts())
+        again = dm(f"Join us {INVITE}&region_scope=bc")
+        chat.radio.deliver(again, again)
+        await until(lambda: chat.texts() and not chat.radio.inbox)
         assert chat.radio.calls("set_channel") == []
         invite = next(b["invite"] for k, b in chat.events if k == "message")
-        expected = {"name": "Hike club", "kind": "private", "region": True}
-        assert invite == {"group": channel_id(b"\xab" * 16), **expected}
+        id = channel_id(bytes.fromhex(KEY))
+        assert invite == {"group": id, "name": "Hike club", "kind": "private", "region": True}
         assert chat.service.conversation(DM)["last_message"]["invite"] == invite
-        result = await chat.service.open_link(chat.texts()[0])
-        assert result["channel"]["id"] == invite["group"] and result["region"]
+        assert chat.texts() == [f"Join us meshcore://channel/{id}"]  # once, without the key
+        assert KEY not in str(chat.events)
+
+        message = chat.db.messages(DM, None, 1)[0]["id"]
+        chat.radio.errors["set_channel"] = 1
+        with pytest.raises(Refused):
+            await chat.service.accept(message)
+        joined = await chat.service.accept(message)  # the key was kept for another try
+        assert (joined["id"], joined["title"]) == (id, "Hike club")
+        assert (await chat.service.accept(message))["id"] == id
+        chat.radio.deliver(again)  # a late repeat must not bring the key back
+        await until(lambda: not chat.radio.inbox)
+        chat.db.sql.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+        told, stored = everything(chat)
+        assert KEY not in told and KEY.encode() not in stored
+        assert await chat.service.channel_key(id) == KEY  # only the radio has it
+
+        await chat.service.leave_channel(id)
+        with pytest.raises(Refused, match="new one"):
+            await chat.service.accept(message)
+
+
+@scenario
+async def test_invites_to_open_channels(chat):
+    async with chat.running():
+        secret = hashlib.sha256(b"#hikers").digest()[:16].hex()
+        chat.radio.deliver(dm(f"meshcore://channel/add?name=%23hikers&secret={secret}"))
+        await until(chat.texts)
+        joined = await chat.service.accept(chat.db.messages(DM, None, 1)[0]["id"])
+        assert joined["channel_kind"] == "hashtag"
+        with pytest.raises(Refused, match="not an invite"):
+            await chat.service.accept(999)
+
+
+@scenario
+async def test_keys_saved_by_an_earlier_version_are_taken_out(chat):
+    async with chat.running():
+        pass
+    old = Database(chat.path)
+    old.open_dm(old.contact(ALICE))
+    old.add_incoming(DM, "", f"Join {INVITE}", 5)
+    old.close()
+    async with chat.running():
+        (message,) = chat.db.messages(DM, None, 10)
+        assert KEY not in message["text"] and message["invite"]["name"] == "Hike club"
+        assert (await chat.service.accept(message["id"]))["title"] == "Hike club"
 
 
 @pytest.mark.parametrize(
@@ -753,8 +809,7 @@ async def test_a_received_invite_joins_nothing_by_itself(chat):
     ],
 )
 def test_a_broken_invite_is_plain_text(text):
-    message = {"direction": "in", "conversation_id": DM, "text": text}
-    assert with_invite(message)["invite"] is None
+    assert take_invite(text) == (text, None, "")
 
 
 @scenario

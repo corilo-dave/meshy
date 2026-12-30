@@ -199,3 +199,6 @@ def test_inviting(client, site):
             break
         time.sleep(0.01)
     assert history[-1]["invite"]["name"] == "Hikers"
+    assert "ab" * 16 not in str(history)
+    joined = client.post(f"/api/messages/{history[-1]['id']}/join").json()
+    assert joined["title"] == "Hikers" and joined["can_send"]

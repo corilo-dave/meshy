@@ -5,7 +5,6 @@ import contextlib
 import hmac
 import logging
 import mimetypes
-import os
 import re
 import secrets
 import socket
@@ -19,7 +18,6 @@ from fastapi import (
     APIRouter,
     Depends,
     FastAPI,
-    HTTPException,
     Request,
     WebSocket,
     WebSocketDisconnect,
@@ -33,7 +31,7 @@ from . import radio
 from .config import Config
 from .db import SESSION_SECONDS, Database
 from .fake_radio import DemoRadio
-from .service import ChatService, Refused, with_invite
+from .service import ChatService, Refused
 
 log = logging.getLogger("meshy")
 
@@ -43,12 +41,6 @@ mimetypes.add_type("text/javascript", ".js")
 mimetypes.add_type("text/javascript", ".mjs")
 LOGIN_TRIES = 5
 LOGIN_WAIT = 60
-
-
-def version() -> str:
-    """The commit this copy was deployed from, or "dev" in a checkout."""
-    file = Path(__file__).parent.parent / "VERSION"
-    return file.read_text(encoding="utf-8").strip() if file.exists() else "dev"
 
 
 class Hub:
@@ -185,9 +177,8 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
     # The docs pages load files from a CDN, and this app must work offline.
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
     hub = app.state.hub = Hub()
-    running = version()
     maps = maps_path(config)
-    # Browsers share cookies between ports, and staging and production are on one PC.
+    # Browsers share cookies between ports, and one PC can run two copies.
     cookie = f"meshy_{re.sub('[^a-z0-9]', '_', config.environment.lower())}"
     wrong_codes: dict[str, list[float]] = {}
 
@@ -224,19 +215,6 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
     async def invalid(request: Request, error: RequestValidationError):
         return failure(422, "invalid", "That request is not valid.")
 
-    @app.get("/healthz")
-    def healthz(request: Request) -> dict:
-        """Tells the deployment which copy is running. Only for this PC."""
-        if request.client is None or request.client.host != "127.0.0.1":
-            raise HTTPException(status_code=404)
-        return {
-            "status": "ok",
-            "version": running,
-            "environment": config.environment,
-            "transport": config.radio.transport,
-            "pid": os.getpid(),
-        }
-
     @app.get("/")
     def index() -> FileResponse:
         return FileResponse(STATIC / "index.html")
@@ -270,7 +248,6 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
             "radio": chat().radio_state(),
             "environment": config.environment,
             "simulated": config.radio.transport == "fake",
-            "version": running,
             "conversations": chat().conversations(),
             "people": chat().people(),
             "signals": list(chat().signals),
@@ -306,8 +283,7 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
     @api.get("/conversations/{id}/messages")
     async def messages(id: str, before: int | None = None, limit: int = 50) -> dict:
         chat().conversation(id)
-        page = app.state.db.messages(id, before, max(1, min(limit, 200)))
-        return {"messages": [with_invite(message) for message in page]}
+        return {"messages": app.state.db.messages(id, before, max(1, min(limit, 200)))}
 
     @api.post("/conversations/{id}/messages", status_code=202)
     async def send(id: str, body: NewMessage) -> dict:
@@ -320,6 +296,10 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
     @api.post("/messages/{id}/retry", status_code=202)
     async def retry(id: int) -> dict:
         return chat().retry(id)
+
+    @api.post("/messages/{id}/join")
+    async def accept(id: int) -> dict:
+        return await chat().accept(id)
 
     @api.delete("/messages/{id}", status_code=204)
     async def cancel(id: int) -> None:

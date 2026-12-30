@@ -461,7 +461,7 @@ function drawMessage(m, channel) {
 }
 
 /** A received invite, in place of its raw link. Nothing is joined until the button is pressed. */
-function inviteCard({ text, invite }) {
+function inviteCard({ id, text, invite }) {
   const words = text.replace(/meshcore:\/\/\S+/i, "").trim();
   const joinedAlready = state.conversations.find((c) => c.id === invite.group && c.active);
   const card = make(
@@ -473,7 +473,7 @@ function inviteCard({ text, invite }) {
   if (invite.region) card.append(make("small", { textContent: REGION }));
   const button = joinedAlready
     ? make("button", { type: "button", textContent: "Open", onclick: () => openChat(invite.group) })
-    : act("Join", async () => joined((await api("POST", "/contacts", { link: text })).channel));
+    : act("Join", async () => joined(await api("POST", `/messages/${id}/join`)));
   button.className = joinedAlready ? "secondary" : "primary";
   card.append(button);
   return words ? [make("div", { className: "bubble", textContent: words }), card] : [card];
@@ -1420,7 +1420,7 @@ function duration(seconds) {
 }
 
 function drawFacts() {
-  const { radio, version, simulated } = state;
+  const { radio, simulated } = state;
   const stats = radio.stats;
   const tiles = [
     ["Heard", radio.heard_count.toLocaleString(), "since Meshy started"],
@@ -1447,7 +1447,6 @@ function drawFacts() {
     ["Frequency", radio.frequency ? `${radio.frequency} MHz, ${radio.bandwidth} kHz, SF${radio.spreading}` : "Unknown"],
     ["Model", radio.model || "Unknown"],
     ["Firmware", radio.version || "Unknown"],
-    ["Meshy version", version.slice(0, 12)],
   ];
   const list = make("dl");
   for (const [name, value] of rows) list.append(make("dt", { textContent: name }), make("dd", { textContent: value }));

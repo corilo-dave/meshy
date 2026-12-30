@@ -50,15 +50,13 @@ Your settings (`config.toml`) and history (`data`) stay on your PC and are never
     .venv\Scripts\activate
     pip install -r requirements-dev.txt
     ruff check .          code style
-    python -m pytest      all tests, including real deployments to a temporary folder
+    python -m pytest      all tests
 
 Work goes to the `staging` branch, and to `main` through a pull request. GitHub checks
 both, but installs nothing: each person updates their own copy as above.
 
 **Never connect a self-hosted GitHub Actions runner to this repository.** It is public,
 so a stranger's pull request could then run code on that PC.
-
-The `deploy` folder is from an earlier plan to update a PC from GitHub, and is not needed.
 
 ## Check the radio
 
@@ -129,11 +127,16 @@ this list, so they show at most a count.
   radio can read at its spreading factor: 4, 9 and 14 dB start fair, good and strong.
   For a message that came through repeaters, it is the last leg only.
 - The access code and the logins are kept in the database, in two extra tables.
-  Logins are stored as hashes. Channel keys are never stored: they are read from
-  the radio when someone asks to see one.
+  Logins are stored as hashes. Keys of the groups you are in are not stored: they are
+  read from the radio when needed. The key in an invite you receive is taken out of the
+  message. It is kept until you join, because the radio no longer has the message, and
+  is then deleted. To come back after leaving, you need a new invite. A link that
+  someone types into a channel, or that you type yourself, stays as it was written.
+- Meshy writes connection problems and skipped messages, with the time, to the window
+  it runs in. It does not write message texts or keys.
 - The simulated radio uses its own file: `meshy.db` becomes `meshy-fake.db`.
-- The login cookie is named after the environment, because browsers share cookies
-  between staging and production on the same PC.
+- The login cookie is named after `environment` in the config. To run two copies on
+  one PC, give them different names there, because browsers share cookies between ports.
 - Cancelling a queued message deletes it. Open pages are told with the status
   `cancelled`.
 - A message cut off by a lost connection is marked as not confirmed, never resent

@@ -1,7 +1,13 @@
 import json
+import os
 import re
+import socket
+import subprocess
+import sys
+import time
 from pathlib import Path
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 
@@ -12,23 +18,37 @@ ROOT = Path(__file__).parent.parent
 STATIC = ROOT / "meshy" / "static"
 
 
-def client(address="127.0.0.1"):
-    return TestClient(create_app(config.Config()), client=(address, 50000))
+def client():
+    return TestClient(create_app(config.Config()))
 
 
-@pytest.mark.parametrize(
-    ("file", "environment", "transport", "port"),
-    [
-        ("config.example.toml", "development", "fake", 8080),
-        ("deploy/staging.toml", "staging", "fake", 8001),
-        ("deploy/production.toml", "production", "ble", 8000),
-    ],
-)
-def test_shipped_configs(file, environment, transport, port):
-    loaded = config.load(ROOT / file)
-    assert loaded.environment == environment
-    assert loaded.radio.transport == transport
-    assert loaded.web.port == port
+def test_example_config():
+    loaded = config.load(ROOT / "config.example.toml")
+    assert (loaded.radio.transport, loaded.web.port) == ("fake", 8080)
+
+
+def test_the_real_program_starts(tmp_path):
+    """With the command in the README, and never the real radio."""
+    (tmp_path / "config.toml").write_text('[radio]\ntransport = "ble"\n[web]\nhost = "127.0.0.1"\n')
+    with socket.socket() as free:
+        free.bind(("127.0.0.1", 0))
+        port = free.getsockname()[1]
+    program = [sys.executable, "-m", "meshy", "--fake-radio", "--port", str(port)]
+    env = {**os.environ, "PYTHONPATH": str(ROOT), "PYTHONUTF8": "1"}
+    said, log = "", tmp_path / "output.txt"
+    with log.open("w") as output:
+        running = subprocess.Popen(program, cwd=tmp_path, env=env, stdout=output, stderr=output)
+        try:
+            for _ in range(150):
+                time.sleep(0.2)
+                said = log.read_text(encoding="utf-8")
+                if "INFO Connected to Demo radio" in said:
+                    break
+            assert "INFO Connected to Demo radio" in said and "Access code: " in said
+            assert "Meshy" in httpx.get(f"http://127.0.0.1:{port}/", trust_env=False).text
+        finally:
+            running.kill()
+            running.wait()
 
 
 @pytest.mark.parametrize(
@@ -46,11 +66,6 @@ def test_page_is_served():
     assert response.status_code == 200
     assert "Meshy" in response.text
     assert client().get("/static/app.css").status_code == 200
-
-
-def test_health_is_only_for_this_pc():
-    assert client().get("/healthz").json()["status"] == "ok"
-    assert client("192.168.1.20").get("/healthz").status_code == 404
 
 
 def test_docs_pages_are_off():

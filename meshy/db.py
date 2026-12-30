@@ -1,6 +1,7 @@
 """The SQLite database: schema and queries. Times are UTC Unix seconds."""
 
 import hashlib
+import json
 import secrets
 import sqlite3
 import time
@@ -57,8 +58,10 @@ CREATE TABLE IF NOT EXISTS messages (
     hops INTEGER,
     path TEXT,
     delivered_at INTEGER,
-    invite_to TEXT
+    invite_to TEXT,
+    invite TEXT
 );
+CREATE TABLE IF NOT EXISTS invite_keys (group_id TEXT PRIMARY KEY, key TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS group_people (
     conversation_id TEXT NOT NULL, public_key TEXT NOT NULL, name TEXT NOT NULL,
     how TEXT NOT NULL CHECK (how IN ('message', 'qr')),
@@ -84,6 +87,7 @@ ADDED = (
     ("messages", "delivered_at", "INTEGER"),
     ("contacts", "path", "TEXT"),
     ("messages", "invite_to", "TEXT"),
+    ("messages", "invite", "TEXT"),
 )
 
 SESSION_SECONDS = 365 * 24 * 3600
@@ -102,6 +106,7 @@ class Database:
         # Reading a message deletes it from the radio, so a commit must reach the disk.
         self.sql.execute("PRAGMA synchronous = FULL")
         self.sql.execute("PRAGMA foreign_keys = ON")
+        self.sql.execute("PRAGMA secure_delete = ON")  # a deleted key must really go
         self.sql.executescript(SCHEMA)
         for table, column, kind in ADDED:
             if column not in [row["name"] for row in self._all(f"PRAGMA table_info({table})")]:
@@ -329,6 +334,19 @@ class Database:
             " channel_kind = excluded.channel_kind, active = 1",
             (id, title, slot, kind),
         )
+        self.sql.execute("DELETE FROM invite_keys WHERE group_id = ?", (id,))
+
+    def keep_key(self, group: str, key: str) -> None:
+        """Keep the key of an invite until the owner joins. Then the radio has it."""
+        self.sql.execute(
+            "INSERT OR REPLACE INTO invite_keys SELECT ?, ? WHERE NOT EXISTS"
+            " (SELECT 1 FROM conversations WHERE id = ? AND active = 1)",
+            (group, key, group),
+        )
+
+    def kept_key(self, group: str) -> str | None:
+        row = self._one("SELECT key FROM invite_keys WHERE group_id = ?", group)
+        return row["key"] if row else None
 
     def leave_channel(self, id: str) -> None:
         self.sql.execute(
@@ -368,15 +386,23 @@ class Database:
     # Messages
 
     def message(self, id: int | None) -> dict | None:
-        return self._one("SELECT * FROM messages WHERE id = ?", id)
+        found = self._messages("WHERE id = ?", id)
+        return found[0] if found else None
 
     def message_by_client(self, client_id: str) -> dict | None:
-        return self._one("SELECT * FROM messages WHERE client_id = ?", client_id)
+        found = self._messages("WHERE client_id = ?", client_id)
+        return found[0] if found else None
+
+    def _messages(self, end: str, *values) -> list[dict]:
+        rows = self._all("SELECT * FROM messages " + end, *values)
+        for row in rows:
+            row["invite"] = json.loads(row["invite"]) if row["invite"] else None
+        return rows
 
     def messages(self, conversation: str, before: int | None, limit: int) -> list[dict]:
         """One page, oldest first."""
-        return self._all(
-            "SELECT * FROM messages WHERE conversation_id = ? AND id < ? ORDER BY id DESC LIMIT ?",
+        return self._messages(
+            "WHERE conversation_id = ? AND id < ? ORDER BY id DESC LIMIT ?",
             conversation,
             before if before is not None else 2**62,
             limit,
@@ -391,15 +417,34 @@ class Database:
         snr: float | None = None,
         hops: int | None = None,
         path: tuple[str, ...] = (),
+        invite: dict | None = None,
     ) -> dict | None:
         """Save a received message. Returns None if it is a repeat of a saved one."""
         added = self.sql.execute(
             "INSERT OR IGNORE INTO messages"
             " (conversation_id, direction, sender_name, text, sender_ts, created_at, snr, hops,"
-            " path) VALUES (?, 'in', ?, ?, ?, ?, ?, ?, ?)",
-            (conversation, sender, text, sent, int(time.time()), snr, hops, " ".join(path)),
+            " path, invite) VALUES (?, 'in', ?, ?, ?, ?, ?, ?, ?, ?)",
+            (conversation, sender, text, sent, int(time.time()), snr, hops, " ".join(path))
+            + (json.dumps(invite) if invite else None,),
         )
         return self.message(added.lastrowid) if added.rowcount else None
+
+    def raw_links(self) -> list[dict]:
+        """Received private messages with a channel link that was never looked at."""
+        return self._messages(
+            "WHERE direction = 'in' AND invite IS NULL AND conversation_id LIKE 'dm-%'"
+            " AND text LIKE '%meshcore://channel/add%'"
+        )
+
+    def replace_link(self, id: int, text: str, invite: dict | None, key: str) -> None:
+        if not invite:
+            return
+        if key:
+            self.keep_key(invite["group"], key)
+        self.sql.execute(
+            "UPDATE OR IGNORE messages SET text = ?, invite = ? WHERE id = ?",
+            (text, json.dumps(invite), id),
+        )
 
     def _next_timestamp(self, conversation: str) -> int:
         """Now, or later: no two sent messages in a conversation may share a time."""

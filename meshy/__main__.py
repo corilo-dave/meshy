@@ -1,6 +1,7 @@
 """Start the server: python -m meshy --config config.toml"""
 
 import argparse
+import logging
 from dataclasses import replace
 from pathlib import Path
 
@@ -18,6 +19,10 @@ def main() -> None:
     parser.add_argument("--fake-radio", action="store_true", help="never touch the real radio")
     args = parser.parse_args()
 
+    # Only Meshy's own notes: the radio library's could contain messages or keys.
+    logging.basicConfig(format="%(asctime)s %(levelname)s %(message)s", datefmt="%Y-%m-%d %H:%M:%S")
+    logging.getLogger("meshy").setLevel(logging.INFO)
+
     config = load(args.config)
     if args.fake_radio:
         config = replace(config, radio=replace(config.radio, transport="fake"))
@@ -29,6 +34,7 @@ def main() -> None:
         host=host,
         port=port,
         timeout_graceful_shutdown=3,
+        access_log=False,  # every request would bury the notes that matter
     )
 
 

@@ -11,6 +11,7 @@ from urllib.parse import parse_qs, quote, urlsplit
 from .radio import Contact
 
 NAME_BYTES = 31
+LINK = re.compile(r"meshcore://\S+", re.IGNORECASE)
 
 
 class BadLink(ValueError):
@@ -36,7 +37,7 @@ def short_name(name: str) -> str:
 
 def read_link(text: str) -> Contact | ChannelLink:
     # People paste whole messages, so find the link among other words.
-    found = re.search(r"meshcore://\S+", text.strip(), re.IGNORECASE)
+    found = LINK.search(text)
     if not found:
         raise BadLink("That is not a MeshCore link. It should start with meshcore://")
     link = found.group()

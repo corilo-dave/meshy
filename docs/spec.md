@@ -238,7 +238,7 @@ Replace the page behind *Invite someone*. The owner first picks who it is for, t
 
 Before either one, say: “Anyone with this invite can read and write in the group, and can pass it on.”
 
-**Receiving.** (Built: the server adds `invite` to such a message, with the group’s ID and name, so the page can say *Open* when the owner is already in it.) When a direct message contains a channel link, show a card with the group’s name and a *Join* button instead of the raw link. Never join by itself. `POST /api/contacts` already accepts such a link. If the link has a `region_scope`, join, but say that Meshy does not use regions and some repeaters may not pass its messages on.
+**Receiving.** (Built: the server gives such a message an `invite`, with the group’s ID and name, so the page can say *Open* when the owner is already in it. It takes a private group’s key out of the text and keeps it in `invite_keys` until the owner joins.) When a direct message contains a channel link, show a card with the group’s name and a *Join* button instead of the raw link. Never join by itself. `POST /api/messages/{id}/join` joins. If the link has a `region_scope`, join, but say that Meshy does not use regions and some repeaters may not pass its messages on.
 
 ### People in this group
 

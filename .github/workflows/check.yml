@@ -29,7 +29,7 @@ jobs:
       - run: python -m pytest
 
   windows:
-    name: Deployment on Windows
+    name: Tests on Windows
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7
@@ -39,18 +39,4 @@ jobs:
           cache: pip
           cache-dependency-path: requirements-dev.txt
       - run: pip install -r requirements-dev.txt
-      # Installs, updates, rolls back and pauses real copies of the server.
       - run: python -m pytest
-      - name: Set up a PC
-        shell: cmd
-        run: |
-          for /f "delims=" %%p in ('python -c "import sys; print(sys.executable)"') do set "MESHY_PYTHON=%%p"
-          powershell -ExecutionPolicy Bypass -File deploy\setup-pc.ps1
-      - name: Check what setup made
-        shell: powershell
-        run: |
-          $ErrorActionPreference = "Stop"
-          Get-ScheduledTask -TaskName "Meshy staging", "Meshy production" | Format-Table TaskName, State
-          Get-NetFirewallRule -DisplayName "Meshy" | Format-Table DisplayName, Enabled
-          & (Get-Content "$env:ProgramData\Meshy\python.txt") "$env:ProgramData\Meshy\host.py" status
-          if ($LASTEXITCODE -ne 0) { exit 1 }
