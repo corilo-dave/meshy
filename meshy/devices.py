@@ -77,6 +77,19 @@ class Devices:
     def ask_readings(self, key: str) -> None:
         self._start(key, "readings", self._read(self._device(key)))
 
+    async def measure(self, key: str) -> list[dict]:
+        """Ask for readings and wait for them. For a report that is shared by itself."""
+        device = self._device(key)
+        if key in self._doing:
+            raise Refused("busy", "The sensor was busy.", 409)
+        self._doing[key] = "readings"
+        self._changed()
+        try:
+            return await self._read(device)
+        finally:
+            self._doing.pop(key, None)
+            self._changed()
+
     def _start(self, key: str, what: str, work) -> None:
         if not self.chat.connected or not self.chat.tasks:
             work.close()
@@ -136,11 +149,12 @@ class Devices:
         self.db.open_dm(device)
         self.chat.conversation_changed(f"dm-{key}")
 
-    async def _read(self, device: dict) -> None:
+    async def _read(self, device: dict) -> list[dict]:
         answer = await self._ask(device, "request_telemetry")
         if not answer.readings:
             raise Refused("nothing", "It answered, but shares no readings with you.")
         self.db.save_readings(device["public_key"], answer.readings)
+        return list(answer.readings)
 
     # What the radio reports
 

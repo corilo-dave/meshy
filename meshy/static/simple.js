@@ -17,12 +17,6 @@ function placeButtons() {
 }
 roomForHome.addEventListener("change", placeButtons);
 
-function goHome() {
-  if (!location.hash) return;
-  history.replaceState(null, "", "/");
-  followAddress();
-}
-
 const latestFirst = (a, b) => (b.at ?? 0) - (a.at ?? 0) || a.name.localeCompare(b.name);
 
 /** Everyone and everything to write to, each with its latest news. */
@@ -87,7 +81,8 @@ function drawPlain() {
   section("Channels", "channels", channels);
   if (!people.length && !groups.length) parts.push(make("div", { className: "empty" }, pigeon(), make("p", { textContent: "Nobody here yet. Let’s add your people." })));
   $("plain-list").replaceChildren(...parts);
-  $("plain-to").textContent = emergency?.target?.can_send ? `Goes to ${emergency.target.title}. ` : "";
+  $("plain-goes").hidden = !emergency?.target?.can_send;
+  $("plain-to").textContent = emergency?.target ? `Goes to ${emergency.target.title}` : "";
   const left = emergency ? setupLeft() : [];
   $("open-guide").textContent = left.length ? "Help me get set up" : "Help me do something else";
   $("open-guide").classList.toggle("start", left.length > 0);
@@ -132,7 +127,7 @@ function drawPlainStatus() {
   box.className = ready && !low ? "ready" : "not-ready";
   const words = make("button", { type: "button", className: "go-home", title: "Home", onclick: goHome }, make("span", { role: "status" }, make("b", { textContent: word }), make("span", { textContent: detail })));
   const fix = make("button", { type: "button", className: "secondary", textContent: "Help me fix it", onclick: () => showGuide("fix") });
-  box.replaceChildren(words, viewSwitch(), pigeon(!ready), ...(reachable && !ready && status !== "connecting" ? [fix] : []));
+  box.replaceChildren(words, headerIcons(), pigeon(!ready), ...(reachable && !ready && status !== "connecting" ? [fix] : []));
 }
 
 function plainCheckIn(kind) {

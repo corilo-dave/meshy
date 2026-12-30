@@ -172,6 +172,14 @@ class Report(BaseModel):
     client_id: str | None = Field(default=None, min_length=8, max_length=64)
 
 
+class AutomaticReport(BaseModel):
+    public_key: str = Field(max_length=64)
+    conversation_id: str = Field(max_length=80)
+    place: str = Field(max_length=30)
+    every: int = Field(ge=1, le=48)  # hours: never more often than that
+    position: tuple[float, float] | None = None
+
+
 def database_path(config: Config) -> Path:
     """The simulated radio has its own file, so it never mixes with real history."""
     path = Path(config.data.path)
@@ -470,7 +478,22 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
 
     @api.get("/services")
     async def services() -> dict:
-        return {"services": bulletins.overview(app.state.db)}
+        found = bulletins.overview(app.state.db)
+        return {
+            "services": found,
+            "summary": bulletins.summary(found),
+            "automatic": chat().automatic.overview(),
+        }
+
+    @api.post("/automatic", status_code=204)
+    async def start_automatic(body: AutomaticReport) -> None:
+        chat().automatic.start(
+            body.public_key, body.conversation_id, body.place, body.every, body.position
+        )
+
+    @api.delete("/automatic/{id}", status_code=204)
+    async def stop_automatic(id: int) -> None:
+        chat().automatic.stop(id)
 
     @api.post("/services")
     async def report(body: Report) -> dict:

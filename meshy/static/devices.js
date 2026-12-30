@@ -111,6 +111,7 @@ async function drawDeviceNow(box, d) {
   } });
   const parts = [news];
   if (d.logged_in_at) parts.push(d.kind === "room" ? open : ask);
+  if (d.logged_in_at && d.kind === "sensor") parts.push(other("Share its weather by itself", () => showAutomatic(d)));
   box.replaceChildren(...parts, ...(box.readings ?? []));
   if (d.kind !== "sensor" || !d.latest.length || box.at === d.latest[0].at) return;
   const { readings } = await api("GET", `/devices/${d.public_key}`).catch(() => ({ readings: [] }));

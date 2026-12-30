@@ -73,6 +73,11 @@ CREATE TABLE IF NOT EXISTS readings (
     id INTEGER PRIMARY KEY, public_key TEXT NOT NULL, at INTEGER NOT NULL,
     channel INTEGER NOT NULL, type TEXT NOT NULL, value TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS automatic (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, public_key TEXT NOT NULL,
+    conversation_id TEXT NOT NULL, place TEXT NOT NULL, every INTEGER NOT NULL,
+    position TEXT, tried_at INTEGER, problem TEXT
+);
 CREATE INDEX IF NOT EXISTS readings_of ON readings (public_key, id);
 CREATE TABLE IF NOT EXISTS listen_names (name TEXT PRIMARY KEY);
 CREATE TABLE IF NOT EXISTS nearby_channels (
@@ -356,6 +361,39 @@ class Database:
             "SELECT at, channel, type, value FROM readings WHERE public_key = ? ORDER BY id", key
         )
         return [{**row, "value": json.loads(row["value"])} for row in rows]
+
+    def automatic(self) -> list[dict]:
+        """Sensors whose weather is shared by itself."""
+        rows = self._all("SELECT * FROM automatic ORDER BY id")
+        return [{**r, "position": json.loads(r["position"] or "null")} for r in rows]
+
+    def save_automatic(
+        self,
+        key: str,
+        conversation: str,
+        place: str,
+        every: int,
+        position: tuple[float, float] | None,
+    ) -> None:
+        """One for each sensor and conversation. A new one replaces the old one."""
+        with self._transaction():
+            self.sql.execute(
+                "DELETE FROM automatic WHERE public_key = ? AND conversation_id = ?",
+                (key, conversation),
+            )
+            self.sql.execute(
+                "INSERT INTO automatic (public_key, conversation_id, place, every, position)"
+                " VALUES (?, ?, ?, ?, ?)",
+                (key, conversation, place, every, json.dumps(position) if position else None),
+            )
+
+    def tried_automatic(self, id: int, at: int, problem: str | None) -> None:
+        self.sql.execute(
+            "UPDATE automatic SET tried_at = ?, problem = ? WHERE id = ?", (at, problem, id)
+        )
+
+    def delete_automatic(self, id: int) -> None:
+        self.sql.execute("DELETE FROM automatic WHERE id = ?", (id,))
 
     def _latest_readings(self, key: str) -> list[dict]:
         rows = self._all(

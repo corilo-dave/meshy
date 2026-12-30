@@ -195,3 +195,52 @@ def overview(db: "Database") -> list[dict]:
             "history": [point],
         }
     return [s for s in services.values() if now < max(s["until"], s["due"] or 0) + KEPT]
+
+
+def same_place(place: str) -> str:
+    """So that "Lynn Valley" and "lynn-valley." are one place."""
+    return " ".join(re.sub(r"[^\w]+", " ", place.casefold()).split())
+
+
+def summary(services: list[dict]) -> list[dict]:
+    """What several people say about one place: how many report each state. Everyone counts
+    once, with their latest report, wherever they sent it."""
+    places: dict[tuple, dict[str, dict]] = {}
+    for service in services:  # the newest first
+        if service["ended"] or "state" not in service["values"]:
+            continue
+        key = (service["kind"], same_place(service["place"]))
+        who = "" if service["mine"] else service["from"] or f"unknown {service['id']}"
+        places.setdefault(key, {}).setdefault(who, service)
+    groups = []
+    for (kind, _), people in places.items():
+        reports = list(people.values())
+        if len(reports) < 2:
+            continue
+        counts = []
+        for state, level in STATES[kind.upper()].items():
+            number = sum(report["values"]["state"] == state for report in reports)
+            if number:
+                counts.append({"state": state, "level": level, "count": number})
+        groups.append(
+            {
+                "kind": kind,
+                "place": reports[0]["place"],
+                "counts": counts,
+                "at": reports[0]["at"],
+                "ids": [report["id"] for report in reports],
+            }
+        )
+    return groups
+
+
+def weather_from(readings: list[dict]) -> dict | None:
+    """What a sensor's readings say about the weather. Channel 1 is the radio itself, and its
+    temperature is that of its chip, so only other channels count."""
+    outside = {r["type"]: r["value"] for r in readings if r["channel"] != 1}
+    if not isinstance(outside.get("temperature"), (int, float)):
+        return None
+    values = {"temperature": round(outside["temperature"], 1)}
+    if isinstance(outside.get("humidity"), (int, float)):
+        values["humidity"] = min(100, max(0, round(outside["humidity"])))
+    return values

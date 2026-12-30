@@ -368,7 +368,10 @@ function followAddress() {
   const mapping = id === "map";
   const homing = id === "home";
   const guiding = !ADVANCED && id === "guide";
-  if (mapping || homing || id === "guide") id = null;
+  const setting = id === "settings";
+  if (mapping || homing || setting || id === "guide") id = null;
+  $("app").classList.toggle("setting", setting);
+  drawSettings();
   showGuidePane(guiding);
   $("app").classList.toggle("homing", homing);
   $("show-home").ariaPressed = String(homing);
@@ -379,12 +382,13 @@ function followAddress() {
   $("app").classList.toggle("mapping", mapping);
   $("show-map").ariaPressed = String(mapping);
   if (mapping) openMap();
+  $("app").classList.toggle("chatting", Boolean(id));
+  lightIcons();
   if (id === current) return;
   current = id;
   shown = new Map();
   hasOlder = false;
   $("name-edit").hidden = true;
-  $("app").classList.toggle("chatting", Boolean(id));
   $("messages").replaceChildren();
   $("no-messages").hidden = true;
   $("send-error").textContent = "";
@@ -734,63 +738,128 @@ function showPrimer() {
 // Letting another phone at home in: its camera opens the page and signs in.
 
 document.addEventListener("click", (event) => {
-  if (event.target.closest("[data-settings]")) showSettings();
   if (event.target.closest("[data-help]")) showPrimer();
 });
 
-/** The theme and level are read before anything is drawn, so the page starts again. Drafts
- *  are saved. */
+/** The theme and level are read before anything is drawn, so the page starts again, where it
+ *  was. Drafts are saved. */
 function changeView(key, value) {
   localStorage.setItem(key, value);
-  if (["#guide", "#home", "#map"].includes(location.hash)) history.replaceState(null, "", "/");
+  // These pages are only there at one level.
+  if (key === "level" && ["#guide", "#home", "#map"].includes(location.hash)) history.replaceState(null, "", "/");
   location.reload();
 }
 
-/** Quiet buttons beside "Ready", at both levels: home, the theme and the level. */
-function viewSwitch() {
-  const plain = (words, path, onclick) =>
-    make("button", { type: "button", title: words, ariaLabel: words, onclick }, draw("svg", { viewBox: "0 0 24 24", "aria-hidden": "true" }, draw("path", { d: path })));
-  const button = (words, path, key, value) => plain(words, path, () => changeView(key, value));
-  const home = plain("Home", "M3.5 11.5 12 4l8.5 7.5M6 9.5V20h4.5v-5.5h3V20H18V9.5", () => (ADVANCED ? $("show-home").onclick() : goHome()));
-  home.classList.add("home");
-  const sun = "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4";
-  const moon = "M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z";
-  const chart = "M4 20V13M10 20V5M16 20v-9M21 20H3";
-  const list = "M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01";
-  return make("span", { className: "view-switch" },
-    home,
-    THEME === "light" ? button("Dark colours", moon, "theme", "dark") : button("Light colours", sun, "theme", "light"),
-    ADVANCED ? button("Simple screen", list, "level", "simple") : button("Advanced screen, with the map and radio figures", chart, "level", "advanced"));
+const HOME_PATH = "M3.5 11.5 12 4l8.5 7.5M6 9.5V20h4.5v-5.5h3V20H18V9.5";
+const COG_PATH = "M12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8zM10.3 3h3.4l.5 2.6 1.7.9 2.5-.9 1.7 2.9-2 1.8v1.9l2 1.8-1.7 2.9-2.5-.9-1.7.9-.5 2.6h-3.4l-.5-2.6-1.7-.9-2.5.9-1.7-2.9 2-1.8v-1.9l-2-1.8 1.7-2.9 2.5.9 1.7-.9z";
+
+/** Two quiet icons beside "Ready", at both levels. Each is lit while its page is open. */
+function headerIcons() {
+  const icon = (page, words, path, onclick) =>
+    make("button", { type: "button", className: page, title: words, ariaLabel: words, onclick }, draw("svg", { viewBox: "0 0 24 24", "aria-hidden": "true" }, draw("path", { d: path })));
+  const cog = icon("cog", "Settings", COG_PATH, () => toggleMenu(cog));
+  cog.setAttribute("aria-haspopup", "true");
+  cog.ariaExpanded = "false";
+  const box = make("span", { className: "header-icons" }, icon("home", "Home", HOME_PATH, goHome), cog);
+  lightIcons(box);
+  return box;
 }
 
-/** Everything that is set once. Each device keeps its own display; the rest is shared. */
-function showSettings() {
-  const pick = (key, now, options) =>
-    make("div", { className: "pick" }, ...options.map(([value, name, about]) => {
-      const button = make("button", { type: "button", ariaPressed: String(value === now) }, name, make("small", { textContent: about }));
-      button.onclick = () => {
-        if (value !== now) changeView(key, value);
-      };
-      return button;
-    }));
-  const target = emergency?.target;
-  openSheet(
-    "Settings",
+function lightIcons(place = document) {
+  const page = $("app").classList;
+  const home = ADVANCED ? page.contains("homing") : !["chatting", "guiding", "setting"].some((name) => page.contains(name));
+  for (const [name, open] of [["home", home], ["cog", page.contains("setting")]]) {
+    for (const button of place.querySelectorAll(`.header-icons .${name}`)) {
+      if (open) button.setAttribute("aria-current", "page");
+      else button.removeAttribute("aria-current");
+    }
+  }
+}
+
+function goHome() {
+  if (ADVANCED) return openPage("home");
+  if (!location.hash) return;
+  history.replaceState(null, "", "/");
+  followAddress();
+}
+
+function openPage(name) {
+  if (location.hash === `#${name}`) return;
+  if (location.hash) history.replaceState(history.state, "", `#${name}`);
+  else history.pushState({ fromList: true }, "", `#${name}`);
+  followAddress();
+}
+
+// The menu under the cog. The colours and the level change without leaving the page.
+
+let menu = null;
+
+function toggleMenu(cog) {
+  if (menu) return closeMenu();
+  const pair = (words, key, now, options) =>
+    make("div", { className: "menu-pair", role: "group", ariaLabel: words }, make("span", { textContent: words }), ...options.map(([value, name]) =>
+      make("button", { type: "button", textContent: name, ariaPressed: String(value === now), onclick: () => (value === now ? closeMenu() : changeView(key, value)) })));
+  menu = make("div", { className: "menu" },
+    pair("Colours", "theme", THEME, [["light", "Light"], ["dark", "Dark"]]),
+    pair("Screen", "level", LEVEL, [["simple", "Simple"], ["advanced", "Advanced"]]),
+    make("button", { type: "button", className: "menu-page", textContent: "All settings", onclick: () => {
+      closeMenu();
+      openPage("settings");
+    } }));
+  menu.cog = cog;
+  cog.ariaExpanded = "true";
+  document.body.append(menu);
+  const at = cog.getBoundingClientRect();
+  menu.style.top = `${at.bottom + 4}px`;
+  menu.style.left = `${Math.max(8, Math.min(innerWidth - menu.offsetWidth - 8, at.right - menu.offsetWidth))}px`;
+  menu.querySelector("button").focus();
+}
+
+function closeMenu(back = false) {
+  if (!menu) return;
+  menu.cog.ariaExpanded = "false";
+  if (back) menu.cog.focus();
+  menu.remove();
+  menu = null;
+}
+addEventListener("pointerdown", (event) => {
+  if (menu && !menu.contains(event.target) && !event.target.closest(".cog")) closeMenu();
+});
+addEventListener("keydown", (event) => {
+  if (event.key === "Escape") closeMenu(true);
+});
+addEventListener("resize", () => closeMenu());
+
+let pointed = null; // the setting that a link elsewhere led to, until the page is left
+
+/** Opens the settings page at one setting, outlined and ready to press. */
+function showSetting(name) {
+  pointed = name;
+  openPage("settings");
+  drawSettings();
+  const row = $("settings-body").querySelector(".pointed");
+  row?.scrollIntoView({ block: "center" });
+  row?.querySelector("button")?.focus({ preventScroll: true });
+}
+
+/** Everything that is set once, for everyone at home. */
+function drawSettings() {
+  if (!$("app").classList.contains("setting")) pointed = null;
+  if (!$("app").classList.contains("setting") || !state || !emergency) return;
+  if ($("settings-body").contains(document.activeElement) && document.activeElement.tagName === "SELECT") return;
+  const { target } = emergency;
+  $("settings-body").replaceChildren(make("div", {},
     make("h3", { textContent: "Check-ins" }),
-    make("div", {}, choice("Who gets them", target ? target.title : "Nobody chosen yet", showTargets)),
-    ...(emergency ? [practicePeriod()] : []),
+    make("div", { className: pointed === "checkins" ? "pointed" : "" }, choice("Who gets them", target ? target.title : "Nobody chosen yet", showTargets)),
+    practicePeriod(),
     make("h3", { textContent: "Your phones and paper" }),
     make("div", {},
       ...(canInstall ? [choice("Add Meshy to this phone", "Puts an icon on its home screen", showInstall)] : []),
       choice("Connect a phone", "Shows a code for its camera", showConnectPhone),
       choice("Print emergency instructions", "One sheet, for anyone in the house", () => (location.href = "/card")),
     ),
-    make("h3", { textContent: "How much to show" }),
-    pick("level", LEVEL, [["simple", "Simple", "Check in, messages and people"], ["advanced", "Advanced", "Adds the map, signal, hops and radio figures"]]),
-    make("h3", { textContent: "Colours" }),
-    pick("theme", THEME, [["light", "Light", "Pink and sage"], ["dark", "Dark", "Easier on the eyes at night"]]),
-    quiet("How much to show, and the colours, only change on this device."),
-  );
+    quiet("The colours, and the simple or advanced screen, are in the menu under the cog. They only change on this device."),
+  ));
 }
 
 async function showConnectPhone() {
@@ -1083,9 +1152,11 @@ $("leave-home").onclick = leaveHome;
 $("plain-ok").onclick = () => plainCheckIn("ok");
 $("plain-help").onclick = () => plainCheckIn("help");
 $("go-home").onclick = () => $("show-home").onclick();
-for (const place of document.querySelectorAll("[data-view-switch]")) place.replaceWith(viewSwitch());
+for (const place of document.querySelectorAll("[data-view-switch]")) place.replaceWith(headerIcons());
 $("open-guide").onclick = () => showGuide();
+$("plain-change").onclick = () => showSetting("checkins");
 $("close-guide").onclick = closeGuide;
+$("close-settings").onclick = goHome;
 placeButtons();
 $("more-primer").onclick = showPrimer;
 $("show-chats").onclick = () => showList("chats");

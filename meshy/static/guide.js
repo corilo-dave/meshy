@@ -495,7 +495,7 @@ const STEPS = {
   reports: {
     title: "What people report",
     draw: () => [big("Report something", () => guideTo("report"))],
-    live: () => (services.length ? [make("ul", { className: "services" }, ...services.map((s) => make("li", {}, reportCard(s, s.at, make("small", { textContent: `${s.mine ? "Yours" : `From ${s.from || "an unknown sender"}`}, ${ago(s.at)}` })), ...(s.mine ? [other("Update it", () => guideTo("reportOne", fromService(s)))] : []))))] : [quiet("Nothing has been reported lately.")]),
+    live: () => (services.length ? [make("ul", { className: "services" }, ...reportRows((before) => guideTo("reportOne", before)))] : [quiet("Nothing has been reported lately.")]),
   },
 
   // Later

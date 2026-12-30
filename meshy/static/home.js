@@ -28,6 +28,7 @@ function refreshHome(wait = 300) {
     if (!fresh || turn !== homeTurn) return;
     emergency = fresh;
     drawHome();
+    drawSettings();
   }, wait);
 }
 setInterval(() => {
@@ -139,7 +140,7 @@ function checkInButtons(target) {
     "",
     button("ok"),
     button("help"),
-    make("p", { className: "goes-to" }, "Goes to ", make("b", { textContent: target.title })),
+    make("p", { className: "goes-to" }, "Goes to ", make("b", { textContent: target.title }), " ", make("button", { type: "button", className: "plain", textContent: "Change", ariaLabel: `Goes to ${target.title}. Change`, data: { focus: "choose" }, onclick: () => showSetting("checkins") })),
   );
 }
 
@@ -239,6 +240,7 @@ function showTargets() {
       emergency = await api("PUT", "/emergency", { target: id });
       $("sheet").close();
       drawHome();
+      drawSettings();
     } catch (problem) {
       error.textContent = problem.message;
     }

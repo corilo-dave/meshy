@@ -62,12 +62,6 @@
 .conversation.with-face > .face.many { border-radius: 3px; background: var(--raised); }
 .conversation.with-face > .face.hash { border-color: transparent; font-size: 1.35rem; }
 
-/* Choosing between them */
-.pick { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; }
-.pick button { display: grid; align-content: start; gap: .2rem; padding: .8rem 1rem; border: 1.5px solid var(--edge); border-radius: var(--round); text-align: left; font-weight: 700; }
-.pick small { font-weight: 400; font-size: .875rem; color: var(--quiet); }
-.pick button[aria-pressed=true] { border: 3px solid var(--accent); background: var(--raised); }
-
 /* Rooms and sensors */
 .face.device { border-radius: 3px; }
 .face.device svg { width: 1.2rem; height: 1.2rem; stroke-width: 1.8; }
@@ -83,4 +77,4 @@
 #finder { display: flex; align-items: center; gap: .1rem; }
 #finder input { flex: 1; min-width: 0; margin-right: .3rem; }
 [data-level=advanced] #finder { padding-right: .5rem; }
-@media (min-width: 48rem) { #home header .view-switch { display: none; } }
+@media (min-width: 48rem) { #home header .header-icons { display: none; } }

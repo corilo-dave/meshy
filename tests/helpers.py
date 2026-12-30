@@ -33,6 +33,7 @@ class Chat:
         self.events = []
         self.ids = 0
         self.battery_interval = 60
+        self.report_interval = 60
 
     @contextlib.asynccontextmanager
     async def running(self, connected=True):
@@ -40,6 +41,7 @@ class Chat:
         self.service = ChatService(self.db, lambda kind, body: self.events.append((kind, body)))
         self.service.read_retry_delay = 0
         self.service.battery_interval = self.battery_interval
+        self.service.report_interval = self.report_interval
         task = asyncio.create_task(
             supervise(lambda: self.radio, self.service, delays=(0.01,))
         )

@@ -114,7 +114,7 @@ the sender's name is only text that they chose, so your names are not used there
 ## Display
 
 There are two separate choices, kept on each device: *Simple* or *Advanced*, and *Light* or
-*Dark*. The two small icons beside *Ready* switch them. Simple is one screen and a guide.
+*Dark*. They are in the menu under the cog, beside *Ready*. Simple is one screen and a guide.
 Advanced adds the map, signal strength, hops,
 routes and live radio figures, in a compact layout.
 
@@ -146,6 +146,13 @@ the MeshCore app it is a normal sentence:
 
 Anyone can also type one by hand. The shape is described in `meshy/bulletins.py`. Nothing
 proves who sent a report, so Meshy always shows the name.
+
+When several people report the same place, Meshy adds them up. *Same here* agrees with
+someone's report in a few seconds.
+
+A sensor can share its temperature and humidity by itself. Log in to it, press *Share its
+weather by itself*, and choose how often: once an hour at most, because everyone shares the
+airtime. *Stop* is on the home page.
 
 ## The map
 

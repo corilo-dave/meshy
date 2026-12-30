@@ -249,7 +249,7 @@ def test_sharing_weather(client):
     body = {"kind": "weather", "place": "Hope", "values": {"temperature": 8}, "valid": 6}
     shown = client.post("/api/services", json=body).json()
     assert shown == {"text": "WEATHER - Hope: 8C | 6h", "bytes": 23, "ok": True}
-    assert client.get("/api/services").json() == {"services": []}  # only shown, not sent
+    assert client.get("/api/services").json()["services"] == []  # only shown, not sent
     public = next(
         c for c in client.get("/api/state").json()["conversations"] if c["title"] == "Public"
     )

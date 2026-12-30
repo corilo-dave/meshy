@@ -11,6 +11,7 @@ from collections.abc import Callable
 from dataclasses import asdict
 
 from . import bulletins
+from .automatic import Automatic
 from .cards import LINK, BadLink, ChannelLink, channel_link, read_link, short_name
 from .db import Database
 from .devices import KINDS, ROOM, ROOM_TEXT_BYTES, SENSOR, Devices
@@ -89,6 +90,7 @@ class ChatService:
     battery_interval = 60.0
     contacts_interval = 10.0
     read_retry_delay = 0.5
+    report_interval = 60.0
 
     def __init__(self, db: Database, publish: Callable[[str, dict], None]):
         self.db = db
@@ -103,6 +105,7 @@ class ChatService:
         self.stats: dict | None = None
         self.nearby = Nearby(db)
         self.devices = Devices(self)
+        self.automatic = Automatic(self)
         self._radio: Radio | None = None
         self._lock = asyncio.Lock()  # one radio command at a time
         self._channel_lock = asyncio.Lock()  # one channel change at a time
@@ -244,6 +247,7 @@ class ChatService:
                 self.tasks.create_task(self._keep_pumping())
                 self.tasks.create_task(self._keep_contacts())
                 self.tasks.create_task(self._check_battery())
+                self.tasks.create_task(self._keep_reporting())
         except ExceptionGroup as group:
             expected = group.subgroup((RadioLost, RadioError))
             if not expected or len(expected.exceptions) != len(group.exceptions):
@@ -288,6 +292,11 @@ class ChatService:
                 failures += 1
                 if failures == 2:
                     raise RadioLost("The radio stopped answering.") from None
+
+    async def _keep_reporting(self) -> None:
+        while True:
+            await asyncio.sleep(self.report_interval)
+            await self.automatic.run_due()
 
     # Receiving
 

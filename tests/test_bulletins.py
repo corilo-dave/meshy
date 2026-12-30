@@ -147,3 +147,27 @@ def test_the_page_offers_the_same_states():
         assert dict(offered) == states, word
         for state in states:
             assert re.search(rf'{word.lower()}: {{[^}}]*"?{state}"?: "', script), (word, state)
+
+
+@scenario
+async def test_what_several_people_say_about_a_place(chat):
+    async with chat.running():
+        power = "POWER - {}: {} | 12h"
+        chat.radio.deliver(
+            said(power.format("Lynn Valley", "out"), 1),
+            said(power.format("lynn-valley", "out"), 2, "Bob"),
+            said(power.format("Lynn Valley.", "on"), 3, "Cy"),
+            said(power.format("Hope", "out"), 4),
+            said("ROAD - Lynn Valley: open | 12h", 5),
+        )
+        await until(lambda: len(chat.texts(PUBLIC)) == 5)
+        (group,) = bulletins.summary(bulletins.overview(chat.db))
+        assert (group["kind"], len(group["ids"])) == ("power", 3)
+        counts = {c["state"]: c["count"] for c in group["counts"]}
+        assert counts == {"out": 2, "on": 1}
+        # A new report replaces that person's earlier one, in any conversation.
+        text = power.format("Lynn Valley", "on")
+        chat.radio.deliver(said(text, 6, "Bob"))
+        await until(lambda: len(chat.texts(PUBLIC)) == 6)
+        (group,) = bulletins.summary(bulletins.overview(chat.db))
+        assert {c["state"]: c["count"] for c in group["counts"]} == {"out": 1, "on": 2}

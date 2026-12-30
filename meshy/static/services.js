@@ -5,6 +5,8 @@
 // Loaded before app.js, which provides the helpers used here.
 
 let services = [];
+let summaries = []; // what several people say about one place
+let automatic = []; // sensors whose weather is shared by itself
 let servicesTimer = 0;
 let mapPicker = null; // called with the place that is tapped on the map
 
@@ -77,7 +79,7 @@ function reportCard(report, at, ...more) {
       reportIcon(kind, values),
       make("div", {}, make("small", { textContent: `${REPORTS[kind].title} · ${place}` }), make("b", { className: weather ? "" : "words", textContent: !weather ? stateWords[kind][values.state] : values.temperature === undefined ? capital(values.sky ?? "Report") : degrees(values.temperature) }), ...(values.temperature !== undefined && values.sky ? [make("span", { textContent: capital(values.sky) })] : []))),
   );
-  if (facts) card.append(make("p", { className: "report-wind" }, ...(values.wind_from && values.wind ? [windArrow(values.wind_from)] : []), facts));
+  if (facts) card.append(make("p", { className: "report-wind" }, ...(values.wind_from && values.wind ? [windArrow(values.wind_from)] : []), capital(facts)));
   if (values.note) card.append(make("p", { className: "report-note", textContent: capital(values.note) }));
   card.append(make("small", { textContent: ended ? `This was until ${when(until)}` : `Until ${when(until)}${every ? ` · next about ${when(at + every * 3600)}` : ""}` }), ...more);
   if (ADVANCED && report.position && !ended) card.append(make("button", { type: "button", className: "plain", textContent: "Show on the map", onclick: () => showReportOnMap(report) }));
@@ -92,6 +94,8 @@ function refreshServices(wait = 300) {
     const fresh = await api("GET", "/services").catch(() => null);
     if (!fresh) return;
     services = fresh.services;
+    summaries = fresh.summary;
+    automatic = fresh.automatic;
     drawHome();
     redraw();
   }, wait);
@@ -99,24 +103,88 @@ function refreshServices(wait = 300) {
 
 // The advanced level: a list on the home page
 
+/** One report, with who sent it. `open` shows the form, filled in. */
+function reportRow(s, open) {
+  const chat = state.conversations.find((c) => c.id === s.conversation_id);
+  const news = s.late ? "The next one is late" : s.ended ? "Ended" : "";
+  const row = make("li", { className: s.ended ? "ended" : "" }, reportCard(s, s.at,
+    ...(s.history.filter((point) => typeof point.value === "number").length > 1 ? [historyLine(s)] : []),
+    make("small", {}, `${s.mine ? "Yours" : `From ${s.from || "an unknown sender"}`}, ${ago(s.at)}${chat ? ` · ${chat.title}` : ""}`, ...(news ? [" · ", make("b", { className: s.late ? "late" : "", textContent: news })] : []))));
+  const button = (words, before, className = "secondary") => make("button", { type: "button", className, textContent: words, data: { focus: `${words} ${s.id}` }, onclick: () => open(before) });
+  if (s.mine) row.append(button("Update it", fromService(s), s.late || s.ended ? "primary" : "secondary"));
+  // Their note is their own. Yours goes to the same people.
+  else if (s.kind !== "weather" && !s.ended) row.append(button("Same here", { kind: s.kind, place: s.place, state: s.values.state, valid: s.valid, conversation_id: chat?.can_send ? s.conversation_id : undefined }));
+  return row;
+}
+
+/** What several people say about one place, as shares of one bar. Their reports open below. */
+function summaryRow(group, open) {
+  const reports = group.ids.map((id) => services.find((s) => s.id === id)).filter(Boolean);
+  const total = group.counts.reduce((sum, c) => sum + c.count, 0);
+  const words = group.counts.map((c) => `${c.count} say ${c.state}`).join(", ");
+  const most = group.counts.reduce((a, b) => (b.count > a.count ? b : a));
+  const bar = make("div", { className: "shares", role: "img", ariaLabel: words }, ...group.counts.map((c) => {
+    const part = make("i", { className: c.level, textContent: c.count });
+    part.style.flexGrow = c.count;
+    return part;
+  }));
+  const card = make("div", { className: "bubble report" },
+    make("div", { className: "report-main" }, reportIcon(group.kind, most), make("div", {}, make("small", { textContent: `${REPORTS[group.kind].title} · ${group.place}` }), make("b", { className: "words", textContent: `${total} reports` }))),
+    bar, make("p", { textContent: capital(words) }), make("small", { textContent: `Latest ${ago(group.at)}` }));
+  const details = make("details", { data: { group: `${group.kind} ${group.place}` } }, make("summary", { textContent: "Who said what" }), make("ul", { className: "services" }, ...reports.map((s) => reportRow(s, open))));
+  details.open = openGroups.has(details.dataset.group);
+  details.ontoggle = () => (details.open ? openGroups.add(details.dataset.group) : openGroups.delete(details.dataset.group));
+  return make("li", {}, card, details);
+}
+const openGroups = new Set(); // so that news does not close what is being read
+
+/** Places with several reports first, then every other report. */
+function reportRows(open) {
+  const grouped = new Set(summaries.flatMap((group) => group.ids));
+  return [...summaries.map((group) => summaryRow(group, open)), ...services.filter((s) => !grouped.has(s.id)).map((s) => reportRow(s, open))];
+}
+
 function servicesBlock() {
-  const rows = services.map((s) => {
-    const words = s.mine ? "Yours" : `From ${s.from || "an unknown sender"}`;
-    const chat = state.conversations.find((c) => c.id === s.conversation_id);
-    const state_ = s.late ? "The next one is late" : s.ended ? "Ended" : "";
-    const row = make("li", { className: s.ended ? "ended" : "" }, reportCard(s, s.at,
-      ...(s.history.filter((point) => point.value !== null && point.value !== undefined).length > 1 ? [historyLine(s)] : []),
-      make("small", {}, `${words}, ${ago(s.at)}${chat ? ` · ${chat.title}` : ""}`, ...(state_ ? [" · ", make("b", { className: s.late ? "late" : "", textContent: state_ })] : []))));
-    if (s.mine) row.append(make("button", { type: "button", className: s.late || s.ended ? "primary" : "secondary", textContent: "Update it", data: { focus: `update ${s.id}` }, onclick: () => showReportSheet(fromService(s)) }));
-    return row;
-  });
+  const rows = reportRows(showReportSheet);
   const box = block(
     "Reports",
+    ...automatic.map(automaticRow),
     ...(rows.length ? [make("ul", { className: "services" }, ...rows)] : [quiet("What people report, such as a power cut or the weather, is shown here and on the map.")]),
     make("button", { type: "button", className: "secondary", textContent: "Report something", data: { focus: "share" }, onclick: () => showReportSheet() }),
   );
   box.classList.add("all-services");
   return box;
+}
+
+// Weather that a sensor shares by itself
+
+function automaticRow(job) {
+  const stop = make("button", { type: "button", className: "secondary", textContent: "Stop", ariaLabel: `Stop sharing from ${job.sensor}`, data: { focus: `stop ${job.id}` } });
+  stop.onclick = async () => {
+    stop.disabled = true;
+    await api("DELETE", `/automatic/${job.id}`).catch((error) => toast(error.message));
+    refreshServices(0);
+  };
+  const news = job.problem ? `Last time: ${job.problem}` : `Next about ${when(job.next_at)}`;
+  return make("div", { className: "automatic" }, make("div", {}, make("b", { textContent: `${job.sensor} shares the weather by itself` }), make("small", { textContent: `${job.place}, in ${job.chat}, every ${job.every === 1 ? "hour" : `${job.every} hours`}. ${news}` })), stop);
+}
+
+function showAutomatic(device, before = {}) {
+  const to = whereToSend(before);
+  if (!to) return openSheet("Share its weather", quiet("Make a group or join a channel first."));
+  const place = field("Where is it?", { value: before.place ?? device.name, required: true, maxLength: 30, autocapitalize: "words" });
+  const every = select("How often?", [[1, "Every hour"], [3, "Every 3 hours"], [6, "Every 6 hours"], [12, "Twice a day"], [24, "Once a day"]], before.every ?? 3);
+  const position = device.lat === null ? null : [device.lat, device.lon];
+  openSheet(
+    "Share its weather by itself",
+    say(`Meshy asks ${device.name} for its temperature and humidity, and sends them as a weather report.`),
+    quiet("Every report uses airtime that everyone nearby shares, so choose the longest time that is still useful. It works while Meshy is running, and you can stop it on the home page."),
+    sheetForm("Start", [place.row, every.row, to.row], () => api("POST", "/automatic", { public_key: device.public_key, conversation_id: to.input.value, place: place.input.value, every: Number(every.input.value), position }), () => {
+      $("sheet").close();
+      refreshServices(0);
+      toast("Started. The first report goes out within a minute or two.");
+    }),
+  );
 }
 
 function historyLine({ history }) {
@@ -181,7 +249,10 @@ function reportForm(before, done) {
     drawStates();
     preview();
   } })));
+  // Offering names that are in use puts reports about one place together.
+  const names = make("datalist", { id: "places" }, ...[...new Set(services.filter((s) => !s.ended).map((s) => s.place))].map((name) => make("option", { value: name })));
   const place = field("Where?", { value: before.place ?? localStorage.getItem("my area") ?? "", placeholder: "Your area or street", required: true, maxLength: 30, autocapitalize: "words" });
+  place.input.setAttribute("list", "places");
   const temperature = number("Temperature, °C", before.temperature, { min: -60, max: 60, step: 0.5 });
   const sky = select("Sky", [["", "Not said"], ...SKIES.map((s) => [s, capital(s)])], before.sky);
   const wind = number("Wind, km/h", before.wind, { min: 0, max: 400 });
@@ -243,6 +314,7 @@ function reportForm(before, done) {
     [
       ...(weather ? [make("div", { className: "two" }, temperature.row, sky.row), make("div", { className: "two" }, wind.row, from.row)] : [states]),
       place.row,
+      names,
       note.row,
       spot,
       valid.row,
