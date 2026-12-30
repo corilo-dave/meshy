@@ -30,8 +30,12 @@ jobs:
           python/python -c "import bleak.backends.winrt.client, serial, meshcore"
           if ($LASTEXITCODE) { exit 1 }
           $app = Start-Process python/python -ArgumentList '-m','meshy','--fake-radio' -PassThru -RedirectStandardError log.txt
-          $page = Invoke-WebRequest http://127.0.0.1:8080/ -MaximumRetryCount 20 -RetryIntervalSec 1
-          Start-Sleep 5
+          # It takes a while to start, and refuses connections until then.
+          foreach ($try in 1..60) {
+            Start-Sleep 1
+            try { $page = Invoke-WebRequest http://127.0.0.1:8080/ } catch { continue }
+            if (Select-String -Quiet 'Connected to' log.txt) { break }
+          }
           Stop-Process $app
           Get-Content log.txt
           if ($page.Content -notmatch '<title>Meshy</title>') { exit 1 }
