@@ -1039,7 +1039,7 @@ function toggleMenu(cog) {
       make("button", { type: "button", textContent: name, ariaPressed: String(value === now), onclick: () => (value === now ? closeMenu() : changeView(key, value)) })));
   menu = make("div", { className: "menu" },
     pair("Colours", "theme", THEME, [["light", "Light"], ["dark", "Dark"]]),
-    pair("Screen", "level", LEVEL, [["simple", "Simple"], ["advanced", "Advanced"]]),
+    pair("Screen", "level", LEVEL, [["simple", "Basic"], ["advanced", "Advanced"]]),
     make("button", { type: "button", className: "menu-page", textContent: "All settings", onclick: () => {
       closeMenu();
       openPage("settings");
@@ -1122,7 +1122,7 @@ function drawSettings() {
       choice("Get help", "Works without internet", () => showGuide("trouble")),
       choice("How MeshCore works", "Two-way radios and messages, in plain words", showPrimer),
     ),
-    quiet("The colours, and the simple or advanced screen, are in the menu under the cog. They only change on this device."),
+    quiet("The colours, and the basic or advanced screen, are in the menu under the cog. They only change on this device."),
   ));
 }
 

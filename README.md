@@ -9,7 +9,7 @@ internet.
 - **Check in:** *I'm OK* and *I need help* reach your people at once.
 - **Practise:** Meshy checks that it works, and reminds you to try again.
 - **Report** power, water, roads, phones, shelters and the weather, on a map.
-- **Two screens:** *Simple*, with a guide for everything, and *Advanced*, with radio figures.
+- **Two screens:** *Basic*, with a guide for everything, and *Advanced*, with radio figures.
 
 **It does not reach 911 or any emergency service.** Messages can get lost, and depend on
 other people's radios and repeaters having power. Practise before you need it.
@@ -154,8 +154,8 @@ the sender's name is only text that they chose, so your names are not used there
 
 ## Display
 
-There are two separate choices, kept on each device: *Simple* or *Advanced*, and *Light* or
-*Dark*. They are in the menu under the cog, beside *Ready*. Simple is one screen and a
+There are two separate choices, kept on each device: *Basic* or *Advanced*, and *Light* or
+*Dark*. They are in the menu under the cog, beside *Ready*. Basic is one screen and a
 guide. Advanced adds the map, signal strength, hops, routes, rooms, sensors and live radio
 figures, in a compact layout.
 
@@ -204,7 +204,7 @@ switching it off. Do those with a cable. This has only been tried with the simul
 ## Bulletins
 
 People can report the power, water, roads, phones, shelters and the weather. Open
-*Bulletins*, on the main screen (*Simple*) or beside *Chats* and *People* (*Advanced*), and press *Report
+*Bulletins*, on the main screen (*Basic*) or beside *Chats* and *People* (*Advanced*), and press *Report
 something*. For anything else, such as "Store closed", choose *Other*: say what it is, and pick a
 symbol for the map. Others with Meshy see a card, and a sign on the map until the report ends. In
 the MeshCore app it is a normal sentence:
