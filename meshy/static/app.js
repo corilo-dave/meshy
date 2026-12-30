@@ -528,6 +528,7 @@ async function loadChat() {
   }
   drawChatFrame();
   if (newAfter === undefined) newAfter = conversation().unread ? conversation().read_to : null;
+  if (filter && !filter.found) findMessages();
   if (conversation().unsaved) return drawMessages();
   const stay = shown.size > 0 && !atBottom();
   const { messages } = await api("GET", `/conversations/${encodeURIComponent(id)}/messages?limit=${PAGE}`);
@@ -606,7 +607,7 @@ function drawMessages() {
 
 // Filtering a chat, at the advanced level. The words are looked for in its whole history.
 
-let filter = null; // {found}, or null
+let filter = null; // {found}, or null. `found` is null until the PC has answered
 let filterTimer = 0;
 const FILTER_LIMIT = 500;
 
@@ -637,14 +638,20 @@ function openFilter() {
   findMessages();
 }
 
-function closeFilter(draw = true) {
+/** Shows everything again, and leaves the filter open. */
+function clearFilter() {
+  $("filter").reset();
+  $("filter-text").focus();
+  findMessages();
+}
+
+function closeFilter() {
   if (!filter) return;
   filter = null;
   clearTimeout(filterTimer);
   $("filter").hidden = true;
   $("filter").reset();
   $("open-filter").ariaPressed = "false";
-  if (!draw) return;
   drawMessages();
   toBottom();
   markRead();
@@ -655,6 +662,11 @@ function findMessages(wait = 0) {
   clearTimeout(filterTimer);
   filterTimer = setTimeout(async () => {
     const [id, words] = [current, $("filter-text").value.trim()];
+    if (!filter || !id) return;
+    if (conversation()?.unsaved) { // nothing was written there yet
+      filter.found = [];
+      return drawFiltered();
+    }
     try {
       const { messages } = await api("GET", `/conversations/${encodeURIComponent(id)}/messages?limit=${FILTER_LIMIT}&find=${encodeURIComponent(words)}`);
       if (!filter || id !== current || words !== $("filter-text").value.trim()) return;
@@ -667,6 +679,8 @@ function findMessages(wait = 0) {
 }
 
 function drawFiltered() {
+  $("clear-filter").disabled = !$("filter-text").value && !$("filter-far").value && $("filter-sort").value === "new";
+  if (!filter.found) return;
   const [most, order] = [Number($("filter-far").value), $("filter-sort").value];
   const all = filter.found.map((m) => ({ m, far: messageDistance(m) }));
   const unknown = all.filter(({ far }) => !far).length;
@@ -783,7 +797,7 @@ function markRead() {
 }
 
 function leaveChat() {
-  closeFilter(false);
+  if (filter) filter.found = null; // it stays on for the next chat
   if (readTimer && seenTo) tellRead(current, seenTo);
   clearTimeout(readTimer);
   [newAfter, seenTo, readTimer] = [undefined, 0, 0];
@@ -1418,7 +1432,8 @@ $("more-primer").onclick = showPrimer;
 $("filter-far").append(...[["", "Any distance"], ...[1, 5, 10, 25, 50, 100].map((km) => [km, `Within ${km} km`])].map(([value, textContent]) => make("option", { value, textContent })));
 $("filter-sort").append(...[["new", "By time"], ["near", "Nearest first"], ["far", "Furthest first"]].map(([value, textContent]) => make("option", { value, textContent })));
 $("open-filter").onclick = () => (filter ? closeFilter() : openFilter());
-$("close-filter").onclick = () => closeFilter();
+$("close-filter").onclick = closeFilter;
+$("clear-filter").onclick = clearFilter;
 $("filter-text").oninput = () => findMessages(250);
 $("filter-far").onchange = $("filter-sort").onchange = drawFiltered;
 $("filter").onsubmit = (event) => event.preventDefault();

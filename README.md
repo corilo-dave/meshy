@@ -171,7 +171,8 @@ more in the app. Private groups have random keys, so they cannot be found.
 At the *Advanced* level, the funnel above a chat looks for words or a name in its whole
 history, and filters or sorts by distance. That is the distance to a bulletin's place, or to the
 radio of the person you write with. In a channel nobody can be sure who is writing, so there it
-is the first repeater known to have passed the message on. Many messages have no known distance.
+is the first repeater known to have passed the message on. The filter stays on when you open
+another chat. *Clear* empties it, and the cross closes it. Many messages have no known distance.
 
 A channel you left disappears if it has no messages. Otherwise it is under *Left*, where its
 menu can delete its history.

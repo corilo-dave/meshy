@@ -247,9 +247,11 @@ nav button:focus-visible { outline-offset: -3px; }
 /* Chat */
 #open-filter { color: var(--quiet); }
 #open-filter[aria-pressed=true] { color: var(--accent); }
-#filter { flex: none; display: grid; grid-template-columns: minmax(8rem, 1fr) auto auto auto; gap: .4rem; align-items: center; padding: .5rem .5rem .5rem 1rem; border-bottom: 1px solid var(--line); background: var(--panel); }
+#filter { flex: none; display: grid; grid-template-columns: minmax(8rem, 1fr) auto auto auto auto; gap: .4rem; align-items: center; padding: .5rem .5rem .5rem 1rem; border-bottom: 1px solid var(--line); background: var(--panel); }
 #filter[hidden] { display: none; }
 #filter select { min-height: var(--tap); padding: 0 .4rem; font-size: 1rem; background: var(--page); color: var(--ink); border: 1px solid var(--edge); border-radius: var(--round); }
+#clear-filter { font-weight: 600; }
+#filter-text::-webkit-search-cancel-button { display: none; } /* Clear and the cross are enough */
 #filter p { grid-column: 1 / -1; font-size: .8125rem; color: var(--quiet); }
 @media (max-width: 47.99rem) {
   #filter { grid-template-columns: 1fr 1fr auto; }
