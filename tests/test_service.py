@@ -452,6 +452,87 @@ async def test_places_are_only_those_shared(chat):
         assert [(p["name"], p["lat"], p["lon"]) for p in places] == [("Hill", 49.5, -123.1)]
 
 
+# Finding and adding people
+
+BOB = fake_key("Bob")
+
+
+def link(name="Bob", key=BOB, kind=1):
+    return f"meshcore://contact/add?name={name}&public_key={key}&type={kind}"
+
+
+@scenario
+async def test_someone_heard_can_be_added(chat):
+    async with chat.running():
+        chat.radio.emit("found", Contact(BOB, "Bob", 1, 77, position=(49.5, -123.1)))
+        chat.radio.emit("found", Contact("b2" * 32, "Hill", 2))
+        assert [p["name"] for p in chat.service.people()["found"]] == ["Bob"]
+        added = await chat.service.add_found(BOB)
+        assert (added["name"], added["last_advert"], added["lat"]) == ("Bob", 77, 49.5)
+        assert chat.service.people()["found"] == []
+        id = chat.send("hi", f"dm-{BOB}")
+        await until(lambda: chat.status(id) == "delivered")
+        with pytest.raises(Refused):
+            await chat.service.add_found("c3" * 32)
+
+
+@scenario
+async def test_adding_by_link_and_removing(chat):
+    async with chat.running():
+        text = f"Here is mine: {link('Bob+Lee')} see you"
+        assert (await chat.service.open_link(text))["person"]["name"] == "Bob Lee"
+        await chat.service.open_link(text)
+        assert len(chat.radio.calls("add_contact")) == 1  # already there the second time
+        id = chat.send("hi", f"dm-{BOB}")
+        await until(lambda: chat.status(id) == "delivered")
+        await chat.service.remove_person(BOB)
+        assert not chat.service.conversation(f"dm-{BOB}")["can_send"]
+        assert chat.texts(f"dm-{BOB}") == ["hi"]
+        with pytest.raises(Refused, match="your own"):
+            await chat.service.open_link(link("Me", chat.radio.info.public_key))
+
+
+@scenario
+async def test_your_own_name_for_someone(chat):
+    async with chat.running():
+        chat.service.contacts_interval = 0
+        chat.send("hi")
+        named = chat.service.rename(ALICE, " Al from work ")
+        assert (named["name"], named["radio_name"]) == ("Al from work", "Alice")
+        assert chat.service.conversation(DM)["title"] == "Al from work"
+        # A new announcement changes the radio's name, never yours.
+        chat.radio.people = [Contact(ALICE, "Alice 2", 1)]
+        chat.radio.emit("contacts")
+        await until(lambda: chat.service.conversation(DM)["radio_name"] == "Alice 2")
+        assert chat.service.conversation(DM)["title"] == "Al from work"
+        # It outlasts removing and adding them again.
+        await chat.service.remove_person(ALICE)
+        back = await chat.service.open_link(link("Alice", ALICE))
+        assert back["person"]["name"] == "Al from work"
+        assert chat.service.rename(ALICE, "")["name"] == "Alice"
+        with pytest.raises(Refused):
+            chat.service.rename("c3" * 32, "Nobody")
+
+
+@scenario
+async def test_full_contact_list(chat):
+    chat.radio.max_contacts = 1
+    async with chat.running():
+        with pytest.raises(Refused, match="full"):
+            await chat.service.open_link(link())
+
+
+@scenario
+async def test_channel_links(chat):
+    async with chat.running():
+        key = "ab" * 16
+        joined = await chat.service.open_link(f"meshcore://channel/add?name=Family&secret={key}")
+        assert joined["channel"]["title"] == "Family"
+        assert await chat.service.channel_key(joined["channel"]["id"]) == key
+        with pytest.raises(Refused, match="wrong key"):
+            await chat.service.open_link(f"meshcore://channel/add?name=%23hike&secret={key}")
+
+
 # Channels
 
 

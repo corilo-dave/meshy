@@ -113,6 +113,17 @@ Undo all three afterwards.
 
 Each copy writes to `server.log` in its folder.
 
+## Finding people
+
+MeshCore has no directory and no way to ask the mesh for a name. Meshy finds people in
+two ways: it remembers everyone whose announcement the radio hears, and it reads the
+`meshcore://` links that the MeshCore apps share. Both people need each other as a
+contact before direct messages work.
+
+You can give anyone your own name in their chat's menu. It is kept in Meshy, tied to
+their key, because the radio replaces stored names with each announcement. In channels,
+the sender's name is only text that they chose, so your names are not used there.
+
 ## The map
 
 The map shows every radio that shares its position. It is drawn from

@@ -9,8 +9,18 @@ from collections import deque
 from collections.abc import Callable
 from dataclasses import asdict
 
+from .cards import BadLink, ChannelLink, read_link, short_name
 from .db import Database
-from .radio import Heard, Incoming, Radio, RadioError, RadioInfo, RadioLost
+from .radio import (
+    Contact,
+    Heard,
+    Incoming,
+    Radio,
+    RadioError,
+    RadioFull,
+    RadioInfo,
+    RadioLost,
+)
 
 log = logging.getLogger("meshy")
 
@@ -88,6 +98,7 @@ class ChatService:
             "status": self.status,
             "detail": self.detail,
             "name": self.name,
+            "public_key": self.db.get("radio_key") or "",
             "model": self.info.model if self.info else "",
             "version": self.info.version if self.info else "",
             "manual_add_contacts": bool(self.info and self.info.manual_add_contacts),
@@ -110,9 +121,15 @@ class ChatService:
         self.signals.append(signal)
         self.publish("heard", {"signal": signal, "heard_count": self.heard_count})
 
+    def _on_found(self, person: Contact) -> None:
+        if person.type == 1 and short_name(person.name):
+            self.db.save_found(person)
+            self.publish("contacts", self.people())
+
     def people(self) -> dict:
         return {
             "contacts": self.db.people(),
+            "found": self.db.found(),
             "others": self.db.other_contacts(),
             "places": self.db.places(),
         }
@@ -136,6 +153,8 @@ class ChatService:
             self._waiting.set()
         elif kind == "contacts":
             self._contacts_changed.set()
+        elif kind == "found":
+            self._on_found(value)
         elif kind == "heard":
             self._on_heard(value)
         elif kind == "lost":
@@ -297,6 +316,75 @@ class ChatService:
             except RadioError:
                 log.warning("Could not refresh contacts")
             await asyncio.sleep(self.contacts_interval)
+
+    # Adding and removing people
+
+    async def add_found(self, key: str) -> dict:
+        """Add someone whose announcement the radio has heard."""
+        person = next((p for p in self.db.found() if p["public_key"] == key), None)
+        if not person:
+            return self._known(key)
+        position = (person["lat"], person["lon"]) if person["lat"] is not None else None
+        name = short_name(person["radio_name"])
+        return await self._add(Contact(key, name, 1, person["last_advert"], position=position))
+
+    async def open_link(self, text: str) -> dict:
+        """Add the person, or join the channel, that a MeshCore link is for."""
+        try:
+            link = read_link(text)
+        except BadLink as error:
+            raise Refused("bad_link", str(error)) from None
+        if isinstance(link, ChannelLink):
+            return {"channel": await self._join_link(link)}
+        if link.public_key == self.db.get("radio_key"):
+            raise Refused("own_link", "That is your own link. Send it to someone else.")
+        # Without the time of an announcement, the radio takes the next one as news.
+        return {"person": await self._add(link)}
+
+    async def _join_link(self, link: ChannelLink) -> dict:
+        if link.name.startswith("#"):
+            if link.key.lower() != hashtag_secret(link.name).hex():
+                raise Refused("bad_link", "That channel link has the wrong key for its name.")
+            return await self.join_channel("hashtag", link.name)
+        if not link.key:
+            raise Refused("bad_link", "That channel link has no key in it.")
+        return await self.join_channel("private", link.name, link.key)
+
+    def _known(self, key: str) -> dict:
+        person = next((p for p in self.db.people() if p["public_key"] == key), None)
+        if not person:
+            raise Refused("not_found", "Meshy has not heard that person.", 404)
+        return person
+
+    def rename(self, key: str, name: str) -> dict:
+        """Set the owner's own name for a person. An empty one brings back their radio's."""
+        self._known(key)
+        name = "".join(c for c in name if c.isprintable()).strip()[:60]
+        self.db.set_nickname(key, name)
+        self.publish("contacts", self.people())
+        return self._known(key)
+
+    async def _add(self, person: Contact) -> dict:
+        if not self._person(person.public_key):
+            try:
+                await self._ask("add_contact", person)
+            except RadioFull:
+                message = "Your radio’s contact list is full. Remove someone first."
+                raise Refused("full", message, 409) from None
+            await self._reload_contacts()
+        return self._known(person.public_key)
+
+    async def remove_person(self, key: str) -> None:
+        self._known(key)
+        await self._ask("remove_contact", key)
+        await self._reload_contacts()
+
+    async def _reload_contacts(self) -> None:
+        try:
+            await self._refresh_contacts()
+        except (RadioError, RadioLost):
+            message = "The radio did not confirm the change. Look again in a moment."
+            raise Refused("radio_error", message, 502) from None
 
     # Conversations
 
@@ -470,6 +558,8 @@ class ChatService:
             raise Refused("offline", "The radio is offline. Try again when it is back.", 503)
         try:
             return await self._command(name, *values)
+        except RadioFull:
+            raise
         except (RadioError, RadioLost) as error:
             raise Refused("radio_error", "The radio did not do that. Try again.", 502) from error
 

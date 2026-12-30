@@ -52,6 +52,9 @@ def test_everything_needs_a_login(site):
         for method, path in [
             ("GET", "/api/state"),
             ("GET", "/api/contacts"),
+            ("POST", "/api/contacts"),
+            ("DELETE", "/api/contacts/x"),
+            ("PUT", "/api/contacts/x/nickname"),
             ("GET", f"/api/conversations/{DM}/messages"),
             ("POST", f"/api/conversations/{DM}/messages"),
             ("POST", f"/api/conversations/{DM}/read"),

@@ -7,7 +7,17 @@ from collections import deque
 from collections.abc import Iterable
 from dataclasses import replace
 
-from .radio import Contact, EventHandler, Heard, Incoming, RadioError, RadioInfo, RadioLost, Sent
+from .radio import (
+    Contact,
+    EventHandler,
+    Heard,
+    Incoming,
+    RadioError,
+    RadioFull,
+    RadioInfo,
+    RadioLost,
+    Sent,
+)
 
 PUBLIC_SECRET = bytes.fromhex("8b3387e9c5cdea6ac9e5edbaa115cd72")
 
@@ -32,6 +42,7 @@ class FakeRadio:
         self.inbox: deque[Incoming] = deque()
         self.delay = delay
         self.ack_timeout = 0.05
+        self.max_contacts = 350
         self.acks: deque[str | None] = deque()
         self.default_ack: str | None = "late"
         self.errors: dict[str, int] = {}  # command name: how many times to refuse it
@@ -117,6 +128,16 @@ class FakeRadio:
         await self._command("contacts")
         return list(self.people)
 
+    async def add_contact(self, contact: Contact) -> None:
+        await self._command("add_contact", contact.name)
+        if len(self.people) >= self.max_contacts:
+            raise RadioFull("The radio is full.")
+        self.people.append(contact)
+
+    async def remove_contact(self, key: str) -> None:
+        await self._command("remove_contact", key)
+        self.people = [c for c in self.people if c.public_key != key]
+
     async def get_channel(self, slot: int) -> tuple[str, bytes]:
         await self._command("get_channel", slot)
         return self.channels[slot]
@@ -188,6 +209,8 @@ class DemoRadio(FakeRadio):
         info = await super().connect(on_event)
         for _ in range(30):
             self._overhear()
+        for name in ("Tyson", "Priya"):
+            self.emit("found", Contact(fake_key(name), name, 1, 1_767_000_010))
         self._chatter = asyncio.create_task(self._keep_overhearing())
         return info
 

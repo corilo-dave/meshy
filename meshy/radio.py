@@ -23,6 +23,10 @@ class RadioError(Exception):
     """The radio refused a command or did not answer it."""
 
 
+class RadioFull(RadioError):
+    """The radio has no room for another contact."""
+
+
 class RadioLost(Exception):
     """There is no connection to the radio any more."""
 
@@ -81,8 +85,8 @@ class Sent:
     flood: bool
 
 
-# Called with "waiting", "contacts" or "lost" and None, "ack" and a code, or "heard" and
-# a Heard.
+# Called with "waiting", "contacts" or "lost" and None, "ack" and a code, "heard" and
+# a Heard, or "found" and the Contact of someone new who announced themselves.
 EventHandler = Callable[[str, Any], None]
 
 
@@ -98,6 +102,8 @@ class Radio(Protocol):
     async def battery(self) -> int: ...
     async def stats(self) -> dict: ...
     async def contacts(self) -> list[Contact]: ...
+    async def add_contact(self, contact: Contact) -> None: ...
+    async def remove_contact(self, key: str) -> None: ...
     async def get_channel(self, slot: int) -> tuple[str, bytes]: ...
     async def set_channel(self, slot: int, name: str, secret: bytes) -> None: ...
     async def next_message(self) -> Incoming | None: ...
@@ -161,6 +167,17 @@ def position(details: dict) -> tuple[float, float] | None:
     return lat, lon
 
 
+def to_contact(details: dict) -> Contact:
+    return Contact(
+        details["public_key"],
+        details["adv_name"],
+        details["type"],
+        details["last_advert"],
+        hops=details["out_path_len"] if details.get("out_path_len", -1) >= 0 else None,
+        position=position(details),
+    )
+
+
 FLOOD_ROUTES = (0, 1)
 TRACE = 9
 
@@ -213,6 +230,10 @@ class MeshCoreRadio:
 
         device.subscribe(EventType.RX_LOG_DATA, lambda event: on_event("heard", heard(event)))
 
+        device.subscribe(
+            EventType.NEW_CONTACT, lambda event: on_event("found", to_contact(event.payload))
+        )
+
         details = await self._ask(device.commands.send_device_query())
         info = device.self_info
         return RadioInfo(
@@ -238,6 +259,8 @@ class MeshCoreRadio:
             if not self._device.is_connected:
                 raise RadioLost("The connection to the radio was lost.")
             reason = event.payload.get("code_string") or event.payload.get("reason") or "unknown"
+            if reason == "ERR_CODE_TABLE_FULL":
+                raise RadioFull("The radio is full.")
             raise RadioError(f"The radio did not accept a command ({reason}).")
         return event
 
@@ -266,17 +289,27 @@ class MeshCoreRadio:
 
     async def contacts(self) -> list[Contact]:
         found = await self._ask(self._device.commands.get_contacts(lastmod=0))
-        return [
-            Contact(
-                key,
-                c["adv_name"],
-                c["type"],
-                c["last_advert"],
-                hops=c["out_path_len"] if c.get("out_path_len", -1) >= 0 else None,
-                position=position(c),
-            )
-            for key, c in found.items()
-        ]
+        return [to_contact(details) for details in found.values()]
+
+    async def add_contact(self, contact: Contact) -> None:
+        lat, lon = contact.position or (0, 0)
+        details = {
+            "public_key": contact.public_key,
+            "adv_name": contact.name,
+            "type": contact.type,
+            "flags": 0,
+            # No route yet: the first message goes everywhere, and the reply shows the way.
+            "out_path": "",
+            "out_path_len": -1,
+            "out_path_hash_mode": -1,
+            "last_advert": contact.last_advert,
+            "adv_lat": lat,
+            "adv_lon": lon,
+        }
+        await self._ask(self._device.commands.add_contact(details))
+
+    async def remove_contact(self, key: str) -> None:
+        await self._ask(self._device.commands.remove_contact(key))
 
     async def get_channel(self, slot: int) -> tuple[str, bytes]:
         channel = await self._ask(self._device.commands.get_channel(slot))

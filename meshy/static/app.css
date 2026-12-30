@@ -95,10 +95,21 @@ nav button { flex: 1; border-radius: 0; color: var(--quiet); font-size: .875rem;
 nav button[aria-pressed=true] { color: var(--ink); border-bottom-color: var(--accent); }
 nav button:focus-visible { outline-offset: -3px; }
 #chats, #people { flex: 1; min-height: 0; overflow-y: auto; padding-bottom: env(safe-area-inset-bottom); }
+.searching #chats, .searching #people { display: none; }
 .note { color: var(--quiet); font-size: .9375rem; padding: .8rem 1rem; }
 #listening { background: var(--raised); color: var(--ink); }
-#search-row { display: block; padding: .7rem 1rem; border-bottom: 1px solid var(--line); }
-#search { margin-top: .2rem; }
+#finder { flex: none; padding: .6rem max(1rem, env(safe-area-inset-right)) .6rem max(1rem, env(safe-area-inset-left)); border-bottom: 1px solid var(--line); }
+#results { flex: 1; min-height: 0; overflow-y: auto; padding-bottom: env(safe-area-inset-bottom); }
+.section { font-size: .8125rem; text-transform: uppercase; letter-spacing: .07em; color: var(--quiet); padding: 1rem 1rem .4rem; border-bottom: 1px solid var(--line); }
+.pair { display: flex; gap: .6rem; padding: .8rem 1rem 0; }
+.pair > button { flex: 1; }
+.secondary { border: 1px solid var(--line); color: var(--accent); font-weight: 600; padding: 0 .8rem; }
+.found { display: flex; align-items: center; border-bottom: 1px solid var(--line); padding: .5rem 1rem; gap: .75rem; }
+.found div { flex: 1; min-width: 0; }
+.found b { display: block; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.found small { color: var(--quiet); font-size: .875rem; }
+.actions { display: grid; gap: .6rem; padding: 0 1rem 1rem; }
+.qr { display: block; width: min(100%, 15rem); margin: 0 auto; background: #fff; stroke: none; fill: #000; }
 .conversation {
   width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .1rem .75rem;
   text-align: left; border-radius: 0; border-bottom: 1px solid var(--line);

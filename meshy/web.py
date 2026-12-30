@@ -78,6 +78,17 @@ class Read(BaseModel):
     message_id: int = Field(ge=0, lt=2**62)
 
 
+class NewContact(BaseModel):
+    """Either someone the radio has heard, or a link they shared."""
+
+    public_key: str | None = Field(default=None, max_length=64)
+    link: str | None = Field(default=None, max_length=2000)
+
+
+class Nickname(BaseModel):
+    name: str = Field(max_length=200)
+
+
 class NewChannel(BaseModel):
     kind: Literal["hashtag", "private"]
     name: str = Field(max_length=200)
@@ -243,6 +254,20 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
     @api.get("/contacts")
     async def contacts() -> dict:
         return chat().people()
+
+    @api.post("/contacts")
+    async def add_contact(body: NewContact) -> dict:
+        if body.public_key:
+            return {"person": await chat().add_found(body.public_key)}
+        return await chat().open_link(body.link or "")
+
+    @api.put("/contacts/{key}/nickname")
+    async def rename(key: str, body: Nickname) -> dict:
+        return chat().rename(key, body.name)
+
+    @api.delete("/contacts/{key}", status_code=204)
+    async def remove_contact(key: str) -> None:
+        await chat().remove_person(key)
 
     @api.get("/conversations/{id}/messages")
     async def messages(id: str, before: int | None = None, limit: int = 50) -> dict:

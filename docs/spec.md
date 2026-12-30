@@ -17,6 +17,7 @@ This spec is written for a coding agent. **Must** marks a requirement. Where the
 - A conversation list holding direct messages and channels, with unread counts.
 - Reading and sending text messages, with a clear delivery status on each sent message.
 - Starting a direct message with any person the radio already knows.
+- Finding people by name, and adding those the radio has heard or who shared a MeshCore link. Showing the owner’s own contact card as a link and QR code. (Added December 2026.)
 - Joining a hashtag channel, and creating, joining or leaving a private channel.
 - An “Announce me” button, so other people’s radios can discover this one.
 - Message history kept on the PC, and automatic recovery when the radio or phone drops off.

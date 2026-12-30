@@ -161,6 +161,7 @@ async function reload() {
   setRadio(state.radio);
   drawList();
   drawPeople();
+  drawResults();
   drawSignals();
   updateMap();
   if (current) await loadChat();
@@ -287,6 +288,7 @@ function drawList() {
       return make("li", {}, row);
     }),
   );
+  drawResults();
   if (focused) document.querySelector(`[data-id="${CSS.escape(focused)}"]`)?.focus();
   drawListening();
   const unread = state.conversations.reduce((sum, c) => sum + c.unread, 0);
@@ -347,11 +349,11 @@ function drawChatFrame() {
     hashtag: "Open channel · anyone who knows the name can read it",
     private: "Private channel",
   };
-  $("chat-about").textContent = c.kind === "dm" ? "Direct message" : c.active ? about[c.channel_kind] : "You left this channel";
-  $("open-channel").hidden = c.kind !== "channel" || !c.active;
+  $("chat-about").textContent = c.kind === "dm" ? (c.radio_name && c.radio_name !== c.title ? `Radio name: ${c.radio_name}` : "Direct message") : c.active ? about[c.channel_kind] : "You left this channel";
+  $("open-channel").hidden = c.kind === "channel" ? !c.active : !c.can_send;
   $("composer").hidden = !c.can_send;
   $("read-only").hidden = c.can_send;
-  $("read-only").textContent = c.kind === "dm" ? "The radio does not know this person yet, so you can’t reply." : "You left this channel. Its history is kept here.";
+  $("read-only").textContent = c.kind === "dm" ? "This person is not in your contacts, so you can’t write to them. Add them under People." : "You left this channel. Its history is kept here.";
   fitText();
 }
 
@@ -609,6 +611,7 @@ $("open-new").onclick = () =>
     make(
       "div",
       {},
+      choice("Add a person", "With their link, or by showing them yours", () => showAdd()),
       choice("Message a person", "Anyone your radio already knows", () => {
         $("sheet").close();
         showList("people");
@@ -760,6 +763,7 @@ $("signal-bars").onpointerleave = $("signal-bars").onblur = () => {
 // People
 
 function showList(name) {
+  clearFind();
   for (const list of ["chats", "people"]) {
     $(list).hidden = list !== name;
     $(`show-${list}`).ariaPressed = String(list === name);
@@ -773,47 +777,204 @@ $("show-map").onclick = () => {
   else history.pushState({ fromList: true }, "", "#map");
   followAddress();
 };
-$("search").oninput = () => drawPeople();
 
-function drawPeople() {
-  const { contacts, others } = state.people;
-  const wanted = $("search").value.trim().toLowerCase();
-  const found = contacts.filter((p) => p.name.toLowerCase().includes(wanted));
-  $("search-row").hidden = contacts.length < 8;
-  $("show-people").textContent = contacts.length ? `People (${contacts.length})` : "People";
-  $("people-list").replaceChildren(
-    ...found.map((p) =>
-      make(
-        "li",
-        {},
-        make(
-          "button",
-          { className: "conversation", onclick: () => startDirect(p) },
-          make("span", { className: "name", textContent: p.name || "No name" }),
-          make("span", { className: "when" }, ...route(p.hops)),
-          // The time comes from their radio, whose clock can be wrong.
-          make("span", { className: "last", textContent: p.last_advert ? `Last announced ${dayName(p.last_advert)}` : "Never announced" }),
-        ),
-      ),
+const shortKey = (p) => p.public_key.slice(0, 8);
+
+function personRow(p) {
+  return make(
+    "li",
+    {},
+    make(
+      "button",
+      { className: "conversation", onclick: () => startDirect(p) },
+      make("span", { className: "name", textContent: p.name || "No name" }),
+      make("span", { className: "when" }, ...route(p.hops)),
+      // The time comes from their radio, whose clock can be wrong.
+      make("span", { className: "last", textContent: (p.name === p.radio_name ? "" : `${p.radio_name} · `) + (p.last_advert ? `Last announced ${dayName(p.last_advert)}` : "Added by link") }),
     ),
   );
-  const notes = [];
-  if (!contacts.length) notes.push("Nobody yet. People appear here after their radio announces itself.");
-  else if (!found.length) notes.push("Nobody by that name.");
-  if (state.radio.manual_add_contacts) notes.push("Your radio only adds new people that you approve in the MeshCore phone app.");
-  const count = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
-  if (others.repeaters || others.rooms) {
-    notes.push(`It also knows ${count(others.repeaters, "repeater")} and ${count(others.rooms, "room")}, shown on the map.`);
-  }
-  $("people-note").textContent = notes.join(" ");
 }
+
+function foundRow(p) {
+  const button = make("button", { type: "button", className: "secondary", textContent: "Add", ariaLabel: `Add ${p.name}` });
+  // Names can be copied, so show the start of the key, which cannot.
+  const about = make("small", { textContent: `Heard ${ago(p.heard_at)} · key ${shortKey(p)}` });
+  button.onclick = async () => {
+    button.disabled = true;
+    try {
+      added((await api("POST", "/contacts", { public_key: p.public_key })).person);
+    } catch (error) {
+      about.textContent = error.message;
+      about.className = "error";
+      button.disabled = false;
+    }
+  };
+  return make("li", { className: "found" }, make("div", {}, make("b", { textContent: p.name }), about), button);
+}
+
+function drawPeople() {
+  const { contacts, found, others } = state.people;
+  $("show-people").textContent = contacts.length ? `People (${contacts.length})` : "People";
+  $("people-list").replaceChildren(...contacts.map(personRow));
+  const count = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+  const machines = others.repeaters || others.rooms;
+  $("people-note").textContent =
+    (contacts.length ? "" : "Nobody yet. ") + (machines ? `Your radio also knows ${count(others.repeaters, "repeater")} and ${count(others.rooms, "room")}, shown on the map.` : "");
+  $("found-list").replaceChildren(...found.map(foundRow));
+  $("found-note").textContent = found.length
+    ? "Anyone can use any name. If it matters, check the key with them."
+    : "People appear here when their radio announces itself. Ask them to announce, or to send you their link.";
+}
+
+// Finding: one box for chats, people and links
+
+const looksLikeLink = (text) => text.toLowerCase().includes("meshcore:");
+
+function drawResults() {
+  const text = $("find").value.trim();
+  const searching = Boolean(text);
+  $("results").hidden = !searching;
+  $("tabs").hidden = searching;
+  $("list").classList.toggle("searching", searching);
+  if (!searching || !state) return;
+  if (looksLikeLink(text)) {
+    return $("results").replaceChildren(make("p", { className: "note", textContent: "That is a MeshCore link." }), make("div", { className: "actions" }, linkForm(text)));
+  }
+  const wanted = text.toLowerCase();
+  // Your own name for someone, and the one their radio uses
+  const matches = (...names) => names.some((name) => name?.toLowerCase().includes(wanted));
+  const chats = state.conversations.filter((c) => matches(c.title, c.radio_name));
+  const inChats = new Set(chats.map((c) => c.id));
+  const contacts = state.people.contacts.filter((p) => matches(p.name, p.radio_name) && !inChats.has(`dm-${p.public_key}`));
+  const found = state.people.found.filter((p) => matches(p.name, p.radio_name));
+  const parts = [];
+  const section = (title, rows) => rows.length && parts.push(make("h2", { className: "section", textContent: title }), make("ul", {}, ...rows));
+  section("Chats", chats.map((c) => make("li", {}, choiceRow(c))));
+  section("Contacts", contacts.map(personRow));
+  section("Heard, not added yet", found.map(foundRow));
+  if (!contacts.length && !found.length && !chats.some((c) => c.kind === "dm")) {
+    const button = (label, onclick) => make("button", { type: "button", className: "secondary", textContent: label, onclick });
+    parts.push(
+      make("p", { className: "note", textContent: `Your radio has not heard a person called “${text}”. The mesh has no directory to look in, so they need to do one of these: announce their radio while yours is on, or send you their link.` }),
+      make("div", { className: "actions" }, button("I have their link", () => showAdd()), button("Show them my card", () => showCard())),
+    );
+  }
+  $("results").replaceChildren(...parts);
+}
+
+function choiceRow(c) {
+  return make(
+    "button",
+    { className: "conversation", onclick: () => openChat(c.id) },
+    make("span", { className: "name", textContent: c.title }),
+    make("span"),
+    make("span", { className: "last", textContent: preview(c) }),
+  );
+}
+
+$("find").oninput = drawResults;
+$("find").onkeydown = (event) => {
+  if (event.key === "Escape") {
+    $("find").value = "";
+    drawResults();
+  }
+  if (event.key === "Enter") $("results").querySelector("button")?.click();
+};
+
+// Adding people, and your own card
+
+function clearFind() {
+  $("find").value = "";
+  drawResults();
+}
+
+function added(person) {
+  clearFind();
+  reload().catch(() => {});
+  showCard(person);
+}
+
+function linkForm(text) {
+  return sheetForm("Add from this link", [], () => api("POST", "/contacts", { link: text }), (result) => {
+    if (result.person) return added(result.person);
+    clearFind();
+    joined(result.channel);
+  });
+}
+
+function showAdd() {
+  const link = field("Their link", { placeholder: "meshcore://…", required: true });
+  openSheet(
+    "Add a person",
+    quiet("In the MeshCore app, they can share their contact as a link. Paste it here."),
+    sheetForm("Add", [link.row], () => api("POST", "/contacts", { link: link.input.value }), (result) => (result.person ? added(result.person) : joined(result.channel))),
+    quiet("No link? Ask them to announce their radio. They then appear under People, where you can add them."),
+    make("button", { type: "button", className: "secondary", textContent: "Show them my card", onclick: () => showCard() }),
+  );
+  link.input.focus();
+}
+
+function qrPicture(text, name) {
+  const grid = qrCode(text);
+  const size = grid.length + 8; // scanners need the white edge
+  const path = grid.flatMap((row, y) => row.map((dark, x) => (dark ? `M${x + 4} ${y + 4}h1v1h-1z` : ""))).join("");
+  return draw("svg", { viewBox: `0 0 ${size} ${size}`, class: "qr", role: "img", "aria-label": name, "shape-rendering": "crispEdges" }, draw("path", { d: path }));
+}
+
+function linkRows(link) {
+  const box = make("textarea", { value: link, readOnly: true, rows: 3, ariaLabel: "Link", className: "key" });
+  const button = make("button", { type: "button", className: "secondary", textContent: "Copy link" });
+  button.onclick = () => {
+    // The newer way to copy needs HTTPS.
+    box.focus();
+    box.setSelectionRange(0, link.length);
+    button.textContent = document.execCommand("copy") ? "Copied" : "Press and hold the link to copy it";
+  };
+  return [box, button];
+}
+
+function nameForm(key, name, radioName, label, done) {
+  const input = field("Your name for them", { value: name === radioName ? "" : name, placeholder: radioName, maxLength: 60, autocapitalize: "words" });
+  const note = quiet(`Only you see it. Their radio calls itself ${radioName}. Leave this empty to use that.`);
+  return sheetForm(label, [input.row, note], () => api("PUT", `/contacts/${key}/nickname`, { name: input.input.value }), done);
+}
+
+function showRename(c) {
+  openSheet(`Name for ${c.radio_name}`, nameForm(c.public_key, c.title, c.radio_name, "Save name", () => $("sheet").close()));
+}
+
+/** Your contact card. After adding someone, it explains why they need it too. */
+function showCard(person) {
+  const { name, public_key } = state.radio;
+  if (!public_key) return openSheet("My card", quiet("Meshy has to connect to your radio once before it can show this."));
+  const link = `meshcore://contact/add?name=${encodeURIComponent(name)}&public_key=${public_key}&type=1`;
+  const parts = [quiet("They can scan this in the MeshCore app, or you can send them the link. It holds only your radio’s name and public key.")];
+  if (person) {
+    parts.unshift(nameForm(person.public_key, person.name, person.radio_name, "Save name", showCard), make("p", { textContent: `One more step: ${person.name} also needs you as a contact, or their radio can’t read your messages. Skip this if they already have you.` }));
+    parts.push(make("button", { type: "button", className: "secondary", textContent: "Start writing", onclick: () => startDirect(person) }));
+  }
+  parts.push(qrPicture(link, "QR code of your contact card"), ...linkRows(link));
+  openSheet(person ? `${person.name} is added` : "My card", ...parts);
+}
+
+function showRemove(c) {
+  const form = sheetForm("Remove", [quiet("You won’t be able to write to each other until you add them again.")],
+    () => api("DELETE", `/contacts/${c.public_key}`), () => {
+      $("sheet").close();
+      reload().catch(() => {});
+    });
+  openSheet(`Remove ${c.title}?`, form);
+}
+
+$("add-person").onclick = () => showAdd();
+$("my-card").onclick = () => showCard();
 
 function startDirect(person) {
   const id = `dm-${person.public_key}`;
   if (!state.conversations.some((c) => c.id === id)) {
     // The PC creates it with the first message.
     state.conversations.push({
-      id, kind: "dm", title: person.name, public_key: person.public_key, active: true,
+      id, kind: "dm", title: person.name, radio_name: person.radio_name, public_key: person.public_key, active: true,
       can_send: true, limit: 160, unread: 0, last_message: null, unsaved: true,
     });
   }
@@ -841,7 +1002,7 @@ function showJoin() {
 function showPrivate(hasKey) {
   const name = field("Channel name", { required: true, autocapitalize: "sentences" });
   const key = field("Key", { required: hasKey, placeholder: "32 characters" });
-  const fields = hasKey ? [name.row, key.row] : [name.row, quiet("Afterwards, open the channel’s menu to get the key and share it.")];
+  const fields = hasKey ? [name.row, key.row] : [name.row, quiet("Afterwards, open the channel’s menu and choose Invite someone.")];
   openSheet(
     hasKey ? "Join a private channel" : "Create a private channel",
     sheetForm(hasKey ? "Join" : "Create", fields,
@@ -853,18 +1014,31 @@ function showPrivate(hasKey) {
 $("open-channel").onclick = () => {
   const c = conversation();
   const rows = [];
-  if (c.channel_kind === "private") rows.push(choice("Show the key", "To let someone else join", () => showKey(c)));
+  if (c.kind === "dm") {
+    const remove = choice("Remove from contacts", "Your messages stay here to read", () => showRemove(c));
+    const rename = choice("Change name", "Your own name for them, which only you see", () => showRename(c));
+    return openSheet(c.title, make("div", {}, rename, choice("Send them my card", "They need it to read your messages", () => showCard()), remove));
+  }
+  if (c.channel_kind === "private") rows.push(choice("Invite someone", "Shows its QR code, link and key", () => showKey(c)));
   rows.push(choice("Leave this channel", "Its messages stay here to read", () => showLeave(c)));
   openSheet(c.title, make("div", {}, ...rows));
 };
 
 async function showKey(c) {
-  const box = make("p", { className: "key", textContent: "Loading…" });
-  openSheet(`Key for ${c.title}`, box, quiet("Anyone with this key can read and write here. Share it in person or by a private message."));
+  const box = make("div", {}, quiet("Loading…"));
+  openSheet(`Join ${c.title}`, box);
   try {
-    box.textContent = (await api("GET", `/channels/${c.id}/key`)).key;
+    const { key } = await api("GET", `/channels/${c.id}/key`);
+    const link = `meshcore://channel/add?name=${encodeURIComponent(c.title)}&secret=${key}`;
+    box.replaceWith(
+      quiet("Scan this in the MeshCore app, or send the link. Anyone who has it can read and write here, so share it privately."),
+      qrPicture(link, `QR code to join ${c.title}`),
+      ...linkRows(link),
+      quiet("The key by itself:"),
+      make("p", { className: "key", textContent: key }),
+    );
   } catch (error) {
-    box.textContent = error.message;
+    box.replaceChildren(make("p", { className: "error", textContent: error.message }));
   }
 }
 

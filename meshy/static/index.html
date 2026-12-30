@@ -10,6 +10,7 @@
 <link rel="icon" href="/static/icon.png">
 <link rel="apple-touch-icon" href="/static/icon.png">
 <link rel="stylesheet" href="/static/app.css">
+<script src="/static/qr.js" defer></script>
 <script src="/static/map.js" defer></script>
 <script src="/static/app.js" defer></script>
 </head>
@@ -43,7 +44,11 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
       </button>
     </header>
-    <nav aria-label="Lists">
+    <div id="finder">
+      <input id="find" type="search" aria-label="Find a person or channel, or paste a link" placeholder="Find a name, or paste a link" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
+    </div>
+    <div id="results" hidden></div>
+    <nav id="tabs" aria-label="Lists">
       <button id="show-chats" aria-pressed="true">Chats</button>
       <button id="show-people" aria-pressed="false">People</button>
       <button id="show-map" aria-pressed="false">Map</button>
@@ -53,9 +58,16 @@
       <ul id="conversations"></ul>
     </div>
     <div id="people" hidden>
-      <label id="search-row"><span class="quiet">Search</span><input id="search" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+      <div class="pair">
+        <button id="add-person" class="secondary">Add someone</button>
+        <button id="my-card" class="secondary">My card</button>
+      </div>
+      <h2 class="section">Contacts</h2>
       <ul id="people-list"></ul>
       <p id="people-note" class="note"></p>
+      <h2 class="section">Heard, not added yet</h2>
+      <ul id="found-list"></ul>
+      <p id="found-note" class="note"></p>
     </div>
   </section>
 
@@ -70,7 +82,7 @@
           <h2 id="chat-title"></h2>
           <p id="chat-about"></p>
         </div>
-        <button id="open-channel" class="icon" aria-label="Channel options">
+        <button id="open-channel" class="icon" aria-label="Options">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg>
         </button>
       </header>

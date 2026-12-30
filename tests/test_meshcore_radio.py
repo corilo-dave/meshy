@@ -7,7 +7,17 @@ from meshcore import EventType, MeshCore
 from meshcore.events import Event
 
 from meshy.config import RadioConfig
-from meshy.radio import Heard, Incoming, MeshCoreRadio, RadioError, RadioLost, Sent, position
+from meshy.radio import (
+    Contact,
+    Heard,
+    Incoming,
+    MeshCoreRadio,
+    RadioError,
+    RadioFull,
+    RadioLost,
+    Sent,
+    position,
+)
 
 KEY = "a1" * 32
 INFO = {"name": "Base", "public_key": KEY, "manual_add_contacts": True}
@@ -109,6 +119,25 @@ def test_refusal_is_not_a_lost_connection(monkeypatch):
             await radio.set_time(1)
 
     use(monkeypatch, script)
+
+
+def test_adding_and_finding(monkeypatch):
+    events = [None]
+
+    async def script(radio, device):
+        await radio.add_contact(Contact(KEY, "Al", 1, 7, position=(1.5, -2.5)))
+        name, (details,), _ = device.called[-1]
+        assert name == "add_contact"
+        assert (details["out_path_len"], details["last_advert"]) == (-1, 7)
+        # What the library hands out for someone new is the same shape as what it takes.
+        device.handlers[EventType.NEW_CONTACT](Event(EventType.NEW_CONTACT, details))
+        full = {"error_code": 3, "code_string": "ERR_CODE_TABLE_FULL"}
+        device.answer = Event(EventType.ERROR, full)
+        with pytest.raises(RadioFull):
+            await radio.add_contact(Contact(KEY, "Al", 1))
+
+    use(monkeypatch, script, events)
+    assert ("found", Contact(KEY, "Al", 1, 7, position=(1.5, -2.5))) in events
 
 
 def test_events(monkeypatch):

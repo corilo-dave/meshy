@@ -18,6 +18,11 @@ CREATE TABLE IF NOT EXISTS contacts (
     lat REAL,
     lon REAL
 );
+CREATE TABLE IF NOT EXISTS nicknames (public_key TEXT PRIMARY KEY, name TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS found_people (
+    public_key TEXT PRIMARY KEY, name TEXT NOT NULL, last_advert INTEGER NOT NULL,
+    lat REAL, lon REAL, heard_at INTEGER NOT NULL
+);
 CREATE TABLE IF NOT EXISTS conversations (
     id TEXT PRIMARY KEY,
     kind TEXT NOT NULL CHECK (kind IN ('dm', 'channel')),
@@ -153,11 +158,52 @@ class Database:
         return self.sql  # commits, or rolls back on an exception
 
     def people(self) -> list[dict]:
-        return self._all("SELECT * FROM contacts WHERE type = 1 ORDER BY last_advert DESC, name")
+        return self._named(
+            self._all("SELECT * FROM contacts WHERE type = 1 ORDER BY last_advert DESC, name")
+        )
+
+    def set_nickname(self, key: str, name: str) -> None:
+        """The owner's own name for someone. The radio cannot keep it: each announcement
+        from that person puts their radio's name back."""
+        self.sql.execute("DELETE FROM nicknames WHERE public_key = ?", (key,))
+        if name:
+            self.sql.execute("INSERT INTO nicknames VALUES (?, ?)", (key, name))
+
+    def _named(self, rows: list[dict], field: str = "name") -> list[dict]:
+        """Put nicknames in place of the names that radios give themselves."""
+        nicknames = {n["public_key"]: n["name"] for n in self._all("SELECT * FROM nicknames")}
+        for row in rows:
+            row["radio_name"] = row[field]
+            row[field] = nicknames.get(row["public_key"], row[field])
+        return rows
+
+    def save_found(self, person: Contact) -> None:
+        """Remember someone who announced themselves. The latest 200 are kept."""
+        self.sql.execute(
+            "INSERT OR REPLACE INTO found_people VALUES (?, ?, ?, ?, ?, ?)",
+            (person.public_key, person.name, person.last_advert)
+            + (person.position or (None, None))
+            + (int(time.time()),),
+        )
+        self.sql.execute(
+            "DELETE FROM found_people WHERE public_key NOT IN"
+            " (SELECT public_key FROM found_people ORDER BY heard_at DESC, rowid DESC LIMIT 200)"
+        )
+
+    def found(self) -> list[dict]:
+        """People heard who are not contacts yet, latest first."""
+        return self._named(
+            self._all(
+                "SELECT * FROM found_people WHERE public_key NOT IN"
+                " (SELECT public_key FROM contacts) ORDER BY heard_at DESC, rowid DESC"
+            )
+        )
 
     def places(self) -> list[dict]:
         """Every contact that shares its position, repeaters included."""
-        return self._all("SELECT * FROM contacts WHERE lat IS NOT NULL ORDER BY name")
+        return self._named(
+            self._all("SELECT * FROM contacts WHERE lat IS NOT NULL ORDER BY name")
+        )
 
     def other_contacts(self) -> dict:
         """How many contacts are not people. They only pass messages on."""
@@ -226,7 +272,7 @@ class Database:
         )
         for row in rows:
             row["last_message"] = self.message(row.pop("message_id"))
-        return rows
+        return self._named(rows, "title")
 
     def mark_read(self, id: str, message_id: int) -> None:
         self.sql.execute(
