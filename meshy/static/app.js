@@ -843,7 +843,7 @@ function showSetting(name) {
   drawSettings();
   const row = $("settings-body").querySelector(".pointed");
   row?.scrollIntoView({ block: "center" });
-  row?.querySelector("button")?.focus({ preventScroll: true });
+  row?.focus({ preventScroll: true });
 }
 
 /** Everything that is set once, for everyone at home. */
@@ -853,22 +853,27 @@ function drawSettings() {
   if ($("settings-body").contains(document.activeElement) && document.activeElement.tagName === "SELECT") return;
   const { target } = emergency;
   const { radio } = state;
-  const radioWords = noRadio() ? "None yet" : `${radio.name || "Not reached yet"} · ${RADIO[radio.status].toLowerCase()}`;
+  const none = noRadio();
+  const working = radio.status === "connected";
+  const card = (title, ...rows) => make("section", {}, make("h3", { textContent: title }), make("div", { className: "settings-card" }, ...rows));
+  const gets = choice("Who gets them", target ? target.title : "Nobody chosen yet", showTargets);
+  gets.classList.toggle("undone", !target);
+  gets.classList.toggle("pointed", pointed === "checkins");
   $("settings-body").replaceChildren(make("div", {},
-    make("h3", { textContent: "Your radio" }),
-    make("p", {}, make("b", { textContent: radioWords })),
-    make("div", {}, choice(!noRadio() ? "Connect another radio" : "Connect your radio", "Meshy finds it, and helps you pair it", () => showGuide(!noRadio() ? "find" : "radio")), ...(!noRadio() && radio.status !== "connected" ? [choice("Help me fix it", "One question at a time", () => showGuide("fix"))] : [])),
-    make("h3", { textContent: "Check-ins" }),
-    make("div", { className: pointed === "checkins" ? "pointed" : "" }, choice("Who gets them", target ? target.title : "Nobody chosen yet", showTargets)),
-    practicePeriod(),
-    make("h3", { textContent: "Your phones and paper" }),
-    make("div", {},
+    make("section", { className: `settings-radio ${working ? "working" : ""}` },
+      make("h3", { textContent: "Your radio" }),
+      make("p", { className: "settings-name", textContent: none ? "None yet" : radio.name || "Not reached yet" }),
+      ...(none ? [] : [make("p", { className: "settings-state", textContent: RADIO[radio.status] })]),
+      ...(none || working ? [] : [make("button", { type: "button", className: "primary", textContent: "Help me fix it", onclick: () => showGuide("fix") })]),
+      make("button", { type: "button", className: none ? "primary" : "plain", textContent: none ? "Connect your radio" : "Connect another radio", onclick: () => showGuide(none ? "radio" : "find") }),
+    ),
+    card("Check-ins", gets, practicePeriod()),
+    card("Your phones and paper",
       ...(canInstall ? [choice("Add Meshy to this phone", "Puts an icon on its home screen", showInstall)] : []),
       choice("Connect a phone", "Shows a code for its camera", showConnectPhone),
       choice("Print emergency instructions", "One sheet, for anyone in the house", () => (location.href = "/card")),
     ),
-    make("h3", { textContent: "When something is wrong" }),
-    make("div", {},
+    card("When something is wrong",
       choice("Check everything", "Tests the radio, this computer and your setup", () => showGuide("checkup")),
       choice("Get help", "Works without internet", () => showGuide("trouble")),
       choice("How MeshCore works", "Two-way radios and messages, in plain words", showPrimer),
