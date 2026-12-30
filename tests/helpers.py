@@ -19,7 +19,8 @@ def dm(text, second=1, sender=ALICE[:12], **more):
 
 
 async def until(condition):
-    async with asyncio.timeout(5):
+    """The limit is long because GitHub's Windows machines can write to disk very slowly."""
+    async with asyncio.timeout(30):
         while not condition():
             await asyncio.sleep(0.002)
 
