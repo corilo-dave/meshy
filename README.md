@@ -156,6 +156,7 @@ more in the app. Private groups have random keys, so they cannot be found.
 ## Rooms and sensors
 
 At the *Advanced* level, *People* also lists the room servers and sensors your radio knows.
+Press a heading to open or close its list.
 Open one and log in with the password from its owner. A room then sends the posts you
 missed; press *Log in* again later to catch up. A sensor answers when you press *Get
 readings*. The password is kept in the database on your PC. No answer can mean a wrong

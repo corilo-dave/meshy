@@ -1391,6 +1391,18 @@ function foundRow(p) {
   return make("li", { className: "found" }, make("div", {}, make("b", { textContent: p.name }), about), button);
 }
 
+// The parts of the People list open and close. Each device remembers which are open.
+for (const fold of document.querySelectorAll(".fold")) {
+  fold.open = (localStorage.getItem(fold.id) ?? (fold.id === "people-fold" ? "open" : "closed")) === "open";
+  fold.ontoggle = () => localStorage.setItem(fold.id, fold.open ? "open" : "closed");
+}
+
+function countFold(name, count, always = false) {
+  const fold = $(`${name}-fold`);
+  fold.hidden = !count && !always;
+  fold.querySelector(".count").textContent = count;
+}
+
 function drawPeople() {
   // News from the mesh must not throw away a name that is being typed.
   if ($("people").querySelector(".name-editor")) return;
@@ -1400,11 +1412,12 @@ function drawPeople() {
   const silent = contacts.filter((p) => now() - p.last_heard > 30 * DAY);
   $("people-list").replaceChildren(...contacts.filter((p) => !silent.includes(p)).map(personRow));
   $("silent-list").replaceChildren(...silent.map(personRow));
-  $("silent-title").hidden = !silent.length;
-  $("contacts-title").hidden = Boolean(contacts.length) && silent.length === contacts.length;
+  countFold("people", contacts.length - silent.length, true);
+  countFold("silent", silent.length);
+  countFold("found", found.length, true);
   const count = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
   $("people-note").textContent =
-    (contacts.length ? "" : "Nobody yet. ") + (others.repeaters ? `Your radio also knows ${count(others.repeaters, "repeater")}, shown on the map.` : "");
+    (!contacts.length ? "Nobody yet. " : silent.length === contacts.length ? "Nobody heard in the past month. " : "") + (others.repeaters ? `Your radio also knows ${count(others.repeaters, "repeater")}, shown on the map.` : "");
   $("found-list").replaceChildren(...found.map(foundRow));
   $("found-note").textContent = found.length
     ? "Anyone can use any name. If it matters, check the key with them."

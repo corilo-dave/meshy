@@ -93,18 +93,28 @@
         <button id="add-person" class="secondary">Add someone</button>
         <button id="my-card" class="secondary">My card</button>
       </div>
-      <h2 id="contacts-title" class="section">Contacts</h2>
-      <ul id="people-list"></ul>
-      <h2 id="silent-title" class="section" hidden>Contacts not heard for over a month</h2>
-      <ul id="silent-list"></ul>
-      <h2 id="room-title" class="section" hidden>Rooms</h2>
-      <ul id="room-list"></ul>
-      <h2 id="sensor-title" class="section" hidden>Sensors</h2>
-      <ul id="sensor-list"></ul>
-      <p id="people-note" class="note"></p>
-      <h2 class="section">Heard, not added yet</h2>
-      <ul id="found-list"></ul>
-      <p id="found-note" class="note"></p>
+      <details id="people-fold" class="fold">
+        <summary><h2>Contacts</h2> <span class="count"></span></summary>
+        <ul id="people-list"></ul>
+        <p id="people-note" class="note"></p>
+      </details>
+      <details id="silent-fold" class="fold">
+        <summary><h2>Not heard for over a month</h2> <span class="count"></span></summary>
+        <ul id="silent-list"></ul>
+      </details>
+      <details id="room-fold" class="fold">
+        <summary><h2>Rooms</h2> <span class="count"></span></summary>
+        <ul id="room-list"></ul>
+      </details>
+      <details id="sensor-fold" class="fold">
+        <summary><h2>Sensors</h2> <span class="count"></span></summary>
+        <ul id="sensor-list"></ul>
+      </details>
+      <details id="found-fold" class="fold">
+        <summary><h2>Heard, not added yet</h2> <span class="count"></span></summary>
+        <ul id="found-list"></ul>
+        <p id="found-note" class="note"></p>
+      </details>
       <details id="explain">
         <summary>How contacts work</summary>
         <h3>What is a contact?</h3>

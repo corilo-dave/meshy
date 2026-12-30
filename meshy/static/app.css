@@ -179,14 +179,24 @@ nav button:focus-visible { outline-offset: -3px; }
 #finder { flex: none; padding: .6rem max(1rem, env(safe-area-inset-right)) .6rem max(1rem, env(safe-area-inset-left)); border-bottom: 1px solid var(--line); }
 #results { flex: 1; min-height: 0; overflow-y: auto; padding-bottom: env(safe-area-inset-bottom); }
 .section { font-size: .8125rem; color: var(--quiet); padding: 1rem 1rem .4rem; border-bottom: 1px solid var(--line); }
-.pair { display: flex; gap: .6rem; padding: .8rem 1rem 0; }
+.fold { border-bottom: 1px solid var(--line); }
+.fold summary { display: flex; align-items: center; gap: .6rem; min-height: var(--tap); padding: 0 1rem; cursor: pointer; list-style: none; }
+.fold summary::-webkit-details-marker { display: none; }
+.fold summary::before { content: ""; flex: none; width: .45rem; height: .45rem; border: solid var(--accent); border-width: 2px 2px 0 0; transform: rotate(45deg); }
+.fold[open] summary::before { transform: rotate(135deg); }
+.fold summary:focus-visible { outline-offset: -3px; }
+.fold h2 { flex: 1; font-size: .9375rem; }
+.fold .count { color: var(--quiet); font-size: .875rem; }
+.fold[open] summary { border-bottom: 1px solid var(--line); }
+.fold .note:empty { display: none; }
+.pair { display: flex; gap: .6rem; padding: .8rem 1rem; border-bottom: 1px solid var(--line); }
 .pair > button { flex: 1; }
 .secondary { border: 1.5px solid var(--edge); background: var(--panel); color: var(--accent); font-weight: 600; padding: 0 .8rem; }
 .person { display: flex; align-items: center; border-bottom: 1px solid var(--line); }
 .person .conversation { flex: 1; min-width: 0; border-bottom: 0; padding-right: .25rem; }
 .person .icon { margin-right: .5rem; }
 .last.recent::before { content: ""; display: inline-block; width: .5rem; height: .5rem; margin-right: .4rem; border-radius: 50%; background: var(--good); }
-#explain { border-top: 1px solid var(--line); padding: 0 1rem 1.5rem; font-size: .9375rem; }
+#explain { padding: 0 1rem 1.5rem; font-size: .9375rem; }
 #explain summary { color: var(--accent); min-height: var(--tap); line-height: var(--tap); cursor: pointer; font-weight: 600; }
 #explain h3 { margin: .8rem 0 .2rem; font-size: .875rem; }
 #explain p { color: var(--quiet); }
