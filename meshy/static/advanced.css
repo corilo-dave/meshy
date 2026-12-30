@@ -65,6 +65,16 @@
 .face.device { border-radius: 3px; }
 .face.device svg { width: 1.2rem; height: 1.2rem; stroke-width: 1.8; }
 #device-login { flex: none; margin: 0 .75rem calc(.75rem + env(safe-area-inset-bottom)); }
+.repeater { border-bottom: 1px solid var(--line); }
+.repeater .person, .repeater .conversation { border-bottom: 0; }
+.repeater-now { display: grid; gap: .7rem; padding: 0 1rem .9rem; }
+.at-a-glance { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem .8rem; }
+.at-a-glance span { display: block; font-size: .8125rem; color: var(--quiet); }
+.at-a-glance b { display: flex; align-items: center; gap: .4rem; font-size: .9375rem; }
+.battery { flex: none; width: 1.7rem; height: .85rem; padding: 2px; border: 1.5px solid var(--quiet); border-radius: 3px; }
+.battery i { display: block; height: 100%; border-radius: 1px; background: var(--good); }
+.battery.poor i { background: var(--due); }
+.battery.bad i { background: var(--bad); }
 .device-now { display: grid; gap: .8rem; }
 .readings { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: .5rem; }
 .person .conversation.with-face .when { white-space: nowrap; }

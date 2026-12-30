@@ -25,10 +25,12 @@ function deviceWords(d) {
 function deviceRow(d) {
   const open = () => (d.kind === "room" && d.logged_in_at ? openChat(`dm-${d.public_key}`) : showDevice(d.public_key));
   const status = d.facts?.status;
-  const main = d.kind === "repeater" && status && !d.doing && !d.problem ? `${repeaterBattery(status)} · on for ${duration(status.uptime)} · ${ago(status.at)}` : d.latest.length ? d.latest.slice(0, 3).map(readingWords).join(" · ") : deviceWords(d);
+  const quietNow = d.kind === "repeater" && !d.doing && !d.problem && !d.news;
+  const main = quietNow ? (status ? `Checked ${ago(status.at)}` : "Not checked yet") : d.latest.length ? d.latest.slice(0, 3).map(readingWords).join(" · ") : deviceWords(d);
   const row = make("button", { className: "conversation with-face", onclick: open }, deviceFace(d.kind), make("span", { className: "name", textContent: d.name }), make("span", { className: "when" }, ...(d.hops === null ? [] : route(d.hops))), make("span", { className: "last", textContent: main }));
   const about = make("button", { type: "button", className: "icon", ariaLabel: `About ${d.name}`, onclick: () => showDevice(d.public_key) });
   about.append(draw("svg", { viewBox: "0 0 24 24", "aria-hidden": "true" }, draw("path", { d: "M12 11v6M12 7.5h.01M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z" })));
+  if (d.kind === "repeater") return make("li", { className: "repeater" }, make("div", { className: "person" }, row, about), repeaterSummary(d));
   return make("li", { className: "person" }, row, about);
 }
 
@@ -45,7 +47,10 @@ function drawDevices() {
   for (const kind of ["room", "sensor", "repeater"]) {
     const rows = devices.filter((d) => d.kind === kind);
     countFold(kind, rows.length, kind === "repeater");
+    if (kind === "repeater") $("add-repeater").textContent = rows.length ? "Manage another repeater" : "Manage a repeater";
+    const focused = $(`${kind}-list`).contains(document.activeElement) && document.activeElement.dataset.focus;
     $(`${kind}-list`).replaceChildren(...rows.map(deviceRow));
+    if (focused) $(`${kind}-list`).querySelector(`[data-focus="${CSS.escape(focused)}"]`)?.focus();
   }
   const box = $("sheet").open && $("sheet-body").querySelector(".device-now");
   if (box) {
@@ -63,6 +68,32 @@ const ADMIN = 3;
 const JOBS = { status: "Asking how it is…", neighbours: "Asking whom it hears…", settings: "Reading its settings…", announce: "Asking it to announce itself…", clock: "Setting its clock…", restart: "Telling it to restart…" };
 /** Its battery, from the voltage of one lithium cell. A mains supply shows as full. */
 const repeaterBattery = (status) => (status.bat ? `${(status.bat / 1000).toFixed(2)} V` : "No battery");
+
+/** How it is, at a glance: in the panel, below its name. */
+function repeaterSummary(d) {
+  const { status } = d.facts;
+  const box = make("div", { className: "repeater-now" });
+  if (status) {
+    // From 3.3 to 4.2 V, which is empty to full for one lithium cell. No percentage: it would
+    // promise more than a voltage can tell.
+    const full = Math.max(0.04, Math.min(1, (status.bat - 3300) / 900));
+    const level = status.bat < 3500 ? "bad" : status.bat < 3700 ? "poor" : "good";
+    const battery = make("i", { className: `battery ${level}` }, make("i"));
+    battery.firstChild.style.width = `${full * 100}%`;
+    const [count, word] = strength(status.last_snr);
+    const sending = status.uptime ? (status.airtime / status.uptime) * 100 : 0;
+    const part = (name, picture, words) => make("div", {}, make("span", { textContent: name }), make("b", {}, ...(picture ? [picture] : []), words));
+    box.append(make("div", { className: "at-a-glance" },
+      part("Battery", status.bat ? battery : null, repeaterBattery(status) + (status.bat && level === "bad" ? ", low" : "")),
+      part("Last signal", bars(count), word),
+      part("On for", null, duration(status.uptime)),
+      part("Sending", null, `${sending.toFixed(1)}% of the time`)));
+  }
+  const check = make("button", { type: "button", className: "secondary", textContent: d.doing ? deviceWords(d) : "Check on it", disabled: Boolean(d.doing), data: { focus: `check ${d.public_key}` } });
+  check.onclick = () => manage(d, "status").catch((error) => toast(error.message));
+  box.append(check);
+  return box;
+}
 
 function chooseRepeater() {
   const mine = new Set(state.people.devices.map((d) => d.public_key));
