@@ -1,21 +1,27 @@
-"""Room servers and sensors: radios that run by themselves. For the advanced level.
+"""Room servers, sensors and repeaters: radios that run by themselves. For the advanced level.
 
-Both only talk to radios that logged in. An answer can take a minute over many repeaters,
+All only talk to radios that logged in. An answer can take a minute over many repeaters,
 and a wrong password gets no answer at all, so a request runs in the background and the
 page is told when something changes. Nothing is asked again without the owner.
+
+A repeater with its admin password takes commands as text. What could put it out of reach
+for good is left out on purpose: its frequency, its password, and switching it off.
 """
 
 import asyncio
 import logging
+import re
+import secrets
 import time
 
 from .errors import Refused
-from .radio import Login, RadioError, RadioLost, Telemetry
+from .radio import Answer, Login, RadioError, RadioLost, Telemetry
 
 log = logging.getLogger("meshy")
 
-ROOM, SENSOR = 3, 4
-KINDS = {ROOM: "room", SENSOR: "sensor"}
+REPEATER, ROOM, SENSOR = 2, 3, 4
+KINDS = {REPEATER: "repeater", ROOM: "room", SENSOR: "sensor"}
+ADMIN = 3
 ROOM_TEXT_BYTES = 150  # a room cuts longer posts without saying so
 CAN_WRITE = 2  # roles: 0 guest, 1 read only, 2 read and write, 3 admin
 
@@ -27,6 +33,8 @@ class Devices:
         self._doing: dict[str, str] = {}  # by public key: "login" or "readings"
         self._problems: dict[str, str] = {}
         self._waiting: dict[str, asyncio.Future] = {}
+        self._news: dict[str, str] = {}  # what the last job did
+        self._stamp = 0
         self._early: dict[str, list] = {}  # answers that came before we knew their tag
 
     def overview(self) -> list[dict]:
@@ -37,9 +45,22 @@ class Devices:
                 "can_write": self.can_write(device["public_key"]),
                 "doing": self._doing.get(device["public_key"]),
                 "problem": self._problems.get(device["public_key"]),
+                "news": self._news.get(device["public_key"]),
             }
-            for device in self.db.devices()
+            for device in self._listed()
         ]
+
+    def _listed(self) -> list[dict]:
+        rows = self.db.devices()
+        known = {row["public_key"] for row in rows}
+        # A repeater that we are logging in to, or that did not answer
+        for key in [*self._doing, *self._problems]:
+            contact = self.db.contact(key) if key not in known else None
+            if contact and contact["type"] == REPEATER:
+                known.add(key)
+                rows.append({**contact, "role": None, "logged_in_at": None, "latest": []})
+                rows[-1]["facts"] = {}
+        return rows
 
     def can_write(self, key: str) -> bool:
         login = self.db.login(key)
@@ -54,7 +75,7 @@ class Devices:
     def _device(self, key: str) -> dict:
         contact = self.db.contact(key)
         if not contact or contact["type"] not in KINDS:
-            raise Refused("not_found", "Your radio does not know that room or sensor.", 404)
+            raise Refused("not_found", "Your radio does not know that one.", 404)
         return contact
 
     def _changed(self) -> None:
@@ -76,6 +97,73 @@ class Devices:
 
     def ask_readings(self, key: str) -> None:
         self._start(key, "readings", self._read(self._device(key)))
+
+    def forget(self, key: str) -> None:
+        self._device(key)
+        self.db.forget_login(key)
+        self._problems.pop(key, None)
+        self._news.pop(key, None)
+        self._changed()
+
+    def manage(self, key: str, job: str, value: str) -> None:
+        """One job on a repeater that the owner is an admin of."""
+        device = self._device(key)
+        login = self.db.login(key)
+        if device["type"] != REPEATER or not login:
+            raise Refused("no_login", "Log in to the repeater first.", 409)
+        looking = {"status": self._status, "neighbours": self._neighbours}
+        if job in looking:
+            return self._start(key, job, looking[job](device))
+        if login["role"] != ADMIN:
+            raise Refused("no_admin", "This needs the repeater's admin password.", 409)
+        if job == "settings":
+            return self._start(key, job, self._settings(device))
+        self._start(key, job, self._change(device, *change(job, value)))
+
+    async def _status(self, device: dict) -> None:
+        answer = await self._ask(device, "request_status")
+        self.db.save_repeater_facts(device["public_key"], "status", answer.facts)
+
+    async def _neighbours(self, device: dict) -> None:
+        answer = await self._ask(device, "request_neighbours")
+        facts = {k: answer.facts.get(k) for k in ("neighbours_count", "neighbours")}
+        self.db.save_repeater_facts(device["public_key"], "neighbours", facts)
+
+    async def _settings(self, device: dict) -> None:
+        facts = {}
+        for name in ("name", "repeat", "tx", "radio"):
+            facts[name] = (await self._tell(device, f"get {name}")).removeprefix("> ")
+        facts["version"] = await self._tell(device, "ver")
+        self.db.save_repeater_facts(device["public_key"], "settings", facts)
+
+    async def _change(self, device: dict, commands: list[str], done: str, now: dict) -> None:
+        key = device["public_key"]
+        if commands == ["reboot"]:  # it never answers this, so it must not be sent twice
+            await self.chat.command("send_command", key, "reboot", self._next_stamp())
+            self._news[key] = done
+            return
+        for command in commands:
+            answer = await self._tell(device, command)
+            if "backwards" in answer:
+                raise Refused("clock", "Its clock is ahead, and cannot be set back from here.")
+            if not answer.startswith("OK"):
+                raise Refused("no", f"The repeater said: {answer[:120]}")
+        self._news[key] = done
+        settings = self.db.repeater_facts(key).get("settings")
+        if now and settings:
+            self.db.save_repeater_facts(key, "settings", {**settings, **now})
+
+    def _next_stamp(self) -> int:
+        """A repeater ignores a command that is not newer than the last."""
+        self._stamp = max(self._stamp + 1, int(time.time()))
+        return self._stamp
+
+    async def _tell(self, device: dict, command: str) -> str:
+        """It repeats the first three characters, so that we know what it answers."""
+        mark = f"{secrets.token_hex(1)}|"
+        tag = f"reply {device['public_key']} {mark}"
+        text = mark + command
+        return await self._ask(device, "send_command", text, self._next_stamp, tag=tag, extra=5)
 
     async def measure(self, key: str) -> list[dict]:
         """Ask for readings and wait for them. For a report that is shared by itself."""
@@ -99,6 +187,7 @@ class Devices:
             raise Refused("busy", "Still waiting for its last answer.", 409)
         self._doing[key] = what
         self._problems.pop(key, None)
+        self._news.pop(key, None)
         self._changed()
         self.chat.tasks.create_task(self._run(key, work))
 
@@ -118,7 +207,7 @@ class Devices:
             self._doing.pop(key, None)
             self._changed()
 
-    async def _ask(self, device: dict, command: str, *values, tag: str = ""):
+    async def _ask(self, device: dict, command: str, *values, tag: str = "", extra: float = 0):
         """Send, and wait without holding up other commands. If a known route brings no
         answer, it may be out of date, so the second try goes everywhere."""
         key = device["public_key"]
@@ -126,13 +215,14 @@ class Devices:
             waiter = asyncio.get_running_loop().create_future()
             if tag:
                 self._waiting[tag] = waiter
-            sent = await self.chat.command(command, key, *values)
+            now = [value() if callable(value) else value for value in values]
+            sent = await self.chat.command(command, key, *now)
             own_tag = tag or sent.ack
             self._waiting[own_tag] = waiter
             if own_tag in self._early and not waiter.done():
                 waiter.set_result(self._early.pop(own_tag)[1])
             try:
-                return await asyncio.wait_for(waiter, sent.timeout * 1.5)
+                return await asyncio.wait_for(waiter, sent.timeout * 1.5 + extra)
             except TimeoutError:
                 if sent.flood or attempt:
                     raise
@@ -146,6 +236,8 @@ class Devices:
         if answer.role is None:
             raise Refused("refused", "It did not accept that password.")
         self.db.save_login(key, password, answer.role)
+        if device["type"] == REPEATER:
+            return  # it has no chat
         self.db.open_dm(device)
         self.chat.conversation_changed(f"dm-{key}")
 
@@ -167,11 +259,17 @@ class Devices:
     def on_telemetry(self, telemetry: Telemetry) -> None:
         self._answer(telemetry.tag, telemetry)
 
+    def on_answer(self, answer: Answer) -> None:
+        self._answer(answer.tag, answer)
+
+    def on_reply(self, key: str, text: str) -> None:
+        self._answer(f"reply {key} {text[:3]}", text[3:].strip())
+
     def _answer(self, tag: str, value) -> None:
         waiter = self._waiting.get(tag)
         if waiter and not waiter.done():
             waiter.set_result(value)
-        elif not waiter and not tag.startswith("login "):
+        elif not waiter and not tag.startswith(("login ", "reply ")):
             now = time.monotonic()
             self._early = {t: v for t, v in self._early.items() if now - v[0] < 60}
             self._early[tag] = (now, value)
@@ -182,3 +280,33 @@ class Devices:
             waiter.cancel()
         self._waiting.clear()
         self._doing.clear()
+
+
+def change(job: str, value: str) -> tuple[list[str], str, dict]:
+    """The commands of a job, what to say when it is done, and the settings it changes."""
+    value = value.strip()
+    if job == "announce":
+        return ["advert"], "It announced itself.", {}
+    if job == "clock":
+        return ["clock sync"], "Its clock is right.", {}
+    if job == "restart":
+        return ["reboot"], "Told to restart. It does not answer that, so check it in a minute.", {}
+    if job == "repeat" and value in ("on", "off"):
+        words = "It repeats messages." if value == "on" else "It no longer repeats messages."
+        return [f"set repeat {value}"], words, {"repeat": value}
+    if job == "tx" and value.isdecimal() and 1 <= int(value) <= 22:
+        return [f"set tx {int(value)}"], f"It now sends with {int(value)} dBm.", {"tx": value}
+    if job == "name":
+        if not value or not value.isprintable() or re.search(r"[\[\]\\:,?*]", value):
+            raise Refused("bad_name", "A name cannot have [ ] \\ : , ? or *.")
+        if len(value.encode()) > 23:  # what fits in an announcement with a position
+            raise Refused("bad_name", "That name is too long. It has at most 23 letters.")
+        done = "It has a new name. Announce it, so others know."
+        return [f"set name {value}"], done, {"name": value}
+    if job == "position":
+        found = re.fullmatch(r"(-?\d{1,2}(?:\.\d+)?),(-?\d{1,3}(?:\.\d+)?)", value)
+        if found and abs(float(found[1])) <= 90 and abs(float(found[2])) <= 180:
+            lat, lon = (f"{float(n):.5f}" for n in found.groups())
+            done = "It has a new place. Announce it, so others know."
+            return [f"set lat {lat}", f"set lon {lon}"], done, {}
+    raise Refused("bad_job", "That is not possible.")

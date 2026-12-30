@@ -91,6 +91,12 @@ function connect() {
     try {
       await reload();
       retryDelay = 1000;
+      const step = sessionStorage.getItem("open guide");
+      sessionStorage.removeItem("open guide");
+      if (step) showGuide(step);
+      const words = sessionStorage.getItem("say");
+      sessionStorage.removeItem("say");
+      if (words) toast(words);
     } catch (error) {
       if (!(error instanceof Unreachable)) console.error(error); // a fault in the page itself
       ws.close();
@@ -110,6 +116,17 @@ function connect() {
 }
 
 const onUpdate = {
+  radios({ radios }) {
+    if (!state) return;
+    state.radios = radios;
+    drawFacts();
+    drawSettings();
+  },
+  // Another radio has other people, groups and messages, so begin anew with all of it.
+  switched() {
+    if (guide) sessionStorage.setItem("open guide", "connecting"); // someone is adding a radio
+    location.replace("/");
+  },
   radio(radio) {
     if (!state) return;
     setRadio(radio);
@@ -134,15 +151,28 @@ const onUpdate = {
       markRead();
     }
   },
+  gone({ id }) {
+    if (!state) return;
+    state.conversations = state.conversations.filter((c) => c.id !== id);
+    if (current === id) goHome();
+    else drawList();
+  },
   message(message) {
     refreshHome();
-    if (message.conversation_id === current) addMessages([message]);
+    if (message.conversation_id !== current) return;
+    if (message.receipt) return loadChat().catch(() => {}); // it changes other messages
+    if (message.direction === "out") newAfter = null; // answered
+    // It came while nobody was looking.
+    else if (newAfter === null && (document.hidden || !atBottom())) newAfter = message.id - 1;
+    addMessages([message]);
   },
   message_status(message) {
     refreshHome();
     if (message.conversation_id !== current || !shown.has(message.id)) return;
     if (message.status === "cancelled") shown.delete(message.id);
-    else shown.set(message.id, message);
+    // The PC sends the message alone here, without who got it.
+    else shown.set(message.id, { ...shown.get(message.id), ...message });
+    if (message.receipt) return loadChat().catch(() => {});
     drawMessages();
   },
   // An open channel was heard in use.
@@ -304,6 +334,7 @@ function preview(conversation) {
   const last = conversation.last_message;
   if (!last) return conversation.active ? "No messages yet" : `You left this ${groupWord(conversation)}`;
   if (last.invite) return `Invited you to ${last.invite.name}`;
+  if (last.receipt) return `${last.direction === "out" ? "You" : last.sender_name || conversation.title}: ${receiptWords(last)}`;
   if (last.service) return `${last.direction === "out" ? "You" : last.sender_name || ""}${last.direction === "out" || last.sender_name ? ": " : ""}${reportWords(last.service)}`;
   if (last.direction === "out") return `You: ${last.text}`;
   return last.sender_name ? `${last.sender_name}: ${last.text}` : last.text;
@@ -322,29 +353,32 @@ function drawList() {
   const order = (c) => c.last_message?.id ?? 0;
   state.conversations.sort((a, b) => order(b) - order(a) || a.title.localeCompare(b.title));
   const focused = document.activeElement?.dataset?.id;
-  $("conversations").replaceChildren(
-    ...state.conversations.map((c) => {
-      const last = c.last_message;
-      const today = last && dayName(last.created_at) === "Today";
-      const when = last ? (today ? clock(last.created_at) : dayName(last.created_at)) : "";
-      const row = make(
-        "button",
-        { className: "conversation with-face", data: { id: c.id }, onclick: () => openChat(c.id) },
-        faceOf(c),
-        make("span", { className: "name", textContent: c.title }),
-        make("span", { className: "when", textContent: when }),
-        make("span", { className: "last", textContent: preview(c) }),
-      );
-      if (c.unread) {
-        const count = c.unread > 99 ? "99+" : String(c.unread);
-        row.append(make("span", { className: "badge", textContent: count, ariaLabel: `${count} unread` }));
-      }
-      row.classList.toggle("unread", c.unread > 0);
-      row.classList.toggle("current", c.id === current);
-      row.classList.toggle("left", !c.active);
-      return make("li", {}, row);
-    }),
-  );
+  const draw = (c) => {
+    const last = c.last_message;
+    const today = last && dayName(last.created_at) === "Today";
+    const when = last ? (today ? clock(last.created_at) : dayName(last.created_at)) : "";
+    const row = make(
+      "button",
+      { className: "conversation with-face", data: { id: c.id }, onclick: () => openChat(c.id) },
+      faceOf(c),
+      make("span", { className: "name", textContent: c.title }),
+      make("span", { className: "when", textContent: when }),
+      make("span", { className: "last", textContent: preview(c) }),
+    );
+    if (c.unread) {
+      const count = c.unread > 99 ? "99+" : String(c.unread);
+      row.append(make("span", { className: "badge", textContent: count, ariaLabel: `${count} unread` }));
+    }
+    row.classList.toggle("unread", c.unread > 0);
+    row.classList.toggle("current", c.id === current);
+    row.classList.toggle("left", !c.active);
+    return make("li", {}, row);
+  };
+  // A channel that was left only stays for its messages, in a list of its own.
+  const left = state.conversations.filter((c) => !c.active && c.last_message);
+  $("conversations").replaceChildren(...state.conversations.filter((c) => c.active).map(draw));
+  $("left-list").replaceChildren(...left.map(draw));
+  countFold("left", left.length);
   drawResults();
   drawPlain();
   if (focused) document.querySelector(`[data-id="${CSS.escape(focused)}"]`)?.focus();
@@ -360,21 +394,86 @@ const conversation = () => state?.conversations.find((c) => c.id === current);
 const draftKey = (id) => `draft ${id}`;
 
 function openChat(id) {
+  uncover();
   if (id === current) return;
   if (location.hash) history.replaceState(history.state, "", `#${id}`);
   else history.pushState({ fromList: true }, "", `#${id}`);
   followAddress();
 }
 
+// The side panels of the advanced level: the map and the radio's status. Both fit beside the
+// chat on a very wide screen, one on a wide screen, and on a small one they cover it.
+
+const wide = matchMedia("(min-width: 72rem)");
+const roomy = matchMedia("(min-width: 100rem)");
+const PANELS = ["map", "radio"];
+const isOpen = (name) => $("app").classList.contains(`${name}-open`);
+let panels = []; // what this device wants open, the latest last
+let cover = null; // the one that covers a small screen
+
+function drawPanels() {
+  const open = roomy.matches ? panels : wide.matches ? panels.slice(-1) : cover ? [cover] : [];
+  for (const name of PANELS) {
+    $("app").classList.toggle(`${name}-open`, open.includes(name));
+    $(`open-${name}`).ariaPressed = String(open.includes(name));
+  }
+  if (!open.includes("map")) {
+    growMap(false);
+    mapPicker = null;
+  }
+}
+
+function showPanel(name) {
+  if (!ADVANCED) return;
+  if (wide.matches) panels = [...(roomy.matches ? panels.filter((other) => other !== name) : []), name];
+  else cover = name;
+  drawPanels();
+  keepPanels();
+  if (!wide.matches) $(`close-${name}`).focus(); // it covers the button that opened it
+  if (name === "map") openMap();
+  if (name === "radio" && state) reload().catch(() => {}); // the last check for messages is not sent live
+}
+
+function closePanel(name) {
+  if (wide.matches) panels = roomy.matches ? panels.filter((other) => other !== name) : [];
+  else cover = null;
+  drawPanels();
+  keepPanels();
+  $(`open-${name}`).focus();
+}
+
+function keepPanels() {
+  if (wide.matches) localStorage.setItem("panel", panels.join(" ") || "none");
+}
+
+function growMap(on) {
+  $("app").classList.toggle("map-wide", on);
+  const words = on ? "Make the map smaller" : "Make the map larger";
+  $("map-grow").ariaPressed = String(on);
+  $("map-grow").ariaLabel = $("map-grow").title = words;
+}
+
+/** What was just opened must be seen: a panel or a large map would cover it. */
+function uncover() {
+  growMap(false);
+  cover = null;
+  drawPanels();
+}
+
 function followAddress() {
   let id = decodeURIComponent(location.hash.slice(1)) || null;
-  if (!ADVANCED && (id === "map" || id === "home")) id = null; // the simple level has one screen
-  const mapping = id === "map";
+  if (id === "map") { // where the map was before it was a panel
+    id = ADVANCED ? "home" : null;
+    history.replaceState(history.state, "", id ? "#home" : "/");
+  }
+  if (!ADVANCED && id === "home") id = null; // the simple level has one screen
+  uncover();
   const homing = id === "home";
   const guiding = id === "guide";
   const setting = id === "settings";
-  if (mapping || homing || setting || id === "guide") id = null;
-  for (const [name, open] of [["setting", setting], ["homing", homing], ["mapping", mapping], ["chatting", Boolean(id)]]) $("app").classList.toggle(name, open);
+  reading = ADVANCED && id?.startsWith("bulletin-") ? readBulletin(Number(id.slice(9))) : null;
+  if (homing || setting || guiding || id?.startsWith("bulletin-")) id = null;
+  for (const [name, open] of [["setting", setting], ["homing", homing], ["reading", Boolean(reading)], ["chatting", Boolean(id)]]) $("app").classList.toggle(name, open);
   showGuidePane(guiding);
   lightIcons(); // before anything is drawn, so that they are right even if that fails
   drawSettings();
@@ -382,9 +481,10 @@ function followAddress() {
     drawHome();
     refreshHome(0);
   }
-  $("show-map").ariaPressed = String(mapping);
-  if (mapping) openMap();
+  drawBulletins();
+  if (reading) centreOnReport(readingNow());
   if (id === current) return;
+  if (current) leaveChat();
   current = id;
   shown = new Map();
   hasOlder = false;
@@ -394,14 +494,14 @@ function followAddress() {
   $("send-error").textContent = "";
   $("new-below").hidden = true;
   $("text").value = id ? localStorage.getItem(draftKey(id)) || "" : "";
+  relateMap(true);
   if (!state) return;
   drawList();
   drawChatFrame();
   if (id) loadChat().catch(() => {});
 }
 
-$("back").onclick = $("leave-map").onclick = () => {
-  mapPicker = null;
+$("back").onclick = () => {
   if (history.state?.fromList) return history.back();
   history.replaceState(null, "", "/");
   followAddress();
@@ -431,7 +531,7 @@ function drawChatFrame() {
   };
   const device = deviceOf(c);
   $("chat-about").textContent = c.device ? `${c.device === "room" ? "Room" : "Sensor"} · ${device ? deviceWords(device) : "no longer in your contacts"}` : c.kind === "dm" ? (c.radio_name && c.radio_name !== c.title ? `Radio name: ${c.radio_name}` : "Direct message") : c.active ? about[c.channel_kind] : `You left this ${groupWord(c)}`;
-  $("open-channel").hidden = c.device ? !device : c.kind === "channel" ? !c.active : !c.can_send;
+  $("open-channel").hidden = c.device ? !device : c.kind === "channel" ? false : !c.can_send;
   $("device-login").hidden = !device || device.kind !== "room" || c.can_send;
   $("composer").hidden = !c.can_send;
   $("read-only").hidden = c.can_send;
@@ -448,6 +548,8 @@ async function loadChat() {
     return followAddress();
   }
   drawChatFrame();
+  if (newAfter === undefined) newAfter = conversation().unread ? conversation().read_to : null;
+  if (filter && !filter.found) findMessages();
   if (conversation().unsaved) return drawMessages();
   const stay = shown.size > 0 && !atBottom();
   const { messages } = await api("GET", `/conversations/${encodeURIComponent(id)}/messages?limit=${PAGE}`);
@@ -464,7 +566,12 @@ async function loadChat() {
   for (const message of messages) shown.set(message.id, message);
   drawMessages();
   if (stay && !gap) $("new-below").hidden = !messages.some((m) => m.id > newest && m.direction === "in");
-  else toBottom();
+  else {
+    toBottom();
+    // With more than a screen of news, start where it starts.
+    const line = $("messages").querySelector(".new-line");
+    if (line && line.getBoundingClientRect().top < $("scroll").getBoundingClientRect().top) line.scrollIntoView();
+  }
   markRead();
 }
 
@@ -476,6 +583,10 @@ function toBottom() {
 }
 
 function addMessages(messages) {
+  if (filter) {
+    for (const message of messages) shown.set(message.id, message);
+    return findMessages();
+  }
   const follow = atBottom() || messages.some((m) => m.direction === "out");
   for (const message of messages) shown.set(message.id, message);
   drawMessages();
@@ -485,17 +596,25 @@ function addMessages(messages) {
 }
 
 function drawMessages() {
+  if (filter) return drawFiltered();
   const follow = atBottom();
   const channel = conversation()?.kind === "channel";
   const room = conversation()?.device === "room";
   const rows = [];
   let day = "";
+  let lined = false;
   for (const m of [...shown.values()].sort((a, b) => a.id - b.id)) {
+    if (isQuietReceipt(m)) continue;
     if (dayName(m.created_at) !== day) {
       day = dayName(m.created_at);
       rows.push(make("li", { className: "day", textContent: day }));
     }
-    rows.push(drawMessage(m, channel, room));
+    const fresh = typeof newAfter === "number" && m.direction === "in" && m.id > newAfter;
+    if (fresh && !lined) rows.push(make("li", { className: "new-line", textContent: "New" }));
+    lined ||= fresh;
+    const row = drawMessage(m, channel, room);
+    row.classList.toggle("fresh", fresh);
+    rows.push(row);
   }
   $("messages").replaceChildren(...rows);
   $("older").hidden = !hasOlder;
@@ -503,21 +622,135 @@ function drawMessages() {
   $("no-messages").textContent = channel
     ? "No messages here since Meshy started keeping them. New ones appear by themselves."
     : "No messages yet. Write the first one below.";
+  drawPickedBar();
+  relateMap();
+  markShown();
   if (follow) $("scroll").scrollTop = $("scroll").scrollHeight;
+}
+
+// Filtering a chat, at the advanced level. The words are looked for in its whole history.
+
+let filter = null; // {found}, or null. `found` is null until the PC has answered
+let filterTimer = 0;
+const FILTER_LIMIT = 500;
+
+/** How far away a message is about, or came from, in km. null if that is not known. A name in
+ *  a channel proves nothing, so there it is the place of a bulletin, or of the first repeater
+ *  that is known to have passed the message on. */
+function messageDistance(m) {
+  const home = me();
+  if (!home || m.direction === "out") return null;
+  const at = m.service?.position;
+  if (at) return { km: distance(home, { lat: at[0], lon: at[1] }), words: "about a place" };
+  if (m.hops === null) return null;
+  const [sender, ...others] = stopsOf(m);
+  if (sender.lat !== null) return { km: distance(home, sender), words: "from their radio" };
+  if (m.hops === 0) return { km: 0, words: "heard directly" };
+  const first = others.slice(0, -1).find((stop) => stop.lat !== null);
+  return first ? { km: distance(home, first), words: `from ${first.name}` } : null;
+}
+
+function openFilter() {
+  filter = { found: [...shown.values()] };
+  $("filter").hidden = false;
+  $("open-filter").ariaPressed = "true";
+  const none = !me(); // without a place of our own, nothing has a distance
+  $("filter-far").disabled = none;
+  for (const option of $("filter-sort").options) option.disabled = none && option.value !== "new";
+  $("filter-text").focus();
+  findMessages();
+}
+
+/** Shows everything again, and leaves the filter open. */
+function clearFilter() {
+  $("filter").reset();
+  $("filter-text").focus();
+  findMessages();
+}
+
+function closeFilter() {
+  if (!filter) return;
+  filter = null;
+  clearTimeout(filterTimer);
+  $("filter").hidden = true;
+  $("filter").reset();
+  $("open-filter").ariaPressed = "false";
+  drawMessages();
+  toBottom();
+  markRead();
+  $("open-filter").focus();
+}
+
+function findMessages(wait = 0) {
+  clearTimeout(filterTimer);
+  filterTimer = setTimeout(async () => {
+    const [id, words] = [current, $("filter-text").value.trim()];
+    if (!filter || !id) return;
+    if (conversation()?.unsaved) { // nothing was written there yet
+      filter.found = [];
+      return drawFiltered();
+    }
+    try {
+      const { messages } = await api("GET", `/conversations/${encodeURIComponent(id)}/messages?limit=${FILTER_LIMIT}&find=${encodeURIComponent(words)}`);
+      if (!filter || id !== current || words !== $("filter-text").value.trim()) return;
+      filter.found = messages;
+      drawFiltered();
+    } catch (error) {
+      $("filter-note").textContent = error.message;
+    }
+  }, wait);
+}
+
+function drawFiltered() {
+  $("clear-filter").disabled = !$("filter-text").value && !$("filter-far").value && $("filter-sort").value === "new";
+  if (!filter.found) return;
+  const [most, order] = [Number($("filter-far").value), $("filter-sort").value];
+  const all = filter.found.filter((m) => !isQuietReceipt(m)).map((m) => ({ m, far: messageDistance(m) }));
+  const unknown = all.filter(({ far }) => !far).length;
+  let rows = most ? all.filter(({ far }) => far && far.km <= most) : all;
+  const byDistance = order !== "new";
+  // Those without a distance come last, whichever way it is sorted.
+  if (byDistance) rows.sort((a, b) => !a.far - !b.far || (a.far && (order === "near" ? a.far.km - b.far.km : b.far.km - a.far.km)) || b.m.id - a.m.id);
+  const c = conversation();
+  let day = "";
+  $("messages").replaceChildren(...rows.flatMap(({ m, far }) => {
+    const row = drawMessage(m, c?.kind === "channel", c?.device === "room");
+    if (far) row.querySelector(".meta").append(make("span", { className: "far", textContent: far.km ? `${kilometres(far.km)}, ${far.words}` : capital(far.words) }));
+    const name = dayName(m.created_at);
+    if (byDistance) row.querySelector(".meta time").textContent = when(m.created_at);
+    if (byDistance || name === day) return [row];
+    day = name;
+    return [make("li", { className: "day", textContent: name }), row];
+  }));
+  $("older").hidden = true;
+  $("new-below").hidden = true;
+  $("no-messages").hidden = rows.length > 0;
+  $("no-messages").textContent = "Nothing matches.";
+  const parts = [`${rows.length} ${rows.length === 1 ? "message" : "messages"}`];
+  if (filter.found.length === FILTER_LIMIT) parts.push(`from the latest ${FILTER_LIMIT} that match`);
+  if (!me()) parts.push("your radio has no position, so distances are not known");
+  else if ((most || byDistance) && unknown) parts.push(`${unknown} without a known distance ${most ? "left out" : "come last"}`);
+  $("filter-note").textContent = parts.join(" · ");
+  $("scroll").scrollTop = byDistance ? 0 : $("scroll").scrollHeight;
+  markShown();
 }
 
 function drawMessage(m, channel, room) {
   const row = make("li", { className: `message ${m.direction}` });
   if (m.direction === "in" && (channel || room)) {
-    row.append(make("p", { className: "sender", textContent: m.sender_name || "Unknown" }));
+    const name = m.sender_name;
+    row.append(make("p", { className: "sender" }, name && channel ? linkButton(name, "Who is this?", () => showMention(name)) : name || "Unknown"));
   }
-  row.append(...(m.invite ? inviteCard(m) : m.service ? [reportCard(m.service, m.created_at)] : [make("div", { className: "bubble", textContent: m.text })]));
+  row.classList.toggle("picked", confirming.has(m.id));
+  row.append(...(m.invite ? inviteCard(m) : m.service ? [chatReport(m)] : m.receipt ? [receiptNote(m)] : [make("div", { className: "bubble" }, ...richText(m.text))]));
   const meta = make("p", { className: "meta" }, make("time", { textContent: clock(m.created_at) }));
   if (m.direction === "in") meta.append(...signalDetail(m));
   if (m.direction === "out") {
     // "Not confirmed" would be wrong for a channel, which never confirms.
     const label = m.status === "failed" && channel ? "Not sent" : room && m.status === "delivered" ? "Posted" : STATUS[m.status];
     meta.append(` · ${label}`);
+    const passed = passedWords(m);
+    if (passed) meta.append(make("span", { className: "passed", title: "Your radio heard it being repeated, so it got out", textContent: ` · ${passed}` }));
     row.classList.toggle("failed", m.status === "failed");
     if (m.error) meta.title = m.error;
     // The reason matters more here: having left the group is not a radio problem.
@@ -529,7 +762,8 @@ function drawMessage(m, channel, room) {
       meta.append(" · ", act("Cancel", () => api("DELETE", `/messages/${m.id}`)));
     }
   }
-  row.append(meta);
+  const receipts = receiptParts(m);
+  row.append(meta, ...(receipts.length ? [make("div", { className: "receipts" }, ...receipts)] : []));
   return row;
 }
 
@@ -569,11 +803,33 @@ function act(label, action) {
   return button;
 }
 
+// What was new when the chat was opened stays marked until it is left or answered. The
+// count goes once someone had time to look, or leaves.
+const READING_TIME = 10000;
+let newAfter; // the last message read before; null if nothing is new, undefined if not known yet
+let seenTo = 0;
+let readTimer = 0;
+
+const tellRead = (id, message_id) => api("POST", `/conversations/${encodeURIComponent(id)}/read`, { message_id }).catch(() => {});
+
 function markRead() {
+  if (filter) return; // some may be out of sight
   const c = conversation();
   if (!c?.unread || document.hidden || !atBottom()) return;
-  const newest = Math.max(0, ...shown.keys());
-  api("POST", `/conversations/${encodeURIComponent(c.id)}/read`, { message_id: newest }).catch(() => {});
+  seenTo = Math.max(0, ...shown.keys());
+  if (newAfter === null) return tellRead(c.id, seenTo);
+  readTimer ||= setTimeout(() => {
+    readTimer = 0;
+    if (c.id === current && seenTo) tellRead(c.id, seenTo);
+  }, READING_TIME);
+}
+
+function leaveChat() {
+  clearPicked();
+  if (filter) filter.found = null; // it stays on for the next chat
+  if (readTimer && seenTo) tellRead(current, seenTo);
+  clearTimeout(readTimer);
+  [newAfter, seenTo, readTimer] = [undefined, 0, 0];
 }
 
 $("scroll").onscroll = () => {
@@ -606,13 +862,20 @@ $("older").onclick = async () => {
 
 // Writing
 
+/** "Please confirm" is only words, so that anyone can ask it and everyone understands. */
+function withRequest(text) {
+  const wanted = $("ask-confirm").querySelector("input").checked && text.trim() && !PLEASE.test(text.trim());
+  return wanted ? `${text.trim().replace(/[.!?]?$/, (end) => end || ".")} Please confirm` : text;
+}
+
 function fitText() {
   const box = $("text");
   const follow = atBottom();
   box.style.height = "auto";
   box.style.height = `${box.scrollHeight + 2}px`;
   const limit = conversation()?.limit ?? 0;
-  const left = limit - new TextEncoder().encode(box.value).length;
+  const left = limit - new TextEncoder().encode(withRequest(box.value)).length;
+  $("ask-confirm").hidden = !box.value.trim() || PLEASE.test(box.value.trim());
   $("counter").hidden = left > 30;
   $("counter").textContent = left < 0 ? `${-left} over the limit` : `${left} left`;
   $("counter").classList.toggle("over", left < 0);
@@ -644,16 +907,20 @@ $("composer").onsubmit = async (event) => {
   event.preventDefault();
   if ($("send").disabled) return;
   const id = current;
-  const text = $("text").value;
+  const written = $("text").value;
+  const text = withRequest(written);
   if (pending?.id !== id || pending.text !== text) pending = { id, text, clientId: uuid() };
   sending = true;
   fitText();
   try {
     const message = await api("POST", `/conversations/${encodeURIComponent(id)}/messages`, { client_id: pending.clientId, text });
     pending = null;
-    if (localStorage.getItem(draftKey(id)) === text) saveDraft(id, "");
+    if (localStorage.getItem(draftKey(id)) === written) saveDraft(id, "");
     if (id === current) {
-      if ($("text").value === text) $("text").value = "";
+      if ($("text").value === written) {
+        $("text").value = "";
+        $("ask-confirm").querySelector("input").checked = false;
+      }
       $("send-error").textContent = "";
       if (!shown.has(message.id)) addMessages([message]);
     }
@@ -730,8 +997,10 @@ $("open-new").onclick = () =>
 
 // The primer: what MeshCore's words mean. Its text is in index.html.
 
+const showAboutBulletins = () => openSheet("How bulletins work", $("about-bulletins").content.cloneNode(true));
+
 function showPrimer() {
-  openSheet("How MeshCore works", $("primer").content.cloneNode(true));
+  openSheet("How MeshCore works", $("primer").content.cloneNode(true), make("h3", { textContent: "Bulletins, which are Meshy’s own" }), $("about-bulletins").content.cloneNode(true));
   $("sheet").scrollTop = 0;
 }
 
@@ -761,6 +1030,11 @@ function headerIcons() {
   return box;
 }
 
+function homeDot() {
+  const helping = Boolean(emergency?.people.some((p) => p.help));
+  return { helping, due: Boolean(emergency?.practice.due) && !helping };
+}
+
 function lightIcons(place = document) {
   const page = $("app").classList;
   const home = ADVANCED ? page.contains("homing") : !["chatting", "guiding", "setting"].some((name) => page.contains(name));
@@ -771,8 +1045,8 @@ function lightIcons(place = document) {
     }
   }
   // A dot on the way home: red when someone needs help, amber when it is time to practise.
-  const helping = Boolean(emergency?.people.some((p) => p.help));
-  const due = Boolean(emergency?.practice.due) && !helping;
+  // The same dot marks the section that it is about.
+  const { helping, due } = homeDot();
   for (const button of place.querySelectorAll(".header-icons .home")) {
     button.classList.toggle("alarm", helping);
     button.classList.toggle("due", due);
@@ -805,17 +1079,26 @@ function toggleMenu(cog) {
       make("button", { type: "button", textContent: name, ariaPressed: String(value === now), onclick: () => (value === now ? closeMenu() : changeView(key, value)) })));
   menu = make("div", { className: "menu" },
     pair("Colours", "theme", THEME, [["light", "Light"], ["dark", "Dark"]]),
-    pair("Screen", "level", LEVEL, [["simple", "Simple"], ["advanced", "Advanced"]]),
+    pair("Screen", "level", LEVEL, [["simple", "Basic"], ["advanced", "Advanced"]]),
     make("button", { type: "button", className: "menu-page", textContent: "All settings", onclick: () => {
       closeMenu();
       openPage("settings");
     } }));
-  menu.cog = cog;
-  cog.ariaExpanded = "true";
+  showMenu(cog, menu);
+}
+
+/** Puts a menu below the button that opens it. */
+function showMenu(button, box) {
+  menu = box;
+  menu.cog = button;
+  button.ariaExpanded = "true";
   document.body.append(menu);
-  const at = cog.getBoundingClientRect();
-  menu.style.top = `${at.bottom + 4}px`;
+  const at = button.getBoundingClientRect();
+  const above = at.bottom > innerHeight * 0.6; // there is no room below the message box
+  if (above) menu.style.bottom = `${innerHeight - at.top + 4}px`;
+  else menu.style.top = `${at.bottom + 4}px`;
   menu.style.left = `${Math.max(8, Math.min(innerWidth - menu.offsetWidth - 8, at.right - menu.offsetWidth))}px`;
+  menu.style.maxHeight = `${(above ? at.top : innerHeight - at.bottom) - 12}px`;
   menu.querySelector("button").focus();
 }
 
@@ -827,7 +1110,7 @@ function closeMenu(back = false) {
   menu = null;
 }
 addEventListener("pointerdown", (event) => {
-  if (menu && !menu.contains(event.target) && !event.target.closest(".cog")) closeMenu();
+  if (menu && !menu.contains(event.target) && !menu.cog.contains(event.target)) closeMenu();
 });
 addEventListener("keydown", (event) => {
   if (event.key === "Escape") closeMenu(true);
@@ -843,7 +1126,7 @@ function showSetting(name) {
   drawSettings();
   const row = $("settings-body").querySelector(".pointed");
   row?.scrollIntoView({ block: "center" });
-  row?.querySelector("button")?.focus({ preventScroll: true });
+  row?.focus({ preventScroll: true });
 }
 
 /** Everything that is set once, for everyone at home. */
@@ -853,28 +1136,49 @@ function drawSettings() {
   if ($("settings-body").contains(document.activeElement) && document.activeElement.tagName === "SELECT") return;
   const { target } = emergency;
   const { radio } = state;
-  const radioWords = noRadio() ? "None yet" : `${radio.name || "Not reached yet"} · ${RADIO[radio.status].toLowerCase()}`;
+  const none = noRadio();
+  const working = radio.status === "connected";
+  const card = (title, ...rows) => make("section", {}, make("h3", { textContent: title }), make("div", { className: "settings-card" }, ...rows));
+  const gets = choice("Who gets them", target ? target.title : "Nobody chosen yet", showTargets);
+  gets.classList.toggle("undone", !target);
+  gets.classList.toggle("pointed", pointed === "checkins");
   $("settings-body").replaceChildren(make("div", {},
-    make("h3", { textContent: "Your radio" }),
-    make("p", {}, make("b", { textContent: radioWords })),
-    make("div", {}, choice(!noRadio() ? "Connect another radio" : "Connect your radio", "Meshy finds it, and helps you pair it", () => showGuide(!noRadio() ? "find" : "radio")), ...(!noRadio() && radio.status !== "connected" ? [choice("Help me fix it", "One question at a time", () => showGuide("fix"))] : [])),
-    make("h3", { textContent: "Check-ins" }),
-    make("div", { className: pointed === "checkins" ? "pointed" : "" }, choice("Who gets them", target ? target.title : "Nobody chosen yet", showTargets)),
-    practicePeriod(),
-    make("h3", { textContent: "Your phones and paper" }),
-    make("div", {},
+    make("section", { className: `settings-radio ${working ? "working" : ""}` },
+      make("h3", { textContent: state.radios.length > 1 ? "Active radio" : "Your radio" }),
+      make("p", { className: "settings-name", textContent: none ? "None yet" : radio.name || "Not reached yet" }),
+      ...(none ? [] : [make("p", { className: "settings-state", textContent: RADIO[radio.status] })]),
+      ...(none || working ? [] : [make("button", { type: "button", className: "primary", textContent: "Help me fix it", onclick: () => showGuide("fix") })]),
+      ...(working ? [make("button", { type: "button", className: "secondary", textContent: "Name, region and place", onclick: () => showRadioSettings() })] : []),
+      make("button", { type: "button", className: none ? "primary" : "plain", textContent: none ? "Connect your radio" : "Add a radio", onclick: () => showGuide(none ? "radio" : "find") }),
+    ),
+    ...(state.radios.length > 1 ? [make("section", { className: "radio-cards" }, make("h3", { textContent: "Other radios" }), ...radioCards(false))] : []),
+    card("Check-ins", gets, practicePeriod()),
+    card("Your phones and paper",
       ...(canInstall ? [choice("Add Meshy to this phone", "Puts an icon on its home screen", showInstall)] : []),
       choice("Connect a phone", "Shows a code for its camera", showConnectPhone),
       choice("Print emergency instructions", "One sheet, for anyone in the house", () => (location.href = "/card")),
     ),
-    make("h3", { textContent: "When something is wrong" }),
-    make("div", {},
+    card("Tell others about Meshy",
+      choice("Share Meshy", "A link to download it, for a neighbour’s computer", showShareMeshy),
+    ),
+    card("When something is wrong",
       choice("Check everything", "Tests the radio, this computer and your setup", () => showGuide("checkup")),
       choice("Get help", "Works without internet", () => showGuide("trouble")),
       choice("How MeshCore works", "Two-way radios and messages, in plain words", showPrimer),
     ),
-    quiet("The colours, and the simple or advanced screen, are in the menu under the cog. They only change on this device."),
+    quiet("The colours, and the basic or advanced screen, are in the menu under the cog. They only change on this device."),
   ));
+}
+
+const DOWNLOAD = "https://github.com/corilo-dave/meshy/releases/latest";
+
+function showShareMeshy() {
+  openSheet("Share Meshy",
+    make("p", { textContent: "Meshy is free. Each household needs its own computer with Windows and its own two-way radio. This page has the download, and the steps:" }),
+    qrPicture(DOWNLOAD, "QR code of the download page"),
+    ...linkRows(DOWNLOAD),
+    quiet("Do it while there is internet. For later, keep the downloaded ZIP file on a USB stick: it works without internet."),
+    make("p", { className: "warning", textContent: "Don’t give anyone your own Meshy folder. It holds your messages and your access code." }));
 }
 
 async function showConnectPhone() {
@@ -977,8 +1281,9 @@ function route(hops) {
   return [make("span", { className: "detail", textContent: hopWords(hops) })];
 }
 
-/** Every stop, with the gaps between them drawn to scale. */
-function showRoute(title, stops) {
+/** Every stop, with the gaps between them drawn to scale. `id` is what the chat and the map
+ *  both know the route by, so that it is never shown twice. */
+function showRoute(title, stops, id) {
   const legs = legsOf(stops);
   const longest = Math.max(1, ...legs.map((km) => km ?? 0));
   const list = make("ol", { className: "route" });
@@ -1002,10 +1307,10 @@ function showRoute(title, stops) {
   });
   const placed = stops.filter((stop) => stop.lat !== null);
   const parts = [make("p", { textContent: [hopWords(stops.length - 2), lengthWords(stops)].filter(Boolean).join(" · ") })];
-  if (placed.length > 1) {
+  if (placed.length > 1 && !isKept({ route: { id } })) {
     parts.push(make("button", { type: "button", className: "primary", textContent: "Show on the map", onclick: () => {
       $("sheet").close();
-      routeOnMap(title, stops);
+      routeOnMap(title, stops, id);
     } }));
   }
   parts.push(list, quiet("Repeaters are named by the start of their key, so a name here is a close match, not a certainty. Distances are straight lines between the positions they share."));
@@ -1026,8 +1331,15 @@ function signalDetail(m) {
     const stops = stopsOf(m);
     const words = [hopWords(m.hops), lengthWords(stops)].filter(Boolean).join(" · ");
     const button = make("button", { type: "button", className: "detail trail", ariaLabel: `Route: ${words}` }, trail(stops), words);
-    button.onclick = () => showRoute(`Route from ${stops[0].name}`, stopsOf(m));
-    parts.push(button);
+    const item = () => (stops.filter((stop) => stop.lat !== null).length > 1 ? { route: { title: `Route from ${stops[0].name}`, stops, id: m.id } } : null);
+    tieToMap(button, item);
+    button.onclick = () => {
+      const title = `Route from ${stops[0].name}`;
+      const way = stopsOf(m);
+      if (!mapOpen() || !item()) return showRoute(title, way, m.id);
+      keepOnMap(item());
+    };
+    parts.push(button, ...(item() ? [mapButton(item, item().route.title)] : []));
   }
   return parts;
 }
@@ -1153,7 +1465,7 @@ $("signal-bars").onpointerleave = $("signal-bars").onblur = () => {
 
 function showList(name) {
   clearFind();
-  for (const list of ["chats", "people"]) {
+  for (const list of ["chats", "people", "bulletins"]) {
     $(list).hidden = list !== name;
     $(`show-${list}`).ariaPressed = String(list === name);
   }
@@ -1169,14 +1481,40 @@ $("close-guide").onclick = closeGuide;
 $("close-settings").onclick = goHome;
 placeButtons();
 $("more-primer").onclick = showPrimer;
+$("filter-far").append(...[["", "Any distance"], ...[1, 5, 10, 25, 50, 100].map((km) => [km, `Within ${km} km`])].map(([value, textContent]) => make("option", { value, textContent })));
+$("filter-sort").append(...[["new", "By time"], ["near", "Nearest first"], ["far", "Furthest first"]].map(([value, textContent]) => make("option", { value, textContent })));
+$("open-filter").onclick = () => (filter ? closeFilter() : openFilter());
+$("close-filter").onclick = closeFilter;
+$("clear-filter").onclick = clearFilter;
+$("filter-text").oninput = () => findMessages(250);
+$("filter-far").onchange = $("filter-sort").onchange = drawFiltered;
+$("filter").onsubmit = (event) => event.preventDefault();
+$("filter").onkeydown = (event) => {
+  if (event.key !== "Escape") return;
+  event.stopPropagation();
+  closeFilter();
+};
+$("add-repeater").onclick = chooseRepeater;
+$("send-picked").onclick = sendPicked;
+$("clear-picked").onclick = () => {
+  clearPicked();
+  drawPicked();
+};
+$("ask-confirm").onchange = fitText;
+$("add-bulletin").onclick = () => reportMenu($("add-bulletin"), { conversation_id: current, fixed: true });
+$("report-something").onclick = () => reportMenu($("report-something"));
+$("report-something").setAttribute("aria-haspopup", "true");
+$("bulletins-help").onclick = showAboutBulletins;
 $("show-chats").onclick = () => showList("chats");
 $("show-people").onclick = () => showList("people");
-$("show-map").onclick = () => {
-  if (location.hash === "#map") return $("leave-map").onclick();
-  if (location.hash) history.replaceState(history.state, "", "#map");
-  else history.pushState({ fromList: true }, "", "#map");
-  followAddress();
-};
+$("show-bulletins").onclick = () => showList("bulletins");
+$("leave-bulletin").onclick = () => $("back").onclick();
+for (const name of PANELS) {
+  $(`open-${name}`).onclick = () => (isOpen(name) ? closePanel(name) : showPanel(name));
+  $(`close-${name}`).onclick = () => closePanel(name);
+}
+$("chat-map").onclick = () => showPanel("map");
+$("map-grow").onclick = () => growMap(!$("app").classList.contains("map-wide"));
 
 const shortKey = (p) => p.public_key.slice(0, 8);
 
@@ -1362,7 +1700,7 @@ function showPerson(p) {
       : "Your radio has never heard them. They may be out of reach, or have not announced or written yet."),
     list,
     make("button", { type: "button", className: "primary", textContent: "Message", onclick: () => startDirect(p) }),
-    make("div", {}, ...(ADVANCED && way && p.path ? [choice("Show the route", hopWords(p.hops), () => showRoute(`Route to ${p.name}`, way))] : []), choice("Remove from contacts", "You can add them again later", () => showRemove(chat))),
+    make("div", {}, ...(ADVANCED && way && p.path ? [choice("Show the route", hopWords(p.hops), () => showRoute(`Route to ${p.name}`, way, `to ${p.public_key}`))] : []), choice("Remove from contacts", "You can add them again later", () => showRemove(chat))),
     make("details", { className: "history" }, make("summary", { textContent: "Name history" }), history),
   );
 }
@@ -1386,6 +1724,20 @@ function foundRow(p) {
   return make("li", { className: "found" }, make("div", {}, make("b", { textContent: p.name }), about), button);
 }
 
+// The parts of the People list open and close. Each device remembers which are open.
+for (const fold of document.querySelectorAll(".fold")) {
+  const equipment = Boolean(fold.closest("#radio")); // all of it is worth seeing at once
+  const key = equipment ? `equipment ${fold.id}` : fold.id;
+  fold.open = (localStorage.getItem(key) ?? (equipment || fold.id === "people-fold" ? "open" : "closed")) === "open";
+  fold.ontoggle = () => localStorage.setItem(key, fold.open ? "open" : "closed");
+}
+
+function countFold(name, count, always = false) {
+  const fold = $(`${name}-fold`);
+  fold.hidden = !count && !always;
+  fold.querySelector(".count").textContent = count;
+}
+
 function drawPeople() {
   // News from the mesh must not throw away a name that is being typed.
   if ($("people").querySelector(".name-editor")) return;
@@ -1395,11 +1747,12 @@ function drawPeople() {
   const silent = contacts.filter((p) => now() - p.last_heard > 30 * DAY);
   $("people-list").replaceChildren(...contacts.filter((p) => !silent.includes(p)).map(personRow));
   $("silent-list").replaceChildren(...silent.map(personRow));
-  $("silent-title").hidden = !silent.length;
-  $("contacts-title").hidden = Boolean(contacts.length) && silent.length === contacts.length;
+  countFold("people", contacts.length - silent.length, true);
+  countFold("silent", silent.length);
+  countFold("found", found.length, true);
   const count = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
   $("people-note").textContent =
-    (contacts.length ? "" : "Nobody yet. ") + (others.repeaters ? `Your radio also knows ${count(others.repeaters, "repeater")}, shown on the map.` : "");
+    (!contacts.length ? "Nobody yet. " : silent.length === contacts.length ? "Nobody heard in the past month. " : "") + (others.repeaters ? `Your radio also knows ${count(others.repeaters, "repeater")}, shown on the map.` : "");
   $("found-list").replaceChildren(...found.map(foundRow));
   $("found-note").textContent = found.length
     ? "Anyone can use any name. If it matters, check the key with them."
@@ -1504,7 +1857,7 @@ function qrPicture(text, name) {
 }
 
 function linkRows(link) {
-  const box = make("textarea", { value: link, readOnly: true, rows: 3, ariaLabel: "Link", className: "key" });
+  const box = make("textarea", { value: link, readOnly: true, rows: link.length > 70 ? 3 : 1, ariaLabel: "Link", className: "key" });
   const button = make("button", { type: "button", className: "secondary", textContent: "Copy link" });
   button.onclick = () => {
     // The newer way to copy needs HTTPS.
@@ -1635,6 +1988,9 @@ $("open-channel").onclick = () => {
   const c = conversation();
   if (c.device) return showDevice(c.public_key);
   const rows = [];
+  if (c.kind === "channel" && !c.active) {
+    return openSheet(`Delete ${c.title}?`, sheetForm("Delete its history", [quiet("You left it, so nothing new arrives. This deletes its messages from Meshy for everyone at home, and can’t be undone.")], () => api("DELETE", `/conversations/${encodeURIComponent(c.id)}`), () => $("sheet").close()));
+  }
   if (c.kind === "dm") {
     const remove = choice("Remove from contacts", "Your messages stay here to read", () => showRemove(c));
     const rename = choice("Change name", "Your own name for them, which only you see", () => {
@@ -1647,7 +2003,7 @@ $("open-channel").onclick = () => {
   }
   if (c.channel_kind === "private") rows.push(choice("Invite someone", "In a direct message, or with a QR code", () => showInvite(c)));
   if (c.channel_kind === "private") rows.push(choice("People in this group", "Who you invited, and names heard", () => showGroup(c)));
-  rows.push(choice(`Leave this ${groupWord(c)}`, "Its messages stay here to read", () => showLeave(c)));
+  rows.push(choice(`Leave this ${groupWord(c)}`, "Its messages stay under Left, until you delete them", () => showLeave(c)));
   openSheet(c.title, make("div", {}, ...rows));
 };
 
@@ -1657,7 +2013,7 @@ function showLeave(c) {
   openSheet(`Leave ${c.title}?`, form);
 }
 
-// Radio status: beside the chat on a wide screen, over it on a smaller one
+// My equipment: beside the chat on a wide screen, over it on a smaller one
 
 function duration(seconds) {
   if (seconds < 3600) return `${Math.floor(seconds / 60)} min`;
@@ -1667,6 +2023,10 @@ function duration(seconds) {
 
 function drawFacts() {
   const { radio, simulated } = state;
+  drawRadioSettings();
+  drawRadios();
+  $("own-fold").querySelector(".count").textContent = noRadio() ? "None yet" : radio.name || RADIO[radio.status];
+  $("own-fold").querySelector("h2").textContent = state.radios.length > 1 ? "Active radio" : "Your radio";
   const stats = radio.stats;
   const tiles = [
     ["Heard", radio.heard_count.toLocaleString(), "since Meshy started"],
@@ -1702,22 +2062,20 @@ function drawFacts() {
 
 // A wide screen shows the panel until it is closed, and remembers that. A smaller one
 // shows it only when asked. The width matches app.css.
-const wide = matchMedia("(min-width: 72rem)");
-$("app").classList.toggle("radio-closed", !ADVANCED || localStorage.getItem("radio-closed") === "yes");
-
-function showRadio(open) {
-  if (wide.matches) {
-    $("app").classList.toggle("radio-closed", !open);
-    localStorage.setItem("radio-closed", open ? "no" : "yes");
-  }
-  $("app").classList.toggle("radio-open", open && !wide.matches);
-  (open ? $("close-radio") : $("open-radio")).focus();
-  if (open) reload().catch(() => {}); // the last check for messages is not sent live
+// Each device remembers its panels. On a small screen they start closed.
+if (ADVANCED) {
+  const saved = localStorage.getItem("panel") ?? (localStorage.getItem("radio-closed") === "yes" ? "none" : "radio");
+  panels = saved.split(" ").filter((name) => PANELS.includes(name));
+  drawPanels();
+  for (const size of [wide, roomy]) size.onchange = () => {
+    drawPanels();
+    if (isOpen("map")) openMap();
+  };
 }
-$("open-radio").onclick = () => showRadio(true);
-$("close-radio").onclick = () => showRadio(false);
 addEventListener("keydown", (event) => {
-  if (event.key === "Escape" && !$("sheet").open && $("app").classList.contains("radio-open")) showRadio(false);
+  if (event.key !== "Escape" || $("sheet").open) return;
+  if (mapOpen() && !mapPicker && (chosen || kept.length)) clearMap();
+  else if (!wide.matches && cover) closePanel(cover);
 });
 
 $("announce").onsubmit = async (event) => {

@@ -6,7 +6,7 @@ import pytest
 from helpers import group, scenario
 
 from meshy.fake_radio import group_packet
-from meshy.nearby import Nearby, hashtag_secret, opens, shipped_names
+from meshy.nearby import Nearby, each_block, hashtag_secret, opens, shipped_names
 from meshy.radio import GroupPacket
 from meshy.service import Refused
 
@@ -100,3 +100,12 @@ async def test_groups_you_are_in_are_not_counted_as_unknown(chat):
         await group(chat)
         chat.radio.emit("group", GroupPacket(group_packet("#whatever-it-is", "A: b"), True))
         assert chat.service.nearby.overview()["unknown"] == 0
+
+
+def test_blocks_are_sealed_as_meshcore_does():
+    # The published AES-128 example (FIPS 197), twice: equal blocks look equal, as in ECB.
+    secret = bytes(range(16))
+    plain = bytes.fromhex("00112233445566778899aabbccddeeff") * 2
+    sealed = each_block(secret, plain, "encrypt")
+    assert sealed.hex() == "69c4e0d86a7b0430d8cdb78070b4c55a" * 2
+    assert each_block(secret, sealed, "decrypt") == plain

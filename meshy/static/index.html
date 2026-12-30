@@ -20,6 +20,9 @@
 <script src="/static/home.js" defer></script>
 <script src="/static/devices.js" defer></script>
 <script src="/static/services.js" defer></script>
+<script src="/static/receipts.js" defer></script>
+<script src="/static/links.js" defer></script>
+<script src="/static/radio.js" defer></script>
 <script src="/static/simple.js" defer></script>
 <script src="/static/guide.js" defer></script>
 <script src="/static/app.js" defer></script>
@@ -71,7 +74,10 @@
     </header>
     <div id="finder">
       <input id="find" type="search" aria-label="Find a person or channel, or paste a link" placeholder="Find a name" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
-      <button id="open-radio" class="icon" aria-label="Radio status">
+      <button id="open-map" class="icon" title="Map" aria-label="Map" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4 3.5 6.5v13L9 17l6 2.5 5.5-2.5V4L15 6.5zM9 4v13M15 6.5v13"/></svg>
+      </button>
+      <button id="open-radio" class="icon" title="My equipment" aria-label="My equipment" aria-pressed="false">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 13v8M12 10h.01M8.5 13.5a5 5 0 1 1 7 0M5.6 16.4a9 9 0 1 1 12.8 0"/></svg>
       </button>
       <button id="open-new" class="icon" aria-label="New conversation">
@@ -82,29 +88,46 @@
     <nav id="tabs" aria-label="Lists">
       <button id="show-chats" aria-pressed="true">Chats</button>
       <button id="show-people" aria-pressed="false">People</button>
-      <button id="show-map" aria-pressed="false">Map</button>
+      <button id="show-bulletins" aria-pressed="false">Bulletins</button>
     </nav>
     <div id="chats">
       <p id="listening" class="note" hidden></p>
       <ul id="conversations"></ul>
+      <details id="left-fold" class="fold">
+        <summary><h2>Left</h2> <span class="count"></span></summary>
+        <ul id="left-list"></ul>
+      </details>
+    </div>
+    <div id="bulletins" hidden>
+      <div class="pair"><button id="report-something" type="button" class="secondary">Report something <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5"/></svg></button></div>
+      <div id="automatic-list"></div>
+      <ul id="bulletins-list"></ul>
+      <p id="bulletins-note" class="note"></p>
+      <button id="bulletins-help" type="button" class="plain">How bulletins work</button>
     </div>
     <div id="people" hidden>
       <div class="pair">
         <button id="add-person" class="secondary">Add someone</button>
         <button id="my-card" class="secondary">My card</button>
       </div>
-      <h2 id="contacts-title" class="section">Contacts</h2>
-      <ul id="people-list"></ul>
-      <h2 id="silent-title" class="section" hidden>Contacts not heard for over a month</h2>
-      <ul id="silent-list"></ul>
-      <h2 id="room-title" class="section" hidden>Rooms</h2>
-      <ul id="room-list"></ul>
-      <h2 id="sensor-title" class="section" hidden>Sensors</h2>
-      <ul id="sensor-list"></ul>
-      <p id="people-note" class="note"></p>
-      <h2 class="section">Heard, not added yet</h2>
-      <ul id="found-list"></ul>
-      <p id="found-note" class="note"></p>
+      <details id="people-fold" class="fold">
+        <summary><h2>Contacts</h2> <span class="count"></span></summary>
+        <ul id="people-list"></ul>
+        <p id="people-note" class="note"></p>
+      </details>
+      <details id="silent-fold" class="fold">
+        <summary><h2>Not heard for over a month</h2> <span class="count"></span></summary>
+        <ul id="silent-list"></ul>
+      </details>
+      <details id="room-fold" class="fold">
+        <summary><h2>Rooms</h2> <span class="count"></span></summary>
+        <ul id="room-list"></ul>
+      </details>
+      <details id="found-fold" class="fold">
+        <summary><h2>Heard, not added yet</h2> <span class="count"></span></summary>
+        <ul id="found-list"></ul>
+        <p id="found-note" class="note"></p>
+      </details>
       <details id="explain">
         <summary>How contacts work</summary>
         <h3>What is a contact?</h3>
@@ -125,7 +148,7 @@
       <button id="plain-ok" type="button" class="check-in ok">I’m OK</button>
       <button id="plain-help" type="button" class="check-in help">I need help</button>
       <p id="plain-goes"><span id="plain-to"></span> <button id="plain-change" type="button" class="plain" aria-label="Change who your check-ins go to">Change</button></p>
-      <p><b>This does not reach 911.</b></p>
+      <p class="no-911"><b>This does not reach 911 or emergency responders.</b> It is a community messaging platform. Always make sure that your message was acknowledged.</p>
       <button id="open-guide" type="button" class="secondary">Help me get set up</button>
     </div>
   </section>
@@ -154,29 +177,64 @@
           <div id="name-edit" hidden></div>
           <p id="chat-about"></p>
         </div>
+        <button id="open-filter" class="icon" title="Filter messages" aria-label="Filter messages" aria-pressed="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16l-6.5 7.5V19l-3 1.5v-8z"/></svg>
+        </button>
+        <button id="chat-map" class="icon" aria-label="Show on the map">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4 3.5 6.5v13L9 17l6 2.5 5.5-2.5V4L15 6.5zM9 4v13M15 6.5v13"/></svg>
+        </button>
         <button id="open-channel" class="icon" aria-label="Options">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg>
         </button>
       </header>
+      <form id="filter" role="search" aria-label="Filter messages" hidden>
+        <input id="filter-text" type="search" placeholder="Words or a name" aria-label="Words or a name" autocomplete="off" enterkeyhint="search">
+        <select id="filter-far" aria-label="Distance"></select>
+        <select id="filter-sort" aria-label="Order"></select>
+        <button id="clear-filter" type="button" class="plain" disabled>Clear</button>
+        <button id="close-filter" type="button" class="icon" aria-label="Close the filter"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+        <p id="filter-note" role="status"></p>
+      </form>
       <div id="scroll">
         <button id="older" class="plain" hidden>Show earlier messages</button>
         <p id="no-messages" class="empty" hidden></p>
         <ol id="messages"></ol>
       </div>
       <button id="new-below" hidden>New messages</button>
+      <div id="picked" role="group" aria-label="Got it" hidden>
+        <span id="picked-count"></span>
+        <button id="pick-new" type="button" class="plain"></button>
+        <button id="send-picked" type="button" class="primary">Send “Got it”</button>
+        <button id="clear-picked" type="button" class="icon" aria-label="Cancel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      </div>
       <form id="composer">
         <p id="send-error" class="error" role="alert"></p>
         <div class="row">
+          <button id="add-bulletin" type="button" title="Send a bulletin: power, water, a road and more" aria-haspopup="true">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h3l8 4.5v-13L7 10zM18.5 9.5a4 4 0 0 1 0 5M8 14l1.5 5.5h2.5"/></svg>
+            Bulletin
+          </button>
           <textarea id="text" rows="1" aria-label="Message" placeholder="Message" enterkeyhint="enter"></textarea>
           <button id="send" class="primary" aria-label="Send">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5.5 11.5L12 5l6.5 6.5"/></svg>
           </button>
         </div>
+        <label id="ask-confirm" hidden><input type="checkbox"> Ask them to confirm</label>
         <p id="counter" role="status" hidden></p>
       </form>
       <p id="read-only" hidden></p>
       <button id="device-login" type="button" class="primary" hidden>Log in</button>
     </div>
+  </section>
+
+  <section id="bulletin" aria-labelledby="bulletin-title">
+    <header>
+      <button id="leave-bulletin" class="icon" aria-label="Back to the list">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+      </button>
+      <div class="titles"><h2 id="bulletin-title">Bulletin</h2></div>
+    </header>
+    <div id="bulletin-body"></div>
   </section>
 
   <section id="settings" aria-labelledby="settings-title">
@@ -206,24 +264,27 @@
         <span data-view-switch></span>
       </header>
       <div id="home-status" role="status"></div>
-      <div id="telemetry"></div>
-      <p class="no-911"><b>This does not reach 911.</b> If any phone works, call 911 first.</p>
+      <p class="no-911"><b>This does not reach 911 or emergency responders.</b> It is a community messaging platform. Always make sure that your message was acknowledged.</p>
       <div id="home-body"></div>
+      <div id="telemetry"></div>
       <button id="leave-home" type="button" class="secondary">Messages</button>
     </div>
   </section>
 
   <section id="map" aria-label="Map">
     <header>
-      <button id="leave-map" class="icon" aria-label="Back to conversations">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
-      </button>
       <div class="titles">
         <h2>Map</h2>
-        <p id="map-about"></p>
+        <p id="map-about" role="status"></p>
       </div>
-      <select id="map-find" aria-label="Find a radio"></select>
+      <button id="map-grow" class="icon" title="Make the map larger" aria-label="Make the map larger" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/></svg>
+      </button>
+      <button id="close-map" class="icon" aria-label="Close the map">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
     </header>
+    <div id="map-tools"><select id="map-find" aria-label="Find a radio"></select></div>
     <div id="map-area">
       <div id="map-streets" aria-hidden="true"></div>
       <canvas id="map-canvas" role="img" aria-label="Map of the radios that share their position. Use Find a radio to choose one."></canvas>
@@ -232,47 +293,63 @@
         <button id="map-out" aria-label="Zoom out"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button>
         <button id="map-fit" aria-label="Show everything"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
       </div>
+      <details id="map-layers" hidden><summary>Layers</summary><div></div></details>
       <div id="map-card" role="status" hidden></div>
       <p id="map-credit" hidden>© OpenStreetMap · Protomaps</p>
     </div>
-    <div id="map-kinds" role="group" aria-label="Show on the map"></div>
   </section>
 
-  <section id="radio" aria-label="Radio status">
+  <section id="radio" aria-label="My equipment">
     <header>
-      <h2>Radio status</h2>
-      <button id="close-radio" class="icon" aria-label="Close radio status">
+      <h2>My equipment</h2>
+      <button id="close-radio" class="icon" aria-label="Close my equipment">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
       </button>
     </header>
     <div id="radio-body">
-      <div id="tiles"></div>
-      <figure id="signal-figure">
-        <figcaption><h3>Signal strength</h3><p id="signal-about"></p></figcaption>
-        <div id="signal-plot">
-          <div id="signal-bars" tabindex="0" role="img"></div>
-          <div id="signal-axis" aria-hidden="true"></div>
-          <p id="signal-tip" role="status" hidden></p>
+      <div id="radio-list"></div>
+      <details id="own-fold" class="fold">
+        <summary><h2>Your radio</h2> <span class="count"></span></summary>
+        <div class="own-radio">
+          <div id="tiles"></div>
+          <div id="radio-settings"></div>
+          <figure id="signal-figure">
+            <figcaption><h3>Signal strength</h3><p id="signal-about"></p></figcaption>
+            <div id="signal-plot">
+              <div id="signal-bars" tabindex="0" role="img"></div>
+              <div id="signal-axis" aria-hidden="true"></div>
+              <p id="signal-tip" role="status" hidden></p>
+            </div>
+            <details><summary>Show as a table</summary><div id="signal-table"></div></details>
+          </figure>
+          <figure>
+            <figcaption><h3>Hops</h3><p id="hops-about"></p></figcaption>
+            <div id="hops-plot">
+              <span id="hops-most" aria-hidden="true"></span>
+              <div id="hops-bars" role="img"></div>
+              <div id="hops-axis" aria-hidden="true"></div>
+              <p id="hops-tip" role="status" hidden></p>
+            </div>
+          </figure>
+          <div id="facts"></div>
+          <form id="announce">
+            <h3>Announce</h3>
+            <p id="announced"></p>
+            <p class="quiet">Sends your radio’s name across the mesh, so others can add you. Once in a while is enough.</p>
+            <p id="announce-error" class="error" role="alert"></p>
+            <button class="primary">Announce me</button>
+          </form>
         </div>
-        <details><summary>Show as a table</summary><div id="signal-table"></div></details>
-      </figure>
-      <figure>
-        <figcaption><h3>Hops</h3><p id="hops-about"></p></figcaption>
-        <div id="hops-plot">
-          <span id="hops-most" aria-hidden="true"></span>
-          <div id="hops-bars" role="img"></div>
-          <div id="hops-axis" aria-hidden="true"></div>
-          <p id="hops-tip" role="status" hidden></p>
-        </div>
-      </figure>
-      <div id="facts"></div>
-      <form id="announce">
-        <h3>Announce</h3>
-        <p id="announced"></p>
-        <p class="quiet">Sends your radio’s name across the mesh, so others can add you. Once in a while is enough.</p>
-        <p id="announce-error" class="error" role="alert"></p>
-        <button class="primary">Announce me</button>
-      </form>
+      </details>
+      <details id="repeater-fold" class="fold">
+        <summary><h2>Repeaters you manage</h2> <span class="count"></span></summary>
+        <ul id="repeater-list"></ul>
+        <div class="fold-foot"><button id="add-repeater" type="button" class="secondary">Manage a repeater</button></div>
+      </details>
+      <details id="sensor-fold" class="fold">
+        <summary><h2>Sensors</h2> <span class="count"></span></summary>
+        <ul id="sensor-list"></ul>
+      </details>
     </div>
   </section>
 </div>
@@ -288,6 +365,25 @@
   </header>
   <div id="sheet-body"></div>
 </dialog>
+
+<template id="about-bulletins">
+  <div class="primer">
+    <p>A bulletin tells others what is happening: power, water, roads, phones, shelters or the weather. <b>Bulletins are a feature of Meshy, not of MeshCore.</b> But each one travels as an ordinary message, so nobody is left out.</p>
+    <h3>With Meshy</h3>
+    <p>They see a card, a place on the map, how far it reaches, and how many people say the same.</p>
+    <h3>With the MeshCore app, or anything else</h3>
+    <p>They see a normal sentence in the chat:</p>
+    <p class="key">POWER - Lynn Valley: out, within 2 km, since noon | 12h</p>
+    <p>If you change it, they get another sentence. If you remove it, they read:</p>
+    <p class="key">POWER - Lynn Valley: no longer applies | ended</p>
+    <p>And if someone presses <i>I got this</i>:</p>
+    <p class="key">GOT IT - POWER - Lynn Valley: thanks, Ann</p>
+    <p>For them, the earlier messages stay in the chat, and there is no map, no adding up and no button to confirm. They can answer in their own words. They can also write a bulletin by hand: typed in exactly this way, Meshy shows it as a card.</p>
+    <p>For anything else, there is <b>Other</b>: you say what it is, and choose a symbol for the map. They read:</p>
+    <p class="key">NOTICE - Granville Bridge: Southbound lane out (bridge) | for now</p>
+    <p>If the message has a place, they see its two numbers at the end, such as <i>@49.337,-123.040</i>. Anyone who can read the chat can read them.</p>
+  </div>
+</template>
 
 <template id="primer">
   <div class="primer">

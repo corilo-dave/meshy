@@ -744,3 +744,63 @@ async def test_only_private_groups_have_invites(chat):
         with pytest.raises(Refused, match="contacts"):
             Groups(chat.service).invite(id, BOB, "message", "client-invite")
         assert chat.radio.calls("send_direct") == []
+
+
+@scenario
+async def test_finding_messages(chat):
+    async with chat.running():
+        said = ("Bob: Bridge is out", "Ann: 100% sure", "Ann: bridge open")
+        for second, text in enumerate(said, 1):
+            chat.radio.deliver(Incoming("channel", text, second, slot=0))
+        await until(lambda: len(chat.texts(PUBLIC)) == 3)
+
+        def find(words):
+            return [m["text"] for m in chat.db.find_messages(PUBLIC, words, 50)]
+
+        assert find("BRIDGE") == ["Bridge is out", "bridge open"]
+        assert find("bridge ann") == ["bridge open"]  # the sender's name counts too
+        assert find("0%") == ["100% sure"] and find("%_") == []
+        assert len(find("")) == 3
+
+
+@scenario
+async def test_the_history_of_a_channel_that_was_left_can_be_deleted(chat):
+    async with chat.running():
+        id = (await chat.service.join_channel("hashtag", "#hiking"))["id"]
+        sent = chat.send("hello", id)
+        await until(lambda: chat.status(sent) == "sent")
+        with pytest.raises(Refused, match="Leave it first"):
+            chat.service.delete_history(id)
+        with pytest.raises(Refused):
+            chat.service.delete_history(DM)
+        await chat.service.leave_channel(id)
+        assert chat.texts(id) == ["hello"]
+        chat.service.delete_history(id)
+        assert not chat.texts(id) and ("gone", {"id": id}) in chat.events
+        assert id not in [c["id"] for c in chat.service.conversations()]
+        assert (await chat.service.join_channel("hashtag", "#hiking"))["can_send"]
+
+
+@scenario
+async def test_the_settings_of_our_radio(chat):
+    async with chat.running():
+        configure = chat.service.configure
+        await configure("name", name=" Base camp ")
+        assert chat.service.name == "Base camp" and chat.db.get("radio_name") == "Base camp"
+        await configure("region", region="Canada")
+        await configure("position", lat=49.3, lon=-123.1, share=True)
+        await configure("power", power=14)
+        radio = chat.service.radio_state()
+        assert (radio["frequency"], radio["spreading"], radio["coding"]) == (910.525, 7, 5)
+        assert radio["position"] == (49.3, -123.1) and radio["shares_position"]
+        assert radio["power"] == 14
+        sent = len(chat.radio.log)
+        for change, values in (
+            ("name", {"name": "a: b"}),
+            ("name", {"name": "x" * 32}),
+            ("power", {"power": 40}),
+            ("region", {"region": "915.0"}),
+        ):
+            with pytest.raises(Refused):
+                await configure(change, **values)
+        assert len(chat.radio.log) == sent  # nothing of that reached the radio

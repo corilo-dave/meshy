@@ -1,0 +1,107 @@
+name: Download
+
+# Builds the ZIP that people download, and publishes it on GitHub once all checks pass:
+# a push to main as the latest release, which the app links to, and a push to staging as
+# the one preview, which is replaced each time. It never reaches anyone's PC by itself.
+
+on:
+  push:
+    branches: [staging, main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One at a time for each branch, so that an older build never replaces a newer one.
+concurrency:
+  group: download-${{ github.ref }}
+
+jobs:
+  checks:
+    uses: ./.github/workflows/check.yml
+
+  build:
+    name: Build and try it
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: python -m tools.package
+      - name: Start the unpacked copy, as someone would
+        shell: pwsh
+        run: |
+          Expand-Archive dist/Meshy-Windows.zip "$env:RUNNER_TEMP/try me"
+          Set-Location "$env:RUNNER_TEMP/try me/Meshy"
+          Copy-Item config.example.toml config.toml
+          python/python -c "import bleak.backends.winrt.client, serial, meshcore"
+          if ($LASTEXITCODE) { exit 1 }
+          $app = Start-Process python/python -ArgumentList '-m','meshy','--fake-radio' -PassThru -RedirectStandardError log.txt
+          # It takes a while to start, and refuses connections until then.
+          foreach ($try in 1..60) {
+            Start-Sleep 1
+            try { $page = Invoke-WebRequest http://127.0.0.1:8080/ } catch { continue }
+            if (Select-String -Quiet 'Connected to' log.txt) { break }
+          }
+          Stop-Process $app
+          Get-Content log.txt
+          if ($page.Content -notmatch '<title>Meshy</title>') { exit 1 }
+          if (-not (Select-String -Quiet 'Connected to' log.txt)) { exit 1 }
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Meshy-Windows
+          path: dist/Meshy-Windows.zip
+
+  release:
+    name: Publish the release
+    if: github.ref == 'refs/heads/main'
+    needs: [checks, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: Meshy-Windows
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="$(date -u +%Y.%m.%d)-${{ github.run_number }}"
+          gh release create "v$version" Meshy-Windows.zip --target "$GITHUB_SHA" --latest \
+            --title "Meshy $version" --notes-file docs/download.md
+
+  preview:
+    name: Publish the preview
+    if: github.ref == 'refs/heads/staging'
+    needs: [checks, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: Meshy-Windows
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mv Meshy-Windows.zip Meshy-Preview.zip
+          title="Preview, $(date -u '+%Y-%m-%d %H:%M') UTC"
+          {
+            echo "**For testing. It may be half finished.** For everyday use, take the"
+            echo "[latest release](https://github.com/$GITHUB_REPOSITORY/releases/latest)."
+            echo "This page is replaced with every change. The file here is Meshy-Preview.zip."
+            echo
+            cat docs/download.md
+          } > notes.md
+          if gh release view preview > /dev/null 2>&1; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/preview" \
+              -f sha="$GITHUB_SHA" -F force=true > /dev/null
+            gh release upload preview Meshy-Preview.zip --clobber
+            gh release edit preview --title "$title" --notes-file notes.md --prerelease
+          else
+            gh release create preview Meshy-Preview.zip --target "$GITHUB_SHA" --prerelease \
+              --title "$title" --notes-file notes.md
+          fi

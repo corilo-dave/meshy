@@ -6,8 +6,11 @@
 - Say “two-way radio” where someone new first meets it, and “(a transceiver)” once. After
   that, “the radio”.
 - Commit and push to `staging` freely. Merge to `main` only when the owner asks,
-  through a pull request with a merge commit. GitHub only runs checks: nothing is
-  deployed. The owner and a collaborator each clone the repository and run it.
+  through a pull request with a merge commit. GitHub runs checks and builds the
+  download (`tools/package.py`). Once all checks pass, a push to `main` publishes it as the
+  latest release, and a push to `staging` replaces the public *preview*. Nothing is deployed
+  to anyone. The owner and a collaborator each clone the
+  repository and run it; others use the download.
 - The repository is public. Never connect a self-hosted runner to it, and never
   add a workflow that deploys to someone's PC.
 - Before pushing, run `ruff check .` and `python -m pytest`.

@@ -2,13 +2,14 @@
 
 import hashlib
 import json
+import re
 import secrets
 import sqlite3
 import time
 from collections.abc import Iterable
 from pathlib import Path
 
-from . import bulletins
+from . import bulletins, receipts
 from .radio import Contact
 
 SCHEMA = """
@@ -69,10 +70,18 @@ CREATE TABLE IF NOT EXISTS logins (
     public_key TEXT PRIMARY KEY, password TEXT NOT NULL, role INTEGER NOT NULL,
     at INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS repeater_facts (
+    public_key TEXT NOT NULL, what TEXT NOT NULL, facts TEXT NOT NULL, at INTEGER NOT NULL,
+    PRIMARY KEY (public_key, what)
+);
+CREATE TABLE IF NOT EXISTS passed_on (
+    message_id INTEGER NOT NULL, repeater TEXT NOT NULL, PRIMARY KEY (message_id, repeater)
+);
 CREATE TABLE IF NOT EXISTS readings (
     id INTEGER PRIMARY KEY, public_key TEXT NOT NULL, at INTEGER NOT NULL,
     channel INTEGER NOT NULL, type TEXT NOT NULL, value TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS hidden_reports (message_id INTEGER PRIMARY KEY);
 CREATE TABLE IF NOT EXISTS automatic (
     id INTEGER PRIMARY KEY AUTOINCREMENT, public_key TEXT NOT NULL,
     conversation_id TEXT NOT NULL, place TEXT NOT NULL, every INTEGER NOT NULL,
@@ -322,14 +331,34 @@ class Database:
     # Rooms and sensors
 
     def devices(self) -> list[dict]:
-        """Without their passwords, which never leave this PC's own database."""
+        """Without their passwords, which never leave this PC's own database. Repeaters are
+        only here once the owner logged in to them."""
         rows = self._all(
             "SELECT c.*, l.role, l.at AS logged_in_at FROM contacts c LEFT JOIN logins l"
-            " ON l.public_key = c.public_key WHERE c.type IN (3, 4) ORDER BY c.type, c.name"
+            " ON l.public_key = c.public_key WHERE c.type IN (3, 4)"
+            " OR (c.type = 2 AND l.at IS NOT NULL) ORDER BY c.type, c.name"
         )
         for row in rows:
             row["latest"] = self._latest_readings(row["public_key"])
+            row["facts"] = self.repeater_facts(row["public_key"]) if row["type"] == 2 else {}
         return rows
+
+    def repeater_facts(self, key: str) -> dict:
+        rows = self._all("SELECT * FROM repeater_facts WHERE public_key = ?", key)
+        return {row["what"]: {**json.loads(row["facts"]), "at": row["at"]} for row in rows}
+
+    def save_repeater_facts(self, key: str, what: str, facts: dict) -> None:
+        self.sql.execute(
+            "INSERT OR REPLACE INTO repeater_facts VALUES (?, ?, ?, ?)",
+            (key, what, json.dumps(facts), int(time.time())),
+        )
+
+    def manageable(self) -> list[dict]:
+        """The repeaters that this radio has the full key of."""
+        return self._all(
+            "SELECT public_key, name, lat, lon, hops, last_advert FROM contacts"
+            " WHERE type = 2 ORDER BY name"
+        )
 
     def login(self, key: str) -> dict | None:
         return self._one("SELECT * FROM logins WHERE public_key = ?", key)
@@ -340,6 +369,7 @@ class Database:
 
     def forget_login(self, key: str) -> None:
         self.sql.execute("DELETE FROM logins WHERE public_key = ?", (key,))
+        self.sql.execute("DELETE FROM repeater_facts WHERE public_key = ?", (key,))
 
     def save_readings(self, key: str, readings: Iterable[dict]) -> None:
         now = int(time.time())
@@ -414,6 +444,15 @@ class Database:
                 return self._named(found)[0]["name"]
         return prefix
 
+    def signed_as(self, message: dict) -> str:
+        """The name that the sender's own radio uses, not the one we gave them."""
+        for table in ("contacts", "found_people") if message["author"] else ():
+            where = f"SELECT name FROM {table} WHERE substr(public_key, 1, 8) = ?"
+            found = self._all(where, message["author"])
+            if len(found) == 1:
+                return found[0]["name"]
+        return message["sender_name"] or ""
+
     def places(self) -> list[dict]:
         """Every contact that shares its position, repeaters included."""
         return self._named(
@@ -480,6 +519,16 @@ class Database:
             "UPDATE conversations SET active = 0, channel_slot = NULL WHERE id = ?", (id,)
         )
 
+    def delete_conversation(self, id: str) -> None:
+        """All that is known about a channel that was left."""
+        inside = "(SELECT id FROM messages WHERE conversation_id = ?)"
+        with self.sql:
+            for table in ("ack_codes", "hidden_reports", "passed_on"):
+                self.sql.execute(f"DELETE FROM {table} WHERE message_id IN {inside}", (id,))
+            for table in ("messages", "group_people", "group_names", "automatic"):
+                self.sql.execute(f"DELETE FROM {table} WHERE conversation_id = ?", (id,))
+            self.sql.execute("DELETE FROM conversations WHERE id = ?", (id,))
+
     def listen_names(self) -> list[str]:
         """Channel names the owner added to listen for."""
         return [row["name"] for row in self._all("SELECT name FROM listen_names")]
@@ -512,7 +561,8 @@ class Database:
     def _conversations(self, end: str, *values) -> list[dict]:
         rows = self._all(
             "SELECT c.*, m.id AS message_id, (SELECT count(*) FROM messages u"
-            " WHERE u.conversation_id = c.id AND u.direction = 'in' AND u.id > c.last_read_id)"
+            " WHERE u.conversation_id = c.id AND u.direction = 'in' AND u.id > c.last_read_id"
+            " AND u.text NOT GLOB 'GOT IT - *]')"  # it is shown with the message it is about
             " AS unread FROM conversations c LEFT JOIN messages m ON m.id ="
             " (SELECT max(id) FROM messages WHERE conversation_id = c.id) " + end,
             *values,
@@ -544,6 +594,8 @@ class Database:
         for row in rows:
             row["invite"] = json.loads(row["invite"]) if row["invite"] else None
             row["service"] = bulletins.read(row["text"])
+            row["receipt"] = receipts.read(row["text"])
+            row["passed"] = self.passed_on(row["id"]) if row["direction"] == "out" else []
             if row["author"]:
                 row["sender_name"] = self._author(row["author"])
         return rows
@@ -554,6 +606,60 @@ class Database:
             "WHERE conversation_id = ? AND id < ? ORDER BY id DESC LIMIT ?",
             conversation,
             before if before is not None else 2**62,
+            limit,
+        )[::-1]
+
+    def passed_on(self, id: int) -> list[str]:
+        """The repeaters that we heard passing on a message of ours, by the start of their
+        key. It is empty for one that did not say who it is."""
+        rows = self._all("SELECT repeater FROM passed_on WHERE message_id = ?", id)
+        return [row["repeater"] for row in rows]
+
+    def add_passed_on(self, id: int, repeaters: Iterable[str]) -> bool:
+        """True if any of them is new."""
+        before = self.sql.total_changes
+        for repeater in repeaters:
+            self.sql.execute("INSERT OR IGNORE INTO passed_on VALUES (?, ?)", (id, repeater))
+        return self.sql.total_changes > before
+
+    def sent_to_channel(self, text: str, sender_ts: int) -> int | None:
+        row = self._one(
+            "SELECT id FROM messages WHERE direction = 'out' AND sender_ts = ? AND text = ?"
+            " AND conversation_id NOT LIKE 'dm-%' ORDER BY id DESC",
+            sender_ts,
+            text,
+        )
+        return row["id"] if row else None
+
+    def sent_lately_to(self, start: str, since: int) -> int | None:
+        """Our latest private message to someone whose key starts like this."""
+        row = self._one(
+            "SELECT id FROM messages WHERE direction = 'out' AND conversation_id LIKE ?"
+            " AND status != 'queued' AND max(created_at, coalesce(sent_at, 0)) >= ?"
+            " ORDER BY id DESC",
+            f"dm-{start}%",
+            since,
+        )
+        return row["id"] if row else None
+
+    def lately_in(self, conversation: str, seconds: int) -> list[dict]:
+        """The latest thousand, the oldest first."""
+        return self._messages(
+            "WHERE conversation_id = ? AND created_at > ? ORDER BY id DESC LIMIT 1000",
+            conversation,
+            int(time.time()) - seconds,
+        )[::-1]
+
+    def find_messages(self, conversation: str, words: str, limit: int) -> list[dict]:
+        """The latest that contain every word, in the text or the sender's name, oldest first."""
+        each = [re.sub(r"([%_^])", r"^\1", word) for word in words.split()]
+        matches = "".join(
+            " AND text || ' ' || coalesce(sender_name, '') LIKE ? ESCAPE '^'" for _ in each
+        )
+        return self._messages(
+            f"WHERE conversation_id = ?{matches} ORDER BY id DESC LIMIT ?",
+            conversation,
+            *(f"%{word}%" for word in each),
             limit,
         )[::-1]
 
@@ -672,6 +778,16 @@ class Database:
             message["sent_at"],
             latest,
         )
+
+    def hidden_reports(self) -> frozenset[int]:
+        rows = self._all("SELECT message_id FROM hidden_reports")
+        return frozenset(row["message_id"] for row in rows)
+
+    def unhide_report(self, message_id: int) -> None:
+        self.sql.execute("DELETE FROM hidden_reports WHERE message_id = ?", (message_id,))
+
+    def hide_report(self, message_id: int) -> None:
+        self.sql.execute("INSERT OR IGNORE INTO hidden_reports VALUES (?)", (message_id,))
 
     def count_sent(self, status: str, since: int) -> int:
         row = self._one(

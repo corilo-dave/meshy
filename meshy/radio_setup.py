@@ -51,21 +51,25 @@ class RadioSetup:
             "windows": sys.platform == "win32",
         }
 
+    @staticmethod
+    def check(transport: str, where: str) -> None:
+        if transport == "ble" and not re.fullmatch(r"([0-9A-F]{2}:){5}[0-9A-F]{2}", where):
+            raise Refused("bad_address", "That is not a Bluetooth address.")
+
     def choose(self, transport: str, where: str) -> None:
-        if transport == "ble":
-            if not re.fullmatch(r"([0-9A-F]{2}:){5}[0-9A-F]{2}", where):
-                raise Refused("bad_address", "That is not a Bluetooth address.")
-            choice = {"transport": "ble", "ble_address": where}
-        else:
-            choice = {"transport": "serial", "serial_port": where}
-        if not self.fake:
-            self.db.set("radio_choice", json.dumps(choice))
+        self.check(transport, where)
+        field = "ble_address" if transport == "ble" else "serial_port"
+        self.db.set("radio_choice", json.dumps({"transport": transport, field: where}))
 
     async def find(self) -> dict:
         if self.fake:  # never looks for a real one
             await asyncio.sleep(0.5)
-            radio = {"name": "MeshCore-Demo", "address": "00:00:00:00:00:01", "signal": -50}
-            return {"radios": [{**radio, "paired": False}], "ports": [], "problem": None}
+            radios = [
+                {"name": "MeshCore-Demo", "address": "00:00:00:00:00:01", "signal": -50},
+                {"name": "MeshCore-Second", "address": "00:00:00:00:00:02", "signal": -70},
+            ]
+            found = [{**radio, "paired": False} for radio in radios]
+            return {"radios": found, "ports": [], "problem": None}
         if self._busy.locked():
             raise Refused("busy", "Already looking. Wait a moment.", 409)
         async with self._busy:

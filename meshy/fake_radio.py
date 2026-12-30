@@ -8,12 +8,13 @@ from collections import deque
 from collections.abc import Iterable
 from dataclasses import replace
 
-from Crypto.Cipher import AES
-
+from . import bulletins, receipts
 from .cards import channel_link
-from .nearby import hashtag_secret
+from .nearby import each_block, hashtag_secret
 from .radio import (
+    Answer,
     Contact,
+    Echo,
     EventHandler,
     GroupPacket,
     Heard,
@@ -26,6 +27,7 @@ from .radio import (
     Sent,
     Telemetry,
 )
+from .regions import Region
 
 PUBLIC_SECRET = bytes.fromhex("8b3387e9c5cdea6ac9e5edbaa115cd72")
 
@@ -38,7 +40,7 @@ def group_packet(channel: str, text: str, timestamp: int = 1_767_000_000) -> byt
     """What the air carries for a message to a "#" channel."""
     secret = hashtag_secret(channel)
     plain = timestamp.to_bytes(4, "little") + b"\0" + text.encode()
-    sealed = AES.new(secret, AES.MODE_ECB).encrypt(plain + bytes(-len(plain) % 16))
+    sealed = each_block(secret, plain + bytes(-len(plain) % 16), "encrypt")
     check = hmac.new(secret, sealed, hashlib.sha256).digest()[:2]
     return hashlib.sha256(secret).digest()[:1] + check + sealed
 
@@ -70,6 +72,7 @@ class FakeRadio:
         self.sent_codes: list[str] = []
         self.passwords: dict[str, tuple[str, int]] = {}  # by key: its password and role
         self.readings: dict[str, tuple[dict, ...]] = {}
+        self.settings: dict[str, dict] = {}  # of repeaters, by key
         self._busy = False
         self._handler: EventHandler = lambda kind, value: None
 
@@ -204,6 +207,67 @@ class FakeRadio:
             self._soon("telemetry", Telemetry(tag, self.readings[key]))
         return Sent(tag, self.ack_timeout, flood=True)
 
+    async def read_info(self) -> RadioInfo:
+        await self._command("read_info")
+        return self.info
+
+    async def set_name(self, name: str) -> None:
+        await self._command("set_name", name)
+        self.info = replace(self.info, name=name)
+
+    async def set_position(self, lat: float, lon: float, share: bool) -> None:
+        await self._command("set_position", lat, lon, share)
+        self.info = replace(self.info, position=(lat, lon), shares_position=share)
+
+    async def set_power(self, dbm: int) -> None:
+        await self._command("set_power", dbm)
+        self.info = replace(self.info, power=dbm)
+
+    async def set_region(self, region: Region) -> None:
+        await self._command("set_region", region)
+        values = {k: getattr(region, k) for k in ("frequency", "bandwidth", "spreading", "coding")}
+        self.info = replace(self.info, **values)
+
+    async def request_status(self, key: str) -> Sent:
+        await self._command("request_status", key)
+        status = {"bat": 4110, "uptime": 266_400, "noise_floor": -114, "last_snr": 6.25}
+        status |= {"nb_recv": 48_211, "nb_sent": 20_954, "airtime": 5120, "rx_airtime": 17_300}
+        return self._answers(key, status | {"tx_queue_len": 0, "last_rssi": -92})
+
+    async def request_neighbours(self, key: str) -> Sent:
+        await self._command("request_neighbours", key)
+        heard = [("Seymour", 140, 7.5), ("Burnaby", 2900, -3.25), ("Alice", 86_000, 11)]
+        near = [{"pubkey": fake_key(n)[:8], "secs_ago": s, "snr": snr} for n, s, snr in heard]
+        return self._answers(key, {"neighbours_count": 3, "neighbours": near})
+
+    def _answers(self, key: str, facts: dict) -> Sent:
+        tag = f"tag {len(self.log)}"
+        if key in self.passwords:
+            self._soon("answer", Answer(tag, facts))
+        return Sent(tag, self.ack_timeout, flood=True)
+
+    async def send_command(self, key: str, text: str, timestamp: int) -> Sent:
+        """A repeater repeats the mark before the command in its answer."""
+        await self._command("send_command", key, text, timestamp)
+        mark, command = text[:3], text[3:]
+        config = self.settings.setdefault(key, {"name": "Hill", "repeat": "on", "tx": "20"})
+        config.setdefault("radio", "910.525,62.5,7,5")
+        reply = "OK"
+        if command.startswith("get "):
+            reply = f"> {config[command[4:]]}"
+        elif command.startswith("set "):
+            name, _, value = command[4:].partition(" ")
+            config[name] = value
+        elif command == "ver":
+            reply = "v1.14.1 (Build: 02-Dec-2026)"
+        elif command == "clock sync" and config.get("ahead"):
+            reply = "ERR: clock cannot go backwards"
+        if self.passwords.get(key, (None, 0))[1] == 3 and command != "reboot":
+            answer = Incoming("dm", mark + reply, timestamp, sender=key[:12], text_type=1)
+            wait = self.ack_timeout * 0.4
+            asyncio.get_running_loop().call_later(wait, self.deliver, answer)
+        return Sent("", self.ack_timeout, flood=True)
+
     def _soon(self, kind: str, value) -> None:
         asyncio.get_running_loop().call_later(self.ack_timeout * 0.4, self.emit, kind, value)
 
@@ -213,10 +277,11 @@ class DemoRadio(FakeRadio):
 
     OUT_OF_RANGE = "Carol (out of range)"
 
-    def __init__(self):
-        super().__init__("Demo radio", delay=0.05)
+    def __init__(self, name: str = "Demo radio"):
+        super().__init__(name, delay=0.05)
         self.ack_timeout = 2.0
-        self.info = replace(self.info, frequency=910.525, bandwidth=62.5, spreading=7)
+        self.info = replace(self.info, frequency=910.525, bandwidth=62.5, spreading=7, coding=5)
+        self.info = replace(self.info, power=20, max_power=22, shares_position=True)
         self.info = replace(self.info, position=(49.2965, -123.14))
         self.random = random.Random(7)
         names = ("Alice", "Bob", self.OUT_OF_RANGE)
@@ -244,6 +309,7 @@ class DemoRadio(FakeRadio):
         self.passwords = {
             fake_key("Ridge room"): ("hello", 2),
             fake_key("Creek sensor"): ("hello", 0),
+            fake_key("Hilltop"): ("hello", 3),
         }
         far = tuple(fake_key(name)[:4] for name in ("Surrey", "Burnaby", "Seymour", "Hilltop"))
         self.far = (*far[:2], "0000", *far[2:])
@@ -256,7 +322,7 @@ class DemoRadio(FakeRadio):
             when = 1_767_000_000 + second
             self.inbox.append(Incoming("channel", text, when, slot=1, snr=4, hops=1))
         for second, text in (
-            (7, "Bob: POWER - Kitsilano: out, since noon | 12h @49.268,-123.160"),
+            (7, "Bob: POWER - Kitsilano: out, within 2 km, since noon | 12h @49.268,-123.160"),
             (8, "Priya: POWER - kitsilano: out | 12h"),
             (9, "Kit house: POWER - Kitsilano: on, back at 2 | 12h"),
         ):
@@ -342,6 +408,17 @@ class DemoRadio(FakeRadio):
 
     async def send_channel(self, slot: int, text: str, timestamp: int) -> None:
         await super().send_channel(slot, text, timestamp)
-        reply = Incoming("channel", "Bob: Heard you here", timestamp, slot=slot, snr=1.5, hops=5)
+        echo = f"{self.info.name}: {text}"
+        for wait, path in ((0.6, self.far[-1:]), (1.1, self.far[-2:])):
+            loop = asyncio.get_running_loop()
+            loop.call_later(wait, self.emit, "echo", Echo(path, echo, timestamp))
+        words = "Bob: Heard you here"
+        report = bulletins.read(text)
+        if bulletins.is_report(report):
+            words = f"Bob: {bulletins.write_got(report, self.info.name)}"
+        if text.lower().endswith("please confirm"):
+            ours = {"text": text, "sender_ts": timestamp, "sender_name": self.info.name}
+            words = f"Bob: {receipts.write([ours])}"
+        reply = Incoming("channel", words, timestamp, slot=slot, snr=1.5, hops=5)
         reply = replace(reply, path=self.far)
         self._later(2.5, [reply])

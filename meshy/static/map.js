@@ -5,7 +5,7 @@
 
 const NIGHT = THEME === "dark";
 const COLOR = NIGHT
-  ? { person: "#dba23f", repeater: "#5f9fe0", room: "#e6e5dc", sensor: "#86c98f", water: "#0c1824", land: "#191c1e", shore: "#4a555d", grid: "rgb(160 165 163 / .1)", ring: "rgb(219 162 63 / .3)", pulse: "219 162 63", quiet: "#a0a5a3", ink: "#e6e5dc", halo: "#0c0e10", route: "#f07866" }
+  ? { person: "#f0a3b8", repeater: "#5f9fe0", room: "#e6e5dc", sensor: "#86c98f", water: "#0c1824", land: "#191c1e", shore: "#4a555d", grid: "rgb(160 165 163 / .1)", ring: "rgb(240 163 184 / .3)", pulse: "240 163 184", quiet: "#a0a5a3", ink: "#e6e5dc", halo: "#0c0e10", route: "#dba23f" }
   : { person: "#a8345f", repeater: "#2f6f9f", room: "#25332c", sensor: "#2f7d4f", water: "#c7dde2", land: "#f6f5f0", shore: "#8fa9a6", grid: "rgb(37 51 44 / .07)", ring: "rgb(168 52 95 / .35)", pulse: "168 52 95", quiet: "#4f6057", ink: "#25332c", halo: "#ffffff", route: "#5b3f8c" };
 const KINDS = {
   1: { name: "Person", plural: "People", color: COLOR.person },
@@ -24,13 +24,19 @@ let streets = null; // the MapLibre map, once it is ready
 let streetsAsked = false;
 let chosen = null; // public key
 let lastTap = null;
-let mapRoute = null; // {title, stops}
+// What was picked in a chat: {report} or {route: {title, stops, id of the message}}
+let kept = []; // stays lit until it is cleared, the latest last
+let hovered = null; // only while the mouse is on it
+let viewBefore = null; // where the map was before it moved for that
 let pulse = 0; // when the radio last heard something
 let frame = 0;
+// What was turned off. Not remembered: when the page opens, nothing is missing.
 const hiddenKinds = new Set();
+const hiddenChats = new Set();
+let showReaches = true;
 
 const places = () => state.people.places.filter((p) => KINDS[p.type] && !hiddenKinds.has(p.type));
-const mapOpen = () => $("app").classList.contains("mapping");
+const mapOpen = () => $("app").classList.contains("map-open");
 
 function me() {
   const position = state.radio.position;
@@ -39,6 +45,73 @@ function me() {
 
 function redraw() {
   if (!frame) frame = requestAnimationFrame(paint);
+}
+
+// The open chat, on the map
+
+const FAINT = 0.3; // what has nothing to do with the open chat
+let related = null; // {id, keys, stops, words}, or null if no chat is open
+let groupKeys = { id: null, keys: [] };
+let fitUntil = 0; // a chat that was just opened may move the map, until it is touched
+
+/** Who the owner knows to be in the open group: those they matched to a name, or marked. */
+async function relateGroup() {
+  const c = conversation();
+  if (!ADVANCED || c?.channel_kind !== "private" || !c.active) return;
+  const people = await api("GET", `/channels/${c.id}/people`).catch(() => null);
+  if (!people || c.id !== current) return;
+  const keys = people.invited.filter((p) => p.marked_at || p.matched.length).map((p) => p.public_key);
+  const matched = people.heard.map((name) => name.match?.public_key).filter(Boolean);
+  groupKeys = { id: c.id, keys: [...new Set([...keys, ...matched])] };
+  relateMap();
+}
+
+/** Finds what belongs to the open chat. A name in a channel proves nothing, so it is never
+ *  taken for a contact: a channel only has its bulletins and the way its latest message came. */
+function relateMap(opened = false) {
+  if (!ADVANCED || !state) return;
+  const c = conversation();
+  if (!c) {
+    if (opened) forgetShown();
+    related = readingNow()?.position && !readingNow().removed ? { id: null, bulletin: reading.id, keys: new Set(), placed: [], stops: [], words: reportWords(readingNow()) } : null;
+    mapWords();
+    return redraw();
+  }
+  if (opened) {
+    fitUntil = performance.now() + 2000;
+    forgetShown();
+    if (c.channel_kind === "private") relateGroup();
+  }
+  const keys = c.public_key ? [c.public_key] : groupKeys.id === c.id ? groupKeys.keys : [];
+  const placed = state.people.places.filter((p) => keys.includes(p.public_key));
+  const latest = [...shown.values()].filter((m) => m.direction === "in" && m.hops !== null).sort((a, b) => b.id - a.id)[0];
+  const stops = latest ? stopsOf(latest) : [];
+  const bulletins = mappable().filter((s) => s.conversation_id === c.id);
+  const words = [];
+  const home = me();
+  if (c.public_key) words.push(!placed.length ? "shares no position" : home ? `${kilometres(distance(home, placed[0]))} ${compass(bearing(home, placed[0]))}` : "on the map");
+  else if (keys.length) words.push(`${placed.length} of ${keys.length} people you know here share a position`);
+  if (latest) words.push(latest.hops ? `latest message took ${hopWords(latest.hops)}` : "latest message came directly");
+  if (bulletins.length) words.push(`${bulletins.length} ${bulletins.length === 1 ? "bulletin" : "bulletins"}`);
+  related = { id: c.id, keys: new Set(keys), placed, stops, words: [c.title, ...words].join(" · ") };
+  mapWords();
+  const points = [...placed, ...bulletins, ...stops.filter((stop) => stop.lat !== null && stop.name !== "You")];
+  if (points.length && mapOpen() && $("map-canvas").clientWidth && performance.now() < fitUntil) fitTo([...(home ? [home] : []), ...points]);
+  redraw();
+}
+
+const isRelated = (p) => p.public_key === chosen || (!lit().length && related.keys.has(p.public_key)) || (lit().length ? litRoutes().flatMap((way) => way.stops) : related.stops).some((stop) => stop.lat !== null && stop.lat === p.lat && stop.lon === p.lon);
+
+/** The line under the heading: the open chat, or else what the map shows. */
+function mapWords() {
+  if (hovered) return ($("map-about").textContent = hovered.spot ? spotWords(hovered.spot) : hovered.report ? reportWords(hovered.report) : hovered.route.title);
+  if (related) return ($("map-about").textContent = related.words);
+  const all = state.people.places.filter((p) => KINDS[p.type]);
+  const missing = state.people.contacts.length + state.people.others.repeaters + state.people.others.rooms - all.length;
+  const notes = [`${all.length} radios on the map`];
+  if (missing > 0) notes.push(`${missing} share no position`);
+  if (!me()) notes.push("yours has no position set");
+  $("map-about").textContent = notes.join(" · ");
 }
 
 // Geography
@@ -120,7 +193,7 @@ const LAND_SIZE = 100000; // keeps the numbers in the paths large enough to be e
 
 /** Show you and most of the others. A few far away would make everything tiny. */
 function fitMap() {
-  const points = state.people.places.filter((p) => KINDS[p.type]);
+  const points = [...places(), ...onMap()];
   const middle = me() ?? points[0] ?? origin;
   const near = points.sort((a, b) => distance(middle, a) - distance(middle, b)).slice(0, Math.ceil(points.length * 0.85));
   near.push(middle);
@@ -305,7 +378,10 @@ function paint(now) {
     }
   }
 
-  if (mapRoute) drawRoute(c);
+  drawReaches(c);
+  for (const { stops } of litRoutes()) drawRoute(c, stops);
+  for (const { spot } of lit()) if (spot) drawSpot(c, spot);
+  if (related && !lit().length && !target) drawRelated(c, home);
   drawReports(c, font, taken);
 
   // Bigger things to tap and read come last, so they are on top.
@@ -314,7 +390,9 @@ function paint(now) {
   for (const p of shownPlaces) {
     const [x, y] = toScreen(p);
     if (x < -20 || y < -20 || x > width + 20 || y > height + 20) continue;
+    c.globalAlpha = related && !isRelated(p) ? FAINT : 1;
     drawMarker(c, p.type, x, y);
+    c.globalAlpha = 1;
     taken.push([x - 7, y - 7, x + 7, y + 7]);
   }
   if (home) {
@@ -335,18 +413,58 @@ function paint(now) {
     c.stroke();
     label(c, target.name, x, y, taken, font, true);
   }
-  for (const p of shownPlaces.reverse()) {
+  // The names that belong to the open chat get their place first.
+  const near = (p) => Boolean(related) && isRelated(p);
+  for (const p of shownPlaces.reverse().sort((a, b) => near(b) - near(a))) {
     const [x, y] = toScreen(p);
-    if (p !== target && x > 0 && y > 0 && x < width && y < height) label(c, p.name, x, y, taken, font, false);
+    if (p === target || x < 0 || y < 0 || x > width || y > height) continue;
+    c.globalAlpha = related && !near(p) ? FAINT : 1;
+    label(c, p.name, x, y, taken, font, related?.keys.has(p.public_key) ?? false);
+    c.globalAlpha = 1;
   }
 }
 
+/** From you to whoever the open chat is with, and the way its latest message came. */
+function drawRelated(c, home) {
+  if (home) {
+    c.strokeStyle = COLOR.person;
+    c.lineWidth = 1.5;
+    c.setLineDash([2, 5]);
+    c.beginPath();
+    for (const p of related.placed) {
+      c.moveTo(...toScreen(home));
+      c.lineTo(...toScreen(p));
+    }
+    c.stroke();
+    c.setLineDash([]);
+  }
+  drawRoute(c, related.stops);
+}
+
+/** A pin, for a place that someone wrote. */
+function drawSpot(c, spot) {
+  const [x, y] = toScreen(spot);
+  c.beginPath();
+  c.arc(x, y - 18, 9, Math.PI * 0.85, Math.PI * 0.15);
+  c.lineTo(x, y);
+  c.closePath();
+  c.fillStyle = COLOR.person;
+  c.strokeStyle = COLOR.halo;
+  c.lineWidth = 3;
+  c.stroke();
+  c.fill();
+  c.beginPath();
+  c.arc(x, y - 18, 3, 0, Math.PI * 2);
+  c.fillStyle = COLOR.halo;
+  c.fill();
+}
+
 /** The way a message took. Dashed where it passed repeaters whose place is not known. */
-function drawRoute(c) {
+function drawRoute(c, stops) {
   let last = null;
   let gap = false;
   c.lineCap = "round";
-  for (const stop of mapRoute.stops) {
+  for (const stop of stops) {
     if (stop.lat === null) {
       gap = true;
       continue;
@@ -369,11 +487,9 @@ function drawRoute(c) {
   c.lineCap = "butt";
 }
 
-function routeOnMap(title, stops) {
-  mapRoute = { title, stops };
-  if (!mapOpen()) $("show-map").onclick();
-  choosePlace(null);
-  fitTo(stops.filter((stop) => stop.lat !== null));
+function routeOnMap(title, stops, id) {
+  if (!mapOpen()) showPanel("map");
+  if (!isKept({ route: { id } })) keepOnMap({ route: { title, stops, id } });
 }
 
 function drawGrid(c, width, height, font) {
@@ -501,22 +617,154 @@ function label(c, name, x, y, taken, font, always) {
 
 // Choosing a place
 
+const itemKey = (item) => (item.spot ? `spot ${item.spot.id}` : item.report ? `report ${item.report.id}` : `route ${item.route.id}`);
+const sameItem = (a, b) => itemKey(a) === itemKey(b);
+const isKept = (item) => kept.some((other) => sameItem(other, item));
+const lit = () => (hovered && !isKept(hovered) ? [...kept, hovered] : kept);
+const litRoutes = () => lit().flatMap((item) => (item.route ? [item.route] : []));
+
+/** The corners that must be in view to see all of it. */
+function cornersOf({ report, route: way, spot }) {
+  if (way) return way.stops.filter((stop) => stop.lat !== null);
+  const [lat, lon] = spot ? [spot.lat, spot.lon] : report.position;
+  const north = (report?.values.within ?? 1) / 111;
+  const east = north / Math.cos(radians(lat));
+  return [{ lat: lat - north, lon: lon - east }, { lat: lat + north, lon: lon + east }];
+}
+
+/** Moves the map only if it has to. */
+function bringIntoView(...items) {
+  const { clientWidth, clientHeight } = $("map-canvas");
+  if (!clientWidth) return requestAnimationFrame(() => $("map-canvas").clientWidth && bringIntoView(...items)); // just opening
+  if (!view) fitMap();
+  fitUntil = 0;
+  const corners = items.flatMap(cornersOf);
+  const seen = corners.every((p) => {
+    const [x, y] = toScreen(p);
+    return x > 20 && y > 20 && x < clientWidth - 20 && y < clientHeight - 20;
+  });
+  if (!seen) fitTo(corners);
+}
+
+function litChanged() {
+  drawMapCard();
+  markShown();
+  redraw();
+}
+
+/** The mouse is on something, or on nothing. The map goes back to where it was. */
+function hoverOnMap(item) {
+  if (item && hovered && sameItem(item, hovered)) return;
+  if (!item && !hovered) return;
+  if (viewBefore) view = viewBefore;
+  viewBefore = null;
+  hovered = item;
+  if (item) {
+    const before = view && { ...view };
+    bringIntoView(item);
+    if (before && (before.x !== view.x || before.size !== view.size || before.y !== view.y)) viewBefore = before;
+  }
+  mapWords();
+  litChanged();
+}
+
+/** Keeps something lit, or stops keeping it. */
+function keepOnMap(item) {
+  const had = isKept(item);
+  kept = kept.filter((other) => !sameItem(other, item));
+  if (!had) {
+    if (!mapOpen()) showPanel("map");
+    chosen = null;
+    kept.push(item);
+    if (item.report) hiddenChats.delete(item.report.conversation_id);
+    viewBefore = null; // it stays, and so does the view
+    bringIntoView(...kept); // all of them
+    drawLayers();
+  }
+  if (had && hovered && sameItem(hovered, item)) hovered = null;
+  litChanged();
+}
+
+function forgetShown() {
+  [chosen, kept, hovered, viewBefore] = [null, [], null, null];
+  litChanged();
+}
+
+/** Back to the open chat or bulletin, or to the map as it is. */
+function clearMap() {
+  forgetShown();
+  if (reading) return centreOnReport(readingNow());
+  fitUntil = performance.now() + 500;
+  relateMap();
+}
+
+/** Outlines in the chat what the map keeps. */
+function markShown() {
+  for (const one of document.querySelectorAll("[data-on-map]")) {
+    const item = one.mapItem?.();
+    // A report that was updated has an earlier card, which is not what the map shows.
+    const old = Boolean(item?.report && one.dataset.message && Number(one.dataset.message) !== item.report.id);
+    const on = Boolean(item) && !old && isKept(item);
+    one.classList.toggle("old", old);
+    one.classList.toggle("on-map", on);
+    if (one.tagName === "BUTTON") one.ariaPressed = String(on);
+  }
+}
+
+/** Ties a part of the page to something on the map. `item` gives it, or null. */
+function tieToMap(element, item) {
+  element.dataset.onMap = "";
+  element.mapItem = item;
+  return element;
+}
+
+function mapButton(item, words) {
+  const button = tieToMap(make("button", { type: "button", className: "map-it", title: "Show on the map", ariaLabel: `Show on the map: ${words}` }, draw("svg", { viewBox: "0 0 24 24", "aria-hidden": "true" }, draw("path", { d: "M9 4 3.5 6.5v13L9 17l6 2.5 5.5-2.5V4L15 6.5zM9 4v13M15 6.5v13" }))), item);
+  button.onclick = (event) => {
+    event.stopPropagation(); // what it sits on has its own click
+    if (item()) keepOnMap(item());
+    else toast("This is no longer current.");
+  };
+  return button;
+}
+
+// One listener, because lists are drawn again while the mouse is on them.
+addEventListener("pointerover", (event) => {
+  if (event.pointerType !== "mouse" || !ADVANCED || mapPicker || !mapOpen()) return;
+  hoverOnMap(event.target.closest?.("[data-on-map]")?.mapItem?.() ?? null);
+});
+
 function choosePlace(key, centre = false) {
   if (mapPicker && !key) return; // its question stays until it is answered
-  chosen = key;
+  chosen = key; // what is kept stays until it is cleared
   const p = state.people.places.find((place) => place.public_key === key);
-  $("map-find").value = p ? key : "";
-  $("map-card").hidden = !p && !mapRoute;
-  if (!p && mapRoute) {
-    const clear = make("button", { type: "button", className: "secondary", textContent: "Clear the route" });
-    clear.onclick = () => {
-      mapRoute = null;
-      choosePlace(null);
-    };
-    const words = [hopWords(mapRoute.stops.length - 2), lengthWords(mapRoute.stops)].filter(Boolean).join(" · ");
-    $("map-card").replaceChildren(make("b", { textContent: mapRoute.title }), make("p", { textContent: words }), make("p", { textContent: "Dashed: passed repeaters whose place is not known." }), clear);
+  if (p && centre) {
+    view = { x: worldX(p.lon), y: worldY(p.lat), size: Math.max(view.size, 1000000) };
+    limitView();
   }
-  if (p) {
+  drawMapCard();
+  redraw();
+}
+
+function drawMapCard() {
+  if (mapPicker) return;
+  const p = state?.people.places.find((place) => place.public_key === chosen);
+  $("map-find").value = p ? chosen : "";
+  const card = [];
+  // A report can be removed, or updated by its sender.
+  kept = kept.flatMap((item) => {
+    if (!item.report) return [item];
+    const report = services.find((one) => reportKey(one) === reportKey(item.report));
+    return report ? [{ report }] : [];
+  });
+  const last = kept.at(-1);
+  if (!p && last?.spot) card.push(make("b", { textContent: "A place from a message" }), make("p", { textContent: spotWords(last.spot) }), make("p", { textContent: `${last.spot.lat}, ${last.spot.lon}` }));
+  else if (!p && last?.report) card.push(...mapReportCard(last.report));
+  else if (!p && last) {
+    const { title, stops, id } = last.route;
+    const words = [hopWords(stops.length - 2), lengthWords(stops)].filter(Boolean).join(" · ");
+    card.push(make("b", { textContent: title }), make("p", { textContent: words }), make("p", { textContent: "Dashed: passed repeaters whose place is not known." }), make("button", { type: "button", className: "secondary", textContent: "Stop by stop", onclick: () => showRoute(title, stops, id) }));
+  } else if (p) {
     const home = me();
     const facts = [KINDS[p.type].name];
     if (home) {
@@ -524,16 +772,13 @@ function choosePlace(key, centre = false) {
       facts.push(`${kilometres(distance(home, p))} ${compass(degrees)} (${degrees}°)`);
     }
     if (p.last_advert) facts.push(`last announced ${dayName(p.last_advert)}`);
-    const card = [make("b", { textContent: p.name || "No name" }), make("p", { textContent: facts.join(" · ") }), make("p", {}, ...route(p.hops))];
+    card.push(make("b", { textContent: p.name || "No name" }), make("p", { textContent: facts.join(" · ") }), make("p", {}, ...route(p.hops)));
     if (p.type === 1) card.push(make("button", { type: "button", className: "primary", textContent: "Message", onclick: () => startDirect(p) }));
+    if (p.type === 2 && !deviceBy(p.public_key) && state.people.manageable.some((r) => r.public_key === p.public_key)) card.push(make("button", { type: "button", className: "secondary", textContent: "Manage it", onclick: () => showDevice(p.public_key) }));
     if (deviceBy(p.public_key)) card.push(make("button", { type: "button", className: "primary", textContent: "Open", onclick: () => showDevice(p.public_key) }));
-    $("map-card").replaceChildren(...card);
-    if (centre) {
-      view = { x: worldX(p.lon), y: worldY(p.lat), size: Math.max(view.size, 1000000) };
-      limitView();
-    }
   }
-  redraw();
+  $("map-card").hidden = !card.length;
+  $("map-card").replaceChildren(...card, make("button", { type: "button", className: "plain", textContent: kept.length > 1 ? `Clear all ${kept.length}` : "Clear", onclick: clearMap }));
 }
 
 function tapMap(x, y) {
@@ -550,6 +795,45 @@ function tapMap(x, y) {
   choosePlace(next ?? null);
 }
 
+const MARKS = { 1: ["circle", { r: 6 }], 2: ["path", { d: "M0-7 7 0 0 7-7 0z" }], 3: ["rect", { x: -5.5, y: -5.5, width: 11, height: 11 }], 4: ["path", { d: "M0-7 7 5-7 5z" }] };
+
+/** What can be turned on and off: each kind of radio, and each chat with bulletins that have
+ *  a place. Only what the map has something of is listed. */
+function drawLayers() {
+  if (!ADVANCED || !state) return;
+  const row = (id, name, count, shown, set, icon) => {
+    const box = make("input", { type: "checkbox", checked: shown, data: { focus: id } });
+    box.onchange = () => {
+      set(box.checked);
+      drawLayers();
+      redraw();
+    };
+    return make("label", {}, box, ...(icon ? [icon] : []), make("span", { textContent: name }), make("small", { textContent: count ?? "" }));
+  };
+  const flip = (hidden, key) => (on) => (on ? hidden.delete(key) : hidden.add(key));
+  const radios = Object.entries(KINDS).map(([type, kind]) => {
+    const count = state.people.places.filter((p) => p.type === Number(type)).length;
+    if (!count) return null;
+    const icon = draw("svg", { viewBox: "-8 -8 16 16", "aria-hidden": "true" }, draw(...MARKS[type]));
+    Object.assign(icon.style, { fill: kind.color, stroke: "none" });
+    return row(`radios ${type}`, kind.plural, count, !hiddenKinds.has(Number(type)), flip(hiddenKinds, Number(type)), icon);
+  }).filter(Boolean);
+  const reports = mappable();
+  const chats = [...new Set(reports.map((s) => s.conversation_id))].map((id) => {
+    const title = state.conversations.find((c) => c.id === id)?.title ?? "A chat you left";
+    return row(`chat ${id}`, title, reports.filter((s) => s.conversation_id === id).length, !hiddenChats.has(id), flip(hiddenChats, id));
+  });
+  const reaches = reports.some((s) => s.values.within) ? [row("reaches", "How far they reach", null, showReaches, (on) => (showReaches = on))] : [];
+  const part = (title, rows) => (rows.length ? [make("h3", { textContent: title }), ...rows] : []);
+  const off = [...radios, ...chats, ...reaches].filter((label) => !label.querySelector("input").checked).length;
+  const box = $("map-layers");
+  box.hidden = !radios.length && !chats.length;
+  box.querySelector("summary").textContent = off ? `Layers · ${off} off` : "Layers";
+  const focused = box.contains(document.activeElement) ? document.activeElement.dataset.focus : null;
+  box.querySelector("div").replaceChildren(...part("Radios", radios), ...part("Bulletins", [...chats, ...reaches]));
+  if (focused) box.querySelector(`[data-focus="${CSS.escape(focused)}"]`)?.focus();
+}
+
 /** Refresh what the map knows, after contacts or the radio have changed. */
 function updateMap() {
   if (!state) return;
@@ -558,29 +842,11 @@ function updateMap() {
     make("option", { value: "", textContent: "Find a radio…" }),
     ...all.map((p) => make("option", { value: p.public_key, textContent: `${p.name || "No name"} (${KINDS[p.type].name.toLowerCase()})` })),
   );
-  const total = state.people.contacts.length + state.people.others.repeaters + state.people.others.rooms;
-  const missing = total - all.length;
-  const notes = [`${all.length} radios on the map`];
-  if (missing > 0) notes.push(`${missing} share no position`);
-  if (!me()) notes.push("yours has no position set");
-  $("map-about").textContent = notes.join(" · ");
-  $("map-kinds").replaceChildren(
-    ...Object.entries(KINDS).map(([type, kind]) => {
-      const icon = draw("svg", { viewBox: "-8 -8 16 16", "aria-hidden": "true" });
-      Object.assign(icon.style, { fill: kind.color, stroke: "none" });
-      icon.append({ 1: () => draw("circle", { r: 6 }), 2: () => draw("path", { d: "M0-7 7 0 0 7-7 0z" }), 3: () => draw("rect", { x: -5.5, y: -5.5, width: 11, height: 11 }), 4: () => draw("path", { d: "M0-7 7 5-7 5z" }) }[type]());
-      const count = all.filter((p) => p.type === Number(type)).length;
-      const button = make("button", { type: "button", ariaPressed: String(!hiddenKinds.has(Number(type))) }, icon, `${kind.plural} ${count}`);
-      button.onclick = () => {
-        if (!hiddenKinds.delete(Number(type))) hiddenKinds.add(Number(type));
-        button.ariaPressed = String(!hiddenKinds.has(Number(type)));
-        redraw();
-      };
-      return button;
-    }),
-  );
+  relateMap();
+  drawLayers();
   if (mapOpen()) openMap();
-  choosePlace(all.some((p) => p.public_key === chosen) ? chosen : null);
+  if (!all.some((p) => p.public_key === chosen)) chosen = null;
+  drawMapCard();
 }
 
 function heardOnMap() {
@@ -594,6 +860,11 @@ function openMap() {
   if (!streetsAsked && state?.maps.world && state.maps.fonts) {
     streetsAsked = true;
     loadStreets().catch((error) => console.warn("The street map did not load.", error));
+  }
+  if (reading) centreOnReport(readingNow());
+  else if (current && !kept.length && !chosen) {
+    fitUntil = performance.now() + 2000;
+    requestAnimationFrame(() => relateMap()); // once the panel has its size
   }
   redraw();
 }
@@ -616,6 +887,7 @@ function startMap() {
     fingers.set(event.pointerId, now);
     moved += Math.hypot(now[0] - before[0], now[1] - before[1]);
     if (moved < 6) return;
+    fitUntil = 0;
     const share = other ? 0.5 : 1; // each of two fingers moves the middle by half
     view.x -= ((now[0] - before[0]) * share) / view.size;
     view.y -= ((now[1] - before[1]) * share) / view.size;
@@ -633,6 +905,7 @@ function startMap() {
   canvas.onpointercancel = (event) => fingers.delete(event.pointerId);
   canvas.addEventListener("wheel", (event) => {
     event.preventDefault();
+    fitUntil = 0;
     if (view) zoom(Math.exp(-Math.max(-150, Math.min(150, event.deltaY)) / 300), event.offsetX, event.offsetY);
   }, { passive: false });
   $("map-in").onclick = () => zoom(1.6);
@@ -641,6 +914,7 @@ function startMap() {
   $("map-find").onchange = (event) => {
     const p = state.people.places.find((place) => place.public_key === event.target.value);
     if (p) hiddenKinds.delete(p.type);
+    drawLayers();
     chosen = p?.public_key ?? null;
     updateMap();
     choosePlace(chosen, true);

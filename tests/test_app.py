@@ -102,12 +102,17 @@ def test_map_data_is_shipped():
     assert land["shapes"]
 
 
+DOWNLOAD = "https://github.com/corilo-dave/meshy/releases/latest"
+
+
 def test_pages_use_no_other_host():
     # The vendored map libraries mention addresses in messages. The content security
     # policy, tested in test_web.py, stops every page from loading anything elsewhere.
     for file in STATIC.glob("*"):
         if file.suffix in {".html", ".css", ".js"}:
             text = file.read_text(encoding="utf-8")
+            # Shown as text and as a code to scan, never loaded
+            text = text.replace(f'const DOWNLOAD = "{DOWNLOAD}";', "")
             assert not re.search(r"(https?:)?//[a-z0-9-]+\.[a-z]", text), file.name
 
 
@@ -121,3 +126,10 @@ def test_page_files_do_not_share_names():
             assert name not in found, f"{name} is in both {found.get(name)} and {file}"
             found[name] = file
     assert len(found) > 100
+
+
+def test_every_step_of_the_guide_has_a_name_of_its_own():
+    """Of two steps with one name, the later one would silently win."""
+    guide = (STATIC / "guide.js").read_text(encoding="utf-8")
+    names = re.findall(r"^  (\w+): \{$", guide[guide.index("const STEPS") :], re.M)
+    assert len(names) > 30 and len(names) == len(set(names))

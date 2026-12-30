@@ -92,6 +92,7 @@ function drawPlain() {
   const left = emergency ? setupLeft() : [];
   $("open-guide").textContent = left.length ? "Help me get set up" : "Help me do something else";
   $("open-guide").classList.toggle("start", left.length > 0);
+  $("open-guide").classList.toggle("dot-due", left.length > 0 && homeDot().due); // practice is a part of it
   if (focused) $("plain").querySelector(`[data-focus="${CSS.escape(focused)}"]`)?.focus();
   refreshGuide();
 }
@@ -102,14 +103,18 @@ const plainLine = (title, detail, className, onclick) => make("button", { type: 
 function plainNews() {
   const open = services.filter((s) => !s.ended);
   const rest = open.length > 1 ? ` and ${open.length - 1} more` : "";
-  const reports = open.length ? [plainLine("What people report", `${reportWords(open[0])}${rest}`, "", () => showGuide("reports"))] : [];
+  // Always there, so that everyone knows where to look and where to report.
+  const lost = services.find((s) => s.status === "failed");
+  const doubt = services.find((s) => askAgain(s) && !s.ended);
+  const latest = lost ? `Your report was not confirmed: ${reportWords(lost)}` : doubt ? `Is this still true? ${reportWords(doubt)}` : open.length ? `${reportWords(open[0])}${rest}` : "Nothing reported. Power out? Road closed? Tell others";
+  const reports = [plainLine("Bulletins", latest, lost ? "due" : "", () => showGuide("reports"))];
   if (!emergency?.target) return reports;
   const { target, mine, people, practice, active } = emergency;
   const line = plainLine;
   const helping = people.filter((p) => p.help);
   const news = helping.map((p) => line(`${p.name} needs help`, `${p.help.text} · ${ago(p.help.at)}`, "needs-help", () => openTarget(target)));
   if (mine && now() - mine.created_at < 2 * DAY) news.push(line("Your check-in", outcomeWords(mine), "", () => openTarget(target)));
-  if (practice.due && !helping.length && !active && !setupLeft().length) news.push(line("Time to practise", practice.last_success ? `Last worked ${daysAgo(practice.last_success.at)}` : "Try it once, so that you know it works", "due", () => showGuide("practice")));
+  if (practice.due && !helping.length && !active && !setupLeft().length) news.push(line("Time to practise", practice.last_success ? `Last worked ${daysAgo(practice.last_success.at)}` : "Try it once, so that you know it works", "due dot-due", () => showGuide("practice")));
   return [...news, ...reports];
 }
 

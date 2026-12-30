@@ -1,0 +1,102 @@
+"use strict";
+
+// "Got it": a person says that they have seen some messages, in one message for all of them.
+// Its shape is in receipts.py. It is only ever sent by hand, because everyone nearby shares
+// the airtime. Loaded before app.js, which provides the helpers used here.
+
+const confirming = new Set(); // the messages to confirm next
+const MOST_PICKED = 20; // as in receipts.py
+const ENOUGH = 3; // answers in an open channel, where strangers may be listening too
+const PLEASE = /please confirm[.!]?$/i;
+const TICK = "M5 12.5l4.5 4.5L19 7";
+
+const tick = () => draw("svg", { viewBox: "0 0 24 24", "aria-hidden": "true" }, draw("path", { d: TICK }));
+
+/** Whether "Got it" makes sense: once for each message, unless ours did not get through. */
+function canConfirm(m) {
+  const c = conversation();
+  if (m.direction !== "in" || m.service || m.invite || m.receipt || !c?.can_send) return false;
+  if (m.i_got && m.i_got !== "failed") return false;
+  const open = c.kind === "channel" && c.channel_kind !== "private";
+  return !open || (m.got ?? []).length < ENOUGH;
+}
+
+/** One that is shown with the messages it is about needs no line of its own. */
+const isQuietReceipt = (m) => m.receipt && !m.unknown && (m.direction === "in" || ["sent", "delivered"].includes(m.status));
+
+const receiptWords = (m) => (m.receipt.length === 1 ? "Got it" : `Got ${m.receipt.length} messages`);
+
+function receiptNote(m) {
+  return make("div", { className: "bubble bulletin-note", title: m.text }, tick(), make("span", { textContent: receiptWords(m) + (m.unknown ? ", of before Meshy kept them" : "") }));
+}
+
+/** Below a message: who got it, and the way to say that you did. */
+function receiptParts(m) {
+  const parts = [];
+  const names = (m.got ?? []).map((name) => name || conversation()?.title || "someone");
+  if (m.i_got && m.i_got !== "failed") names.unshift("you");
+  if (names.length) parts.push(make("span", { className: "got" }, tick(), `Got by ${listed.format(names.length > 4 ? [...names.slice(0, 3), `${names.length - 3} more`] : names)}`));
+  if (m.i_got === "failed") parts.push(make("span", { className: "got late", textContent: "Your “Got it” was not confirmed" }));
+  if (canConfirm(m)) {
+    const on = confirming.has(m.id);
+    const asked = PLEASE.test(m.text);
+    const button = make("button", { type: "button", className: `got-it${asked ? " asked" : ""}`, ariaPressed: String(on), data: { focus: `got ${m.id}` } }, tick(), on ? "Chosen" : "Got it");
+    button.onclick = () => {
+      if (on) confirming.delete(m.id);
+      else if (confirming.size >= MOST_PICKED) return toast(`At most ${MOST_PICKED} at once.`);
+      else confirming.add(m.id);
+      drawPicked();
+    };
+    parts.push(button);
+  }
+  return parts;
+}
+
+/** The repeaters that we heard passing on a message of ours. */
+function passedWords(m) {
+  if (!m.passed?.length) return "";
+  return `passed on by ${m.passed.length === 1 ? "a repeater" : `${m.passed.length} repeaters`}`;
+}
+
+function drawPicked() {
+  const keep = document.activeElement?.dataset?.focus;
+  const top = $("scroll").scrollTop;
+  drawMessages();
+  $("scroll").scrollTop = top;
+  drawPickedBar();
+  if (keep) $("messages").querySelector(`[data-focus="${CSS.escape(keep)}"]`)?.focus();
+}
+
+function drawPickedBar() {
+  const all = [...shown.values()].filter(canConfirm);
+  for (const id of confirming) if (!all.some((m) => m.id === id)) confirming.delete(id);
+  $("picked").hidden = !confirming.size;
+  if (!confirming.size) return;
+  const fresh = typeof newAfter === "number" ? all.filter((m) => m.id > newAfter && !confirming.has(m.id)) : [];
+  $("picked-count").textContent = confirming.size === 1 ? "1 message" : `${confirming.size} messages, one answer`;
+  $("pick-new").hidden = !fresh.length;
+  $("pick-new").textContent = `Add all new (${Math.min(fresh.length, MOST_PICKED - confirming.size)})`;
+  $("pick-new").onclick = () => {
+    for (const m of fresh.slice(0, MOST_PICKED - confirming.size)) confirming.add(m.id);
+    drawPicked();
+  };
+}
+
+function clearPicked() {
+  confirming.clear();
+  $("picked").hidden = true;
+}
+
+async function sendPicked() {
+  const id = current;
+  $("send-picked").disabled = true;
+  try {
+    await api("POST", `/conversations/${encodeURIComponent(id)}/got`, { message_ids: [...confirming], client_id: uuid() });
+    clearPicked();
+    if (id === current) await loadChat();
+  } catch (error) {
+    toast(error.message);
+  } finally {
+    $("send-picked").disabled = false;
+  }
+}

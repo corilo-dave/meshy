@@ -10,15 +10,16 @@ from collections import deque
 from collections.abc import Callable
 from dataclasses import asdict
 
-from . import bulletins
+from . import bulletins, receipts, regions
 from .automatic import Automatic
 from .cards import LINK, BadLink, ChannelLink, channel_link, read_link, short_name
 from .db import Database
-from .devices import KINDS, ROOM, ROOM_TEXT_BYTES, SENSOR, Devices
+from .devices import KINDS, REPEATER, ROOM, ROOM_TEXT_BYTES, SENSOR, Devices
 from .errors import Refused
 from .nearby import Nearby, hashtag_secret
 from .radio import (
     Contact,
+    Echo,
     GroupPacket,
     Heard,
     Incoming,
@@ -32,6 +33,7 @@ from .radio import (
 log = logging.getLogger("meshy")
 
 TEXT_BYTES = 160
+ECHO_TIME = 180  # seconds in which a repeater can still pass on a private message
 CHANNEL_NAME_BYTES = 31
 PUBLIC_SECRET = bytes.fromhex("8b3387e9c5cdea6ac9e5edbaa115cd72")
 
@@ -47,6 +49,28 @@ def hashtag_name(name: str) -> str:
     if len(name.encode()) > CHANNEL_NAME_BYTES:
         raise Refused("bad_name", "That name is too long for the radio.")
     return name
+
+
+def radio_change(change: str, values: dict, info: RadioInfo | None) -> tuple[str, tuple]:
+    """The command for one setting of a radio, once it is certain that it makes sense."""
+    if change == "name":
+        name = values["name"].strip()
+        if not name or not name.isprintable() or ":" in name:
+            raise Refused("bad_name", "Give it a name, without a colon.")
+        if len(name.encode()) > 31:
+            raise Refused("bad_name", "That name is too long for the radio.")
+        return "set_name", (name,)
+    if change == "position":
+        return "set_position", (values["lat"], values["lon"], values["share"])
+    if change == "power":
+        most = (info.max_power if info else 0) or 22
+        if not 1 <= values["power"] <= most:
+            raise Refused("bad_power", f"This radio takes 1 to {most} dBm.")
+        return "set_power", (values["power"],)
+    region = regions.find(values["region"])
+    if not region:
+        raise Refused("bad_region", "Meshy does not know that region.")
+    return "set_region", (region,)
 
 
 def channel_kind(name: str, secret: bytes) -> str:
@@ -105,6 +129,7 @@ class ChatService:
         self.stats: dict | None = None
         self.nearby = Nearby(db)
         self.radio_chosen: Callable[[], bool] = lambda: True
+        self.is_known_elsewhere: Callable[[str], bool] = lambda key: False
         self._wake = asyncio.Event()
         self.devices = Devices(self)
         self.automatic = Automatic(self)
@@ -150,6 +175,10 @@ class ChatService:
             "frequency": self.info.frequency if self.info else 0,
             "bandwidth": self.info.bandwidth if self.info else 0,
             "spreading": self.info.spreading if self.info else 0,
+            "coding": self.info.coding if self.info else 0,
+            "power": self.info.power if self.info else 0,
+            "max_power": self.info.max_power if self.info else 0,
+            "shares_position": bool(self.info and self.info.shares_position),
             "last_delivery": self.db.last_delivery(),
             "stats": self.stats,
             "position": self.info.position if self.info else None,
@@ -161,6 +190,50 @@ class ChatService:
         signal = {"at": self.heard_at, **asdict(heard)}
         self.signals.append(signal)
         self.publish("heard", {"signal": signal, "heard_count": self.heard_count})
+
+    def _on_echo(self, echo: Echo) -> None:
+        """A repeater passed on a message of ours: proof that it got out, at no airtime."""
+        if echo.ends:
+            to, sender = echo.ends
+            if not (self.db.get("radio_key") or "").startswith(sender):
+                return
+            id = self.db.sent_lately_to(to, int(time.time()) - ECHO_TIME)
+        else:
+            name, _, text = echo.text.partition(": ")
+            id = self.db.sent_to_channel(text, echo.timestamp) if name == self.name else None
+        if id is not None and self.db.add_passed_on(id, echo.passed):
+            self.publish("message_status", self.db.message(id))
+
+    # “Got it”
+
+    def _is_room(self, conversation: dict) -> bool:
+        contact = self.db.contact(conversation["public_key"] or "")
+        return bool(contact) and contact["type"] == ROOM
+
+    def with_receipts(self, id: str, messages: list[dict]) -> list[dict]:
+        return receipts.annotate(self.db, id, messages, self._is_room(self.conversation(id)))
+
+    def confirm(self, id: str, message_ids: list[int], client_id: str) -> dict:
+        """Say in one message that a person here has seen all of these."""
+        conversation = self.conversation(id)
+        messages = [self.db.message(one) for one in sorted(set(message_ids))]
+        if not messages or not all(
+            m
+            and m["conversation_id"] == id
+            and m["direction"] == "in"
+            and receipts.can_be_confirmed(m)
+            for m in messages
+        ):
+            raise Refused("not_found", "One of those cannot be confirmed.", 404)
+        if len(messages) > receipts.MOST:
+            raise Refused("too_many", f"At most {receipts.MOST} at once.")
+        for message in messages:
+            message["sender_name"] = self.db.signed_as(message)
+        room = self._is_room(conversation)
+        text = receipts.write(messages, room)
+        if len(text.encode()) > conversation["limit"]:
+            text = receipts.write(messages, room, names=False)
+        return self.send(id, client_id, text)
 
     def _on_group_packet(self, packet: GroupPacket) -> None:
         if self.nearby.hear(packet.data, packet.joined):
@@ -176,7 +249,7 @@ class ChatService:
             self.db.save_found(person)
             self.publish("contacts", self.people())
             return
-        if person.type in KINDS and short_name(person.name):
+        if person.type in (ROOM, SENSOR) and short_name(person.name):
             self.db.save_found(person)
             self.publish("contacts", self.people())
         if person.type in (2, 3):
@@ -190,6 +263,7 @@ class ChatService:
             "others": self.db.other_contacts(),
             "places": self.db.places(),
             "repeaters": self.db.repeaters(),
+            "manageable": self.db.manageable(),
         }
 
     @property
@@ -234,6 +308,10 @@ class ChatService:
             self.devices.on_login(value)
         elif kind == "telemetry":
             self.devices.on_telemetry(value)
+        elif kind == "answer":
+            self.devices.on_answer(value)
+        elif kind == "echo":
+            self._on_echo(value)
         elif kind == "group":
             self._on_group_packet(value)
         elif kind == "lost":
@@ -280,11 +358,13 @@ class ChatService:
                 self._changed(message)
 
     def _check_identity(self, info: RadioInfo) -> None:
+        if self.is_known_elsewhere(info.public_key):
+            raise RadioError("Meshy knows this radio, and goes to its own messages.")
         owner = self.db.get("radio_key")
         if owner and owner != info.public_key:
             raise RadioError(
                 f"This is a different radio ({info.name}). The history here belongs to"
-                f" {self.name}. Use that radio, or set another data path in the config."
+                f" {self.name}. Add it as another radio."
             )
         self.db.set("radio_key", info.public_key)
         self.db.set("radio_name", info.name)
@@ -362,7 +442,9 @@ class ChatService:
         contact = self.db.contact_by_prefix(message.sender) if message.kind == "dm" else None
         kind = contact["type"] if contact else 1
         expected = 2 if kind == ROOM else 0
-        # Repeaters only answer commands, and Meshy sends them none.
+        if kind == REPEATER and message.text_type == 1:
+            self.devices.on_reply(contact["public_key"], message.text)
+            return
         readable = kind in (1, ROOM, SENSOR) and message.text_type == expected
         if message.kind == "other" or not readable:
             log.warning(
@@ -529,6 +611,7 @@ class ChatService:
         invite = channel_link(conversation["title"], "0" * 32)
         return {
             **{k: v for k, v in conversation.items() if k not in ("last_read_id", "channel_slot")},
+            "read_to": conversation["last_read_id"],  # the page marks what is newer
             "active": bool(conversation["active"]),
             "can_send": bool(conversation["active"]) and known,
             "limit": TEXT_BYTES - used,
@@ -630,9 +713,41 @@ class ChatService:
 
     def report(self, conversation: str, client_id: str, text: str) -> dict:
         """Share a report. It must read back as one, or nobody's Meshy would draw it."""
-        if not bulletins.read(text):
+        if not bulletins.is_report(bulletins.read(text)):
             raise Refused("bad_report", "Say where it is, and what you see.")
         return self.send(conversation, client_id, text)
+
+    def end_report(self, id: int, client_id: str) -> dict:
+        """Tell everyone who got a report of ours that it is over."""
+        message = self._outgoing(id)
+        report = message["service"]
+        if not bulletins.is_report(report):
+            raise Refused("not_found", "That is not a report.", 404)
+        text = bulletins.write_end(report)
+        return self.send(message["conversation_id"], client_id, text)
+
+    def confirm_report(self, id: int, client_id: str) -> dict:
+        """Tell the sender of a report that a person here has seen it."""
+        message = self.db.message(id)
+        report = message["service"] if message else None
+        if not bulletins.is_report(report) or message["direction"] != "in":
+            raise Refused("not_found", "That is not someone's report.", 404)
+        # A private message has one reader. Anywhere else, say whose report it was.
+        text = bulletins.write_got(report, self.db.signed_as(message))
+        return self.send(message["conversation_id"], client_id, text)
+
+    def hide_report(self, id: int) -> None:
+        """Take a report off this household's screens. Nothing is sent. A newer one from the
+        same sender is shown again."""
+        message = self.db.message(id)
+        if not message or not message["service"]:
+            raise Refused("not_found", "That is not a report.", 404)
+        self.db.hide_report(id)
+        self.publish("services", {})
+
+    def unhide_report(self, id: int) -> None:
+        self.db.unhide_report(id)
+        self.publish("services", {})
 
     def _outgoing(self, id: int) -> dict:
         message = self.db.message(id)
@@ -817,6 +932,15 @@ class ChatService:
             self.db.leave_channel(id)
         self.conversation_changed(id)
 
+    def delete_history(self, id: str) -> None:
+        """Only for a channel that was left: the radio would fill any other again."""
+        conversation = self.conversation(id)
+        if conversation["kind"] != "channel" or conversation["active"]:
+            raise Refused("still_open", "Leave it first.", 409)
+        self.db.delete_conversation(id)
+        self.publish("gone", {"id": id})
+        self.publish("services", {})
+
     async def channel_key(self, id: str) -> str:
         """Read from the radio each time, so the key is never stored here."""
         channel = self.private_group(id)
@@ -824,6 +948,14 @@ class ChatService:
         if channel_id(secret) != id:
             raise Refused("radio_error", "The radio's channels changed. Try again.", 409)
         return secret.hex()
+
+    async def configure(self, change: str, **values) -> None:
+        """Change one setting of the radio in use, and read back what it took."""
+        command, arguments = radio_change(change, values, self.info)
+        await self._ask(command, *arguments)
+        self.info = await self._ask("read_info")
+        self.db.set("radio_name", self.info.name)
+        self.publish("radio", self.radio_state())
 
     async def announce(self) -> None:
         await self._ask("advertise")

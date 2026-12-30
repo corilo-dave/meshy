@@ -6,14 +6,17 @@ simulated radio is in fake_radio.py.
 
 import asyncio
 import logging
+import os
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import Any, Protocol
 
+from Crypto.Cipher import AES
 from meshcore import EventType, MeshCore
 from meshcore.packets import BinaryReqType
 
 from .config import RadioConfig
+from .regions import Region
 
 log = logging.getLogger("meshy")
 
@@ -44,6 +47,10 @@ class RadioInfo:
     bandwidth: float = 0  # kHz
     spreading: int = 0  # LoRa spreading factor, 7 to 12
     position: tuple[float, float] | None = None  # latitude, longitude
+    coding: int = 0  # LoRa coding rate, 5 to 8
+    power: int = 0  # dBm
+    max_power: int = 0
+    shares_position: bool = False  # in its announcements
 
 
 @dataclass(frozen=True)
@@ -112,9 +119,29 @@ class Telemetry:
     readings: tuple[dict, ...]  # each with channel, type and value
 
 
+@dataclass(frozen=True)
+class Answer:
+    """What a repeater says about itself, or whom it hears."""
+
+    tag: str
+    facts: dict
+
+
+@dataclass(frozen=True)
+class Echo:
+    """A message that a repeater passes on, and this radio overhears. Of a private one, only
+    the first two characters of both keys can be read."""
+
+    passed: tuple[str, ...]  # the repeaters so far; ("",) if it does not say
+    text: str = ""  # in a channel, with the sender's name in front
+    timestamp: int = 0
+    ends: tuple[str, str] | None = None  # to whom and from whom, of a private message
+
+
 # Called with "waiting", "contacts" or "lost" and None, "ack" and a code, "heard" and
 # a Heard, "found" and the Contact of someone new who announced themselves, or "group"
-# and a GroupPacket. "login" and "telemetry" bring the answers of rooms and sensors.
+# and a GroupPacket. "login" and "telemetry" bring the answers of rooms and sensors,
+# "answer" the Answer of a repeater, and "echo" an Echo.
 EventHandler = Callable[[str, Any], None]
 
 
@@ -126,6 +153,11 @@ class Radio(Protocol):
 
     async def connect(self, on_event: EventHandler) -> RadioInfo: ...
     async def close(self) -> None: ...
+    async def read_info(self) -> RadioInfo: ...
+    async def set_name(self, name: str) -> None: ...
+    async def set_position(self, lat: float, lon: float, share: bool) -> None: ...
+    async def set_power(self, dbm: int) -> None: ...
+    async def set_region(self, region: Region) -> None: ...
     async def set_time(self, now: int) -> None: ...
     async def battery(self) -> int: ...
     async def stats(self) -> dict: ...
@@ -141,6 +173,9 @@ class Radio(Protocol):
     async def advertise(self) -> None: ...
     async def login(self, key: str, password: str) -> Sent: ...
     async def request_telemetry(self, key: str) -> Sent: ...
+    async def request_status(self, key: str) -> Sent: ...
+    async def request_neighbours(self, key: str) -> Sent: ...
+    async def send_command(self, key: str, text: str, timestamp: int) -> Sent: ...
 
 
 class Session(Protocol):
@@ -222,6 +257,7 @@ def to_contact(details: dict) -> Contact:
 FLOOD_ROUTES = (0, 1)
 TRACE = 9
 GROUP_TEXT = 5
+PRIVATE_TEXT = 2
 
 
 def heard(event) -> Heard:
@@ -239,6 +275,33 @@ def to_login(payload: dict, accepted: bool) -> Login:
         return Login(prefix, payload["acl_permissions"] & 3)
     # Older rooms only say 1 for an admin and 2 for a guest.
     return Login(prefix, {1: 3, 2: 0}.get(payload.get("permissions", 0), 2))
+
+
+def to_echo(packet: dict) -> Echo | None:
+    """None if no repeater was involved, or if it is something else."""
+    passed: tuple[str, ...] = ("",)
+    if packet.get("route_type") in FLOOD_ROUTES:
+        hops, size = packet.get("path_len"), packet.get("path_hash_size") or 1
+        if not hops:
+            return None
+        passed = split_path(packet.get("path"), hops, size - 1) or passed
+    payload = bytes(packet.get("pkt_payload") or b"")
+    if packet.get("payload_type") == PRIVATE_TEXT and len(payload) > 4:
+        return Echo(passed, ends=(payload[:1].hex(), payload[1:2].hex()))
+    if packet.get("payload_type") == GROUP_TEXT and packet.get("message"):
+        return Echo(passed, packet["message"], packet.get("sender_timestamp", 0))
+    return None
+
+
+def can_unseal() -> bool:
+    """Windows' Smart App Control can block the part that the library needs for this. Then the
+    routes of channel messages are not known, but everything else works."""
+    try:
+        AES.new(bytes(16), AES.MODE_ECB)
+    except OSError:
+        log.warning("Windows blocked a part, so routes in channels are not shown.")
+        return False
+    return True
 
 
 class MeshCoreRadio:
@@ -276,7 +339,8 @@ class MeshCoreRadio:
             raise RadioLost("The radio did not answer. Does it run companion firmware?")
         self._device = device
         # This adds the path to channel messages. It stays inside the library's memory.
-        device.set_decrypt_channel_logs(True)
+        if can_unseal():
+            device.set_decrypt_channel_logs(True)
 
         for event_type, kind in self.EVENTS.items():
             device.subscribe(event_type, lambda event, kind=kind: on_event(kind, None))
@@ -288,6 +352,8 @@ class MeshCoreRadio:
             if packet.get("payload_type") == GROUP_TEXT and packet.get("pkt_payload"):
                 joined = bool(packet.get("chan_name"))
                 on_event("group", GroupPacket(bytes(packet["pkt_payload"]), joined))
+            if echo := to_echo(packet):
+                on_event("echo", echo)
 
         device.subscribe(EventType.RX_LOG_DATA, overheard)
 
@@ -303,12 +369,21 @@ class MeshCoreRadio:
                 "telemetry", Telemetry(event.payload.get("tag", ""), tuple(event.payload["lpp"]))
             ),
         )
+        for kind in (EventType.STATUS_RESPONSE, EventType.NEIGHBOURS_RESPONSE):
+            device.subscribe(
+                kind,
+                lambda event: on_event(
+                    "answer", Answer(event.attributes.get("tag", ""), dict(event.payload))
+                ),
+            )
         device.subscribe(
             EventType.NEW_CONTACT, lambda event: on_event("found", to_contact(event.payload))
         )
 
-        details = await self._ask(device.commands.send_device_query())
-        info = device.self_info
+        return await self._info(device.self_info)
+
+    async def _info(self, info: dict) -> RadioInfo:
+        details = await self._ask(self._device.commands.send_device_query())
         return RadioInfo(
             name=info["name"],
             public_key=info["public_key"],
@@ -320,7 +395,28 @@ class MeshCoreRadio:
             bandwidth=info.get("radio_bw", 0),
             spreading=info.get("radio_sf", 0),
             position=position(info),
+            coding=info.get("radio_cr", 0),
+            power=info.get("tx_power", 0),
+            max_power=info.get("max_tx_power", 0),
+            shares_position=bool(info.get("adv_loc_policy")),
         )
+
+    async def read_info(self) -> RadioInfo:
+        return await self._info(await self._ask(self._device.commands.send_appstart()))
+
+    async def set_name(self, name: str) -> None:
+        await self._ask(self._device.commands.set_name(name))
+
+    async def set_position(self, lat: float, lon: float, share: bool) -> None:
+        await self._ask(self._device.commands.set_coords(lat, lon))
+        await self._ask(self._device.commands.set_advert_loc_policy(int(share)))
+
+    async def set_power(self, dbm: int) -> None:
+        await self._ask(self._device.commands.set_tx_power(dbm))
+
+    async def set_region(self, region: Region) -> None:
+        values = (region.frequency, region.bandwidth, region.spreading, region.coding)
+        await self._ask(self._device.commands.set_radio(*values))
 
     async def close(self) -> None:
         if self._device:
@@ -436,8 +532,28 @@ class MeshCoreRadio:
         return Sent("", sent["suggested_timeout"] / 1000, flood=sent["type"] == 1)
 
     async def request_telemetry(self, key: str) -> Sent:
+        return await self._request(key, BinaryReqType.TELEMETRY)
+
+    async def request_status(self, key: str) -> Sent:
+        return await self._request(key, BinaryReqType.STATUS)
+
+    async def request_neighbours(self, key: str) -> Sent:
+        """The latest that it heard directly, as many as fit in one answer."""
+        newest, prefix = 0, 4
+        data = bytes([0, 255, 0, 0, newest, prefix]) + os.urandom(4)
+        context = {"pubkey_prefix_length": prefix}
+        return await self._request(key, BinaryReqType.NEIGHBOURS, data=data, context=context)
+
+    async def send_command(self, key: str, text: str, timestamp: int) -> Sent:
+        """To a repeater that this radio logged in to. The answer comes as a message."""
         sent = await self._ask(
-            self._device.commands.send_binary_req(key, BinaryReqType.TELEMETRY, min_timeout=120)
+            self._device.commands.send_cmd(key, text, timestamp=timestamp, dst_type=2)
+        )
+        return Sent("", sent["suggested_timeout"] / 1000, flood=sent["type"] == 1)
+
+    async def _request(self, key: str, what: BinaryReqType, **more) -> Sent:
+        sent = await self._ask(
+            self._device.commands.send_binary_req(key, what, min_timeout=120, **more)
         )
         timeout = sent["suggested_timeout"] / 1000
         return Sent(sent["expected_ack"].hex(), timeout, flood=sent["type"] == 1)

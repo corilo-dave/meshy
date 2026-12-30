@@ -28,7 +28,7 @@ This began as the spec for version 1, a simple chat app, and has grown with the 
 ### Out of scope
 
 - Native apps, app stores, cloud services and user accounts.
-- Bots, repeater, room-server or sensor administration, and saved packet logs. The page does show this radio’s own statistics, the signal and hops of recent transmissions, and an offline street map of radios that share their position.
+- Bots, room-server or sensor administration, and saved packet logs. (Repeater administration was added on 30 December 2026, at the owner’s request.) The page does show this radio’s own statistics, the signal and hops of recent transmissions, and an offline street map of radios that share their position.
 - Radio setup such as firmware, region, frequency and node name. Do that once with the official MeshCore tools. The guide says so, because a radio with another region setting hears nobody.
 - Push notifications. See the limits below.
 
@@ -211,7 +211,7 @@ Other rules:
 - A slot with an empty name is free. If none is free, say so and change nothing.
 - For a hashtag channel, the secret is the first 16 bytes of `sha256("#name")`. The interface must say that anyone who knows the name can read it.
 - For a private channel, generate 16 random bytes with `secrets.token_bytes(16)`, or accept a 32-character hex key. Refuse private names that start with “#”, because the library would replace the key with one derived from the name. Limit names to 31 UTF-8 bytes.
-- Leaving a channel writes an empty name and 16 zero bytes to its slot. Keep the history, marked read-only.
+- Leaving a channel writes an empty name and 16 zero bytes to its slot. Keep the history, marked read-only, under *Left*. One without messages is not listed. Its history can be deleted, which cannot be undone.
 - Never put channel keys in logs or in general API responses.
 
 ## Private groups
@@ -324,6 +324,19 @@ By hand, with the second radio and the official MeshCore app:
 - [ ] An invite sent as a direct message arrives. Note whether the app lets the person tap it. If it does not, tell the owner in the invite page that they must copy the link.
 - [ ] A group shared from the official app can be joined in Meshy.
 
+### Repeaters
+
+Added 30 December 2026 (`devices.py`, `devices.js`), for a repeater that the owner looks after. Only repeaters with a saved login are listed.
+
+- Login, status and neighbours are the same kind of requests as for rooms and sensors. Everything else is a text command (`send_command`), which only an admin’s radio may send. The answer is a message of type 1 from the repeater.
+- **The own radio** (`radio.js`, `configure` in `service.py`): name, region, place, whether announcements share it, and power. In *My equipment*, and in *Settings* at both levels, because a new household needs the region first. Regions come from the list that the MeshCore app offers, copied into `regions.py`. Never let anyone type a frequency. The list’s “path hash size” is not set.
+- **My equipment** is the panel for what one looks after: the own radio with its figures, the repeaters one manages, and sensors. Each repeater shows its battery, last signal, time on and share of time sending there, as of the last check, with *Check on it*. *People* is for whom one can talk to, so rooms stay there.
+- Every command starts with two characters and `|`, which the repeater repeats, so that an answer is matched to its question. It ignores a command whose time is not later than the last, so `_next_stamp` always counts up.
+- `change()` in `devices.py` is the whole list of what can be changed. Never pass on free text. Left out on purpose: frequency, password, switching off, updates and erasing. A mistake there means a trip to the repeater.
+- `reboot` gets no answer. Send it once.
+- Each change is asked once more, with what it means for the people around.
+- [ ] By hand, with the owner’s repeater: log in, status, neighbours, announce, clock, and one harmless change.
+
 ### Services
 
 Added 30 December 2026, at the owner’s request (`bulletins.py`, `services.js`). A service is a report in a fixed shape, sent as an ordinary message to a group, channel or room. Meshy draws it, and anyone else can still read it:
@@ -340,8 +353,23 @@ The first word says what it is. Then come the place, the values, how long it hol
 - **It must read as a sentence** in the official app. Do not send anything only Meshy can read.
 - **The type decides the drawing.** Do not send drawing instructions: a message holds about 150 bytes.
 - **Never change what an existing shape means.** Other households may run an older Meshy. Add a new word instead. Unknown words stay ordinary messages.
+- How long it holds can be unknown, which is what the form starts with: `| for now`. It counts as old news after a day without an update.
 - A report leaves the map when it ends. It is *late* once the next one is half as long again overdue. The latest of each sender, place and chat counts, and earlier ones make its small chart.
+- **Taking one back.** A message cannot be unsent, so the sender’s Meshy sends `POWER - Lynn Valley: no longer applies | ended`, and every Meshy that hears it drops the report. It counts only from the same sender, in the same conversation, about the same place. A private message and a room prove the sender; in a group or channel it is only a name. On the sender’s own screens the report moves under *Show removed* at once. If the message is waiting or was not confirmed, it says so there, with *Try again*, and the switch says how many. Anyone can hide a report in their own home, which sends nothing.
+- **Other** is a `NOTICE`: a title of up to 24 letters in the sender’s own words, which is also its label on the map, and one of ten symbols (`SYMBOLS`). Several can be at one place, so the title is part of its name when it is updated, removed or confirmed. Keep it to that: no colours, categories or shapes of one’s own. It is never added up.
+- If the place or title of a report changes in an update, the old one is ended too.
 - Nothing proves who sent a report. Always show the sender.
+- **On screen they are “Bulletins”**, at both levels, and one of them is a “report”. The simple level always has the line on its main screen, even when nothing is reported. The advanced one has a line on its home page and a tab beside Chats and People, with where each went or came from. Choosing one opens it in the place of a chat (`#bulletin-ID`), and moves the map to it if the map is open.
+- **In a chat, at both levels,** a bulletin is a card with its outcome, *I got this* or *Update*, *More*, and an *i* that opens *How bulletins work*. *Bulletin* beside the message box starts one for that chat, so it does not ask who should know. An earlier version of a report only says that there is a newer one.
+- **Never drop our own report.** One that is waiting, or was not confirmed, stays listed and says so, with *Send again*. It is left out of the sums. Say what is known and no more: a channel never confirms, so “Sent” is all Meshy can say there.
+- **“I got this”** sends `GOT IT - POWER - Lynn Valley: thanks, Alice`. The name is the one the sender’s radio uses, and is left out in a private message. It counts for the latest version of the report only. It is offered once, never for a report that repeats by itself, and not in an open channel that already has three answers: everyone shares the airtime.
+- **Is it still true?** Meshy asks this about our own reports that ended, or that have no end and are six hours old. It never sends them again by itself.
+- **How far it reaches** is the sender’s estimate: `within 2 km`, or `within 500 m`, as one part of the sentence. An older Meshy shows it as a note. The map draws it as a dashed, see-through circle. Never guess one that nobody gave.
+- **Show removed** lists what a sender took back and what is hidden here, while it would still have been listed. What is hidden here can be shown again.
+- **The map is a side panel** at the advanced level (`showPanel`), beside the chat on a wide screen and over it on a small one. From 1,600 pixels wide, the map and *My equipment* can both be open; below that, one. It follows the open chat (`relateMap` in `map.js`): a line to the person or room, the route of the latest message, and that chat’s bulletins; everything else is faint, never gone. For a group it uses only the owner’s own matches and marks. **Never place someone by a name heard in a channel.**
+- Someone without Meshy must lose nothing that was said. *How bulletins work* in the app (`about-bulletins` in `index.html`) shows what they see. Keep its examples true.
+- **Pointing and keeping.** Pointing at a bulletin or a message’s hops lights it up on an open map (`hoverOnMap`), and the map goes back afterwards. A click keeps it lit (`keepOnMap`); several can be. A second click, *Clear* or Escape lets go. A small map icon marks what has a place, and opens the map if it is closed: phones have no pointing. The map only moves if the thing is not in view.
+- **Map layers.** Each kind of radio, and each chat that has a report with a place, can be turned off. Only what is on the map is listed. Everything is on when the page opens, so that a forgotten switch hides no emergency.
 - Reporting, cards and the list are at both levels. The map is at the advanced level.
 - Warn before a report goes where strangers can read it: a place can give away a home.
 
@@ -377,7 +405,7 @@ A MeshCore *room server* is a separate radio that keeps a list of who has logged
 - Add a unique index on incoming messages over `conversation_id`, `sender_name`, `sender_ts` and `text`. Use an empty string, not `NULL`, for a missing sender name.
 - Store times as UTC Unix seconds. The browser converts them to local time.
 - Unread means incoming messages with an ID above `last_read_id`.
-- Tie the database to the radio’s public key. If a different radio connects, stop and explain rather than mixing histories. The fake radio must use its own database file.
+- Tie the database to the radio’s public key, and never mix histories. Each radio of the owner has its own database (`radios.py`): the first is `meshy.db`, which also holds the logins, the access code and the list of radios; others are `meshy-radio2.db` and so on. One radio is active at a time (the owner’s choice, 30 December 2026). Another can be added and set up without making it active: Meshy opens a second connection for a minute, only for its settings (`_visit`), and never fetches its messages, because reading takes them off the radio. A radio that is found is known for certain by its key once it connects: a new one gets a new database, and one that Meshy knows, reached another way, goes to its own. The fake radio must use its own database file.
 
 ## Web API
 
@@ -393,6 +421,8 @@ A MeshCore *room server* is a separate radio that keeps a list of who has logged
 | `DELETE /api/messages/{id}` | Cancel a queued message |
 | `POST /api/channels` | Join or create: `{kind, name, key?}` |
 | `DELETE /api/channels/{id}` | Leave a channel |
+| `DELETE /api/conversations/{id}` | Delete the history of a channel that was left |
+| `GET /api/conversations/{id}/messages?find=` | The latest messages in a chat that contain every word |
 | `GET /api/channels/{id}/key` | Show a private channel’s key, to share it |
 | `POST /api/advert` | Announce this radio |
 | `WS /ws` | Live updates |
@@ -425,10 +455,22 @@ Interface rules:
 
 - Reopening Safari must restore the live connection by itself. When the page becomes visible, reconnect the WebSocket, then reload the state and the open chat.
 - If the PC cannot be reached, show “Can’t reach the PC. Check your Wi-Fi.” and keep the draft text.
+- The advanced home page has no gaps: check-in goes across, the other cards sit in pairs, and one without a partner goes across too. The layout follows the room there is (a container query), because the side panels change it.
+- The check-in buttons are large but quiet: a swatch and coloured words, round and green for OK, square and red for help. The owner found solid colour too heavy.
+- The home page says at both levels that this does not reach 911 or emergency responders, is a community messaging platform, and that a message must be acknowledged. The advice to call 911 first is on the form that asks for help, on the printed sheet and in `help.txt`.
+- **“Got it”** (`receipts.py`, `receipts.js`, 30 December 2026). A person confirms up to 20 messages with one: `GOT IT - 3 messages from Alice [k3f9a2bq07xw]`. Each code is 20 bits of a hash of the sender’s time and the text (only the text in a room, which gives posts its own time), so both sides can make it. It is plain enough to read elsewhere. By hand only, once for each message unless ours failed, and not offered in an open channel after three. It is shown with the messages it is about and does not count as unread. “Please confirm” is only words, so any app can ask.
+- **“Passed on by a repeater”** (`Echo` in `radio.py`). The radio reports every packet it hears. A channel message of ours is known by its name, time and text; a private one only by the first byte of both keys, within three minutes. Never call it delivered. [ ] By hand: see it with the owner’s radio.
+- **Links in messages** (`links.js`). Others wrote them: put them in as text, do nothing without a press, and never take a name for a certain person. `@[Name]` is how MeshCore apps write a mention.
+- Filtering a chat (`drawFiltered`, advanced) searches its whole history on the PC. It stays on from chat to chat until it is closed. Distance is that of a bulletin’s place, of a contact’s own radio, or of the first known repeater. Say how many messages have none; never guess from a name.
+- What was new when a chat was opened stays marked, below a “New” line, until the chat is left or answered. The count goes after ten seconds of looking, or on leaving.
 - Follow new messages only when the reader is already at the bottom. Otherwise show a “New messages” button.
-- Use 16-pixel or larger text in inputs so iOS does not zoom, tap targets of at least 44 pixels, safe-area padding, and one light theme (the owner’s choice, 30 December 2026; it replaced a dark military one). Sage green is for what can be pressed, pink is for warmth, and red is only for “help” and problems. Charts use blue and rose, because sage and pink look alike to people who are red-green colour-blind. The homing pigeon is the one whimsical touch: it sleeps when the radio is not connected, and never appears beside a call for help. There are two separate choices, kept on each device. **Light or dark** only changes colours; dark is graphite, amber and blue. **Simple or advanced** changes what is shown. Simple is the first choice. Advanced is compact and square, and shows all of them, plus live figures on the emergency page. Never hide a problem, a warning or the check-in buttons at either level. **Help must work with no outside help.** The typical user is alone with a problem, with no internet and nobody to call. So: (1) *Check everything* (`checkup` in `guide.js`, `health.py`) tests what it can and names the next step for each problem; (2) the guide has a page for each likely problem, and they still work on a phone that lost the PC; (3) if Meshy cannot start, it says why in plain words, `start.bat` opens `help.txt`, and the printed sheet covers the rest. Never send people to a website for help. Keep all of these true together.
+- Use 16-pixel or larger text in inputs so iOS does not zoom, tap targets of at least 44 pixels, safe-area padding, and one light theme (the owner’s choice, 30 December 2026; it replaced a dark military one). Sage green is for what can be pressed, pink is for warmth, and red is only for “help” and problems. Charts use blue and rose, because sage and pink look alike to people who are red-green colour-blind. The homing pigeon is the one whimsical touch: it sleeps when the radio is not connected, and never appears beside a call for help. There are two separate choices, kept on each device. **Light or dark** only changes colours; dark is graphite with pink for highlights and what can be pressed, blue for charts, and amber only for caution and for routes on the map (the owner’s choice, December 2026). **Simple or advanced** changes what is shown. Simple is the first choice. Advanced is compact and square, and shows all of them, plus live figures on the emergency page. Never hide a problem, a warning or the check-in buttons at either level. **Help must work with no outside help.** The typical user is alone with a problem, with no internet and nobody to call. So: (1) *Check everything* (`checkup` in `guide.js`, `health.py`) tests what it can and names the next step for each problem; (2) the guide has a page for each likely problem, and they still work on a phone that lost the PC; (3) if Meshy cannot start, it says why in plain words, `start.bat` opens `help.txt`, and the printed sheet covers the rest. Never send people to a website for help. Keep all of these true together.
 
-**The simple level is one screen** (`simple.js`). On a phone, everything is on it. On a wide screen, the list is on the left, and the main area holds the home page with the buttons, a chat or the guide; “Ready” leads home, and calls for help stay in the list. It has: the status, the people, groups and channels, the two check-in buttons, and one button for everything else. Two icons beside “Ready”, at both levels, are lit while their page is open: home, and a cog. The cog opens a small menu, which changes the theme and the level without leaving the page, and leads to the settings page. The last button opens **the guide** (`guide.js`) in the place of a chat, which asks one question at a time instead of showing menus. It walks through setting up (name, people, group, who hears from you, practice, phones, paper), and helps with changes and problems later. Add new jobs as steps of the guide, not as buttons on the screen. There is no third level: a middle one would have to be explained. In the advanced level, anything set once belongs in *Settings*, behind the cog. There is no Home tab and no help button: the home icon leads home, with a dot when someone needs help or it is time to practise, and all help is in *Settings*. Say “two-way radio” where someone new first meets it, then “the radio”.
+**The simple level is one screen** (`simple.js`). On screen it is called *Basic* (the owner’s choice, 30 December 2026); the code and the saved setting still say `simple`. On a phone, everything is on it. On a wide screen, the list is on the left, and the main area holds the home page with the buttons, a chat or the guide; “Ready” leads home, and calls for help stay in the list. It has: the status, the people, groups and channels, the two check-in buttons, and one button for everything else. Two icons beside “Ready”, at both levels, are lit while their page is open: home, and a cog. The cog opens a small menu, which changes the theme and the level without leaving the page, and leads to the settings page. The last button opens **the guide** (`guide.js`) in the place of a chat, which asks one question at a time instead of showing menus. It walks through setting up (name, people, group, who hears from you, practice, phones, paper), and helps with changes and problems later. Add new jobs as steps of the guide, not as buttons on the screen. There is no third level: a middle one would have to be explained. In the advanced level, anything set once belongs in *Settings*, behind the cog. There is no Home tab and no help button: the home icon leads home, with a dot when someone needs help or it is time to practise, and the same dot on the section that it is about, and all help is in *Settings*. Say “two-way radio” where someone new first meets it, then “the radio”.
+
+**The People list folds** at the advanced level: Contacts start open, and the rest (not heard for over a month, rooms, sensors, heard but not added) start closed and show how many they hold. Each device remembers what is open, and *Find a name* searches people in closed lists too.
+
+**Settings** is one page at both levels. The radio comes first and largest, and offers “Help me fix it” when it is offline. Everything else is grouped on cards, and whatever still has to be chosen stands out.
 - Do not use browser features that need HTTPS, including service workers, `crypto.randomUUID()` and the async clipboard API. Build the UUID from `crypto.getRandomValues()`.
 
 ## Build order
@@ -445,6 +487,7 @@ Finish and test each step before starting the next.
 
 ### Windows setup to document
 
+- **The download** is one ZIP with its own Python (`tools/package.py`, `package.yml`), so nobody has to install anything. Only files in the repository go in. It is not signed, so Windows warns about it once. Extracting a newer one over the same folder keeps `data` and `config.toml`. `main` publishes the latest release, which *Share Meshy* links to. `staging` publishes one pre-release with the tag `preview`, which that link never leads to.
 - Install Python and the pinned packages once, while online. Include the steps for installing from a folder of downloaded wheels.
 - Meshy finds and pairs the radio.
 - Allow the phone through the firewall, from an administrator PowerShell window:
