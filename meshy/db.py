@@ -62,6 +62,11 @@ CREATE TABLE IF NOT EXISTS messages (
     invite TEXT,
     sent_at INTEGER
 );
+CREATE TABLE IF NOT EXISTS listen_names (name TEXT PRIMARY KEY);
+CREATE TABLE IF NOT EXISTS nearby_channels (
+    name TEXT PRIMARY KEY, messages INTEGER NOT NULL, first_at INTEGER NOT NULL,
+    last_at INTEGER NOT NULL
+);
 CREATE TABLE IF NOT EXISTS invite_keys (group_id TEXT PRIMARY KEY, key TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS group_people (
     conversation_id TEXT NOT NULL, public_key TEXT NOT NULL, name TEXT NOT NULL,
@@ -357,6 +362,25 @@ class Database:
     def leave_channel(self, id: str) -> None:
         self.sql.execute(
             "UPDATE conversations SET active = 0, channel_slot = NULL WHERE id = ?", (id,)
+        )
+
+    def listen_names(self) -> list[str]:
+        """Channel names the owner added to listen for."""
+        return [row["name"] for row in self._all("SELECT name FROM listen_names")]
+
+    def add_listen_name(self, name: str) -> None:
+        self.sql.execute("INSERT OR IGNORE INTO listen_names VALUES (?)", (name,))
+
+    def save_nearby(self, name: str, at: int) -> None:
+        self.sql.execute(
+            "INSERT INTO nearby_channels VALUES (?, 1, ?, ?) ON CONFLICT DO UPDATE SET"
+            " messages = messages + 1, last_at = max(last_at, excluded.last_at)",
+            (name, at, at),
+        )
+
+    def nearby(self, since: int) -> list[dict]:
+        return self._all(
+            "SELECT * FROM nearby_channels WHERE last_at >= ? ORDER BY last_at DESC", since
         )
 
     def active_channels(self) -> list[dict]:

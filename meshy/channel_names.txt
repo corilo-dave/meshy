@@ -1,0 +1,58 @@
+# Names to listen for, for "Active near you". One word each; # and capitals are left out.
+# Anyone can add more in Meshy, under Join a channel.
+
+# General
+general chat talk hello hi test tests testing help info news random main lobby open public local
+community neighbours neighbors neighbourhood friends family club social meet meetup events welcome
+intro introductions questions answers support newbie beginners offtopic lounge cafe coffee pub bar
+beer wine fun jokes memes games gaming chess trivia music radio jazz rock vinyl movies film books
+reading writing poetry art photo photos photography video podcast news-local buy sell trade swap
+free jobs work office school students university college tech technology computers linux windows
+mac android iphone apple python code coding programming hack hackers hacking hackerspace makers
+maker makerspace diy electronics arduino esp32 raspberrypi 3dprinting robots drones ai crypto
+bitcoin science space astronomy stars aurora satellites iss
+
+# Mesh and radio
+mesh meshcore meshtastic lora lorawan repeater repeaters node nodes network rf antenna antennas
+hamradio ham amateur vhf uhf hf cw dx gmrs frs cb scanner sdr aprs winlink packet offgrid off-grid
+solar battery batteries power dev developers firmware bots bot ping pong range rangetest signal
+wardrive wardriving coverage admin ops status alerts alert
+
+# Emergencies
+emergency emergencies sos rescue sar safety firstaid medical doctor nurse medic fire wildfire
+wildfires smoke flood floods earthquake quake tsunami storm storms snow avalanche landslide
+evacuation evac shelter prep prepper preppers prepping preparedness ready disaster responders
+police traffic roads outage outages poweroutage blackout water food supplies checkin check-in
+neighbourhoodwatch watch security ares races cert
+
+# Outdoors and hobbies
+weather wx hiking hikers hike trails trail backpacking camping camp climbing climbers climb
+mountaineering mountain mountains skiing ski snowboarding snowboard backcountry snowshoe running
+runners run cycling bike bikes biking mtb ebike motorcycles moto cars overland overlanding 4x4
+offroad vanlife rv sailing sail boat boating boats marine kayak kayaking paddling paddle canoe sup
+surf surfing swimming fishing fish hunting birds birding dogs cats pets horses farm farming garden
+gardening foraging mushrooms food cooking beach ocean island ferry ferries transit bus train trains
+aviation flying pilots geocaching yoga gym soccer hockey canucks football basketball baseball golf
+tennis protest protests activism politics queer lgbt pride women church burningman festival festivals
+
+# Vancouver and around
+vancouver van yvr yvrmesh vanmesh vancouvermesh downtown westend yaletown gastown chinatown kits
+kitsilano pointgrey ubc sfu bcit dunbar kerrisdale marpole oakridge mountpleasant mainstreet
+fraserstreet commercialdrive thedrive eastvan eastvancouver strathcona hastings renfrew killarney
+champlain falsecreek granvilleisland stanleypark burnaby metrotown brentwood newwest newwestminster
+coquitlam portcoquitlam poco portmoody anmore belcarra tricities northvan northvancouver lonsdale
+lynnvalley deepcove northshore westvan westvancouver bowen bowenisland horseshoebay lionsbay
+richmond steveston delta ladner tsawwassen surrey whiterock whalley guildford newton cloverdale
+langley fortlangley aldergrove mapleridge pittmeadows mission abbotsford chilliwack hope agassiz
+harrison fraservalley lowermainland gvrd metrovancouver squamish britanniabeach whistler pemberton
+seatosky s2s sunshinecoast gibsons sechelt powellriver grouse grousemountain seymour cypress
+garibaldi howesound burrardinlet
+
+# Vancouver Island, the rest of BC and next door
+vancouverisland island vanisle victoria yyj saanich sidney langford sooke duncan cowichan nanaimo
+parksville qualicum courtenay comox campbellriver tofino ucluelet portalberni gulfislands saltspring
+galiano mayne pender saturna gabriola denman hornby bc bcmesh britishcolumbia kelowna okanagan
+vernon penticton kamloops merritt nelson kootenays revelstoke golden fernie cranbrook princegeorge
+prince-george terrace smithers princerupert interior canada canadamesh alberta calgary edmonton
+yukon pnw pnwmesh cascadia cascadiamesh pacificnorthwest salishsea bellingham whatcom sanjuan
+sanjuans skagit everett seattle seattlemesh pugetsound tacoma olympia washington wa portland oregon

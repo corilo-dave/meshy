@@ -110,6 +110,14 @@ history of names is under *About this person*. Your name is kept in Meshy, tied 
 key, because the radio replaces stored names with each announcement. In channels,
 the sender's name is only text that they chose, so your names are not used there.
 
+## Finding channels
+
+MeshCore has no list of channels. The key of a `#` channel is made from its name, so Meshy
+tries likely names on the channel messages the radio overhears. Those that fit are listed
+under *Join a channel* as *Active near you*. It only listens, and keeps the name, the time
+and a count, never the text. The names are in `meshy/channel_names.txt`, and anyone can add
+more in the app. Private groups have random keys, so they cannot be found.
+
 ## The map
 
 The map shows every radio that shares its position, and needs no internet. Download the

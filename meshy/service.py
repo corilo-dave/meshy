@@ -12,8 +12,10 @@ from dataclasses import asdict
 
 from .cards import LINK, BadLink, ChannelLink, channel_link, read_link, short_name
 from .db import Database
+from .nearby import Nearby, hashtag_secret
 from .radio import (
     Contact,
+    GroupPacket,
     Heard,
     Incoming,
     Radio,
@@ -42,8 +44,13 @@ def channel_id(secret: bytes) -> str:
     return f"ch-{hashlib.sha256(secret).hexdigest()[:16]}"
 
 
-def hashtag_secret(name: str) -> bytes:
-    return hashlib.sha256(name.encode()).digest()[:16]
+def hashtag_name(name: str) -> str:
+    name = "#" + name.strip().lstrip("#")
+    if name == "#" or not name.isprintable() or any(c.isspace() for c in name):
+        raise Refused("bad_name", "Give the channel a name without spaces.")
+    if len(name.encode()) > CHANNEL_NAME_BYTES:
+        raise Refused("bad_name", "That name is too long for the radio.")
+    return name
 
 
 def channel_kind(name: str, secret: bytes) -> str:
@@ -99,6 +106,7 @@ class ChatService:
         self.checked_at: int | None = None
         self.signals: deque[dict] = deque(maxlen=200)
         self.stats: dict | None = None
+        self.nearby = Nearby(db)
         self._radio: Radio | None = None
         self._lock = asyncio.Lock()  # one radio command at a time
         self._channel_lock = asyncio.Lock()  # one channel change at a time
@@ -152,6 +160,15 @@ class ChatService:
         self.signals.append(signal)
         self.publish("heard", {"signal": signal, "heard_count": self.heard_count})
 
+    def _on_group_packet(self, packet: GroupPacket) -> None:
+        if self.nearby.hear(packet.data, packet.joined):
+            self.publish("nearby", {})
+
+    def listen_for(self, name: str) -> dict:
+        """Add a channel name to listen for."""
+        self.nearby.listen_for(hashtag_name(name))
+        return self.nearby.overview()
+
     def _on_found(self, person: Contact) -> None:
         if person.type == 1 and short_name(person.name):
             self.db.save_found(person)
@@ -191,6 +208,8 @@ class ChatService:
             self._on_found(value)
         elif kind == "heard":
             self._on_heard(value)
+        elif kind == "group":
+            self._on_group_packet(value)
         elif kind == "lost":
             self._lost.set()
 
@@ -693,9 +712,7 @@ class ChatService:
     async def join_channel(self, kind: str, name: str, key: str | None = None) -> dict:
         name = name.strip()
         if kind == "hashtag":
-            name = "#" + name.lstrip("#")
-            if name == "#" or any(c.isspace() for c in name):
-                raise Refused("bad_name", "Give the channel a name without spaces.")
+            name = hashtag_name(name)
             secret = hashtag_secret(name)
         else:
             if name.startswith("#"):

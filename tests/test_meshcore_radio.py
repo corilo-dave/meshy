@@ -9,6 +9,7 @@ from meshcore.events import Event
 from meshy.config import RadioConfig
 from meshy.radio import (
     Contact,
+    GroupPacket,
     Heard,
     Incoming,
     MeshCoreRadio,
@@ -153,6 +154,9 @@ def test_events(monkeypatch):
         for route in (1, 2):
             packet = {"snr": 1.5, "rssi": -99, "path_len": 3, "route_type": route}
             device.handlers[EventType.RX_LOG_DATA](Event(EventType.RX_LOG_DATA, packet))
+        group = {"payload_type": 5, "pkt_payload": b"sealed", "path_len": 0, "route_type": 1}
+        for more in ({}, {"chan_name": "Family"}):
+            device.handlers[EventType.RX_LOG_DATA](Event(EventType.RX_LOG_DATA, group | more))
         device.handlers[EventType.DISCONNECTED](Event(EventType.DISCONNECTED, {}))
 
     use(monkeypatch, script, events)
@@ -161,6 +165,10 @@ def test_events(monkeypatch):
         ("waiting", None),
         ("heard", Heard(1.5, -99, 3)),
         ("heard", Heard(1.5, -99, None)),  # its list is of repeaters still to come
+        ("heard", Heard(None, None, 0)),
+        ("group", GroupPacket(b"sealed", joined=False)),
+        ("heard", Heard(None, None, 0)),
+        ("group", GroupPacket(b"sealed", joined=True)),
         ("lost", None),
     ]
 

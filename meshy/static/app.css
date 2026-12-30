@@ -403,3 +403,6 @@ dd { margin: 0; overflow-wrap: anywhere; }
 .row-actions button { padding: 0; }
 .print-card { display: block; min-height: 2.75rem; line-height: 2.75rem; text-align: center; border: 1px solid var(--accent); color: var(--accent); font-weight: 600; text-decoration: none; }
 #explain .print-card { margin-top: .8rem; }
+
+/* Active near you */
+.nearby { display: grid; gap: .8rem; padding-top: 1rem; border-top: 1px solid var(--line); }

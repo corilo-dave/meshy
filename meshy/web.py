@@ -392,6 +392,14 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
     async def join(body: NewChannel) -> dict:
         return await chat().join_channel(body.kind, body.name, body.key)
 
+    @api.get("/nearby")
+    async def nearby() -> dict:
+        return chat().nearby.overview()
+
+    @api.post("/nearby")
+    async def listen_for(body: Nickname) -> dict:
+        return chat().listen_for(body.name)
+
     @api.delete("/channels/{id}", status_code=204)
     async def leave(id: str) -> None:
         await chat().leave_channel(id)

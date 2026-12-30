@@ -81,6 +81,14 @@ class Heard:
 
 
 @dataclass(frozen=True)
+class GroupPacket:
+    """A message to some channel, still encrypted, from anyone in earshot."""
+
+    data: bytes
+    joined: bool  # the radio has this channel's key
+
+
+@dataclass(frozen=True)
 class Sent:
     ack: str
     timeout: float  # seconds
@@ -88,7 +96,8 @@ class Sent:
 
 
 # Called with "waiting", "contacts" or "lost" and None, "ack" and a code, "heard" and
-# a Heard, or "found" and the Contact of someone new who announced themselves.
+# a Heard, "found" and the Contact of someone new who announced themselves, or "group"
+# and a GroupPacket.
 EventHandler = Callable[[str, Any], None]
 
 
@@ -193,6 +202,7 @@ def to_contact(details: dict) -> Contact:
 
 FLOOD_ROUTES = (0, 1)
 TRACE = 9
+GROUP_TEXT = 5
 
 
 def heard(event) -> Heard:
@@ -243,7 +253,14 @@ class MeshCoreRadio:
             device.subscribe(event_type, lambda event, kind=kind: on_event(kind, None))
         device.subscribe(EventType.ACK, lambda event: on_event("ack", event.payload.get("code")))
 
-        device.subscribe(EventType.RX_LOG_DATA, lambda event: on_event("heard", heard(event)))
+        def overheard(event) -> None:
+            on_event("heard", heard(event))
+            packet = event.payload
+            if packet.get("payload_type") == GROUP_TEXT and packet.get("pkt_payload"):
+                joined = bool(packet.get("chan_name"))
+                on_event("group", GroupPacket(bytes(packet["pkt_payload"]), joined))
+
+        device.subscribe(EventType.RX_LOG_DATA, overheard)
 
         device.subscribe(
             EventType.NEW_CONTACT, lambda event: on_event("found", to_contact(event.payload))

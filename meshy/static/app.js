@@ -143,6 +143,10 @@ const onUpdate = {
     else shown.set(message.id, message);
     drawMessages();
   },
+  // An open channel was heard in use.
+  nearby() {
+    refreshNearby();
+  },
   // Someone was invited to a group, or a name was heard there.
   group({ id }) {
     refreshGroup(id);
@@ -674,7 +678,7 @@ $("open-new").onclick = () =>
         $("sheet").close();
         showList("people");
       }),
-      choice("Join a channel", "An open channel, like #hiking", showJoin),
+      choice("Join a channel", "By name, or one that is active near you", showJoin),
       choice("Create a private group", "Only people you invite can read it", () => showPrivate(false)),
       choice("Join a private group", "With a key someone gave you", () => showPrivate(true)),
     ),
@@ -1369,8 +1373,48 @@ function showJoin() {
     "Join a channel",
     sheetForm("Join", [name.row, quiet("Anyone who knows the name can read this channel. Capital letters matter.")],
       () => api("POST", "/channels", { kind: "hashtag", name: name.input.value }), joined),
+    make("div", { className: "nearby" }, quiet("Listening…")),
   );
-  name.input.focus();
+  refreshNearby();
+}
+
+/** Open channels that the radio heard someone use. Drawn only while the sheet shows them. */
+async function refreshNearby(known) {
+  const box = $("sheet-body").querySelector(".nearby");
+  if (!$("sheet").open || !box) return;
+  const found = known ?? (await api("GET", "/nearby").catch(() => null));
+  if (!found || !box.isConnected) return;
+  const typing = box.querySelector("input")?.value ?? "";
+  const focused = box.contains(document.activeElement) && document.activeElement.tagName === "INPUT";
+  const rows = found.active.map((c) => {
+    const join = make("button", { type: "button", className: "secondary", textContent: "Join", ariaLabel: `Join ${c.name}` });
+    join.onclick = async () => {
+      join.disabled = true;
+      try {
+        joined(await api("POST", "/channels", { kind: "hashtag", name: c.name }));
+      } catch (error) {
+        toast(error.message);
+        join.disabled = false;
+      }
+    };
+    const about = `Heard ${ago(c.last_at)} · ${c.messages} ${c.messages === 1 ? "message" : "messages"}`;
+    return make("li", { className: "found" }, make("div", {}, make("b", { textContent: c.name }), make("small", { textContent: about })), join);
+  });
+  const others = found.unknown === 1 ? "1 more channel is" : `About ${found.unknown} more channels are`;
+  const more = field("Listen for another name", { placeholder: "#name", required: true, value: typing });
+  box.replaceChildren(
+    make("h3", { textContent: "Active near you" }),
+    ...(rows.length ? [make("ul", {}, ...rows)] : [quiet(`None found yet. Meshy knows ${found.names} likely names, and tries them on every message your radio overhears while it is running.`)]),
+    ...(found.unknown ? [quiet(`${others} in use with a name Meshy can’t tell. Private groups are always like that.`)] : []),
+    sheetForm("Listen for it", [more.row], () => api("POST", "/nearby", { name: more.input.value }), (result) => {
+      const name = `#${more.input.value.trim().replace(/^#+/, "")}`;
+      more.input.value = "";
+      refreshNearby(result);
+      toast(result.active.some((c) => c.name === name) ? `${name} is in use near you.` : `Now listening for ${name}.`);
+    }),
+  );
+  box.querySelector("form .primary").className = "secondary";
+  if (focused) box.querySelector("input").focus();
 }
 
 function showPrivate(hasKey) {
