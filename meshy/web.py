@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Literal
 from urllib.parse import urlsplit
 
+import anyio
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request, WebSocket
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, Response
@@ -350,24 +351,24 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
             return
         await page.accept()
         with hub.listen() as queue:
+            # A task group stops both cleanly. Cancelling them by hand and waiting with
+            # gather() left a stray cancellation on Windows with Python 3.13.
+            async with anyio.create_task_group() as tasks:
 
-            async def forward() -> None:
-                while (update := await queue.get()) is not None:
-                    await page.send_json(update)
+                async def forward() -> None:
+                    while (update := await queue.get()) is not None:
+                        await page.send_json(update)
+                    tasks.cancel_scope.cancel()
 
-            async def until_closed() -> None:
-                while (await page.receive())["type"] != "websocket.disconnect":
-                    pass
+                async def until_closed() -> None:
+                    while (await page.receive())["type"] != "websocket.disconnect":
+                        pass
+                    tasks.cancel_scope.cancel()
 
-            tasks = [asyncio.create_task(forward()), asyncio.create_task(until_closed())]
-            try:
-                await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
-            finally:
-                for task in tasks:
-                    task.cancel()
-                await asyncio.gather(*tasks, return_exceptions=True)
-            with contextlib.suppress(RuntimeError):
-                await page.close()
+                tasks.start_soon(forward)
+                tasks.start_soon(until_closed)
+        with contextlib.suppress(RuntimeError):
+            await page.close()
 
     app.mount("/static", StaticFiles(directory=STATIC), name="static")
     return app
