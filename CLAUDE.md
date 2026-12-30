@@ -2,11 +2,13 @@
 
 - `docs/spec.md` is the plan. Follow its build order. The current code is only an
   empty server with a health check.
-- Commit and push to `staging` freely; it deploys to staging. Merge to `main`
-  (production) only when the owner asks, through a pull request with a merge
-  commit, then watch the deployment.
+- Commit and push to `staging` freely. Merge to `main` only when the owner asks,
+  through a pull request with a merge commit. GitHub only runs checks: nothing is
+  deployed. The owner and a collaborator each clone the repository and run it.
+- The repository is public. Never connect a self-hosted runner to it, and never
+  add a workflow that deploys to someone's PC.
 - Before pushing, run `ruff check .` and `python -m pytest`.
-- Deployments rely on these, so keep them working:
+- Keep these working:
   - `python -m meshy --config FILE [--host H] [--port P] [--fake-radio]`
   - `GET /healthz` for 127.0.0.1, returning the text of the `VERSION` file as `version`
   - `--fake-radio` never opens the real radio. Each release is tried this way while

@@ -8,77 +8,63 @@ it in the browser over the local network. Once installed, it needs no internet.
 simulated one whose pretend people answer you. The setup guide and the tests by
 hand in [docs/spec.md](docs/spec.md) are still to do.
 
-## Run it for development
+## Run it
 
-Needs Python 3.11 or newer.
+Needs [Git](https://git-scm.com) and Python 3.11 or newer. In PowerShell, once, while online:
 
+    git clone https://github.com/corilo-dave/meshy.git
+    cd meshy
     python -m venv .venv
-    .venv\Scripts\activate          (on Mac or Linux: source .venv/bin/activate)
-    pip install -r requirements-dev.txt
+    .venv\Scripts\pip install -r requirements.txt
     copy config.example.toml config.toml
-    python -m meshy
 
-Then open http://localhost:8080/ and enter the access code that the server
-prints. The radio is simulated, so no hardware is needed.
+Then, each time, with no internet needed:
 
-For the real radio, set `transport` in `config.toml` to `"ble"` or `"serial"`.
-Pair it in Windows Settings first, and disconnect the MeshCore phone app. Meshy
-takes waiting messages off the radio, so they no longer reach the phone app.
+    .venv\Scripts\python -m meshy
 
+Open http://localhost:8080/ and enter the access code that it prints. Press Ctrl+C to
+stop it. On Mac or Linux, use `.venv/bin/` in place of `.venv\Scripts\`.
+
+**Your radio.** At first the radio is simulated, so no hardware is needed. For a real one,
+pair it in Windows Settings, disconnect the MeshCore phone app, and set `transport` in
+`config.toml` to `"ble"` (Bluetooth) or `"serial"` (USB). Meshy takes waiting messages off
+the radio, so they no longer reach the phone app.
+
+**Your phone.** Set `host` in `config.toml` to `"0.0.0.0"`, and let devices on your own
+network in, once, from a PowerShell window opened with *Run as administrator*:
+
+    New-NetFirewallRule -DisplayName "Meshy phone" -Direction Inbound -Protocol TCP -LocalPort 8080 -RemoteAddress LocalSubnet -Action Allow
+
+Restart Meshy and open the address it prints. Turn off sleep in Windows while you use it.
+Never forward this port from the internet.
+
+**Update it.** Stop Meshy, then:
+
+    git pull
+    .venv\Scripts\pip install -r requirements.txt
+
+Your settings (`config.toml`) and history (`data`) stay on your PC and are never committed.
+
+## Change it
+
+    .venv\Scripts\activate
+    pip install -r requirements-dev.txt
     ruff check .          code style
     python -m pytest      all tests, including real deployments to a temporary folder
 
-## How changes go live
+Work goes to the `staging` branch, and to `main` through a pull request. GitHub checks
+both, but installs nothing: each person updates their own copy as above.
 
-| Branch | Goes to | Radio | Address |
-| --- | --- | --- | --- |
-| `staging` | staging | simulated | `http://<PC address>:8001` |
-| `main` | production | the real one | `http://<PC address>:8000` |
+**Never connect a self-hosted GitHub Actions runner to this repository.** It is public,
+so a stranger's pull request could then run code on that PC.
 
-1. Push to `staging`, or merge a pull request into it. The checks run, then it
-   deploys. Try it on the phone.
-2. Open a pull request from `staging` to `main`. It is checked, not deployed.
-3. Merge it. The checks run again, then production is updated.
-
-Each deployment is installed beside the running copy and started once on a spare
-port. Only then does the PC switch to it. If the new copy does not come up, the
-old one is put back and the workflow fails. Settings and message history are
-never touched.
-
-The PC needs internet during a deployment and at no other time. If the PC is
-off, the deployment waits up to 24 hours. After that, use *Re-run failed jobs*, or
-*Run workflow* on the Actions page.
-
-## Set up the PC
-
-Once, on the PC that sits next to the radio. Get a copy of this repository there,
-open PowerShell with *Run as administrator* in its folder, and run:
-
-    powershell -ExecutionPolicy Bypass -File deploy\setup-pc.ps1
-
-It opens a GitHub page and asks for the token shown there. It then:
-
-- installs Python for all users, if it is missing;
-- creates `C:\ProgramData\Meshy`, with one folder each for staging and production;
-- starts both copies whenever you sign in to Windows;
-- lets devices on the same network reach ports 8000 and 8001;
-- installs a GitHub Actions runner, a service that waits for deployments.
-
-Run it again after a change to `deploy/host.py` or `deploy/setup-pc.ps1`. Those
-two are not updated by a deployment.
-
-Then turn off sleep in Windows, and pair the radio in Windows Settings. If it is
-on USB, set `transport = "serial"` and the port in
-`C:\ProgramData\Meshy\production\config.toml`.
-
-**Anyone who can push to this repository can run code on the PC.** Keep the
-repository private, and never forward these ports from the internet.
+The `deploy` folder is from an earlier plan to update a PC from GitHub, and is not needed.
 
 ## Check the radio
 
 This shows whether the PC can talk to the radio, without starting the chat. Run it
 in a copy of this repository on the PC next to the radio, after the steps in
-*Run it for development*. Disconnect the MeshCore phone app first.
+*Run it*. Disconnect the MeshCore phone app first.
 
     python tools\radio_check.py                  over Bluetooth
     python tools\radio_check.py --serial COM3    over USB
@@ -97,21 +83,6 @@ can send:
 
 Leave out `--serial COM3` to use Bluetooth. It prints *Delivered* once the other
 radio confirms the message.
-
-## Look after the PC
-
-    set M=C:\ProgramData\Meshy\host.py
-    py %M% status
-    py %M% rollback production      go back to the release before this one
-    py %M% pause production         stop it and free the radio
-    py %M% resume production
-
-These are for a Command Prompt. The radio accepts one owner at a time. To try the
-real radio on staging, pause production, change `transport` in
-`C:\ProgramData\Meshy\staging\config.toml`, then pause and resume staging.
-Undo all three afterwards.
-
-Each copy writes to `server.log` in its folder.
 
 ## Finding people
 
@@ -134,8 +105,7 @@ maps once, while online:
 
 This puts about 500 MB in `data/maps`: the whole world in little detail, and every
 street from Tacoma to Whistler. Add `--box west,south,east,north` for another region.
-The files are not committed. For staging or production, copy the `maps` folder into that
-copy's `data` folder, such as `C:\ProgramData\Meshy\production\data`. The maps are made by
+The files are not committed. The maps are made by
 [Protomaps](https://protomaps.com) from OpenStreetMap data, and the page must keep the
 credit it shows.
 

@@ -4,14 +4,9 @@
 #   powershell -ExecutionPolicy Bypass -File deploy\setup-pc.ps1
 #
 # It is safe to run again: settings and message history are kept.
-param(
-    [string]$Repository = "corilo-dave/meshy",
-    [switch]$SkipRunner   # used by the pipeline, to test everything else
-)
 $ErrorActionPreference = "Stop"
 $ProgressPreference = "SilentlyContinue"
 $root = Join-Path $env:ProgramData "Meshy"
-$runnerFolder = Join-Path $env:SystemDrive "meshy-runner"
 $user = [Security.Principal.WindowsIdentity]::GetCurrent().Name
 
 function Invoke-Checked([string]$what, [scriptblock]$command) {
@@ -24,14 +19,14 @@ if (-not $identity.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrat
     throw "Open PowerShell with 'Run as administrator' and try again."
 }
 
-# Python for all users: the deployment service cannot read one in your profile.
+# Python for all users, so that it does not depend on one person's profile.
 function Find-Python {
     foreach ($minor in 13, 12, 11) {
         $candidate = Join-Path $env:ProgramFiles "Python3$minor\python.exe"
         if (Test-Path $candidate) { return $candidate }
     }
 }
-if ($SkipRunner -and $env:MESHY_PYTHON) { $python = $env:MESHY_PYTHON } else { $python = Find-Python }
+if ($env:MESHY_PYTHON) { $python = $env:MESHY_PYTHON } else { $python = Find-Python }
 if (-not $python) {
     Write-Host "Installing Python 3.13 for all users"
     Invoke-Checked "Installing Python" {
@@ -42,10 +37,10 @@ if (-not $python) {
 }
 Write-Host "Python: $python"
 
-# Folders. Only you, administrators and the deployment service can open them.
+# Folders. Only you and administrators can open them.
 New-Item -ItemType Directory -Force $root | Out-Null
 Invoke-Checked "Setting folder permissions" {
-    icacls $root /inheritance:r /grant:r "*S-1-5-18:(OI)(CI)F" "*S-1-5-32-544:(OI)(CI)F" "*S-1-5-20:(OI)(CI)M" "${user}:(OI)(CI)M" | Out-Null
+    icacls $root /inheritance:r /grant:r "*S-1-5-18:(OI)(CI)F" "*S-1-5-32-544:(OI)(CI)F" "${user}:(OI)(CI)M" | Out-Null
 }
 Set-Content -Path (Join-Path $root "python.txt") -Value $python -Encoding ASCII
 
@@ -79,44 +74,9 @@ Get-NetFirewallRule -DisplayName "Meshy" -ErrorAction SilentlyContinue | Remove-
 New-NetFirewallRule -DisplayName "Meshy" -Direction Inbound -Protocol TCP `
     -LocalPort 8000, 8001 -RemoteAddress LocalSubnet -Action Allow | Out-Null
 
-# The GitHub Actions runner: a service that waits for deployments. It only
-# connects outwards, and the chat keeps working when it cannot reach GitHub.
-if ($SkipRunner) {
-    Write-Host "Skipping the GitHub runner"
-} elseif (Test-Path (Join-Path $runnerFolder ".runner")) {
-    Write-Host "The GitHub runner is already installed"
-} else {
-    $page = "https://github.com/$Repository/settings/actions/runners/new?arch=x64&os=win"
-    Write-Host ""
-    Write-Host "Opening $page"
-    Write-Host "Copy only the token: the letters and digits after --token, near the end of the page."
-    Start-Process $page
-    $token = (Read-Host "Token").Trim()
-
-    [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-    $release = Invoke-RestMethod "https://api.github.com/repos/actions/runner/releases/latest" -UseBasicParsing
-    $asset = $release.assets | Where-Object { $_.name -match '^actions-runner-win-x64-[\d.]+\.zip$' } | Select-Object -First 1
-    if (-not $asset) { throw "Could not find the runner download" }
-    $zip = Join-Path $env:TEMP $asset.name
-    Invoke-WebRequest $asset.browser_download_url -OutFile $zip -UseBasicParsing
-    $hash = "sha256:" + (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
-    if ($hash -ne $asset.digest) { throw "The runner download does not match its published checksum" }
-    New-Item -ItemType Directory -Force $runnerFolder | Out-Null
-    Expand-Archive $zip $runnerFolder -Force
-    Remove-Item $zip
-
-    Push-Location $runnerFolder
-    try {
-        Invoke-Checked "Registering the runner" {
-            .\config.cmd --unattended --replace --url "https://github.com/$Repository" --token $token `
-                --name "$env:COMPUTERNAME-meshy" --labels meshy-pc `
-                --runasservice --windowslogonaccount "NT AUTHORITY\NETWORK SERVICE"
-        }
-    } finally { Pop-Location }
-}
-
 Write-Host ""
-Write-Host "Done. Waiting deployments start by themselves. Once one has finished, open on your phone:"
+Write-Host "Done. Install a copy with: python deploy\host.py deploy production --version NAME"
+Write-Host "Then open on your phone:"
 Get-NetIPAddress -AddressFamily IPv4 | Where-Object { $_.IPAddress -notmatch '^(127\.|169\.254\.)' } | ForEach-Object {
     Write-Host "  production  http://$($_.IPAddress):8000     staging  http://$($_.IPAddress):8001"
 }
