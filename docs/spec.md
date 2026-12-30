@@ -25,7 +25,7 @@ This spec is written for a coding agent. **Must** marks a requirement. Where the
 ### Out of scope
 
 - Native apps, app stores, cloud services and user accounts.
-- Telemetry from other nodes, bots, repeater or room-server administration, and saved packet logs. The page does show this radio’s own statistics, the signal and hops of recent transmissions, and an offline map of radios that share their position.
+- Telemetry from other nodes, bots, repeater or room-server administration, and saved packet logs. The page does show this radio’s own statistics, the signal and hops of recent transmissions, and an offline street map of radios that share their position.
 - Radio setup such as firmware, region, frequency and node name. Do that once with the official MeshCore tools.
 - Push notifications. See the limits below.
 

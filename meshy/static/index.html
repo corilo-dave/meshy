@@ -118,6 +118,7 @@
       <select id="map-find" aria-label="Find a radio"></select>
     </header>
     <div id="map-area">
+      <div id="map-streets" aria-hidden="true"></div>
       <canvas id="map-canvas" role="img" aria-label="Map of the radios that share their position. Use Find a radio to choose one."></canvas>
       <div id="map-zoom">
         <button id="map-in" aria-label="Zoom in"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
@@ -125,6 +126,7 @@
         <button id="map-fit" aria-label="Show everything"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
       </div>
       <div id="map-card" role="status" hidden></div>
+      <p id="map-credit" hidden>© OpenStreetMap · Protomaps</p>
     </div>
     <div id="map-kinds" role="group" aria-label="Show on the map"></div>
   </section>

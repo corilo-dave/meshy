@@ -4,6 +4,7 @@ import asyncio
 import contextlib
 import hmac
 import logging
+import mimetypes
 import os
 import re
 import secrets
@@ -28,6 +29,9 @@ from .service import ChatService, Refused
 log = logging.getLogger("meshy")
 
 STATIC = Path(__file__).parent / "static"
+# Windows can be set up to give these another type, and then browsers refuse them.
+mimetypes.add_type("text/javascript", ".js")
+mimetypes.add_type("text/javascript", ".mjs")
 LOGIN_TRIES = 5
 LOGIN_WAIT = 60
 
@@ -102,6 +106,11 @@ def database_path(config: Config) -> Path:
     return path.with_name(f"{path.stem}-fake{path.suffix}") if fake else path
 
 
+def maps_path(config: Config) -> Path:
+    """Where tools/get_maps.py puts the offline maps: beside the database."""
+    return Path(config.data.path).parent / "maps"
+
+
 def make_radio_factory(config: Config):
     if config.radio.transport == "fake":
         demo = DemoRadio()
@@ -162,6 +171,7 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
     hub = app.state.hub = Hub()
     running = version()
+    maps = maps_path(config)
     # Browsers share cookies between ports, and staging and production are on one PC.
     cookie = f"meshy_{re.sub('[^a-z0-9]', '_', config.environment.lower())}"
     wrong_codes: dict[str, list[float]] = {}
@@ -249,6 +259,11 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
             "conversations": chat().conversations(),
             "people": chat().people(),
             "signals": list(chat().signals),
+            "maps": {
+                "world": (maps / "world.pmtiles").is_file(),
+                "region": (maps / "region.pmtiles").is_file(),
+                "fonts": (maps / "fonts").is_dir(),
+            },
         }
 
     @api.get("/contacts")
@@ -307,6 +322,22 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
         await chat().announce()
 
     app.include_router(api)
+
+    # The page asks for small parts of these large files, with Range headers.
+    @app.get("/maps/{name}.pmtiles", dependencies=[Depends(require_login)])
+    async def map_file(name: Literal["world", "region"]) -> FileResponse:
+        file = maps / f"{name}.pmtiles"
+        if not file.is_file():
+            raise Refused("not_found", "That map is not on this PC.", 404)
+        return FileResponse(file, media_type="application/octet-stream")
+
+    @app.get("/maps/fonts/{font}/{part}.pbf", dependencies=[Depends(require_login)])
+    async def map_font(font: str, part: str) -> FileResponse:
+        file = maps / "fonts" / font / f"{part}.pbf"
+        safe = re.fullmatch(r"[A-Za-z ]+", font) and re.fullmatch(r"\d+-\d+", part)
+        if not safe or not file.is_file():
+            raise Refused("not_found", "That lettering is not on this PC.", 404)
+        return FileResponse(file, media_type="application/x-protobuf")
 
     @app.websocket("/ws")
     async def live(page: WebSocket) -> None:

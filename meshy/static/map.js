@@ -9,12 +9,15 @@ const KINDS = {
   3: { name: "Room", plural: "Rooms", color: "#e6e7d8" },
 };
 const COLOR = { water: "#0b1014", land: "#1b2215", shore: "#56663d", grid: "rgb(163 169 143 / .1)", ring: "rgb(227 168 58 / .3)", quiet: "#a3a98f", ink: "#e6e7d8", halo: "#0d100a" };
-const KM_PER_DEGREE = 111.2;
+const EARTH_KM = 40075; // around the equator
 
 let land = null; // {fill, water, shore} once loaded
-let view = null; // {lat, lon, scale}: the middle, and pixels per degree of latitude
-let squeeze = 1; // a degree of longitude is this much shorter than one of latitude
+// The middle, as fractions of a square world (Web Mercator), and that world's width in
+// pixels. The street map uses the same system, so both line up.
+let view = null; // {x, y, size}
 let origin = { lat: 0, lon: 0 };
+let streets = null; // the MapLibre map, once it is ready
+let streetsAsked = false;
 let chosen = null; // public key
 let lastTap = null;
 let pulse = 0; // when the radio last heard something
@@ -51,25 +54,39 @@ function bearing(a, b) {
 const compass = (degrees) => ["N", "NE", "E", "SE", "S", "SW", "W", "NW"][Math.round(degrees / 45) % 8];
 const kilometres = (km) => (km < 1 ? `${Math.round(km * 1000)} m` : `${km < 10 ? Number(km.toFixed(1)) : Math.round(km)} km`);
 
+const worldX = (lon) => (lon + 180) / 360;
+const worldY = (lat) => (1 - Math.asinh(Math.tan(radians(Math.max(-85, Math.min(85, lat))))) / Math.PI) / 2;
+
 function toScreen(p) {
   const { clientWidth, clientHeight } = $("map-canvas");
-  return [(p.lon - view.lon) * squeeze * view.scale + clientWidth / 2, (view.lat - p.lat) * view.scale + clientHeight / 2];
+  return [(worldX(p.lon) - view.x) * view.size + clientWidth / 2, (worldY(p.lat) - view.y) * view.size + clientHeight / 2];
 }
 
 function toPlace(x, y) {
   const { clientWidth, clientHeight } = $("map-canvas");
-  return { lon: view.lon + (x - clientWidth / 2) / squeeze / view.scale, lat: view.lat - (y - clientHeight / 2) / view.scale };
+  return placeAt(view.x + (x - clientWidth / 2) / view.size, view.y + (y - clientHeight / 2) / view.size);
+}
+
+const placeAt = (x, y) => ({ lon: x * 360 - 180, lat: (Math.atan(Math.sinh(Math.PI * (1 - 2 * y))) * 180) / Math.PI });
+
+/** Keep the zoom sensible and the poles outside the screen. */
+function limitView() {
+  const { clientHeight } = $("map-canvas");
+  view.size = Math.max(512, clientHeight, Math.min(512 * 2 ** 18, view.size));
+  const edge = clientHeight / 2 / view.size;
+  view.y = Math.max(edge, Math.min(1 - edge, view.y));
+  view.x = Math.max(0, Math.min(1, view.x));
 }
 
 async function loadLand() {
   const { scale, box, shapes } = await (await fetch("/static/land.json")).json();
   const [west, south, east, north] = box.map((side) => Math.round(side * scale));
   origin = { lon: (box[0] + box[2]) / 2, lat: (box[1] + box[3]) / 2 };
-  squeeze = Math.cos(radians(origin.lat));
   const fill = new Path2D();
   const water = new Path2D();
   const shore = new Path2D();
-  const at = (x, y) => [(x / scale - origin.lon) * squeeze, origin.lat - y / scale];
+  const [middleX, middleY] = [worldX(origin.lon), worldY(origin.lat)];
+  const at = (x, y) => [(worldX(x / scale) - middleX) * LAND_SIZE, (worldY(y / scale) - middleY) * LAND_SIZE];
   for (const [level, steps] of shapes) {
     const target = level % 2 ? fill : water;
     let [x, y] = steps;
@@ -94,31 +111,112 @@ async function loadLand() {
   redraw();
 }
 
+const LAND_SIZE = 100000; // keeps the numbers in the paths large enough to be exact
+
 /** Show you and most of the others. A few far away would make everything tiny. */
 function fitMap() {
   const points = state.people.places.filter((p) => KINDS[p.type]);
   const middle = me() ?? points[0] ?? origin;
-  if (!land) squeeze = Math.cos(radians(middle.lat));
   const near = points.sort((a, b) => distance(middle, a) - distance(middle, b)).slice(0, Math.ceil(points.length * 0.85));
   near.push(middle);
-  const lats = near.map((p) => p.lat);
-  const lons = near.map((p) => p.lon);
-  const [south, north, west, east] = [Math.min(...lats), Math.max(...lats), Math.min(...lons), Math.max(...lons)];
+  const xs = near.map((p) => worldX(p.lon));
+  const ys = near.map((p) => worldY(p.lat));
+  const [left, right, top, bottom] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
   const { clientWidth, clientHeight } = $("map-canvas");
-  view = { lat: (south + north) / 2, lon: (west + east) / 2, scale: 1 };
-  view.scale = limitScale(Math.min((clientWidth - 90) / Math.max(0.02, (east - west) * squeeze), (clientHeight - 130) / Math.max(0.02, north - south)));
+  const small = 0.00005; // about 2 km, for when there is only one place
+  view = {
+    x: (left + right) / 2,
+    y: (top + bottom) / 2,
+    size: Math.min((clientWidth - 90) / Math.max(small, right - left), (clientHeight - 130) / Math.max(small, bottom - top)),
+  };
+  limitView();
   redraw();
 }
 
-const limitScale = (scale) => Math.max(60, Math.min(400000, scale));
-
 function zoom(factor, x = $("map-canvas").clientWidth / 2, y = $("map-canvas").clientHeight / 2) {
-  const before = toPlace(x, y);
-  view.scale = limitScale(view.scale * factor);
-  const after = toPlace(x, y);
-  view.lat += before.lat - after.lat;
-  view.lon += before.lon - after.lon;
+  const { clientWidth, clientHeight } = $("map-canvas");
+  const [dx, dy] = [x - clientWidth / 2, y - clientHeight / 2];
+  const [atX, atY] = [view.x + dx / view.size, view.y + dy / view.size];
+  view.size *= factor;
+  limitView();
+  view.x = atX - dx / view.size;
+  view.y = atY - dy / view.size;
+  limitView();
   redraw();
+}
+
+// The street map, for when its files are on the PC. Without them, the shoreline is used.
+
+const LAND_COLORS = {
+  background: COLOR.water, earth: "#181e13", water: COLOR.water, glacier: "#232a20",
+  park_a: "#1e2a16", park_b: "#1e2a16", wood_a: "#1c2715", wood_b: "#1c2715", scrub_a: "#1c2616", scrub_b: "#1c2616",
+  hospital: "#211f18", industrial: "#1d2119", school: "#1f2219", pedestrian: "#20261a", sand: "#25261a", beach: "#25261a",
+  aerodrome: "#1f231c", zoo: "#1e2a16", military: "#25201a", runway: "#343b2b", buildings: "#222919", pier: "#2a3121",
+  railway: "#3c4335", boundaries: "#77705a",
+};
+
+function streetFlavor() {
+  const flavor = { ...basemaps.namedFlavor("black"), ...LAND_COLORS };
+  for (const key of Object.keys(flavor)) {
+    if (/_halo$/.test(key)) flavor[key] = COLOR.halo;
+    else if (/_label/.test(key)) flavor[key] = /city|country/.test(key) ? "#a3a98f" : "#838a70";
+    else if (/casing/.test(key)) flavor[key] = "#12160e";
+    else if (/highway/.test(key)) flavor[key] = "#5f6349";
+    else if (/major/.test(key)) flavor[key] = "#4a5139";
+    else if (/^(tunnel|bridges|minor|link|other)/.test(key)) flavor[key] = "#343c29";
+  }
+  return flavor;
+}
+
+/** The world in little detail, and the region with every street on top of it. */
+function streetStyle() {
+  const here = location.origin;
+  const source = (name) => ({ type: "vector", url: `pmtiles://${here}/maps/${name}.pmtiles` });
+  const layersOf = (name) =>
+    basemaps
+      .layers(name, streetFlavor(), { lang: "en" })
+      // Symbols such as motorway shields and shops would crowd out the radios.
+      .filter((layer) => layer.type !== "symbol" || (layer.layout["text-field"] && !/pois|shield|oneway|address/.test(layer.id)))
+      .map((layer) => {
+        const copy = { ...layer, id: `${name} ${layer.id}`, layout: { ...layer.layout } };
+        for (const key of Object.keys(copy.layout)) if (key.startsWith("icon-")) delete copy.layout[key];
+        if (name === "region") copy.minzoom = Math.max(6, layer.minzoom ?? 0);
+        return copy;
+      });
+  const names = ["world", "region"].filter((name) => state.maps[name]);
+  const all = names.flatMap((name, i) => layersOf(name).filter((layer) => i === 0 || layer.type !== "background"));
+  return {
+    version: 8,
+    glyphs: `${here}/maps/fonts/{fontstack}/{range}.pbf`,
+    sources: Object.fromEntries(names.map((name) => [name, source(name)])),
+    layers: [...all.filter((layer) => layer.type !== "symbol"), ...all.filter((layer) => layer.type === "symbol")],
+  };
+}
+
+const loadScript = (src) =>
+  new Promise((resolve, reject) => document.head.append(make("script", { src, onload: resolve, onerror: reject })));
+
+async function loadStreets() {
+  const [library] = await Promise.all([
+    import("/static/vendor/maplibre-gl.mjs"),
+    loadScript("/static/vendor/pmtiles.js"),
+    loadScript("/static/vendor/basemaps.js"),
+  ]);
+  library.setWorkerUrl("/static/vendor/maplibre-gl-worker.mjs");
+  library.addProtocol("pmtiles", new pmtiles.Protocol().tile);
+  const map = new library.Map({
+    container: "map-streets",
+    style: streetStyle(),
+    interactive: false, // the canvas above it handles every touch
+    attributionControl: false,
+    fadeDuration: 0,
+    maxZoom: 20,
+  });
+  map.once("load", () => {
+    streets = map;
+    $("map-credit").hidden = false;
+    redraw();
+  });
 }
 
 // Drawing
@@ -141,22 +239,29 @@ function paint(now) {
     canvas.height = Math.round(height * ratio);
   }
   const c = canvas.getContext("2d");
+  if (streets) {
+    const middle = placeAt(view.x, view.y);
+    streets.jumpTo({ center: [middle.lon, middle.lat], zoom: Math.log2(view.size / 512) });
+    streets.redraw(); // now, so that the markers do not lag behind the streets
+  }
   const font = getComputedStyle(document.documentElement).getPropertyValue("--label");
   c.setTransform(ratio, 0, 0, ratio, 0, 0);
-  c.fillStyle = COLOR.water;
-  c.fillRect(0, 0, width, height);
-
-  if (land) {
+  c.clearRect(0, 0, width, height);
+  if (!streets) {
+    c.fillStyle = COLOR.water;
+    c.fillRect(0, 0, width, height);
+  }
+  if (land && !streets) {
     const [x, y] = toScreen(origin);
     c.save();
     c.translate(x, y);
-    c.scale(view.scale, view.scale);
+    c.scale(view.size / LAND_SIZE, view.size / LAND_SIZE);
     c.fillStyle = COLOR.land;
     c.fill(land.fill);
     c.fillStyle = COLOR.water;
     c.fill(land.water);
     c.strokeStyle = COLOR.shore;
-    c.lineWidth = 1.2 / view.scale;
+    c.lineWidth = (1.2 * LAND_SIZE) / view.size;
     c.lineJoin = "round";
     c.stroke(land.shore);
     c.restore();
@@ -214,7 +319,7 @@ function paint(now) {
 }
 
 function drawGrid(c, width, height, font) {
-  const step = niceStep(110 / view.scale);
+  const step = niceStep((110 * 360) / view.size);
   const first = toPlace(0, height);
   const last = toPlace(width, 0);
   const digits = Math.max(0, Math.ceil(-Math.log10(step)));
@@ -241,8 +346,9 @@ function drawGrid(c, width, height, font) {
 
 function drawRings(c, width, height, home, font, taken) {
   const [x, y] = toScreen(home);
-  const pixels = view.scale / KM_PER_DEGREE;
+  const pixels = view.size / (EARTH_KM * Math.cos(radians(home.lat)));
   const step = niceStep(75 / pixels);
+  if (step > 200) return; // from far away, a circle on this map would be wrong
   c.strokeStyle = COLOR.ring;
   c.lineWidth = 1;
   c.font = `12px ${font}`;
@@ -349,8 +455,8 @@ function choosePlace(key, centre = false) {
     if (p.type === 1) card.push(make("button", { type: "button", className: "primary", textContent: "Message", onclick: () => startDirect(p) }));
     $("map-card").replaceChildren(...card);
     if (centre) {
-      Object.assign(view, { lat: p.lat, lon: p.lon });
-      view.scale = Math.max(view.scale, 3000);
+      view = { x: worldX(p.lon), y: worldY(p.lat), size: Math.max(view.size, 1000000) };
+      limitView();
     }
   }
   redraw();
@@ -398,6 +504,7 @@ function updateMap() {
       return button;
     }),
   );
+  if (mapOpen()) openMap();
   choosePlace(all.some((p) => p.public_key === chosen) ? chosen : null);
 }
 
@@ -407,7 +514,12 @@ function heardOnMap() {
 }
 
 function openMap() {
-  if (!land) loadLand().catch(() => {}); // without the shoreline, the rest still works
+  // Without any map behind them, the radios and distances still work.
+  if (!land) loadLand().catch(() => {});
+  if (!streetsAsked && state?.maps.world && state.maps.fonts) {
+    streetsAsked = true;
+    loadStreets().catch((error) => console.warn("The street map did not load.", error));
+  }
   redraw();
 }
 
@@ -430,8 +542,9 @@ function startMap() {
     moved += Math.hypot(now[0] - before[0], now[1] - before[1]);
     if (moved < 6) return;
     const share = other ? 0.5 : 1; // each of two fingers moves the middle by half
-    view.lon -= ((now[0] - before[0]) * share) / squeeze / view.scale;
-    view.lat += ((now[1] - before[1]) * share) / view.scale;
+    view.x -= ((now[0] - before[0]) * share) / view.size;
+    view.y -= ((now[1] - before[1]) * share) / view.size;
+    limitView();
     if (other) {
       const spread = (p) => Math.max(10, Math.hypot(p[0] - other[0], p[1] - other[1]));
       zoom(spread(now) / spread(before), (now[0] + other[0]) / 2, (now[1] + other[1]) / 2);
@@ -457,5 +570,9 @@ function startMap() {
     updateMap();
     choosePlace(chosen, true);
   };
-  new ResizeObserver(redraw).observe(canvas);
+  new ResizeObserver(() => {
+    streets?.resize();
+    if (view && canvas.clientHeight) limitView();
+    redraw();
+  }).observe(canvas);
 }

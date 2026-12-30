@@ -153,6 +153,25 @@ def test_simulated_radio_has_its_own_history(site):
     assert database_path(real) != database_path(site.config)
 
 
+def test_maps_are_served_in_parts(site, tmp_path):
+    fonts = tmp_path / "maps" / "fonts" / "Noto Sans Regular"
+    fonts.mkdir(parents=True)
+    (fonts / "0-255.pbf").write_bytes(b"letters")
+    (tmp_path / "maps" / "world.pmtiles").write_bytes(b"0123456789")
+    with TestClient(site.app) as client:
+        assert client.get("/maps/world.pmtiles").status_code == 401
+        assert client.get("/maps/fonts/Noto Sans Regular/0-255.pbf").status_code == 401
+        site.login(client)
+        part = client.get("/maps/world.pmtiles", headers={"Range": "bytes=2-4"})
+        assert (part.status_code, part.content) == (206, b"234")
+        assert client.get("/maps/region.pmtiles").status_code == 404
+        assert client.get("/maps/chat.pmtiles").status_code == 422
+        assert client.get("/maps/fonts/Noto Sans Regular/0-255.pbf").content == b"letters"
+        assert client.get("/maps/fonts/..%2F..%2F/0-255.pbf").status_code == 404
+        maps = client.get("/api/state").json()["maps"]
+        assert maps == {"world": True, "region": False, "fonts": True}
+
+
 def test_page_never_builds_html_from_text():
     from meshy.web import STATIC
 

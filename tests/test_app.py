@@ -66,7 +66,9 @@ def test_map_data_is_shipped():
 
 
 def test_pages_use_no_other_host():
-    for file in STATIC.rglob("*"):
+    # The vendored map libraries mention addresses in messages. The content security
+    # policy, tested in test_web.py, stops every page from loading anything elsewhere.
+    for file in STATIC.glob("*"):
         if file.suffix in {".html", ".css", ".js"}:
             text = file.read_text(encoding="utf-8")
             assert not re.search(r"(https?:)?//[a-z0-9-]+\.[a-z]", text), file.name

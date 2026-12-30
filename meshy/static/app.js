@@ -222,7 +222,7 @@ function setRadio(radio) {
 function ago(seconds) {
   const passed = Math.max(0, Math.round(Date.now() / 1000 + clockGap - seconds));
   if (passed < 5) return "just now";
-  if (passed < 60) return `${passed} seconds ago`;
+  if (passed < 60) return `${passed} s ago`;
   if (passed < 3600) return `${Math.floor(passed / 60)} min ago`;
   return `${dayName(seconds)} at ${clock(seconds)}`;
 }

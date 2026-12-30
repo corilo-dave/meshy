@@ -126,12 +126,22 @@ the sender's name is only text that they chose, so your names are not used there
 
 ## The map
 
-The map shows every radio that shares its position. It is drawn from
-`meshy/static/land.json`, so it needs no internet. That file covers the south coast
-of British Columbia. Elsewhere the map still shows the radios and distances, only
-without the shoreline. To cover another area, see `tools/make_map.py`.
+The map shows every radio that shares its position, and needs no internet. Download the
+maps once, while online:
 
-The shoreline is GSHHG 2.3.7 by Wessel and Smith (1996), under the GNU LGPL. It is
+    python -m tools.get_maps
+
+This puts about 500 MB in `data/maps`: the whole world in little detail, and every
+street from Tacoma to Whistler. Add `--box west,south,east,north` for another region.
+The files are not committed. For staging or production, copy the `maps` folder into that
+copy's `data` folder, such as `C:\ProgramData\Meshy\production\data`. The maps are made by
+[Protomaps](https://protomaps.com) from OpenStreetMap data, and the page must keep the
+credit it shows.
+
+Without those files, the map falls back to a simple shoreline of the south coast of
+British Columbia, `meshy/static/land.json`. `tools/make_map.py` makes it for other areas.
+
+That shoreline is GSHHG 2.3.7 by Wessel and Smith (1996), under the GNU LGPL. It is
 not made for navigation, and it leaves out some narrow inlets and rivers.
 
 ## Choices the spec left open
