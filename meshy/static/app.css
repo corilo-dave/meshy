@@ -643,6 +643,18 @@ dd { margin: 0; overflow-wrap: anywhere; }
 .fold-foot button { width: 100%; }
 .neighbours li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 .8rem; padding: .45rem 0; border-bottom: 1px solid var(--line); }
 .neighbours small { color: var(--quiet); }
+#report-something { display: flex; align-items: center; justify-content: center; gap: .3rem; }
+#report-something svg { width: 1.2rem; height: 1.2rem; }
+.report-menu { overflow-y: auto; width: 17rem; max-width: calc(100vw - 1rem); padding: .3rem; gap: 0; }
+.report-menu button { display: flex; align-items: center; gap: .8rem; width: 100%; padding: .4rem .6rem; text-align: left; }
+.report-menu button:hover { background: var(--raised); }
+.report-menu .sky { flex: none; width: 1.6rem; height: 1.6rem; stroke-width: 1.7; color: var(--accent); }
+.report-menu span { display: grid; min-width: 0; }
+.report-menu small { color: var(--quiet); font-size: .8125rem; }
+.symbols { display: grid; grid-template-columns: repeat(5, 1fr); gap: .4rem; margin-top: .3rem; }
+.symbols button { display: grid; place-items: center; border: 1.5px solid var(--edge); border-radius: var(--round); background: var(--panel); }
+.symbols .sky { width: 1.7rem; height: 1.7rem; stroke-width: 1.7; }
+.symbols [aria-pressed=true] { border: 3px solid var(--accent); color: var(--accent); background: var(--raised); }
 .bulletin.ended { opacity: .6; }
 .show-removed label { display: flex; align-items: center; gap: .6rem; min-height: var(--tap); font-size: .9375rem; cursor: pointer; }
 .show-removed .late { color: var(--warn); font-weight: 600; }

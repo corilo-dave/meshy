@@ -317,3 +317,45 @@ async def test_our_report_stays_listed_when_it_fails(chat):
         # In a private message, no name is needed.
         chat.radio.deliver(dm("GOT IT - POWER - Hope: thanks", 9))
         await until(lambda: bulletins.overview(chat.db)[0]["got"])
+
+
+def test_a_notice_in_ones_own_words():
+    values = {"title": "Lane out, (south)", "symbol": "bridge", "note": "use Cambie"}
+    text = bulletins.write("notice", "Main St", values, None, None, (49.27, -123.13))
+    words = "NOTICE - Main St: Lane out south (bridge), use Cambie"
+    assert text == f"{words} | for now @49.270,-123.130"
+    read = bulletins.read(text)
+    assert read["values"] == {"title": "Lane out south", "symbol": "bridge", "note": "use Cambie"}
+    # A symbol that only a newer Meshy knows stays readable.
+    newer = bulletins.read("NOTICE - Main St: Loose dog (dog) | 3h")["values"]
+    assert (newer["title"], newer["symbol"]) == ("Loose dog (dog)", "info")
+    empty = bulletins.write("notice", "Main St", {"title": " "}, None, None, None)
+    assert bulletins.read(empty) is None
+
+
+@scenario
+async def test_two_notices_at_one_place(chat):
+    async with chat.running():
+        text = "NOTICE - Main St: {} | for now"
+        store = chat.service.report(PUBLIC, "client-store", text.format("Store closed (shop)"))
+        chat.service.report(PUBLIC, "client-lane", text.format("Lane out (road)"))
+        await until(lambda: len(chat.radio.calls("send_channel")) == 2)
+
+        def titles():
+            return {s["values"]["title"] for s in bulletins.overview(chat.db)}
+
+        assert titles() == {"Store closed", "Lane out"}
+        name = chat.service.radio_state()["name"]
+        got = f"GOT IT - NOTICE - Main St, Lane out: thanks, {name}"
+        chat.radio.deliver(said(got, 1, "Bob"))
+        await until(lambda: any(s["got"] for s in bulletins.overview(chat.db)))
+        assert [s["got"] for s in bulletins.overview(chat.db)] == [["Bob"], []]
+        ended = chat.service.end_report(store["id"], "client-end")
+        assert ended["text"] == "NOTICE - Main St, Store closed: no longer applies | ended"
+        assert titles() == {"Lane out"}
+
+
+def test_the_page_offers_the_same_symbols():
+    script = (Path(bulletins.__file__).parent / "static" / "services.js").read_text("utf-8")
+    block = script[script.index("const SYMBOLS") : script.index("const LEVEL_COLOR")]
+    assert re.findall(r'(\w+): \["', block) == list(bulletins.SYMBOLS)

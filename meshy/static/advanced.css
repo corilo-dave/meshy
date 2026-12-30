@@ -42,8 +42,8 @@
 }
 
 #telemetry { display: grid; gap: .5rem; }
-#telemetry dl { grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); }
-#telemetry dl div { padding: .45rem .7rem; background: var(--panel); }
+#telemetry dl { grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr)); gap: 1px; padding: 1px; }
+#telemetry dl div { padding: .45rem .7rem; background: var(--panel); box-shadow: 0 0 0 1px var(--line); }
 #telemetry dt { font-size: .85rem; }
 #telemetry dd { font: 700 1.3rem/1.3 var(--label); font-variant-numeric: tabular-nums; }
 #telemetry figure { padding: .5rem .7rem .6rem; border: 1px solid var(--line); background: var(--panel); }

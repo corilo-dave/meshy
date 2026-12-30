@@ -38,11 +38,21 @@ const REPORTS = {
   phones: { title: "Phones", ask: "Whether calls get through", question: "Do phones work?", hint: "Texts work, calls don’t", icon: "M7 2.5h10v19H7zM11 18.5h2", states: [["out", "Not at all", "bad"], ["weak", "Now and then", "poor"], ["working", "They work", "good"]] },
   shelter: { title: "Shelter", ask: "Where people can go", question: "How is the shelter?", hint: "Warm food, bring blankets", icon: "M3 11.5 12 4l9 7.5M6 9.5V20h12V9.5M12 20v-6", states: [["open", "It’s open", "good"], ["full", "It’s full", "poor"], ["closed", "It’s closed", "bad"]] },
   weather: { title: "Weather", ask: "What it’s like where you are", question: "What’s the weather?", hint: "River rising" },
+  notice: { title: "Notice", menu: "Other", ask: "A closed store, a blocked lane", question: "What’s happening?", hint: "Back on Monday" },
+};
+/** What a notice can show on the map. The names must match SYMBOLS in bulletins.py. */
+const SYMBOLS = {
+  warning: ["Warning", "M12 4 2.5 20h19zM12 10v4.5M12 17.2v.01"], info: ["Information", "M12 11v6M12 7.5v.01M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z"],
+  shop: ["Store", "M4 10v10h16V10M3 10l2-6h14l2 6a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0zM10 20v-5h4v5"], road: ["Road", "M8 3 4 21M16 3l4 18M12 4v3M12 10.5v3M12 17v3"],
+  bridge: ["Bridge", "M2 16h20M6 5v15M18 5v15M2 12c3-1 4-4 4-7 1 5 11 5 12 0 0 3 1 6 4 7"], tree: ["Tree", "M12 21v-5M12 3l5 6h-3l4 6H6l4-6H7z"],
+  fire: ["Fire", "M12 3c1 4 6 6 6 11a6 6 0 0 1-12 0c0-2 1-4 3-5 0 2 1 3 2 3 1-3-1-5 1-9z"], medical: ["Medical", "M9.5 4h5v5.5H20v5h-5.5V20h-5v-5.5H4v-5h5.5z"],
+  food: ["Food and water", "M7 3v7a2 2 0 0 0 4 0V3M9 12v9M17 21v-8M17 13c-3-1-3-9 0-10z"], people: ["Meeting point", "M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20a6.5 6.5 0 0 1 13 0M16 4.3a3.5 3.5 0 0 1 0 6.4M18 14a6.5 6.5 0 0 1 3.5 6"],
 };
 const LEVEL_COLOR = { bad: "--bad", poor: "--due", good: "--good" };
 const stateWords = { power: { out: "Power is out", flickering: "Power comes and goes", on: "Power is on" }, water: { out: "No water", "boil first": "Boil water first", on: "Water is fine" }, road: { closed: "Road closed", difficult: "Road is difficult", open: "Road is open" }, phones: { out: "Phones are out", weak: "Phones are weak", working: "Phones work" }, shelter: { open: "Shelter is open", full: "Shelter is full", closed: "Shelter is closed" } };
 
-const reportPath = (kind, values = {}) => REPORTS[kind].icon ?? SKY_PATHS[values.sky] ?? (values.temperature === undefined ? SKY_PATHS["partly cloudy"] : THERMOMETER);
+const stateText = (kind, values) => (kind === "notice" ? values.title : stateWords[kind][values.state]);
+const reportPath = (kind, values = {}) => REPORTS[kind].icon ?? (kind === "notice" ? SYMBOLS[values.symbol ?? "warning"][1] : null) ?? SKY_PATHS[values.sky] ?? (values.temperature === undefined ? SKY_PATHS["partly cloudy"] : THERMOMETER);
 const reportIcon = (kind, values) => draw("svg", { viewBox: "0 0 24 24", class: `sky ${values?.level ?? ""}`, "aria-hidden": "true" }, draw("path", { d: reportPath(kind, values) }));
 const degrees = (value) => `${String(value).replace("-", "−")}°C`;
 const capital = (words) => words[0].toUpperCase() + words.slice(1);
@@ -58,8 +68,9 @@ function weatherFacts(v) {
 /** One line, such as "Weather in Hope: 8°C, rain". */
 function reportWords({ kind, place, values, withdrawn, receipt, to }) {
   if (receipt) return `Got the ${kind} report for ${place}${to ? `. Thanks, ${to}` : ""}`;
+  if (withdrawn && kind === "notice") return `${place}: no longer applies`;
   if (withdrawn) return `${REPORTS[kind].title} in ${place}: no longer applies`;
-  if (kind !== "weather") return `${stateWords[kind][values.state]}: ${place}`;
+  if (kind !== "weather") return `${stateText(kind, values)}: ${place}`;
   const main = [values.temperature === undefined ? "" : degrees(values.temperature), values.sky].filter(Boolean).join(", ");
   return `Weather in ${place}: ${main || weatherFacts(values)}`;
 }
@@ -82,7 +93,7 @@ function reportCard(report, at, ...more) {
     { className: `bubble report${ended ? " ended" : ""}` },
     make("div", { className: "report-main" },
       reportIcon(kind, values),
-      make("div", {}, make("small", { textContent: `${REPORTS[kind].title} · ${place}` }), make("b", { className: weather ? "" : "words", textContent: !weather ? stateWords[kind][values.state] : values.temperature === undefined ? capital(values.sky ?? "Report") : degrees(values.temperature) }), ...(values.temperature !== undefined && values.sky ? [make("span", { textContent: capital(values.sky) })] : []))),
+      make("div", {}, make("small", { textContent: `${REPORTS[kind].title} · ${place}` }), make("b", { className: weather ? "" : "words", textContent: !weather ? stateText(kind, values) : values.temperature === undefined ? capital(values.sky ?? "Report") : degrees(values.temperature) }), ...(values.temperature !== undefined && values.sky ? [make("span", { textContent: capital(values.sky) })] : []))),
   );
   if (facts) card.append(make("p", { className: "report-wind" }, ...(values.wind_from && values.wind ? [windArrow(values.wind_from)] : []), capital(facts)));
   if (values.within) card.append(make("p", { textContent: `Reaches about ${kilometres(values.within)}` }));
@@ -246,7 +257,7 @@ function removedPart(row) {
 
 let reading = null; // {id, key}
 
-const reportKey = (s) => [s.conversation_id, s.mine, s.from, s.kind, s.place.toLowerCase()].join("|");
+const reportKey = (s) => [s.conversation_id, s.mine, s.from, s.kind, s.place.toLowerCase(), s.values?.title?.toLowerCase()].join("|");
 const readBulletin = (id) => ({ id, key: null });
 const showBulletin = (s) => openPage(`bulletin-${s.id}`);
 
@@ -304,7 +315,7 @@ function reportRow(s, open) {
   actions.append(...gotButton(s, "secondary"));
   if (s.mine) actions.append(button("Update it", fromService(s), s.late && !askAgain(s) ? "primary" : "secondary"));
   // Their note is their own. Yours goes to the same people.
-  else if (s.kind !== "weather" && !s.ended) actions.append(button("Same here", { kind: s.kind, place: s.place, state: s.values.state, valid: s.valid, conversation_id: chat?.can_send ? s.conversation_id : undefined }));
+  else if (s.kind !== "weather" && !s.ended) actions.append(button("Same here", { kind: s.kind, place: s.place, state: s.values.state, title: s.values.title, symbol: s.values.symbol, position: s.kind === "notice" ? s.position : undefined, valid: s.valid, conversation_id: chat?.can_send ? s.conversation_id : undefined }));
   actions.append(make("button", { type: "button", className: "plain", textContent: s.mine && !s.ended ? "Remove it" : "Hide", data: { focus: `remove ${s.id}` }, onclick: () => showRemoveReport(s, chat) }));
   row.append(actions);
   return row;
@@ -344,7 +355,7 @@ function showRemoveReport(s, chat) {
     make("p", { textContent: reportWords(s) }),
     quiet(s.mine ? "It has ended. This takes it off your screens." : "Only its sender can remove it for everyone. This takes it off the screens in your home, and nobody is told. If they send a newer one, you see that."),
     sheetForm("Hide it here", [], () => api("POST", `/services/${s.id}/hide`), done),
-    ...(s.mine || s.kind === "weather" || !chat?.can_send ? [] : [quiet("Is it wrong? Then tell others what you see:"), other("It’s different here", () => {
+    ...(s.mine || ["weather", "notice"].includes(s.kind) || !chat?.can_send ? [] : [quiet("Is it wrong? Then tell others what you see:"), other("It’s different here", () => {
       const before = { kind: s.kind, place: s.place, conversation_id: s.conversation_id };
       if (ADVANCED) return showReportSheet(before);
       $("sheet").close();
@@ -445,15 +456,24 @@ function historyLine({ history }) {
 // Reporting. Meshy asks what is happening, then for the details. Both levels use the same
 // questions: in the guide at the simple level, and in a sheet at the advanced one.
 
-const fromService = (s) => ({ kind: s.kind, place: s.place, ...s.values, valid: s.valid, every: s.every ?? "", position: s.position, conversation_id: s.conversation_id });
+const fromService = (s) => ({ replaces: s, kind: s.kind, place: s.place, ...s.values, valid: s.valid, every: s.every ?? "", position: s.position, conversation_id: s.conversation_id });
 const OPEN_END = 24; // hours, as in bulletins.py
 const REACHES = [0.2, 0.5, 1, 2, 5, 10, 25, 50]; // km
 const HOURS = [[1, "1 hour"], [3, "3 hours"], [6, "6 hours"], [12, "12 hours"], [24, "1 day"], [48, "2 days"], [96, "4 days"]];
 
 /** The first question. `then` gets the kind of report. */
 const reportKinds = (then) => [
-  make("div", { className: "kinds" }, ...Object.entries(REPORTS).map(([kind, about]) => make("button", { type: "button", onclick: () => then(kind) }, reportIcon(kind), make("b", { textContent: about.title }), make("small", { textContent: about.ask })))),
+  make("div", { className: "kinds" }, ...Object.entries(REPORTS).map(([kind, about]) => make("button", { type: "button", onclick: () => then(kind) }, reportIcon(kind), make("b", { textContent: about.menu ?? about.title }), make("small", { textContent: about.ask })))),
 ];
+
+/** The kinds of report, below the button that asks for them. */
+function reportMenu(button) {
+  if (menu) return closeMenu();
+  showMenu(button, make("div", { className: "menu report-menu" }, ...Object.entries(REPORTS).map(([kind, about]) => make("button", { type: "button", onclick: () => {
+    closeMenu();
+    showReportSheet({ kind });
+  } }, reportIcon(kind), make("span", {}, make("b", { textContent: about.menu ?? about.title }), make("small", { textContent: about.ask }))))));
+}
 
 function showReportSheet(before) {
   if (before) return openSheet(REPORTS[before.kind].question, ...reportForm(before, () => $("sheet").close()));
@@ -507,18 +527,30 @@ function reportForm(before, done) {
   const note = field("Anything else?", { value: before.note ?? "", placeholder: about.hint, maxLength: 80, autocapitalize: "sentences" });
   const valid = select("How long is this likely to hold?", [["", "Unknown"], ...HOURS], before.valid ?? "");
   const every = select("You will share again", [["", "Not planned"], ...HOURS.map(([n, words]) => [n, `Every ${words.replace(/^1 /, "")}`])], before.every);
+  // A notice says it in the sender's own words, with a symbol.
+  const notice = before.kind === "notice";
+  const title = field("What is it?", { value: before.title ?? "", placeholder: "Store closed", required: notice, maxLength: 24, autocapitalize: "sentences" });
+  let symbol = before.symbol ?? "warning";
+  const symbols = make("div", { className: "symbols", role: "group", ariaLabel: "Symbol" });
+  const drawSymbols = () => symbols.replaceChildren(...Object.entries(SYMBOLS).map(([key, [words]]) => make("button", { type: "button", title: words, ariaLabel: words, ariaPressed: String(key === symbol), data: { symbol: key }, onclick: () => {
+    symbol = key;
+    drawSymbols();
+    symbols.querySelector(`[data-symbol=${key}]`).focus();
+    preview();
+  } }, reportIcon("notice", { symbol: key }))));
   // Only for what covers an area. Its circle is drawn on the map.
-  const covers = !["road", "shelter"].includes(before.kind);
+  const covers = !["road", "shelter", "notice"].includes(before.kind);
   const sizes = before.within && !REACHES.includes(before.within) ? [before.within, ...REACHES].sort((a, b) => a - b) : REACHES;
   const within = select("How far does it reach?", [["", "Not known"], ...sizes.map((km) => [km, `About ${kilometres(km)} around`])], before.within ?? "");
   let position = before.position ?? null;
-  const clientId = uuid();
+  const [clientId, endId] = [uuid(), uuid()];
   const filled = (input) => (input.value === "" ? null : Number(input.value));
   const values = () => ({
     kind: before.kind,
     place: place.input.value,
     values: weather
       ? { temperature: filled(temperature.input), sky: sky.input.value || null, wind: filled(wind.input), wind_from: from.input.value || null, gusts: before.gusts ?? null, humidity: before.humidity ?? null, note: note.input.value, within: covers ? filled(within.input) : null }
+      : notice ? { title: title.input.value, symbol, note: note.input.value }
       : { state: chosen, within: covers ? filled(within.input) : null, note: note.input.value },
     valid: Number(valid.input.value) || null,
     every: Number(every.input.value) || null,
@@ -527,7 +559,7 @@ function reportForm(before, done) {
   const draft = () => {
     const v = values();
     const known = Object.fromEntries(Object.entries(v.values).filter(([, value]) => value !== null));
-    return { kind: v.kind, ...known, place: v.place, valid: v.valid, every: v.every ?? "", position, conversation_id: to.input.value };
+    return { replaces: before.replaces, kind: v.kind, ...known, place: v.place, valid: v.valid, every: v.every ?? "", position, conversation_id: to.input.value };
   };
   const spot = make("div", { className: "spot" });
   const drawSpot = () => {
@@ -557,26 +589,34 @@ function reportForm(before, done) {
     const shown = await api("POST", "/services", values()).catch(() => null);
     if (mine !== turn || !shown) return;
     const left = (state.conversations.find((c) => c.id === to.input.value)?.limit ?? 150) - shown.bytes;
-    text.textContent = shown.ok ? shown.text : weather ? "Say where, and at least the temperature, the sky or the wind." : "Choose what you see, and say where.";
+    text.textContent = shown.ok ? shown.text : weather ? "Say where, and at least the temperature, the sky or the wind." : notice ? "Say what it is, and where." : "Choose what you see, and say where.";
     room.textContent = left < 0 ? `${-left} characters too long. Write less in “Anything else?”.` : "";
     room.classList.toggle("error", left < 0);
   };
   const form = sheetForm(
     "Send this report",
     [
-      ...(weather ? [make("div", { className: "two" }, temperature.row, sky.row), make("div", { className: "two" }, wind.row, from.row)] : [states]),
+      ...(weather ? [make("div", { className: "two" }, temperature.row, sky.row), make("div", { className: "two" }, wind.row, from.row)] : notice ? [title.row, make("div", {}, quiet("Its symbol:"), symbols)] : [states]),
       place.row,
       names,
       note.row,
       ...(covers ? [within.row] : []),
       spot,
       valid.row,
-      ...(ADVANCED ? [every.row] : []),
+      ...(ADVANCED && !notice ? [every.row] : []),
       to.row,
       strangers,
       make("div", {}, quiet("They will see:"), text, room),
     ],
-    () => api("POST", "/services", { ...values(), conversation_id: to.input.value, client_id: clientId }),
+    async () => {
+      const sent = values();
+      await api("POST", "/services", { ...sent, conversation_id: to.input.value, client_id: clientId });
+      // With another name or place it is a new report, so the old one has to go.
+      const old = before.replaces;
+      if (!old || old.ended || old.removed || old.conversation_id !== to.input.value) return;
+      const same = (a, b) => (a ?? "").trim().toLowerCase() === (b ?? "").trim().toLowerCase();
+      if (!same(old.place, sent.place) || !same(old.values.title, sent.values.title)) await api("POST", `/services/${old.id}/end`, { client_id: endId });
+    },
     () => {
       localStorage.setItem("report to", to.input.value);
       localStorage.setItem("my area", place.input.value.trim());
@@ -587,6 +627,7 @@ function reportForm(before, done) {
   );
   form.oninput = preview;
   drawStates();
+  drawSymbols();
   drawSpot();
   preview();
   return [form];
@@ -678,7 +719,7 @@ function drawReports(c, font, taken) {
   for (const s of onMap()) {
     const [x, y] = toScreen(s);
     if (x < -60 || y < -40 || x > c.canvas.clientWidth + 60 || y > c.canvas.clientHeight + 40) continue;
-    const words = s.kind !== "weather" ? capital(s.values.state) : s.values.temperature === undefined ? "" : degrees(s.values.temperature).replace("C", "");
+    const words = s.kind === "notice" ? s.values.title : s.kind !== "weather" ? capital(s.values.state) : s.values.temperature === undefined ? "" : degrees(s.values.temperature).replace("C", "");
     const color = s.values.level ? getComputedStyle(document.documentElement).getPropertyValue(LEVEL_COLOR[s.values.level]) : COLOR.ink;
     c.font = `bold 15px ${font}`;
     const width = 30 + (words ? c.measureText(words).width + 8 : 0);

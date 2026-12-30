@@ -646,7 +646,7 @@ class ChatService:
         report = message["service"]
         if not bulletins.is_report(report):
             raise Refused("not_found", "That is not a report.", 404)
-        text = bulletins.write_end(report["kind"], report["place"])
+        text = bulletins.write_end(report)
         return self.send(message["conversation_id"], client_id, text)
 
     def confirm_report(self, id: int, client_id: str) -> dict:
@@ -656,7 +656,7 @@ class ChatService:
         if not bulletins.is_report(report) or message["direction"] != "in":
             raise Refused("not_found", "That is not someone's report.", 404)
         # A private message has one reader. Anywhere else, say whose report it was.
-        text = bulletins.write_got(report["kind"], report["place"], self.db.signed_as(message))
+        text = bulletins.write_got(report, self.db.signed_as(message))
         return self.send(message["conversation_id"], client_id, text)
 
     def hide_report(self, id: int) -> None:

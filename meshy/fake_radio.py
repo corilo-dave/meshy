@@ -387,7 +387,7 @@ class DemoRadio(FakeRadio):
         words = "Bob: Heard you here"
         report = bulletins.read(text)
         if bulletins.is_report(report):
-            words = f"Bob: {bulletins.write_got(report['kind'], report['place'], self.info.name)}"
+            words = f"Bob: {bulletins.write_got(report, self.info.name)}"
         reply = Incoming("channel", words, timestamp, slot=slot, snr=1.5, hops=5)
         reply = replace(reply, path=self.far)
         self._later(2.5, [reply])

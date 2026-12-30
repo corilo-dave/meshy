@@ -5,12 +5,16 @@
     POWER - Lynn Valley: out | for now
     POWER - Lynn Valley: out, within 2 km, since noon | 12h
     POWER - Lynn Valley: no longer applies | ended
+    NOTICE - Main St: Store closed (shop), back on Monday | for now
+    NOTICE - Main St, Store closed: no longer applies | ended
     GOT IT - POWER - Lynn Valley: thanks, Alice
 
 The first word says what it is, and so how to draw it. After the bar come how long it holds,
 when to expect the next one, and where it is about. "Within 2 km" is how far it reaches, as
 its sender estimates. All but the place, one value and the time can be left out. A new kind
 of service is a new entry in KINDS and a way to draw it.
+A NOTICE is for everything else, in the sender's own words, with a symbol for the map. There
+can be several at one place, so what it says is a part of its name.
 Like every message, it proves nothing about who sent it.
 """
 
@@ -33,6 +37,9 @@ STATES = {
     "PHONES": {"out": "bad", "weak": "poor", "working": "good"},
     "SHELTER": {"closed": "bad", "full": "poor", "open": "good"},
 }
+# What a notice can show on the map. The page must offer the same ones.
+SYMBOLS = ("warning", "info", "shop", "road", "bridge", "tree", "fire", "medical", "food")
+SYMBOLS += ("people",)
 WINDS = ("N", "NE", "E", "SE", "S", "SW", "W", "NW")
 OPEN_END = 24  # hours: "for now" is old news after this long without an update
 KEPT = 24 * 3600  # an ended report stays listed this long
@@ -46,9 +53,9 @@ SHAPE = re.compile(
 
 
 # A message cannot be unsent, so the sender says that their report is over.
-END = re.compile(r"(?P<kind>[A-Z]+) - (?P<place>[^:|@]{1,30}): no longer applies \| ended")
+END = re.compile(r"(?P<kind>[A-Z]+) - (?P<place>[^:|@]{1,62}): no longer applies \| ended")
 # Someone says that they got a report. The name is that of its sender, for where many write.
-GOT = re.compile(r"GOT IT - (?P<kind>[A-Z]+) - (?P<place>[^:|@]{1,30}): thanks(?:, (?P<to>.+))?")
+GOT = re.compile(r"GOT IT - (?P<kind>[A-Z]+) - (?P<place>[^:|@]{1,62}): thanks(?:, (?P<to>.+))?")
 REACH = re.compile(r"within (\d{1,3}(?:\.\d{1,2})?) (km|m)")
 UNSENT = ("queued", "failed")
 
@@ -150,7 +157,25 @@ def status(states: dict[str, str]) -> Kind:
     return Kind(read_status, write_status)
 
 
+def read_notice(body: str) -> dict | None:
+    title, *notes = (part.strip() for part in body.split(","))
+    found = re.fullmatch(rf"(.+) \(({'|'.join(SYMBOLS)})\)", title)
+    title, symbol = found.groups() if found else (title, "info")
+    if not 1 <= len(title) <= 30:
+        return None
+    return {"title": title, "symbol": symbol, "note": ", ".join(notes)}
+
+
+def write_notice(values: dict) -> str:
+    title = _clean(re.sub(r"[,()]", " ", values.get("title") or ""))
+    if not title:
+        return ""
+    title += f" ({values.get('symbol') or 'info'})"
+    return ", ".join(filter(None, (title, _clean(values.get("note") or ""))))
+
+
 KINDS = {"WEATHER": Kind(read_weather, write_weather, "temperature")}
+KINDS["NOTICE"] = Kind(read_notice, write_notice)
 KINDS |= {word: status(states) for word, states in STATES.items()}
 
 
@@ -209,13 +234,20 @@ def write(
     return text
 
 
-def write_end(kind: str, place: str) -> str:
-    return f"{kind.upper()} - {place}: no longer applies | ended"
+def name_of(report: dict) -> str:
+    """What a report is about. Only a notice needs more than its place."""
+    title = report.get("values", {}).get("title")
+    return f"{report['place']}, {_clean(title.replace(':', ' '))}" if title else report["place"]
 
 
-def write_got(kind: str, place: str, to: str | None) -> str:
+def write_end(report: dict) -> str:
+    return f"{report['kind'].upper()} - {name_of(report)}: no longer applies | ended"
+
+
+def write_got(report: dict, to: str | None) -> str:
     name = _clean(to or "")
-    return f"GOT IT - {kind.upper()} - {place}: thanks{f', {name}' if name else ''}"
+    thanks = f"thanks, {name}" if name else "thanks"
+    return f"GOT IT - {report['kind'].upper()} - {name_of(report)}: {thanks}"
 
 
 def is_report(service: dict | None) -> bool:
@@ -255,7 +287,7 @@ def everything(db: "Database") -> list[dict]:
             continue
         author = "" if mine else message["sender_name"]
         chat = message["conversation_id"]
-        key = (chat, mine, author, report["kind"], report["place"].casefold())
+        key = (chat, mine, author, report["kind"], name_of(report).casefold())
         if report["withdrawn"] and key not in services and key not in withdrawn:
             withdrawn.add(key)
             # Only a private message is confirmed, so in a channel "sent" is the end of it.
@@ -275,7 +307,7 @@ def everything(db: "Database") -> list[dict]:
         due = message["created_at"] + every if every else None
         # The newest come first, so these were all written after this report.
         signed = _clean(db.get("radio_name") or "" if mine else db.signed_as(message))
-        about = (chat, report["kind"], report["place"].casefold())
+        about = (chat, report["kind"], name_of(report).casefold())
         got = [r for r in receipts if r["about"] == about and r["to"] in (None, signed)]
         ours = next((r["status"] for r in got if r["mine"]), None)
         gone = "sender" if key in withdrawn else "here" if message["id"] in hidden else None

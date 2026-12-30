@@ -169,6 +169,8 @@ class ReportValues(BaseModel):
     """`state` is for everything but the weather."""
 
     state: str | None = Field(default=None, max_length=20)
+    title: str | None = Field(default=None, max_length=30)  # what a notice says
+    symbol: Literal[bulletins.SYMBOLS] | None = None
     temperature: float | None = Field(default=None, ge=-60, le=60)
     sky: Literal[bulletins.SKIES] | None = None
     wind: int | None = Field(default=None, ge=0, le=400)
@@ -180,7 +182,7 @@ class ReportValues(BaseModel):
 
 
 class Report(BaseModel):
-    kind: Literal["weather", "power", "water", "road", "phones", "shelter"]
+    kind: Literal["weather", "power", "water", "road", "phones", "shelter", "notice"]
     place: str = Field(max_length=30)
     values: ReportValues
     valid: int | None = Field(default=None, ge=1, le=240)  # hours, or None if not known

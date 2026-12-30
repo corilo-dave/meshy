@@ -202,7 +202,8 @@ switching it off. Do those with a cable. This has only been tried with the simul
 
 People can report the power, water, roads, phones, shelters and the weather. Open
 *Bulletins*, on the main screen (*Simple*) or beside *Chats* and *People* (*Advanced*), and press *Report
-something*. Others with Meshy see a card, and a sign on the map until the report ends. In
+something*. For anything else, such as "Store closed", choose *Other*: say what it is, and pick a
+symbol for the map. Others with Meshy see a card, and a sign on the map until the report ends. In
 the MeshCore app it is a normal sentence:
 
     POWER - Lynn Valley: out, since noon | for now

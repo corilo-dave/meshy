@@ -1044,12 +1044,19 @@ function toggleMenu(cog) {
       closeMenu();
       openPage("settings");
     } }));
-  menu.cog = cog;
-  cog.ariaExpanded = "true";
+  showMenu(cog, menu);
+}
+
+/** Puts a menu below the button that opens it. */
+function showMenu(button, box) {
+  menu = box;
+  menu.cog = button;
+  button.ariaExpanded = "true";
   document.body.append(menu);
-  const at = cog.getBoundingClientRect();
+  const at = button.getBoundingClientRect();
   menu.style.top = `${at.bottom + 4}px`;
   menu.style.left = `${Math.max(8, Math.min(innerWidth - menu.offsetWidth - 8, at.right - menu.offsetWidth))}px`;
+  menu.style.maxHeight = `${innerHeight - at.bottom - 12}px`;
   menu.querySelector("button").focus();
 }
 
@@ -1061,7 +1068,7 @@ function closeMenu(back = false) {
   menu = null;
 }
 addEventListener("pointerdown", (event) => {
-  if (menu && !menu.contains(event.target) && !event.target.closest(".cog")) closeMenu();
+  if (menu && !menu.contains(event.target) && !menu.cog.contains(event.target)) closeMenu();
 });
 addEventListener("keydown", (event) => {
   if (event.key === "Escape") closeMenu(true);
@@ -1444,7 +1451,8 @@ $("filter").onkeydown = (event) => {
   closeFilter();
 };
 $("add-repeater").onclick = chooseRepeater;
-$("report-something").onclick = () => showReportSheet();
+$("report-something").onclick = () => reportMenu($("report-something"));
+$("report-something").setAttribute("aria-haspopup", "true");
 $("bulletins-help").onclick = showAboutBulletins;
 $("show-chats").onclick = () => showList("chats");
 $("show-people").onclick = () => showList("people");
