@@ -134,6 +134,12 @@ const onUpdate = {
       markRead();
     }
   },
+  gone({ id }) {
+    if (!state) return;
+    state.conversations = state.conversations.filter((c) => c.id !== id);
+    if (current === id) goHome();
+    else drawList();
+  },
   message(message) {
     refreshHome();
     if (message.conversation_id !== current) return;
@@ -326,29 +332,32 @@ function drawList() {
   const order = (c) => c.last_message?.id ?? 0;
   state.conversations.sort((a, b) => order(b) - order(a) || a.title.localeCompare(b.title));
   const focused = document.activeElement?.dataset?.id;
-  $("conversations").replaceChildren(
-    ...state.conversations.map((c) => {
-      const last = c.last_message;
-      const today = last && dayName(last.created_at) === "Today";
-      const when = last ? (today ? clock(last.created_at) : dayName(last.created_at)) : "";
-      const row = make(
-        "button",
-        { className: "conversation with-face", data: { id: c.id }, onclick: () => openChat(c.id) },
-        faceOf(c),
-        make("span", { className: "name", textContent: c.title }),
-        make("span", { className: "when", textContent: when }),
-        make("span", { className: "last", textContent: preview(c) }),
-      );
-      if (c.unread) {
-        const count = c.unread > 99 ? "99+" : String(c.unread);
-        row.append(make("span", { className: "badge", textContent: count, ariaLabel: `${count} unread` }));
-      }
-      row.classList.toggle("unread", c.unread > 0);
-      row.classList.toggle("current", c.id === current);
-      row.classList.toggle("left", !c.active);
-      return make("li", {}, row);
-    }),
-  );
+  const draw = (c) => {
+    const last = c.last_message;
+    const today = last && dayName(last.created_at) === "Today";
+    const when = last ? (today ? clock(last.created_at) : dayName(last.created_at)) : "";
+    const row = make(
+      "button",
+      { className: "conversation with-face", data: { id: c.id }, onclick: () => openChat(c.id) },
+      faceOf(c),
+      make("span", { className: "name", textContent: c.title }),
+      make("span", { className: "when", textContent: when }),
+      make("span", { className: "last", textContent: preview(c) }),
+    );
+    if (c.unread) {
+      const count = c.unread > 99 ? "99+" : String(c.unread);
+      row.append(make("span", { className: "badge", textContent: count, ariaLabel: `${count} unread` }));
+    }
+    row.classList.toggle("unread", c.unread > 0);
+    row.classList.toggle("current", c.id === current);
+    row.classList.toggle("left", !c.active);
+    return make("li", {}, row);
+  };
+  // A channel that was left only stays for its messages, in a list of its own.
+  const left = state.conversations.filter((c) => !c.active && c.last_message);
+  $("conversations").replaceChildren(...state.conversations.filter((c) => c.active).map(draw));
+  $("left-list").replaceChildren(...left.map(draw));
+  countFold("left", left.length);
   drawResults();
   drawPlain();
   if (focused) document.querySelector(`[data-id="${CSS.escape(focused)}"]`)?.focus();
@@ -501,7 +510,7 @@ function drawChatFrame() {
   };
   const device = deviceOf(c);
   $("chat-about").textContent = c.device ? `${c.device === "room" ? "Room" : "Sensor"} · ${device ? deviceWords(device) : "no longer in your contacts"}` : c.kind === "dm" ? (c.radio_name && c.radio_name !== c.title ? `Radio name: ${c.radio_name}` : "Direct message") : c.active ? about[c.channel_kind] : `You left this ${groupWord(c)}`;
-  $("open-channel").hidden = c.device ? !device : c.kind === "channel" ? !c.active : !c.can_send;
+  $("open-channel").hidden = c.device ? !device : c.kind === "channel" ? false : !c.can_send;
   $("device-login").hidden = !device || device.kind !== "room" || c.can_send;
   $("composer").hidden = !c.can_send;
   $("read-only").hidden = c.can_send;
@@ -552,6 +561,10 @@ function toBottom() {
 }
 
 function addMessages(messages) {
+  if (filter) {
+    for (const message of messages) shown.set(message.id, message);
+    return findMessages();
+  }
   const follow = atBottom() || messages.some((m) => m.direction === "out");
   for (const message of messages) shown.set(message.id, message);
   drawMessages();
@@ -561,6 +574,7 @@ function addMessages(messages) {
 }
 
 function drawMessages() {
+  if (filter) return drawFiltered();
   const follow = atBottom();
   const channel = conversation()?.kind === "channel";
   const room = conversation()?.device === "room";
@@ -586,7 +600,102 @@ function drawMessages() {
     ? "No messages here since Meshy started keeping them. New ones appear by themselves."
     : "No messages yet. Write the first one below.";
   relateMap();
+  markShown();
   if (follow) $("scroll").scrollTop = $("scroll").scrollHeight;
+}
+
+// Filtering a chat, at the advanced level. The words are looked for in its whole history.
+
+let filter = null; // {found}, or null
+let filterTimer = 0;
+const FILTER_LIMIT = 500;
+
+/** How far away a message is about, or came from, in km. null if that is not known. A name in
+ *  a channel proves nothing, so there it is the place of a bulletin, or of the first repeater
+ *  that is known to have passed the message on. */
+function messageDistance(m) {
+  const home = me();
+  if (!home || m.direction === "out") return null;
+  const at = m.service?.position;
+  if (at) return { km: distance(home, { lat: at[0], lon: at[1] }), words: "about a place" };
+  if (m.hops === null) return null;
+  const [sender, ...others] = stopsOf(m);
+  if (sender.lat !== null) return { km: distance(home, sender), words: "from their radio" };
+  if (m.hops === 0) return { km: 0, words: "heard directly" };
+  const first = others.slice(0, -1).find((stop) => stop.lat !== null);
+  return first ? { km: distance(home, first), words: `from ${first.name}` } : null;
+}
+
+function openFilter() {
+  filter = { found: [...shown.values()] };
+  $("filter").hidden = false;
+  $("open-filter").ariaPressed = "true";
+  const none = !me(); // without a place of our own, nothing has a distance
+  $("filter-far").disabled = none;
+  for (const option of $("filter-sort").options) option.disabled = none && option.value !== "new";
+  $("filter-text").focus();
+  findMessages();
+}
+
+function closeFilter(draw = true) {
+  if (!filter) return;
+  filter = null;
+  clearTimeout(filterTimer);
+  $("filter").hidden = true;
+  $("filter").reset();
+  $("open-filter").ariaPressed = "false";
+  if (!draw) return;
+  drawMessages();
+  toBottom();
+  markRead();
+  $("open-filter").focus();
+}
+
+function findMessages(wait = 0) {
+  clearTimeout(filterTimer);
+  filterTimer = setTimeout(async () => {
+    const [id, words] = [current, $("filter-text").value.trim()];
+    try {
+      const { messages } = await api("GET", `/conversations/${encodeURIComponent(id)}/messages?limit=${FILTER_LIMIT}&find=${encodeURIComponent(words)}`);
+      if (!filter || id !== current || words !== $("filter-text").value.trim()) return;
+      filter.found = messages;
+      drawFiltered();
+    } catch (error) {
+      $("filter-note").textContent = error.message;
+    }
+  }, wait);
+}
+
+function drawFiltered() {
+  const [most, order] = [Number($("filter-far").value), $("filter-sort").value];
+  const all = filter.found.map((m) => ({ m, far: messageDistance(m) }));
+  const unknown = all.filter(({ far }) => !far).length;
+  let rows = most ? all.filter(({ far }) => far && far.km <= most) : all;
+  const byDistance = order !== "new";
+  // Those without a distance come last, whichever way it is sorted.
+  if (byDistance) rows.sort((a, b) => !a.far - !b.far || (a.far && (order === "near" ? a.far.km - b.far.km : b.far.km - a.far.km)) || b.m.id - a.m.id);
+  const c = conversation();
+  let day = "";
+  $("messages").replaceChildren(...rows.flatMap(({ m, far }) => {
+    const row = drawMessage(m, c?.kind === "channel", c?.device === "room");
+    if (far) row.querySelector(".meta").append(make("span", { className: "far", textContent: far.km ? `${kilometres(far.km)}, ${far.words}` : capital(far.words) }));
+    const name = dayName(m.created_at);
+    if (byDistance) row.querySelector(".meta time").textContent = when(m.created_at);
+    if (byDistance || name === day) return [row];
+    day = name;
+    return [make("li", { className: "day", textContent: name }), row];
+  }));
+  $("older").hidden = true;
+  $("new-below").hidden = true;
+  $("no-messages").hidden = rows.length > 0;
+  $("no-messages").textContent = "Nothing matches.";
+  const parts = [`${rows.length} ${rows.length === 1 ? "message" : "messages"}`];
+  if (filter.found.length === FILTER_LIMIT) parts.push(`from the latest ${FILTER_LIMIT} that match`);
+  if (!me()) parts.push("your radio has no position, so distances are not known");
+  else if ((most || byDistance) && unknown) parts.push(`${unknown} without a known distance ${most ? "left out" : "come last"}`);
+  $("filter-note").textContent = parts.join(" · ");
+  $("scroll").scrollTop = byDistance ? 0 : $("scroll").scrollHeight;
+  markShown();
 }
 
 function drawMessage(m, channel, room) {
@@ -594,7 +703,7 @@ function drawMessage(m, channel, room) {
   if (m.direction === "in" && (channel || room)) {
     row.append(make("p", { className: "sender", textContent: m.sender_name || "Unknown" }));
   }
-  row.append(...(m.invite ? inviteCard(m) : m.service ? [reportCard(m.service, m.created_at)] : [make("div", { className: "bubble", textContent: m.text })]));
+  row.append(...(m.invite ? inviteCard(m) : m.service ? [chatReport(m)] : [make("div", { className: "bubble", textContent: m.text })]));
   const meta = make("p", { className: "meta" }, make("time", { textContent: clock(m.created_at) }));
   if (m.direction === "in") meta.append(...signalDetail(m));
   if (m.direction === "out") {
@@ -662,6 +771,7 @@ let readTimer = 0;
 const tellRead = (id, message_id) => api("POST", `/conversations/${encodeURIComponent(id)}/read`, { message_id }).catch(() => {});
 
 function markRead() {
+  if (filter) return; // some may be out of sight
   const c = conversation();
   if (!c?.unread || document.hidden || !atBottom()) return;
   seenTo = Math.max(0, ...shown.keys());
@@ -673,6 +783,7 @@ function markRead() {
 }
 
 function leaveChat() {
+  closeFilter(false);
   if (readTimer && seenTo) tellRead(current, seenTo);
   clearTimeout(readTimer);
   [newAfter, seenTo, readTimer] = [undefined, 0, 0];
@@ -1154,8 +1265,15 @@ function signalDetail(m) {
     const stops = stopsOf(m);
     const words = [hopWords(m.hops), lengthWords(stops)].filter(Boolean).join(" · ");
     const button = make("button", { type: "button", className: "detail trail", ariaLabel: `Route: ${words}` }, trail(stops), words);
-    button.onclick = () => showRoute(`Route from ${stops[0].name}`, stopsOf(m));
-    parts.push(button);
+    const item = () => (stops.filter((stop) => stop.lat !== null).length > 1 ? { route: { title: `Route from ${stops[0].name}`, stops, id: m.id } } : null);
+    tieToMap(button, item);
+    button.onclick = () => {
+      const title = `Route from ${stops[0].name}`;
+      const way = stopsOf(m);
+      if (!mapOpen() || !item()) return showRoute(title, way);
+      keepOnMap(item());
+    };
+    parts.push(button, ...(item() ? [mapButton(item, item().route.title)] : []));
   }
   return parts;
 }
@@ -1297,6 +1415,18 @@ $("close-guide").onclick = closeGuide;
 $("close-settings").onclick = goHome;
 placeButtons();
 $("more-primer").onclick = showPrimer;
+$("filter-far").append(...[["", "Any distance"], ...[1, 5, 10, 25, 50, 100].map((km) => [km, `Within ${km} km`])].map(([value, textContent]) => make("option", { value, textContent })));
+$("filter-sort").append(...[["new", "By time"], ["near", "Nearest first"], ["far", "Furthest first"]].map(([value, textContent]) => make("option", { value, textContent })));
+$("open-filter").onclick = () => (filter ? closeFilter() : openFilter());
+$("close-filter").onclick = () => closeFilter();
+$("filter-text").oninput = () => findMessages(250);
+$("filter-far").onchange = $("filter-sort").onchange = drawFiltered;
+$("filter").onsubmit = (event) => event.preventDefault();
+$("filter").onkeydown = (event) => {
+  if (event.key !== "Escape") return;
+  event.stopPropagation();
+  closeFilter();
+};
 $("report-something").onclick = () => showReportSheet();
 $("bulletins-help").onclick = showAboutBulletins;
 $("show-chats").onclick = () => showList("chats");
@@ -1780,6 +1910,9 @@ $("open-channel").onclick = () => {
   const c = conversation();
   if (c.device) return showDevice(c.public_key);
   const rows = [];
+  if (c.kind === "channel" && !c.active) {
+    return openSheet(`Delete ${c.title}?`, sheetForm("Delete its history", [quiet("You left it, so nothing new arrives. This deletes its messages from Meshy for everyone at home, and can’t be undone.")], () => api("DELETE", `/conversations/${encodeURIComponent(c.id)}`), () => $("sheet").close()));
+  }
   if (c.kind === "dm") {
     const remove = choice("Remove from contacts", "Your messages stay here to read", () => showRemove(c));
     const rename = choice("Change name", "Your own name for them, which only you see", () => {
@@ -1792,7 +1925,7 @@ $("open-channel").onclick = () => {
   }
   if (c.channel_kind === "private") rows.push(choice("Invite someone", "In a direct message, or with a QR code", () => showInvite(c)));
   if (c.channel_kind === "private") rows.push(choice("People in this group", "Who you invited, and names heard", () => showGroup(c)));
-  rows.push(choice(`Leave this ${groupWord(c)}`, "Its messages stay here to read", () => showLeave(c)));
+  rows.push(choice(`Leave this ${groupWord(c)}`, "Its messages stay under Left, until you delete them", () => showLeave(c)));
   openSheet(c.title, make("div", {}, ...rows));
 };
 
@@ -1858,7 +1991,9 @@ if (ADVANCED) {
   };
 }
 addEventListener("keydown", (event) => {
-  if (event.key === "Escape" && !$("sheet").open && !wide.matches && cover) closePanel(cover);
+  if (event.key !== "Escape" || $("sheet").open) return;
+  if (mapOpen() && !mapPicker && (chosen || kept.length)) clearMap();
+  else if (!wide.matches && cover) closePanel(cover);
 });
 
 $("announce").onsubmit = async (event) => {

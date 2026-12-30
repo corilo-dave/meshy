@@ -88,7 +88,30 @@ function reportCard(report, at, ...more) {
   if (values.within) card.append(make("p", { textContent: `Reaches about ${kilometres(values.within)}` }));
   if (values.note) card.append(make("p", { className: "report-note", textContent: capital(values.note) }));
   card.append(make("small", { textContent: ended ? (valid ? `This was until ${when(until)}` : "Not confirmed for a day, so it may have changed") : `${valid ? `Until ${when(until)}` : "End not known"}${every ? ` · next about ${when(at + every * 3600)}` : ""}` }), ...more);
-  if (ADVANCED && report.position && !ended) card.append(make("button", { type: "button", className: "plain", textContent: "Show on the map", onclick: () => showReportOnMap(report) }));
+  return card;
+}
+
+/** A report in a chat. The mouse lights it up on an open map, and a click keeps it there. */
+function chatReport(m) {
+  const card = reportCard(m.service, m.created_at);
+  if (!ADVANCED || !card.classList.contains("report")) return card;
+  const mine = m.direction === "out";
+  const key = reportKey({ ...m.service, conversation_id: m.conversation_id, mine, from: mine ? "" : m.sender_name });
+  const find = () => [...services, ...removed].find((one) => one.id === m.id || reportKey(one) === key);
+  const onIt = () => {
+    const report = find();
+    return report?.position && !report.ended && !report.removed ? { report } : null;
+  };
+  tieToMap(card, onIt);
+  card.classList.add("live");
+  card.onclick = () => {
+    if (!getSelection().isCollapsed) return; // copying the words
+    const s = find();
+    if (!s) return toast("This report is no longer current.");
+    if (mapOpen() && onIt()) keepOnMap(onIt());
+    else showBulletin(s);
+  };
+  if (m.service.position && !card.classList.contains("ended")) card.append(mapButton(onIt, reportWords(m.service)));
   return card;
 }
 
@@ -108,6 +131,7 @@ function refreshServices(wait = 300) {
     drawBulletins();
     drawLayers();
     relateMap();
+    drawMapCard();
     if (waiting && reading) centreOnReport(readingNow());
     drawHome();
     redraw();
@@ -181,7 +205,7 @@ function bulletinRow(s) {
     make("small", { textContent: `${reportRoute(s)} · ${ago(s.at)}` }),
     ...(news || askAgain(s) ? [make("small", { className: askAgain(s) ? "late" : tone, textContent: askAgain(s) ? "Is this still true?" : news })] : []));
   const action = s.removed ? [] : s.mine ? [make("button", { type: "button", className: "plain", textContent: "Update", ariaLabel: `Update ${reportWords(s)}`, data: { focus: `update ${s.id}` }, onclick: () => showReportSheet(fromService(s)) })] : gotButton(s, "plain");
-  return make("li", { className: `bulletin${reading?.id === s.id ? " current" : ""}` }, reportIcon(s.kind, s.values), about, ...action);
+  return tieToMap(make("li", { className: `bulletin${reading?.id === s.id ? " current" : ""}` }, reportIcon(s.kind, s.values), about, ...action), () => (s.position && !s.ended && !s.removed ? { report: s } : null));
 }
 
 /** The tab: what holds now, then what has ended. */
@@ -237,7 +261,7 @@ function drawReading() {
   const focused = document.activeElement?.dataset?.focus;
   const inside = $("bulletin-body").contains(document.activeElement);
   if (!s) return $("bulletin-body").replaceChildren(make("div", {}, quiet(services.length || servicesLoaded ? "This is no longer reported. Its sender removed it, or it ended." : "Loading…")));
-  const box = make("div", {}, make("ul", { className: "services" }, reportRow(s, showReportSheet, false)));
+  const box = make("div", {}, make("ul", { className: "services" }, reportRow(s, showReportSheet)));
   const actions = make("div", { className: "report-actions" });
   if (s.position && !s.ended && !s.removed) actions.append(other("Show on the map", () => showReportOnMap(s)));
   if (chatOf(s)) actions.append(other("Open the chat", () => openChat(s.conversation_id)));
@@ -249,11 +273,11 @@ function drawReading() {
 // The full list, in the guide of the simple level
 
 /** One report, with who sent it. `open` shows the form, filled in. */
-function reportRow(s, open, mapLink = true) {
+function reportRow(s, open) {
   const chat = chatOf(s);
   const [reached, tone] = reportNews(s);
   const news = s.removed ? "" : s.late ? "The next one is late" : s.ended ? "Ended" : "";
-  const row = make("li", { className: s.ended ? "ended" : "" }, reportCard(mapLink && !s.removed ? s : { ...s, position: null }, s.at,
+  const row = make("li", { className: s.ended ? "ended" : "" }, reportCard(s, s.at,
     ...(s.history.filter((point) => typeof point.value === "number").length > 1 ? [historyLine(s)] : []),
     make("small", {}, `${reportRoute(s)} · ${ago(s.at)}`, ...(news ? [" · ", make("b", { className: s.late ? "late" : "", textContent: news })] : [])),
     ...(reached ? [make("small", { className: `reached ${tone}`, textContent: reached })] : [])));
@@ -572,6 +596,7 @@ const onMap = () => mappable().filter((s) => !hiddenChats.has(s.conversation_id)
 function pickOnMap(done, cancel) {
   $("sheet").close();
   if (!mapOpen()) showPanel("map");
+  forgetShown();
   mapPicker = (p) => {
     mapPicker = null;
     choosePlace(null);
@@ -609,14 +634,15 @@ function centreOnReport(s, card = false) {
   redraw();
 }
 
-function showMapReport(s) {
-  choosePlace(null);
-  $("map-card").hidden = false;
-  const card = reportCard({ ...s, position: null }, s.at);
-  $("map-card").replaceChildren(card, make("p", { textContent: `${reportRoute(s)} · ${ago(s.at)}` }), other(s.mine ? "Update or remove it" : "Answer it", () => showBulletin(s)));
+function showMapReport(report) {
+  [chosen, kept] = [null, [{ report }]];
+  litChanged();
 }
 
-const unrelated = (s) => Boolean(related) && (related.bulletin ? s.id !== related.bulletin : s.conversation_id !== related.id);
+/** What the map's card says about a report. */
+const mapReportCard = (s) => [reportCard(s, s.at), make("p", { textContent: `${reportRoute(s)} · ${ago(s.at)}` }), other(s.mine ? "Update or remove it" : "Answer it", () => showBulletin(s))];
+
+const unrelated = (s) => lit().length ? !lit().some((item) => item.report?.id === s.id) : Boolean(related) && (related.bulletin ? s.id !== related.bulletin : s.conversation_id !== related.id);
 
 /** How far each report reaches, as its sender estimates: a see-through circle. */
 function drawReaches(c) {

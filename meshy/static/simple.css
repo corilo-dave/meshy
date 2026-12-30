@@ -1,5 +1,5 @@
 /* The simple level: one screen, and the guide. */
-[data-level=simple] :is(#list, #home, #radio, #map, #chat-map, #bulletin) { display: none !important; }
+[data-level=simple] :is(#list, #home, #radio, #map, #chat-map, #open-filter, #bulletin) { display: none !important; }
 [data-level=advanced] #plain { display: none !important; }
 /* In a chat, only the way back and the words. The guide does the rest. */
 [data-level=simple] :is(#open-channel, #edit-name, #open-group) { display: none !important; }

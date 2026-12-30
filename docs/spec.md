@@ -211,7 +211,7 @@ Other rules:
 - A slot with an empty name is free. If none is free, say so and change nothing.
 - For a hashtag channel, the secret is the first 16 bytes of `sha256("#name")`. The interface must say that anyone who knows the name can read it.
 - For a private channel, generate 16 random bytes with `secrets.token_bytes(16)`, or accept a 32-character hex key. Refuse private names that start with “#”, because the library would replace the key with one derived from the name. Limit names to 31 UTF-8 bytes.
-- Leaving a channel writes an empty name and 16 zero bytes to its slot. Keep the history, marked read-only.
+- Leaving a channel writes an empty name and 16 zero bytes to its slot. Keep the history, marked read-only, under *Left*. One without messages is not listed. Its history can be deleted, which cannot be undone.
 - Never put channel keys in logs or in general API responses.
 
 ## Private groups
@@ -352,6 +352,7 @@ The first word says what it is. Then come the place, the values, how long it hol
 - **Show removed** lists what a sender took back and what is hidden here, while it would still have been listed. What is hidden here can be shown again.
 - **The map is a side panel** at the advanced level (`showPanel`), beside the chat on a wide screen and over it on a small one. From 1,600 pixels wide, the map and *Radio status* can both be open; below that, one. It follows the open chat (`relateMap` in `map.js`): a line to the person or room, the route of the latest message, and that chat’s bulletins; everything else is faint, never gone. For a group it uses only the owner’s own matches and marks. **Never place someone by a name heard in a channel.**
 - Someone without Meshy must lose nothing that was said. *How bulletins work* in the app (`about-bulletins` in `index.html`) shows what they see. Keep its examples true.
+- **Pointing and keeping.** Pointing at a bulletin or a message’s hops lights it up on an open map (`hoverOnMap`), and the map goes back afterwards. A click keeps it lit (`keepOnMap`); several can be. A second click, *Clear* or Escape lets go. A small map icon marks what has a place, and opens the map if it is closed: phones have no pointing. The map only moves if the thing is not in view.
 - **Map layers.** Each kind of radio, and each chat that has a report with a place, can be turned off. Only what is on the map is listed. Everything is on when the page opens, so that a forgotten switch hides no emergency.
 - Reporting, cards and the list are at both levels. The map is at the advanced level.
 - Warn before a report goes where strangers can read it: a place can give away a home.
@@ -404,6 +405,8 @@ A MeshCore *room server* is a separate radio that keeps a list of who has logged
 | `DELETE /api/messages/{id}` | Cancel a queued message |
 | `POST /api/channels` | Join or create: `{kind, name, key?}` |
 | `DELETE /api/channels/{id}` | Leave a channel |
+| `DELETE /api/conversations/{id}` | Delete the history of a channel that was left |
+| `GET /api/conversations/{id}/messages?find=` | The latest messages in a chat that contain every word |
 | `GET /api/channels/{id}/key` | Show a private channel’s key, to share it |
 | `POST /api/advert` | Announce this radio |
 | `WS /ws` | Live updates |
@@ -438,6 +441,7 @@ Interface rules:
 - If the PC cannot be reached, show “Can’t reach the PC. Check your Wi-Fi.” and keep the draft text.
 - The check-in buttons are large but quiet: a swatch and coloured words, round and green for OK, square and red for help. The owner found solid colour too heavy.
 - The home page says at both levels that this does not reach 911 or emergency responders, is a community messaging platform, and that a message must be acknowledged. The advice to call 911 first is on the form that asks for help, on the printed sheet and in `help.txt`.
+- Filtering a chat (`drawFiltered`, advanced) searches its whole history on the PC. Distance is that of a bulletin’s place, of a contact’s own radio, or of the first known repeater. Say how many messages have none; never guess from a name.
 - What was new when a chat was opened stays marked, below a “New” line, until the chat is left or answered. The count goes after ten seconds of looking, or on leaving.
 - Follow new messages only when the reader is already at the bottom. Otherwise show a “New messages” button.
 - Use 16-pixel or larger text in inputs so iOS does not zoom, tap targets of at least 44 pixels, safe-area padding, and one light theme (the owner’s choice, 30 December 2026; it replaced a dark military one). Sage green is for what can be pressed, pink is for warmth, and red is only for “help” and problems. Charts use blue and rose, because sage and pink look alike to people who are red-green colour-blind. The homing pigeon is the one whimsical touch: it sleeps when the radio is not connected, and never appears beside a call for help. There are two separate choices, kept on each device. **Light or dark** only changes colours; dark is graphite with pink for highlights and what can be pressed, blue for charts, and amber only for caution and for routes on the map (the owner’s choice, December 2026). **Simple or advanced** changes what is shown. Simple is the first choice. Advanced is compact and square, and shows all of them, plus live figures on the emergency page. Never hide a problem, a warning or the check-in buttons at either level. **Help must work with no outside help.** The typical user is alone with a problem, with no internet and nobody to call. So: (1) *Check everything* (`checkup` in `guide.js`, `health.py`) tests what it can and names the next step for each problem; (2) the guide has a page for each likely problem, and they still work on a phone that lost the PC; (3) if Meshy cannot start, it says why in plain words, `start.bat` opens `help.txt`, and the printed sheet covers the rest. Never send people to a website for help. Keep all of these true together.

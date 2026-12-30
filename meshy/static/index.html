@@ -90,6 +90,10 @@
     <div id="chats">
       <p id="listening" class="note" hidden></p>
       <ul id="conversations"></ul>
+      <details id="left-fold" class="fold">
+        <summary><h2>Left</h2> <span class="count"></span></summary>
+        <ul id="left-list"></ul>
+      </details>
     </div>
     <div id="bulletins" hidden>
       <div class="pair"><button id="report-something" type="button" class="secondary">Report something</button></div>
@@ -174,6 +178,9 @@
           <div id="name-edit" hidden></div>
           <p id="chat-about"></p>
         </div>
+        <button id="open-filter" class="icon" title="Filter messages" aria-label="Filter messages" aria-pressed="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16l-6.5 7.5V19l-3 1.5v-8z"/></svg>
+        </button>
         <button id="chat-map" class="icon" aria-label="Show on the map">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4 3.5 6.5v13L9 17l6 2.5 5.5-2.5V4L15 6.5zM9 4v13M15 6.5v13"/></svg>
         </button>
@@ -181,6 +188,13 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg>
         </button>
       </header>
+      <form id="filter" role="search" aria-label="Filter messages" hidden>
+        <input id="filter-text" type="search" placeholder="Words or a name" aria-label="Words or a name" autocomplete="off" enterkeyhint="search">
+        <select id="filter-far" aria-label="Distance"></select>
+        <select id="filter-sort" aria-label="Order"></select>
+        <button id="close-filter" type="button" class="icon" aria-label="Close the filter"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+        <p id="filter-note" role="status"></p>
+      </form>
       <div id="scroll">
         <button id="older" class="plain" hidden>Show earlier messages</button>
         <p id="no-messages" class="empty" hidden></p>

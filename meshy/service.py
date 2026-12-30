@@ -850,6 +850,15 @@ class ChatService:
             self.db.leave_channel(id)
         self.conversation_changed(id)
 
+    def delete_history(self, id: str) -> None:
+        """Only for a channel that was left: the radio would fill any other again."""
+        conversation = self.conversation(id)
+        if conversation["kind"] != "channel" or conversation["active"]:
+            raise Refused("still_open", "Leave it first.", 409)
+        self.db.delete_conversation(id)
+        self.publish("gone", {"id": id})
+        self.publish("services", {})
+
     async def channel_key(self, id: str) -> str:
         """Read from the radio each time, so the key is never stored here."""
         channel = self.private_group(id)

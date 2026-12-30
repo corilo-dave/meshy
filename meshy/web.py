@@ -532,9 +532,19 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
     async def remove_contact(key: str) -> None:
         await chat().remove_person(key)
 
+    @api.delete("/conversations/{id}", status_code=204)
+    async def delete_history(id: str) -> None:
+        chat().delete_history(id)
+
     @api.get("/conversations/{id}/messages")
-    async def messages(id: str, before: int | None = None, limit: int = 50) -> dict:
+    async def messages(
+        id: str, before: int | None = None, limit: int = 50, find: str | None = None
+    ) -> dict:
+        """A page of them, or with `find`, the latest that match in the whole history."""
         chat().conversation(id)
+        if find is not None:
+            found = app.state.db.find_messages(id, find[:100], max(1, min(limit, 500)))
+            return {"messages": found}
         return {"messages": app.state.db.messages(id, before, max(1, min(limit, 200)))}
 
     @api.post("/conversations/{id}/messages", status_code=202)

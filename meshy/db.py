@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import re
 import secrets
 import sqlite3
 import time
@@ -490,6 +491,16 @@ class Database:
             "UPDATE conversations SET active = 0, channel_slot = NULL WHERE id = ?", (id,)
         )
 
+    def delete_conversation(self, id: str) -> None:
+        """All that is known about a channel that was left."""
+        inside = "(SELECT id FROM messages WHERE conversation_id = ?)"
+        with self.sql:
+            for table in ("ack_codes", "hidden_reports"):
+                self.sql.execute(f"DELETE FROM {table} WHERE message_id IN {inside}", (id,))
+            for table in ("messages", "group_people", "group_names", "automatic"):
+                self.sql.execute(f"DELETE FROM {table} WHERE conversation_id = ?", (id,))
+            self.sql.execute("DELETE FROM conversations WHERE id = ?", (id,))
+
     def listen_names(self) -> list[str]:
         """Channel names the owner added to listen for."""
         return [row["name"] for row in self._all("SELECT name FROM listen_names")]
@@ -564,6 +575,19 @@ class Database:
             "WHERE conversation_id = ? AND id < ? ORDER BY id DESC LIMIT ?",
             conversation,
             before if before is not None else 2**62,
+            limit,
+        )[::-1]
+
+    def find_messages(self, conversation: str, words: str, limit: int) -> list[dict]:
+        """The latest that contain every word, in the text or the sender's name, oldest first."""
+        each = [re.sub(r"([%_^])", r"^\1", word) for word in words.split()]
+        matches = "".join(
+            " AND text || ' ' || coalesce(sender_name, '') LIKE ? ESCAPE '^'" for _ in each
+        )
+        return self._messages(
+            f"WHERE conversation_id = ?{matches} ORDER BY id DESC LIMIT ?",
+            conversation,
+            *(f"%{word}%" for word in each),
             limit,
         )[::-1]
 

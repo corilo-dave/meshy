@@ -24,7 +24,10 @@ let streets = null; // the MapLibre map, once it is ready
 let streetsAsked = false;
 let chosen = null; // public key
 let lastTap = null;
-let mapRoute = null; // {title, stops}
+// What was picked in a chat: {report} or {route: {title, stops, id of the message}}
+let kept = []; // stays lit until it is cleared, the latest last
+let hovered = null; // only while the mouse is on it
+let viewBefore = null; // where the map was before it moved for that
 let pulse = 0; // when the radio last heard something
 let frame = 0;
 // What was turned off. Not remembered: when the page opens, nothing is missing.
@@ -69,14 +72,14 @@ function relateMap(opened = false) {
   if (!ADVANCED || !state) return;
   const c = conversation();
   if (!c) {
+    if (opened) forgetShown();
     related = readingNow()?.position && !readingNow().removed ? { id: null, bulletin: reading.id, keys: new Set(), placed: [], stops: [], words: reportWords(readingNow()) } : null;
     mapWords();
     return redraw();
   }
   if (opened) {
     fitUntil = performance.now() + 2000;
-    mapRoute = null;
-    choosePlace(null);
+    forgetShown();
     if (c.channel_kind === "private") relateGroup();
   }
   const keys = c.public_key ? [c.public_key] : groupKeys.id === c.id ? groupKeys.keys : [];
@@ -97,10 +100,11 @@ function relateMap(opened = false) {
   redraw();
 }
 
-const isRelated = (p) => related.keys.has(p.public_key) || related.stops.some((stop) => stop.lat !== null && stop.lat === p.lat && stop.lon === p.lon);
+const isRelated = (p) => p.public_key === chosen || (!lit().length && related.keys.has(p.public_key)) || (lit().length ? litRoutes().flatMap((way) => way.stops) : related.stops).some((stop) => stop.lat !== null && stop.lat === p.lat && stop.lon === p.lon);
 
 /** The line under the heading: the open chat, or else what the map shows. */
 function mapWords() {
+  if (hovered) return ($("map-about").textContent = hovered.report ? reportWords(hovered.report) : hovered.route.title);
   if (related) return ($("map-about").textContent = related.words);
   const all = state.people.places.filter((p) => KINDS[p.type]);
   const missing = state.people.contacts.length + state.people.others.repeaters + state.people.others.rooms - all.length;
@@ -375,8 +379,8 @@ function paint(now) {
   }
 
   drawReaches(c);
-  if (mapRoute) drawRoute(c, mapRoute.stops);
-  else if (related) drawRelated(c, home);
+  for (const { stops } of litRoutes()) drawRoute(c, stops);
+  if (related && !lit().length && !target) drawRelated(c, home);
   drawReports(c, font, taken);
 
   // Bigger things to tap and read come last, so they are on top.
@@ -464,11 +468,9 @@ function drawRoute(c, stops) {
   c.lineCap = "butt";
 }
 
-function routeOnMap(title, stops) {
-  mapRoute = { title, stops };
-  if (!mapOpen()) showPanel("map");
-  choosePlace(null);
-  fitTo(stops.filter((stop) => stop.lat !== null));
+function routeOnMap(title, stops, id = title) {
+  const item = { route: { title, stops, id } };
+  if (!kept.some((other) => sameItem(other, item))) keepOnMap(item);
 }
 
 function drawGrid(c, width, height, font) {
@@ -596,22 +598,145 @@ function label(c, name, x, y, taken, font, always) {
 
 // Choosing a place
 
+const itemKey = (item) => (item.report ? `report ${item.report.id}` : `route ${item.route.id}`);
+const sameItem = (a, b) => itemKey(a) === itemKey(b);
+const lit = () => (hovered && !kept.some((item) => sameItem(item, hovered)) ? [...kept, hovered] : kept);
+const litRoutes = () => lit().flatMap((item) => (item.route ? [item.route] : []));
+
+/** The corners that must be in view to see all of it. */
+function cornersOf({ report, route: way }) {
+  if (way) return way.stops.filter((stop) => stop.lat !== null);
+  const [lat, lon] = report.position;
+  const north = (report.values.within ?? 1) / 111;
+  const east = north / Math.cos(radians(lat));
+  return [{ lat: lat - north, lon: lon - east }, { lat: lat + north, lon: lon + east }];
+}
+
+/** Moves the map only if it has to. */
+function bringIntoView(...items) {
+  const { clientWidth, clientHeight } = $("map-canvas");
+  if (!clientWidth) return requestAnimationFrame(() => $("map-canvas").clientWidth && bringIntoView(...items)); // just opening
+  if (!view) fitMap();
+  fitUntil = 0;
+  const corners = items.flatMap(cornersOf);
+  const seen = corners.every((p) => {
+    const [x, y] = toScreen(p);
+    return x > 20 && y > 20 && x < clientWidth - 20 && y < clientHeight - 20;
+  });
+  if (!seen) fitTo(corners);
+}
+
+function litChanged() {
+  drawMapCard();
+  markShown();
+  redraw();
+}
+
+/** The mouse is on something, or on nothing. The map goes back to where it was. */
+function hoverOnMap(item) {
+  if (item && hovered && sameItem(item, hovered)) return;
+  if (!item && !hovered) return;
+  if (viewBefore) view = viewBefore;
+  viewBefore = null;
+  hovered = item;
+  if (item) {
+    const before = view && { ...view };
+    bringIntoView(item);
+    if (before && (before.x !== view.x || before.size !== view.size || before.y !== view.y)) viewBefore = before;
+  }
+  mapWords();
+  litChanged();
+}
+
+/** Keeps something lit, or stops keeping it. */
+function keepOnMap(item) {
+  const had = kept.some((other) => sameItem(other, item));
+  kept = kept.filter((other) => !sameItem(other, item));
+  if (!had) {
+    if (!mapOpen()) showPanel("map");
+    chosen = null;
+    kept.push(item);
+    if (item.report) hiddenChats.delete(item.report.conversation_id);
+    viewBefore = null; // it stays, and so does the view
+    bringIntoView(...kept); // all of them
+    drawLayers();
+  }
+  if (had && hovered && sameItem(hovered, item)) hovered = null;
+  litChanged();
+}
+
+function forgetShown() {
+  [chosen, kept, hovered, viewBefore] = [null, [], null, null];
+  litChanged();
+}
+
+/** Back to the open chat or bulletin, or to the map as it is. */
+function clearMap() {
+  forgetShown();
+  if (reading) return centreOnReport(readingNow());
+  fitUntil = performance.now() + 500;
+  relateMap();
+}
+
+/** Outlines in the chat what the map keeps. */
+function markShown() {
+  for (const one of document.querySelectorAll("[data-on-map]")) {
+    const item = one.mapItem?.();
+    const on = Boolean(item) && kept.some((other) => sameItem(other, item));
+    one.classList.toggle("on-map", on);
+    if (one.tagName === "BUTTON") one.ariaPressed = String(on);
+  }
+}
+
+/** Ties a part of the page to something on the map. `item` gives it, or null. */
+function tieToMap(element, item) {
+  element.dataset.onMap = "";
+  element.mapItem = item;
+  return element;
+}
+
+function mapButton(item, words) {
+  const button = tieToMap(make("button", { type: "button", className: "map-it", title: "Show on the map", ariaLabel: `Show on the map: ${words}` }, draw("svg", { viewBox: "0 0 24 24", "aria-hidden": "true" }, draw("path", { d: "M9 4 3.5 6.5v13L9 17l6 2.5 5.5-2.5V4L15 6.5zM9 4v13M15 6.5v13" }))), item);
+  button.onclick = (event) => {
+    event.stopPropagation(); // what it sits on has its own click
+    if (item()) keepOnMap(item());
+    else toast("This is no longer current.");
+  };
+  return button;
+}
+
+// One listener, because lists are drawn again while the mouse is on them.
+addEventListener("pointerover", (event) => {
+  if (event.pointerType !== "mouse" || !ADVANCED || mapPicker || !mapOpen()) return;
+  hoverOnMap(event.target.closest?.("[data-on-map]")?.mapItem?.() ?? null);
+});
+
 function choosePlace(key, centre = false) {
   if (mapPicker && !key) return; // its question stays until it is answered
-  chosen = key;
+  chosen = key; // what is kept stays until it is cleared
   const p = state.people.places.find((place) => place.public_key === key);
-  $("map-find").value = p ? key : "";
-  $("map-card").hidden = !p && !mapRoute;
-  if (!p && mapRoute) {
-    const clear = make("button", { type: "button", className: "secondary", textContent: "Clear the route" });
-    clear.onclick = () => {
-      mapRoute = null;
-      choosePlace(null);
-    };
-    const words = [hopWords(mapRoute.stops.length - 2), lengthWords(mapRoute.stops)].filter(Boolean).join(" · ");
-    $("map-card").replaceChildren(make("b", { textContent: mapRoute.title }), make("p", { textContent: words }), make("p", { textContent: "Dashed: passed repeaters whose place is not known." }), clear);
+  if (p && centre) {
+    view = { x: worldX(p.lon), y: worldY(p.lat), size: Math.max(view.size, 1000000) };
+    limitView();
   }
-  if (p) {
+  drawMapCard();
+  redraw();
+}
+
+function drawMapCard() {
+  if (mapPicker) return;
+  const p = state?.people.places.find((place) => place.public_key === chosen);
+  $("map-find").value = p ? chosen : "";
+  const card = [];
+  // Reports can be removed or replaced.
+  kept = kept.filter((item) => !item.report || services.some((one) => one.id === item.report.id));
+  const last = kept.at(-1);
+  if (!p && last?.report) card.push(...mapReportCard(last.report));
+  else if (!p && last) {
+    const { title, stops } = last.route;
+    const words = [hopWords(stops.length - 2), lengthWords(stops)].filter(Boolean).join(" · ");
+    card.push(make("b", { textContent: title }), make("p", { textContent: words }), make("p", { textContent: "Dashed: passed repeaters whose place is not known." }), make("button", { type: "button", className: "secondary", textContent: "Stop by stop", onclick: () => showRoute(title, stops) }));
+  } else if (p) {
     const home = me();
     const facts = [KINDS[p.type].name];
     if (home) {
@@ -619,16 +744,12 @@ function choosePlace(key, centre = false) {
       facts.push(`${kilometres(distance(home, p))} ${compass(degrees)} (${degrees}°)`);
     }
     if (p.last_advert) facts.push(`last announced ${dayName(p.last_advert)}`);
-    const card = [make("b", { textContent: p.name || "No name" }), make("p", { textContent: facts.join(" · ") }), make("p", {}, ...route(p.hops))];
+    card.push(make("b", { textContent: p.name || "No name" }), make("p", { textContent: facts.join(" · ") }), make("p", {}, ...route(p.hops)));
     if (p.type === 1) card.push(make("button", { type: "button", className: "primary", textContent: "Message", onclick: () => startDirect(p) }));
     if (deviceBy(p.public_key)) card.push(make("button", { type: "button", className: "primary", textContent: "Open", onclick: () => showDevice(p.public_key) }));
-    $("map-card").replaceChildren(...card);
-    if (centre) {
-      view = { x: worldX(p.lon), y: worldY(p.lat), size: Math.max(view.size, 1000000) };
-      limitView();
-    }
   }
-  redraw();
+  $("map-card").hidden = !card.length;
+  $("map-card").replaceChildren(...card, make("button", { type: "button", className: "plain", textContent: kept.length > 1 ? `Clear all ${kept.length}` : "Clear", onclick: clearMap }));
 }
 
 function tapMap(x, y) {
@@ -695,7 +816,8 @@ function updateMap() {
   relateMap();
   drawLayers();
   if (mapOpen()) openMap();
-  choosePlace(all.some((p) => p.public_key === chosen) ? chosen : null);
+  if (!all.some((p) => p.public_key === chosen)) chosen = null;
+  drawMapCard();
 }
 
 function heardOnMap() {
@@ -711,7 +833,7 @@ function openMap() {
     loadStreets().catch((error) => console.warn("The street map did not load.", error));
   }
   if (reading) centreOnReport(readingNow());
-  else if (current && !mapRoute && !chosen) {
+  else if (current && !kept.length && !chosen) {
     fitUntil = performance.now() + 2000;
     requestAnimationFrame(() => relateMap()); // once the panel has its size
   }

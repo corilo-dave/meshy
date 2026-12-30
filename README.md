@@ -166,6 +166,16 @@ under *Join a channel* as *Active near you*. It only listens, and keeps the name
 and a count, never the text. The names are in `meshy/channel_names.txt`, and anyone can add
 more in the app. Private groups have random keys, so they cannot be found.
 
+## Finding a message
+
+At the *Advanced* level, the funnel above a chat looks for words or a name in its whole
+history, and filters or sorts by distance. That is the distance to a bulletin's place, or to the
+radio of the person you write with. In a channel nobody can be sure who is writing, so there it
+is the first repeater known to have passed the message on. Many messages have no known distance.
+
+A channel you left disappears if it has no messages. Otherwise it is under *Left*, where its
+menu can delete its history.
+
 ## Rooms and sensors
 
 At the *Advanced* level, *People* also lists the room servers and sensors your radio knows.
@@ -231,7 +241,9 @@ The map is a panel beside the chat, like *Radio status*: the buttons next to *Fi
 open and close them. A very wide screen fits both, a laptop one, and a phone shows it in full. It follows the open chat. You see a line to that person
 or room, the way the latest message came, and the chat's bulletins, and the rest is faint. In
 a group, it shows the people you matched or marked. In an open channel it never guesses who
-is writing, because anyone can use any name. The arrows make the map larger.
+is writing, because anyone can use any name. Point at a bulletin or the hops of a message to
+light it up on the map, and click to keep it lit. A second click lets it go, and *Clear* or
+Escape lets everything go. The small map icon does the same, and opens the map if it is closed. The arrows make the map larger.
 
 *Layers*, on the map, turns off what you don't need: each kind of radio, the bulletins of
 each group, channel or person, and the circles. Everything is on again when you open the page.

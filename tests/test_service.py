@@ -744,3 +744,38 @@ async def test_only_private_groups_have_invites(chat):
         with pytest.raises(Refused, match="contacts"):
             Groups(chat.service).invite(id, BOB, "message", "client-invite")
         assert chat.radio.calls("send_direct") == []
+
+
+@scenario
+async def test_finding_messages(chat):
+    async with chat.running():
+        said = ("Bob: Bridge is out", "Ann: 100% sure", "Ann: bridge open")
+        for second, text in enumerate(said, 1):
+            chat.radio.deliver(Incoming("channel", text, second, slot=0))
+        await until(lambda: len(chat.texts(PUBLIC)) == 3)
+
+        def find(words):
+            return [m["text"] for m in chat.db.find_messages(PUBLIC, words, 50)]
+
+        assert find("BRIDGE") == ["Bridge is out", "bridge open"]
+        assert find("bridge ann") == ["bridge open"]  # the sender's name counts too
+        assert find("0%") == ["100% sure"] and find("%_") == []
+        assert len(find("")) == 3
+
+
+@scenario
+async def test_the_history_of_a_channel_that_was_left_can_be_deleted(chat):
+    async with chat.running():
+        id = (await chat.service.join_channel("hashtag", "#hiking"))["id"]
+        sent = chat.send("hello", id)
+        await until(lambda: chat.status(sent) == "sent")
+        with pytest.raises(Refused, match="Leave it first"):
+            chat.service.delete_history(id)
+        with pytest.raises(Refused):
+            chat.service.delete_history(DM)
+        await chat.service.leave_channel(id)
+        assert chat.texts(id) == ["hello"]
+        chat.service.delete_history(id)
+        assert not chat.texts(id) and ("gone", {"id": id}) in chat.events
+        assert id not in [c["id"] for c in chat.service.conversations()]
+        assert (await chat.service.join_channel("hashtag", "#hiking"))["can_send"]
