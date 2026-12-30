@@ -56,7 +56,14 @@ CREATE TABLE IF NOT EXISTS messages (
     snr REAL,
     hops INTEGER,
     path TEXT,
-    delivered_at INTEGER
+    delivered_at INTEGER,
+    invite_to TEXT
+);
+CREATE TABLE IF NOT EXISTS group_people (
+    conversation_id TEXT NOT NULL, public_key TEXT NOT NULL, name TEXT NOT NULL,
+    how TEXT NOT NULL CHECK (how IN ('message', 'qr')),
+    invited_at INTEGER NOT NULL, message_id INTEGER, marked_at INTEGER,
+    PRIMARY KEY (conversation_id, public_key)
 );
 CREATE UNIQUE INDEX IF NOT EXISTS one_copy ON messages
     (conversation_id, sender_name, sender_ts, text) WHERE direction = 'in';
@@ -76,6 +83,7 @@ ADDED = (
     ("messages", "path", "TEXT"),
     ("messages", "delivered_at", "INTEGER"),
     ("contacts", "path", "TEXT"),
+    ("messages", "invite_to", "TEXT"),
 )
 
 SESSION_SECONDS = 365 * 24 * 3600
@@ -402,11 +410,15 @@ class Database:
         )
         return max(int(time.time()), (last["ts"] or 0) + 1)
 
-    def add_outgoing(self, conversation: str, text: str, client_id: str) -> dict:
+    def add_outgoing(
+        self, conversation: str, text: str, client_id: str, invite_to: str | None = None
+    ) -> dict:
+        """`invite_to` is the group that an invite is for. The key itself is never saved."""
         added = self.sql.execute(
             "INSERT INTO messages (conversation_id, direction, text, sender_ts, created_at,"
-            " status, client_id) VALUES (?, 'out', ?, ?, ?, 'queued', ?)",
-            (conversation, text, self._next_timestamp(conversation), int(time.time()), client_id),
+            " status, client_id, invite_to) VALUES (?, 'out', ?, ?, ?, 'queued', ?, ?)",
+            (conversation, text, self._next_timestamp(conversation), int(time.time()))
+            + (client_id, invite_to),
         )
         return self.message(added.lastrowid)
 
@@ -436,6 +448,25 @@ class Database:
 
     def delete_message(self, id: int) -> None:
         self.sql.execute("DELETE FROM messages WHERE id = ?", (id,))
+        self.sql.execute("DELETE FROM group_people WHERE message_id = ?", (id,))
+
+    def save_invited(
+        self, group: str, person: dict, how: str, message_id: int | None = None
+    ) -> None:
+        """Remember who the owner invited, and how they did it last."""
+        self.sql.execute(
+            "INSERT INTO group_people"
+            " (conversation_id, public_key, name, how, invited_at, message_id)"
+            " VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT DO UPDATE SET name = excluded.name,"
+            " how = excluded.how, invited_at = excluded.invited_at,"
+            " message_id = excluded.message_id",
+            (group, person["public_key"], person["name"], how, int(time.time()), message_id),
+        )
+
+    def invited(self, group: str) -> list[dict]:
+        return self._all(
+            "SELECT * FROM group_people WHERE conversation_id = ? ORDER BY invited_at", group
+        )
 
     def next_queued(self, conversation: str) -> dict | None:
         return self._one(

@@ -24,7 +24,8 @@ jobs:
     name: Deploy to staging
     needs: check
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/staging'
-    # Only this branch reaches the PC, never code from an unmerged pull request.
+    # This check is not a safeguard: a pull request can change this file. Keep the
+    # repository private, because anyone who can open one could run code on the PC.
     runs-on: [self-hosted, meshy-pc]
     concurrency:
       group: deploy-staging

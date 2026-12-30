@@ -179,3 +179,23 @@ def test_page_never_builds_html_from_text():
     script = "".join(file.read_text(encoding="utf-8") for file in sorted(STATIC.glob("*.js")))
     for unsafe in ("innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "randomUUID"):
         assert unsafe not in script.replace("crypto.randomUUID() needs", "")
+
+
+def test_inviting(client, site):
+    made = client.post("/api/channels", json={"kind": "private", "name": "Family"}).json()
+    path = f"/api/channels/{made['id']}/invites"
+    alice = fake_key("Alice")
+    body = {"public_key": alice, "how": "message", "client_id": "an-invite"}
+    sent = client.post(path, json=body).json()
+    assert sent["message"]["invite_to"] == made["id"]
+    assert sent["conversation"]["id"] == DM
+    assert client.post(path, json={"public_key": alice, "how": "qr"}).status_code == 200
+    assert client.post(path, json={"public_key": alice, "how": "message"}).status_code == 422
+    link = f"meshcore://channel/add?name=Hikers&secret={'ab' * 16}"
+    client.portal.call(site.radio.deliver, Incoming("dm", link, 9, sender=alice[:12]))
+    for _ in range(200):
+        history = client.get(f"/api/conversations/{DM}/messages").json()["messages"]
+        if history[-1]["invite"]:
+            break
+        time.sleep(0.01)
+    assert history[-1]["invite"]["name"] == "Hikers"
