@@ -62,9 +62,10 @@ Open http://localhost:8080/ and enter the access code that it prints. Press Ctrl
 stop it. On Mac or Linux, use `.venv/bin/` in place of `.venv\Scripts\`.
 
 **Your radio.** It needs MeshCore's *companion* firmware, and the same region setting as
-the people you want to reach. Do both once, with the
-[flasher](https://flasher.meshcore.io) and the MeshCore app. Then close that app: a radio
-talks to one thing at a time. Meshy asks for the radio when it first opens, finds it, and
+the people you want to reach. Put the firmware on with the
+[flasher](https://flasher.meshcore.io). Choose the region in Meshy, under *Settings*, *Name,
+region and place*. Close the MeshCore app, if you use it: a radio talks to one thing at a time.
+Meshy asks for the radio when it first opens, finds it, and
 pairs it with the number on its screen. If that fails, it opens the Bluetooth settings of
 Windows. You can change the radio later under *Settings*.
 

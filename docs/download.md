@@ -2,7 +2,7 @@ Meshy keeps you in touch when phones and the internet are down, with a MeshCore 
 radio (a transceiver). **It does not reach 911 or any emergency service.**
 
 **You need** a PC with 64-bit Windows 10 or 11, and a radio with MeshCore's *companion*
-firmware, set to the same region as the people you want to reach.
+firmware. In Meshy, set it to the same region as the people you want to reach.
 
 1. Download **Meshy-Windows.zip** below.
 2. Right-click it, choose **Extract All**, and pick a folder that will stay, such as Documents.

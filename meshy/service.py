@@ -10,7 +10,7 @@ from collections import deque
 from collections.abc import Callable
 from dataclasses import asdict
 
-from . import bulletins, receipts
+from . import bulletins, receipts, regions
 from .automatic import Automatic
 from .cards import LINK, BadLink, ChannelLink, channel_link, read_link, short_name
 from .db import Database
@@ -152,6 +152,10 @@ class ChatService:
             "frequency": self.info.frequency if self.info else 0,
             "bandwidth": self.info.bandwidth if self.info else 0,
             "spreading": self.info.spreading if self.info else 0,
+            "coding": self.info.coding if self.info else 0,
+            "power": self.info.power if self.info else 0,
+            "max_power": self.info.max_power if self.info else 0,
+            "shares_position": bool(self.info and self.info.shares_position),
             "last_delivery": self.db.last_delivery(),
             "stats": self.stats,
             "position": self.info.position if self.info else None,
@@ -919,6 +923,31 @@ class ChatService:
         if channel_id(secret) != id:
             raise Refused("radio_error", "The radio's channels changed. Try again.", 409)
         return secret.hex()
+
+    async def configure(self, change: str, **values) -> None:
+        """Change one setting of the owner's radio, and read back what it took."""
+        if change == "name":
+            name = values["name"].strip()
+            if not name or not name.isprintable() or ":" in name:
+                raise Refused("bad_name", "Give it a name, without a colon.")
+            if len(name.encode()) > 31:
+                raise Refused("bad_name", "That name is too long for the radio.")
+            await self._ask("set_name", name)
+        elif change == "position":
+            await self._ask("set_position", values["lat"], values["lon"], values["share"])
+        elif change == "power":
+            most = (self.info.max_power if self.info else 0) or 22
+            if not 1 <= values["power"] <= most:
+                raise Refused("bad_power", f"This radio takes 1 to {most} dBm.")
+            await self._ask("set_power", values["power"])
+        elif change == "region":
+            region = regions.find(values["region"])
+            if not region:
+                raise Refused("bad_region", "Meshy does not know that region.")
+            await self._ask("set_region", region)
+        self.info = await self._ask("read_info")
+        self.db.set("radio_name", self.info.name)
+        self.publish("radio", self.radio_state())
 
     async def announce(self) -> None:
         await self._ask("advertise")

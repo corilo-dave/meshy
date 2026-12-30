@@ -1131,6 +1131,7 @@ function drawSettings() {
       make("p", { className: "settings-name", textContent: none ? "None yet" : radio.name || "Not reached yet" }),
       ...(none ? [] : [make("p", { className: "settings-state", textContent: RADIO[radio.status] })]),
       ...(none || working ? [] : [make("button", { type: "button", className: "primary", textContent: "Help me fix it", onclick: () => showGuide("fix") })]),
+      ...(working ? [make("button", { type: "button", className: "secondary", textContent: "Name, region and place", onclick: showRadioSettings })] : []),
       make("button", { type: "button", className: none ? "primary" : "plain", textContent: none ? "Connect your radio" : "Connect another radio", onclick: () => showGuide(none ? "radio" : "find") }),
     ),
     card("Check-ins", gets, practicePeriod()),
@@ -2004,6 +2005,7 @@ function duration(seconds) {
 
 function drawFacts() {
   const { radio, simulated } = state;
+  drawRadioSettings();
   $("own-fold").querySelector(".count").textContent = noRadio() ? "None yet" : radio.name || RADIO[radio.status];
   const stats = radio.stats;
   const tiles = [

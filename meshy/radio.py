@@ -16,6 +16,7 @@ from meshcore import EventType, MeshCore
 from meshcore.packets import BinaryReqType
 
 from .config import RadioConfig
+from .regions import Region
 
 log = logging.getLogger("meshy")
 
@@ -46,6 +47,10 @@ class RadioInfo:
     bandwidth: float = 0  # kHz
     spreading: int = 0  # LoRa spreading factor, 7 to 12
     position: tuple[float, float] | None = None  # latitude, longitude
+    coding: int = 0  # LoRa coding rate, 5 to 8
+    power: int = 0  # dBm
+    max_power: int = 0
+    shares_position: bool = False  # in its announcements
 
 
 @dataclass(frozen=True)
@@ -148,6 +153,11 @@ class Radio(Protocol):
 
     async def connect(self, on_event: EventHandler) -> RadioInfo: ...
     async def close(self) -> None: ...
+    async def read_info(self) -> RadioInfo: ...
+    async def set_name(self, name: str) -> None: ...
+    async def set_position(self, lat: float, lon: float, share: bool) -> None: ...
+    async def set_power(self, dbm: int) -> None: ...
+    async def set_region(self, region: Region) -> None: ...
     async def set_time(self, now: int) -> None: ...
     async def battery(self) -> int: ...
     async def stats(self) -> dict: ...
@@ -370,8 +380,10 @@ class MeshCoreRadio:
             EventType.NEW_CONTACT, lambda event: on_event("found", to_contact(event.payload))
         )
 
-        details = await self._ask(device.commands.send_device_query())
-        info = device.self_info
+        return await self._info(device.self_info)
+
+    async def _info(self, info: dict) -> RadioInfo:
+        details = await self._ask(self._device.commands.send_device_query())
         return RadioInfo(
             name=info["name"],
             public_key=info["public_key"],
@@ -383,7 +395,28 @@ class MeshCoreRadio:
             bandwidth=info.get("radio_bw", 0),
             spreading=info.get("radio_sf", 0),
             position=position(info),
+            coding=info.get("radio_cr", 0),
+            power=info.get("tx_power", 0),
+            max_power=info.get("max_tx_power", 0),
+            shares_position=bool(info.get("adv_loc_policy")),
         )
+
+    async def read_info(self) -> RadioInfo:
+        return await self._info(await self._ask(self._device.commands.send_appstart()))
+
+    async def set_name(self, name: str) -> None:
+        await self._ask(self._device.commands.set_name(name))
+
+    async def set_position(self, lat: float, lon: float, share: bool) -> None:
+        await self._ask(self._device.commands.set_coords(lat, lon))
+        await self._ask(self._device.commands.set_advert_loc_policy(int(share)))
+
+    async def set_power(self, dbm: int) -> None:
+        await self._ask(self._device.commands.set_tx_power(dbm))
+
+    async def set_region(self, region: Region) -> None:
+        values = (region.frequency, region.bandwidth, region.spreading, region.coding)
+        await self._ask(self._device.commands.set_radio(*values))
 
     async def close(self) -> None:
         if self._device:

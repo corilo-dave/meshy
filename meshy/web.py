@@ -10,6 +10,7 @@ import re
 import secrets
 import socket
 import time
+from dataclasses import asdict
 from pathlib import Path
 from typing import Literal
 from urllib.parse import urlsplit
@@ -27,7 +28,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, Response
 from pydantic import BaseModel, Field
 
-from . import bulletins, health, radio
+from . import bulletins, health, radio, regions
 from .config import Config
 from .db import SESSION_SECONDS, Database
 from .emergency import Emergency
@@ -214,6 +215,16 @@ class Pairing(BaseModel):
 class GotIt(BaseModel):
     message_ids: list[int] = Field(min_length=1, max_length=50)
     client_id: str = Field(min_length=8, max_length=64)
+
+
+class OwnPosition(BaseModel):
+    lat: float = Field(ge=-90, le=90)
+    lon: float = Field(ge=-180, le=180)
+    share: bool
+
+
+class Power(BaseModel):
+    power: int = Field(ge=1, le=30)
 
 
 class RepeaterJob(BaseModel):
@@ -680,6 +691,26 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
     @api.put("/channels/{id}/names", status_code=204)
     async def match(id: str, body: NameMatch) -> None:
         groups().match(id, body.name, body.public_key)
+
+    @api.get("/radio/regions")
+    async def list_regions() -> dict:
+        return {"regions": [asdict(region) for region in regions.REGIONS]}
+
+    @api.put("/radio/name", status_code=204)
+    async def set_radio_name(body: Nickname) -> None:
+        await chat().configure("name", name=body.name)
+
+    @api.put("/radio/position", status_code=204)
+    async def set_radio_position(body: OwnPosition) -> None:
+        await chat().configure("position", **body.model_dump())
+
+    @api.put("/radio/power", status_code=204)
+    async def set_radio_power(body: Power) -> None:
+        await chat().configure("power", power=body.power)
+
+    @api.put("/radio/region", status_code=204)
+    async def set_radio_region(body: Nickname) -> None:
+        await chat().configure("region", region=body.name)
 
     @api.post("/advert", status_code=204)
     async def advert() -> None:

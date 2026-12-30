@@ -27,6 +27,7 @@ from .radio import (
     Sent,
     Telemetry,
 )
+from .regions import Region
 
 PUBLIC_SECRET = bytes.fromhex("8b3387e9c5cdea6ac9e5edbaa115cd72")
 
@@ -206,6 +207,27 @@ class FakeRadio:
             self._soon("telemetry", Telemetry(tag, self.readings[key]))
         return Sent(tag, self.ack_timeout, flood=True)
 
+    async def read_info(self) -> RadioInfo:
+        await self._command("read_info")
+        return self.info
+
+    async def set_name(self, name: str) -> None:
+        await self._command("set_name", name)
+        self.info = replace(self.info, name=name)
+
+    async def set_position(self, lat: float, lon: float, share: bool) -> None:
+        await self._command("set_position", lat, lon, share)
+        self.info = replace(self.info, position=(lat, lon), shares_position=share)
+
+    async def set_power(self, dbm: int) -> None:
+        await self._command("set_power", dbm)
+        self.info = replace(self.info, power=dbm)
+
+    async def set_region(self, region: Region) -> None:
+        await self._command("set_region", region)
+        values = {k: getattr(region, k) for k in ("frequency", "bandwidth", "spreading", "coding")}
+        self.info = replace(self.info, **values)
+
     async def request_status(self, key: str) -> Sent:
         await self._command("request_status", key)
         status = {"bat": 4110, "uptime": 266_400, "noise_floor": -114, "last_snr": 6.25}
@@ -258,7 +280,8 @@ class DemoRadio(FakeRadio):
     def __init__(self):
         super().__init__("Demo radio", delay=0.05)
         self.ack_timeout = 2.0
-        self.info = replace(self.info, frequency=910.525, bandwidth=62.5, spreading=7)
+        self.info = replace(self.info, frequency=910.525, bandwidth=62.5, spreading=7, coding=5)
+        self.info = replace(self.info, power=20, max_power=22, shares_position=True)
         self.info = replace(self.info, position=(49.2965, -123.14))
         self.random = random.Random(7)
         names = ("Alice", "Bob", self.OUT_OF_RANGE)
