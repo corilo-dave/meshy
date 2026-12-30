@@ -151,6 +151,10 @@ const onUpdate = {
   // Someone was invited to a group, or a name was heard there.
   group({ id }) {
     refreshGroup(id);
+    if (guide?.data.id === id) api("GET", `/channels/${id}/people`).then((people) => {
+      guide.data.people = people;
+      refreshGuide();
+    }, () => {});
   },
   // A name may have changed, or an unknown sender may now be a known person.
   contacts() {
@@ -233,6 +237,7 @@ let clockGap = 0; // how far this device's clock is behind the PC's
 
 function setRadio(radio) {
   state.radio = radio;
+  refreshGuide();
   clockGap = radio.now - Date.now() / 1000;
   drawRadio();
 }
@@ -285,6 +290,14 @@ function preview(conversation) {
   return last.sender_name ? `${last.sender_name}: ${last.text}` : last.text;
 }
 
+/** A circle for a person, a square for a group, and # for a channel. */
+function faceOf(c) {
+  const kind = c.kind === "dm" ? "people" : c.channel_kind === "private" ? "groups" : "channels";
+  const face = badgeFor(kind, c.title);
+  face.title = { people: "Person", groups: "Private group", channels: "Open channel" }[kind];
+  return face;
+}
+
 function drawList() {
   const order = (c) => c.last_message?.id ?? 0;
   state.conversations.sort((a, b) => order(b) - order(a) || a.title.localeCompare(b.title));
@@ -296,7 +309,8 @@ function drawList() {
       const when = last ? (today ? clock(last.created_at) : dayName(last.created_at)) : "";
       const row = make(
         "button",
-        { className: "conversation", data: { id: c.id }, onclick: () => openChat(c.id) },
+        { className: "conversation with-face", data: { id: c.id }, onclick: () => openChat(c.id) },
+        faceOf(c),
         make("span", { className: "name", textContent: c.title }),
         make("span", { className: "when", textContent: when }),
         make("span", { className: "last", textContent: preview(c) }),
@@ -312,6 +326,7 @@ function drawList() {
     }),
   );
   drawResults();
+  drawPlain();
   if (focused) document.querySelector(`[data-id="${CSS.escape(focused)}"]`)?.focus();
   drawListening();
   const unread = state.conversations.reduce((sum, c) => sum + c.unread, 0);
@@ -332,7 +347,7 @@ function openChat(id) {
 
 function followAddress() {
   let id = decodeURIComponent(location.hash.slice(1)) || null;
-  if (id === "map" && !ADVANCED) id = "home"; // an old link
+  if (!ADVANCED && (id === "map" || id === "home")) id = null; // the simple level has one screen
   const mapping = id === "map";
   const homing = id === "home";
   if (mapping || homing) id = null;
@@ -887,6 +902,11 @@ function signalDetail(m) {
   return parts;
 }
 
+/** How far a transmission came. Its height already says how strong the last leg was. */
+const HOP_STEPS = [["hop0", "Direct"], ["hop1", "1–2 hops"], ["hop3", "3–4"], ["hop5", "5 or more"], ["hopx", "Not known"]];
+const hopStep = (hops) => (hops === null ? "hopx" : hops <= 0 ? "hop0" : hops <= 2 ? "hop1" : hops <= 4 ? "hop3" : "hop5");
+const hopKey = () => make("p", { className: "hop-key" }, ...HOP_STEPS.map(([step, words]) => make("span", {}, make("i", { className: step }), words)));
+
 const SHOWN = 48;
 const recentSignals = () => state.signals.filter((s) => s.snr !== null).slice(-SHOWN);
 
@@ -903,7 +923,7 @@ function drawSignals() {
   const columns = recent.map((s) => {
     const column = make("i");
     column.style.height = `${height(s.snr)}%`;
-    if (strength(s.snr)[0] === 1) column.className = "weak";
+    column.className = hopStep(s.hops);
     return column;
   });
   // Empty places on the left, so the newest is always at the right edge.
@@ -916,6 +936,7 @@ function drawSignals() {
     }),
   );
   $("signal-tip").hidden = true;
+  if (!$("signal-key").children.length) $("signal-key").append(hopKey());
 
   const table = make("table", {}, make("tr", {}, ...["Time", "Signal", "Power", "Hops"].map((textContent) => make("th", { textContent }))));
   for (const s of recent.slice().reverse()) {
@@ -1005,6 +1026,9 @@ $("show-home").onclick = () => {
   followAddress();
 };
 $("leave-home").onclick = leaveHome;
+$("plain-ok").onclick = () => plainCheckIn("ok");
+$("plain-help").onclick = () => plainCheckIn("help");
+$("open-guide").onclick = () => showGuide();
 $("more-primer").onclick = showPrimer;
 $("show-chats").onclick = () => showList("chats");
 $("show-people").onclick = () => showList("people");
@@ -1281,7 +1305,8 @@ function drawResults() {
 function choiceRow(c) {
   return make(
     "button",
-    { className: "conversation", onclick: () => openChat(c.id) },
+    { className: "conversation with-face", onclick: () => openChat(c.id) },
+    faceOf(c),
     make("span", { className: "name", textContent: c.title }),
     make("span"),
     make("span", { className: "last", textContent: preview(c) }),
@@ -1552,8 +1577,6 @@ addEventListener("keydown", (event) => {
   if (event.key === "Escape" && !$("sheet").open && $("app").classList.contains("radio-open")) showRadio(false);
 });
 
-// The radio panel is not there at the simple level, but being found still matters.
-if (!ADVANCED) $("explain").before($("announce"));
 $("announce").onsubmit = async (event) => {
   event.preventDefault();
   const button = $("announce").querySelector("button");
@@ -1601,7 +1624,7 @@ startMap();
 // by itself, and it is taken out of the address at once.
 const given = location.hash.startsWith("#code=") ? decodeURIComponent(location.hash.slice(6)) : "";
 // The emergency page comes first, for someone who opens this once a year.
-if (given || !location.hash) history.replaceState(null, "", "#home");
+if (given || !location.hash) history.replaceState(null, "", ADVANCED ? "#home" : "/");
 followAddress();
 api("GET", "/state").then(connect, (error) => {
   if (!(error instanceof Unreachable)) {

@@ -16,8 +16,8 @@ Meshy needs from the internet. After that it starts Meshy and opens the page, wi
 internet needed. For an icon on the desktop, right-click `start.bat`, choose *Show more
 options*, *Send to*, *Desktop (create shortcut)*, and name it Meshy.
 
-**For the rest of the household,** press the cog at the top of Meshy and choose *Print
-emergency instructions*. That is one sheet, filled in with your own radio, address and
+**For the rest of the household,** press *Help me* in Meshy and choose *I want to be
+ready for an emergency*, *Print the instructions*. That is one sheet, filled in with your own radio, address and
 access code, for someone who has never used it. You can add a photo of your radio to it.
 The photo stays in `data` on your PC.
 
@@ -45,10 +45,10 @@ the radio, so they no longer reach the phone app.
 
 **Phones at home.** Anyone on your network with the access code can use Meshy in their
 browser, several at once. Double-click `allow-phones.bat` once and choose *Yes*
-(`start.bat` does this when it installs). Then press the cog in Meshy, choose *Connect a
-phone*, and point the phone's camera at the code: it opens Meshy and signs in. Everyone
-writes as the same radio, so sign your messages. On the phone, *Add Meshy to this phone*, in
-*Settings*, shows how to put an icon on the home screen.
+(`start.bat` does this when it installs). Then press *Help me* in Meshy, choose *I want to be ready
+for an emergency*, *Use Meshy on a phone*, and point the phone's camera at the code: it opens Meshy and signs in. Everyone
+writes as the same radio, so sign your messages. The same page, opened on
+the phone, shows how to put an icon on the home screen.
 
 An older `config.toml` may say `host = "127.0.0.1"`, which keeps Meshy to this PC. Change
 it to `"0.0.0.0"`. Turn off sleep in Windows while you use it. If the router gives the PC
@@ -113,8 +113,10 @@ the sender's name is only text that they chose, so your names are not used there
 
 ## Display
 
-*Settings*, behind the cog, has two separate choices for the display, kept on each device:
-*Simple* or *Advanced*, and *Light* or *Dark*. Advanced adds the map, signal strength, hops,
+There are two separate choices, kept on each device: *Simple* or *Advanced*, and *Light* or
+*Dark*. Simple is one screen and a guide: press *Help me*, *I want to change or remove
+something*, *How Meshy looks*. In Advanced, they are in *Settings*, behind the cog. Advanced
+adds the map, signal strength, hops,
 routes and live radio figures, in a compact layout.
 
 ## Finding channels

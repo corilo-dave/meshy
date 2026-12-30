@@ -1,6 +1,7 @@
 "use strict";
 
-// The emergency page: am I connected, tell my people, who has been heard. It opens first,
+// The emergency page of the advanced level, and the check-in forms that both levels use:
+// am I connected, tell my people, who has been heard. It opens first,
 // and must make sense to someone who has never seen it. Loaded before app.js, which
 // provides the helpers used here.
 
@@ -48,7 +49,7 @@ function drawTelemetry() {
   const recent = recentSignals();
   const low = signalFloor();
   const columns = recent.map((s) => {
-    const column = make("i", { className: strength(s.snr)[0] === 1 ? "weak" : "", title: `${clock(s.at)} · ${decibels(s.snr)}${s.hops === null ? "" : ` · ${hopWords(s.hops)}`}` });
+    const column = make("i", { className: hopStep(s.hops), title: `${clock(s.at)} · ${decibels(s.snr)}${s.hops === null ? "" : ` · ${hopWords(s.hops)}`}` });
     column.style.height = `${Math.max(4, Math.min(100, ((s.snr - low) / (15 - low)) * 100))}%`;
     return column;
   });
@@ -57,13 +58,15 @@ function drawTelemetry() {
   $("telemetry").replaceChildren(
     make("dl", {}, ...figures.map(([name, value]) => make("div", {}, make("dt", { textContent: name }), make("dd", { textContent: value })))),
     make("figure", {},
-      make("figcaption", {}, make("span", { textContent: "Live traffic, by signal strength" }), make("span", { textContent: words })),
-      make("div", { id: "live", role: "img", ariaLabel: `The last ${recent.length} transmissions heard. Latest: ${words}` }, ...Array.from({ length: SHOWN - recent.length }, () => make("i", { className: "none" })), ...columns)),
+      make("figcaption", {}, make("span", { textContent: "Live traffic: height is signal, colour is hops" }), make("span", { textContent: words })),
+      make("div", { id: "live", role: "img", ariaLabel: `The last ${recent.length} transmissions heard. Latest: ${words}` }, ...Array.from({ length: SHOWN - recent.length }, () => make("i", { className: "none" })), ...columns),
+      hopKey()),
   );
 }
 
 function drawHomeStatus() {
   if (!state) return;
+  if (!ADVANCED) return drawPlainStatus();
   drawTelemetry();
   const { status, name, stats, detail } = state.radio;
   const reachable = $("banner").hidden;
@@ -94,6 +97,7 @@ function drawHomeStatus() {
 }
 
 function drawHome() {
+  if (!ADVANCED) return drawPlain();
   if (!state || !emergency) return;
   const { target, mine, people, practice, active } = emergency;
   const helping = people.some((p) => p.help);
@@ -109,55 +113,12 @@ function drawHome() {
   const busy = helping || active;
   const recent = mine && Date.now() / 1000 + clockGap - mine.created_at < 7 * DAY;
   const parts = [target?.can_send ? checkInButtons(target) : chooseFirst(target)];
-  if (ADVANCED) {
-    if (recent) parts.push(myLast(mine));
-    const everyone = target ? [peopleBlock(target, people)] : [];
-    everyone[0]?.classList.add("everyone");
-    parts.push(...(busy ? [...everyone, practiceBlock(target, practice, true)] : [practiceBlock(target, practice, false), ...everyone]));
-  } else if (target) {
-    parts.push(make("div", { className: "lines" }, ...homeLines(busy, recent)));
-  }
+  if (recent) parts.push(myLast(mine));
+  const everyone = target ? [peopleBlock(target, people)] : [];
+  everyone[0]?.classList.add("everyone");
+  parts.push(...(busy ? [...everyone, practiceBlock(target, practice, true)] : [practiceBlock(target, practice, false), ...everyone]));
   $("home-body").replaceChildren(...parts);
   if (focused) $("home-body").querySelector(`[data-focus="${CSS.escape(focused)}"]`)?.focus();
-  redrawHomeSheet();
-}
-
-/** At the simple level, the rest of the page is a few lines. Each opens its details. */
-function homeLines(busy, recent) {
-  const { mine, people, practice } = emergency;
-  const line = (kind, title, detail, className = "") =>
-    make("button", { type: "button", className: `line ${className}`, data: { focus: `line ${kind}` }, onclick: () => showHomeSheet(kind) }, make("b", { textContent: title }), make("span", { textContent: detail }));
-  const helping = people.filter((p) => p.help);
-  const lines = helping.slice(0, 2).map((p, i) => {
-    const row = line("people", `${p.name} needs help`, p.help.text, "needs-help");
-    row.dataset.focus += i;
-    return row;
-  });
-  if (helping.length > 2) lines.push(line("people", `${helping.length - 2} more need help`, "See everyone", "needs-help"));
-  if (recent) lines.push(line("mine", "Your last check-in", `${ago(mine.created_at)}. ${outcomeWords(mine)}`));
-  if (!helping.length) lines.push(line("people", "Your people", people.length ? `${people[0].name}, ${ago(people[0].at)}: ${people[0].text}` : "Nobody has written yet"));
-  if (!busy) {
-    const success = practice.last_success;
-    const waiting = practice.last_try?.status === "waiting" ? "Sent. Waiting for an answer" : "";
-    lines.push(line("practice", practice.due ? "Time to practise" : "Practice", waiting || (success ? `Last worked ${daysAgo(success.at)}` : "Try it once, so that you know it works"), practice.due ? "due" : ""));
-  }
-  return lines;
-}
-
-const HOME_SHEETS = {
-  people: ["Your people", () => peopleBlock(emergency.target, emergency.people)],
-  practice: ["Practice", () => practiceBlock(emergency.target, emergency.practice, false)],
-  mine: ["Your last check-in", () => myLast(emergency.mine)],
-};
-
-function showHomeSheet(kind) {
-  const [title, draw] = HOME_SHEETS[kind];
-  openSheet(title, make("div", { className: "home-sheet", data: { kind } }, draw()));
-}
-
-function redrawHomeSheet() {
-  const box = $("sheet").open && $("sheet-body").querySelector(".home-sheet");
-  if (box && emergency.target && !box.contains(document.activeElement)) box.replaceChildren(HOME_SHEETS[box.dataset.kind][1]());
 }
 
 const block = (title, ...content) => make("section", {}, ...(title ? [make("h3", { textContent: title })] : []), ...content);
@@ -343,7 +304,7 @@ const isIcon = navigator.standalone === true || matchMedia("(display-mode: stand
 const canInstall = !isIcon && (isApple || isAndroid);
 
 async function showInstall() {
-  const before = location.hash || "#home";
+  const before = location.hash || "/";
   let code;
   try {
     code = (await api("GET", "/card")).access_code;

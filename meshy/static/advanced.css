@@ -1,5 +1,5 @@
 /* The advanced level: compact, square and full of data. Colours come from the theme, so this
-   sets none. The simple level is app.css as it is, less what the last rule here hides. */
+   sets none. The simple level is in simple.css. */
 [data-level=advanced] {
   --round: 2px; --round-large: 2px; --round-pill: 2px; --round-bubble: 2px; --round-mine: 2px;
   --tap: 44px;
@@ -49,26 +49,18 @@
 #telemetry figure { padding: .5rem .7rem .6rem; border: 1px solid var(--line); background: var(--panel); }
 #telemetry figcaption { display: flex; justify-content: space-between; gap: 1rem; font-size: .85rem; color: var(--quiet); }
 #live { display: flex; align-items: flex-end; gap: 2px; height: 4.5rem; margin-top: .4rem; border-bottom: 1px solid var(--quiet); }
-#live i { flex: 1 1 0; min-width: 0; background: var(--data); }
-#live i.weak { background: var(--weak); }
+#live i { flex: 1 1 0; min-width: 0; }
+#telemetry .hop-key { margin-top: .5rem; }
 #live i.none { height: 0; }
 #live i:last-child { animation: arrive .6s ease-out; transform-origin: bottom; }
 @keyframes arrive { from { transform: scaleY(0); } }
 @media (prefers-reduced-motion: reduce) { #live i:last-child { animation: none; } }
 
-[data-level=simple] :is(#open-radio, #radio, #show-map, #map, #telemetry) { display: none !important; }
-#people > #announce { padding: 1rem; border-top: 1px solid var(--line); }
-
-/* A short screen, such as a small phone with the browser's bars showing */
-@media (max-height: 645px) {
-  [data-level=simple] #home-page { gap: .45rem; padding-top: .1rem; padding-bottom: .4rem; }
-  [data-level=simple] #home-status { min-height: 5rem; padding: .55rem 1rem; }
-  [data-level=simple] #home-status b { font-size: 1.5rem; margin: 0; }
-  [data-level=simple] #home-status .pigeon { width: 4.8rem; }
-  [data-level=simple] .check-in { min-height: 3.6rem; font-size: 1.5rem; }
-  [data-level=simple] :is(#home-body, #home-body section) { gap: .5rem; }
-  [data-level=simple] .line { padding: .3rem .9rem; }
-}
+/* What kind of chat it is, at a glance */
+.conversation.with-face { grid-template-columns: auto minmax(0, 1fr) auto; }
+.conversation.with-face > .face { overflow: visible; align-self: center; width: 2.1rem; height: 2.1rem; font-size: .9rem; background: none; border: 1.5px solid var(--edge); color: var(--quiet); }
+.conversation.with-face > .face.many { border-radius: 3px; background: var(--raised); }
+.conversation.with-face > .face.hash { border-color: transparent; font-size: 1.35rem; }
 
 /* Choosing between them */
 .pick { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; }

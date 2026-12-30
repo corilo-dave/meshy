@@ -12,11 +12,14 @@
 <link rel="apple-touch-icon" href="/static/icon.png">
 <link rel="stylesheet" href="/static/app.css">
 <link rel="stylesheet" href="/static/advanced.css">
+<link rel="stylesheet" href="/static/simple.css">
 <script src="/static/theme.js"></script>
 <script src="/static/qr.js" defer></script>
 <script src="/static/map.js" defer></script>
 <script src="/static/groups.js" defer></script>
 <script src="/static/home.js" defer></script>
+<script src="/static/simple.js" defer></script>
+<script src="/static/guide.js" defer></script>
 <script src="/static/app.js" defer></script>
 </head>
 <body>
@@ -115,8 +118,19 @@
     </div>
   </section>
 
+  <section id="plain" aria-label="Your people, groups and channels">
+    <div id="plain-status"></div>
+    <div id="plain-list"></div>
+    <div id="plain-foot">
+      <button id="plain-ok" type="button" class="check-in ok">I’m OK</button>
+      <button id="plain-help" type="button" class="check-in help">I need help</button>
+      <p><span id="plain-to"></span><b>This does not reach 911.</b></p>
+      <button id="open-guide" type="button" class="secondary">Help me get set up</button>
+    </div>
+  </section>
+
   <section id="chat" aria-label="Chat">
-    <div id="no-chat" class="empty"><svg class="pigeon" viewBox="0 0 132 100" aria-hidden="true"><use href="#pigeon"/></svg><p>Choose a conversation.</p></div>
+    <div id="no-chat" class="empty"><svg class="pigeon" viewBox="0 0 132 100" aria-hidden="true"><use href="#pigeon"/></svg><p>Choose who to read or write to.</p></div>
     <div id="open-chat" hidden>
       <header>
         <button id="back" class="icon" aria-label="Back to conversations">
@@ -216,6 +230,7 @@
           <div id="signal-axis" aria-hidden="true"></div>
           <p id="signal-tip" role="status" hidden></p>
         </div>
+        <div id="signal-key"></div>
         <details><summary>Show as a table</summary><div id="signal-table"></div></details>
       </figure>
       <figure>
