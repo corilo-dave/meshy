@@ -45,7 +45,7 @@ function drawHomeStatus() {
     word = "Can’t reach the computer";
     parts.push("Is the computer on, and is this phone on the home Wi-Fi?");
   } else if (ready) {
-    parts.push(`Connected to the radio ${name}.`);
+    parts.push(`Connected to your two-way radio, ${name}.`);
     if (stats?.battery_mv < 3500) parts.push("Its battery is low. Plug it in.");
   } else {
     word = status === "connecting" ? "Looking for the radio…" : "Radio not connected";
@@ -56,7 +56,11 @@ function drawHomeStatus() {
   if (box.dataset.key === key) return; // so that it is read aloud only when it changes
   box.dataset.key = key;
   box.className = ready ? "ready" : "not-ready";
-  box.replaceChildren(make("b", { textContent: word }), ...parts.map((textContent) => make("p", { textContent })), ...(state.simulated ? [make("p", { textContent: "This is a simulated radio, for trying things out. Nothing is really sent." })] : []));
+  if (state.simulated) parts.push("This one is simulated, for trying things out. Nothing is really sent.");
+  box.replaceChildren(
+    make("div", {}, make("b", { textContent: word }), ...parts.map((textContent) => make("p", { textContent }))),
+    draw("svg", { viewBox: "0 0 132 100", class: ready ? "pigeon" : "pigeon asleep", "aria-hidden": "true" }, draw("use", { href: "#pigeon" })),
+  );
 }
 
 function drawHome() {

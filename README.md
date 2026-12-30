@@ -18,7 +18,8 @@ options*, *Send to*, *Desktop (create shortcut)*, and name it Meshy.
 
 **For the rest of the household,** open the *?* at the top of Meshy and choose *Print
 emergency instructions*. That is one sheet, filled in with your own radio, address and
-access code, for someone who has never used it.
+access code, for someone who has never used it. You can add a photo of your radio to it.
+The photo stays in `data` on your PC.
 
 **By hand:**
 

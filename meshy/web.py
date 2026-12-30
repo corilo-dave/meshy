@@ -44,6 +44,7 @@ mimetypes.add_type("text/javascript", ".js")
 mimetypes.add_type("text/javascript", ".mjs")
 LOGIN_TRIES = 5
 LOGIN_WAIT = 60
+PHOTO_BYTES = 3_000_000
 
 
 def page_version() -> str:
@@ -145,6 +146,12 @@ def database_path(config: Config) -> Path:
     path = Path(config.data.path)
     fake = config.radio.transport == "fake"
     return path.with_name(f"{path.stem}-fake{path.suffix}") if fake else path
+
+
+def photo_path(config: Config) -> Path:
+    """A photo of the owner's radio, for the printed instructions."""
+    database = database_path(config)
+    return database.with_name(f"{database.stem}-radio.jpg")
 
 
 def maps_path(config: Config) -> Path:
@@ -339,7 +346,30 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
             "phones": phone_addresses(host, port),
             "access_code": app.state.code,
             "usb": config.radio.transport == "serial",
+            "photo": photo_path(config).is_file(),
         }
+
+    @api.get("/card/photo")
+    async def photo() -> FileResponse:
+        if not photo_path(config).is_file():
+            raise Refused("not_found", "There is no photo yet.", 404)
+        return FileResponse(photo_path(config), media_type="image/jpeg")
+
+    @api.put("/card/photo", status_code=204)
+    async def save_photo(request: Request) -> None:
+        """The page makes it a small JPEG first, which also drops the place it was taken."""
+        data = bytearray()
+        async for part in request.stream():
+            data += part
+            if len(data) > PHOTO_BYTES:
+                raise Refused("too_large", "That photo is too large.", 413)
+        if not data.startswith(b"\xff\xd8\xff"):
+            raise Refused("bad_photo", "That is not a photo Meshy can use.")
+        photo_path(config).write_bytes(data)
+
+    @api.delete("/card/photo", status_code=204)
+    async def remove_photo() -> None:
+        photo_path(config).unlink(missing_ok=True)
 
     @api.get("/contacts")
     async def contacts() -> dict:

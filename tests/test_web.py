@@ -194,6 +194,21 @@ def test_printed_instructions(client, site):
     assert "123456" not in client.get("/card").text
 
 
+def test_photo_of_the_radio(client, site):
+    assert client.get("/api/card/photo").status_code == 404
+    jpeg = b"\xff\xd8\xff\xe0 a picture"
+    assert client.put("/api/card/photo", content=jpeg).status_code == 204
+    assert client.get("/api/card").json()["photo"] is True
+    assert client.get("/api/card/photo").content == jpeg
+    for bad, status in ((b"<svg onload=x>", 400), (jpeg + bytes(3_000_000), 413)):
+        assert client.put("/api/card/photo", content=bad).status_code == status
+    assert client.get("/api/card/photo").content == jpeg
+    assert client.delete("/api/card/photo").status_code == 204
+    assert client.get("/api/card").json()["photo"] is False
+    client.cookies.clear()
+    assert client.get("/api/card/photo").status_code == 401
+
+
 def test_inviting(client, site):
     made = client.post("/api/channels", json={"kind": "private", "name": "Family"}).json()
     path = f"/api/channels/{made['id']}/invites"

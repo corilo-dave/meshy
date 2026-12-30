@@ -4,11 +4,11 @@
 // app.js, which calls startMap() and provides $, make, draw and state.
 
 const KINDS = {
-  1: { name: "Person", plural: "People", color: "#dba23f" },
-  2: { name: "Repeater", plural: "Repeaters", color: "#5f9fe0" },
-  3: { name: "Room", plural: "Rooms", color: "#e6e5dc" },
+  1: { name: "Person", plural: "People", color: "#a8345f" },
+  2: { name: "Repeater", plural: "Repeaters", color: "#2f6f9f" },
+  3: { name: "Room", plural: "Rooms", color: "#25332c" },
 };
-const COLOR = { water: "#0c1824", land: "#191c1e", shore: "#4a555d", grid: "rgb(160 165 163 / .1)", ring: "rgb(219 162 63 / .3)", quiet: "#a0a5a3", ink: "#e6e5dc", halo: "#0c0e10", route: "#f07866" };
+const COLOR = { water: "#c7dde2", land: "#f6f5f0", shore: "#8fa9a6", grid: "rgb(37 51 44 / .07)", ring: "rgb(168 52 95 / .35)", quiet: "#4f6057", ink: "#25332c", halo: "#ffffff", route: "#5b3f8c" };
 const EARTH_KM = 40075; // around the equator
 
 let land = null; // {fill, water, shore} once loaded
@@ -153,22 +153,22 @@ function zoom(factor, x = $("map-canvas").clientWidth / 2, y = $("map-canvas").c
 // The street map, for when its files are on the PC. Without them, the shoreline is used.
 
 const LAND_COLORS = {
-  background: COLOR.water, earth: "#16191b", water: COLOR.water, glacier: "#22272a",
-  park_a: "#1a201d", park_b: "#1a201d", wood_a: "#191f1c", wood_b: "#191f1c", scrub_a: "#191e1c", scrub_b: "#191e1c",
-  hospital: "#231c1c", industrial: "#1b1e20", school: "#1d1f22", pedestrian: "#1e2224", sand: "#222220", beach: "#222220",
-  aerodrome: "#1c2024", zoo: "#1a201d", military: "#231d1c", runway: "#30363b", buildings: "#1f2426", pier: "#272c2f",
-  railway: "#3a4046", boundaries: "#7a6a62",
+  background: COLOR.water, earth: COLOR.land, water: COLOR.water, glacier: "#ffffff",
+  park_a: "#dbe8d6", park_b: "#dbe8d6", wood_a: "#e1ebdc", wood_b: "#e1ebdc", scrub_a: "#e8eee2", scrub_b: "#e8eee2",
+  hospital: "#f8e4e8", industrial: "#eceae6", school: "#f3ecdf", pedestrian: "#f1eeea", sand: "#f5eeda", beach: "#f5eeda",
+  aerodrome: "#e9ebee", zoo: "#dbe8d6", military: "#efe6e2", runway: "#d9dcdf", buildings: "#e6e2db", pier: "#e6e2db",
+  railway: "#c2c7c0", boundaries: "#a98f98",
 };
 
 function streetFlavor() {
-  const flavor = { ...basemaps.namedFlavor("black"), ...LAND_COLORS };
+  const flavor = { ...basemaps.namedFlavor("light"), ...LAND_COLORS };
   for (const key of Object.keys(flavor)) {
     if (/_halo$/.test(key)) flavor[key] = COLOR.halo;
-    else if (/_label/.test(key)) flavor[key] = /city|country/.test(key) ? "#a0a5a3" : "#80888a";
-    else if (/casing/.test(key)) flavor[key] = "#101315";
-    else if (/highway/.test(key)) flavor[key] = "#5a5a50";
-    else if (/major/.test(key)) flavor[key] = "#464d52";
-    else if (/^(tunnel|bridges|minor|link|other)/.test(key)) flavor[key] = "#2f363a";
+    else if (/_label/.test(key)) flavor[key] = /city|country/.test(key) ? "#3d4d44" : "#5f6e65";
+    else if (/casing/.test(key)) flavor[key] = "#dcd9d0";
+    else if (/highway/.test(key)) flavor[key] = "#f0c3cf";
+    else if (/major/.test(key)) flavor[key] = "#f8e6c4";
+    else if (/^(tunnel|bridges|minor|link|other)/.test(key)) flavor[key] = "#ffffff";
   }
   return flavor;
 }
@@ -303,7 +303,7 @@ function paint(now) {
   }
   if (home) {
     const [x, y] = toScreen(home);
-    drawHome(c, x, y, now);
+    drawMyMarker(c, x, y, now);
     label(c, "You", x, y, taken, font, true);
   }
   if (target) {
@@ -434,10 +434,10 @@ function drawMarker(c, type, x, y) {
   c.fill();
 }
 
-function drawHome(c, x, y, now) {
+function drawMyMarker(c, x, y, now) {
   const age = (now - pulse) / 1400;
   if (pulse && age < 1 && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
-    c.strokeStyle = `rgb(219 162 63 / ${1 - age})`;
+    c.strokeStyle = `rgb(168 52 95 / ${1 - age})`;
     c.lineWidth = 2;
     c.beginPath();
     c.arc(x, y, 12 + Math.max(0, age) * 45, 0, Math.PI * 2);

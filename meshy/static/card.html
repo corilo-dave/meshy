@@ -14,18 +14,21 @@
   <p><b>Check this, fill in the boxes, then print it.</b> Keep it with the radio. It shows your access code, so don’t post it online. What you type is saved in this browser.</p>
   <p id="problem" role="alert" hidden></p>
   <a href="/">Back to Meshy</a>
+  <label class="button" for="photo-file">Add a photo of the radio</label>
+  <input id="photo-file" type="file" accept="image/jpeg,image/png,image/webp">
+  <button id="remove-photo" type="button" hidden>Remove the photo</button>
   <button id="print" type="button">Print</button>
 </nav>
 
 <main>
 <section class="sheet">
   <h1>When phones and the internet are down</h1>
-  <p class="lead">This radio sends short text messages to other radios nearby. Anyone in the house can use it. You can’t break anything.</p>
+  <p class="lead">Our <b>two-way radio</b> (a transceiver) sends and receives short text messages, with no phone network. It isn’t for listening to stations. Anyone in the house can use it.</p>
   <p class="warning"><b>It does not reach 911.</b> If any phone works, call 911 first.</p>
 
   <ol class="steps">
-    <li><h2>Turn on the radio</h2>
-      <p data-for="ble">Plug it into any USB power, near the computer. Its small screen lights up.</p>
+    <li><figure id="photo" hidden><img id="photo-image" alt="Our two-way radio"><figcaption>It looks like this</figcaption></figure><h2>Turn on the two-way radio</h2>
+      <p data-for="ble">It is small enough to hold in your hand. Plug it into any USB power, near the computer. Its little screen lights up.</p>
       <p data-for="serial" hidden>Plug it into the computer with its USB cable. Its small screen lights up.</p>
       <label>It is kept <input data-save="place" placeholder="where?"></label></li>
     <li><h2>Start Meshy on the computer</h2>

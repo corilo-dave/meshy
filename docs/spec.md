@@ -63,7 +63,7 @@ Prefer a small router over the PC hotspot. Users [report mixed results](https://
 - Python 3.11 or later, with FastAPI and Uvicorn, running as **one process with one worker**. The radio accepts one owner.
 - The [`meshcore`](https://github.com/meshcore-dev/meshcore_py) library, pinned to `2.3.25`. Pin every other dependency too.
 - SQLite through the standard library, in WAL mode.
-- Plain HTML, CSS and JavaScript served by the same process. No Node, no build step, no CDN, no web fonts.
+- Plain HTML, CSS and JavaScript served by the same process. No Node, no build step, no CDN. The one typeface, Gabarito, is served from the PC.
 - Disable FastAPI’s `/docs` and `/redoc` pages, because they load files from a CDN.
 
 ### Files
@@ -390,7 +390,7 @@ Interface rules:
 - Reopening Safari must restore the live connection by itself. When the page becomes visible, reconnect the WebSocket, then reload the state and the open chat.
 - If the PC cannot be reached, show “Can’t reach the PC. Check your Wi-Fi.” and keep the draft text.
 - Follow new messages only when the reader is already at the bottom. Otherwise show a “New messages” button.
-- Use 16-pixel or larger text in inputs so iOS does not zoom, tap targets of at least 44 pixels, safe-area padding, and one dark, military-style theme (the owner’s choice, December 2026).
+- Use 16-pixel or larger text in inputs so iOS does not zoom, tap targets of at least 44 pixels, safe-area padding, and one light theme (the owner’s choice, 30 December 2026; it replaced a dark military one). Sage green is for what can be pressed, pink is for warmth, and red is only for “help” and problems. Charts use blue and rose, because sage and pink look alike to people who are red-green colour-blind. The homing pigeon is the one whimsical touch: it sleeps when the radio is not connected, and never appears beside a call for help. Say “two-way radio” where someone new first meets it, then “the radio”.
 - Do not use browser features that need HTTPS, including service workers, `crypto.randomUUID()` and the async clipboard API. Build the UUID from `crypto.getRandomValues()`.
 
 ## Build order

@@ -96,3 +96,15 @@ def test_pages_use_no_other_host():
         if file.suffix in {".html", ".css", ".js"}:
             text = file.read_text(encoding="utf-8")
             assert not re.search(r"(https?:)?//[a-z0-9-]+\.[a-z]", text), file.name
+
+
+def test_page_files_do_not_share_names():
+    """They load into one page, so a function with the same name would replace the other."""
+    found = {}
+    index = (STATIC / "index.html").read_text(encoding="utf-8")
+    for file in re.findall(r'<script src="/static/(\w+\.js)"', index):
+        script = (STATIC / file).read_text(encoding="utf-8")
+        for name in re.findall(r"^(?:async )?(?:function|const|let|class) (\w+)", script, re.M):
+            assert name not in found, f"{name} is in both {found.get(name)} and {file}"
+            found[name] = file
+    assert len(found) > 100
