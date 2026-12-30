@@ -16,7 +16,7 @@ Meshy needs from the internet. After that it starts Meshy and opens the page, wi
 internet needed. For an icon on the desktop, right-click `start.bat`, choose *Show more
 options*, *Send to*, *Desktop (create shortcut)*, and name it Meshy.
 
-**For the rest of the household,** open the *?* at the top of Meshy and choose *Print
+**For the rest of the household,** press the cog at the top of Meshy and choose *Print
 emergency instructions*. That is one sheet, filled in with your own radio, address and
 access code, for someone who has never used it. You can add a photo of your radio to it.
 The photo stays in `data` on your PC.
@@ -45,10 +45,10 @@ the radio, so they no longer reach the phone app.
 
 **Phones at home.** Anyone on your network with the access code can use Meshy in their
 browser, several at once. Double-click `allow-phones.bat` once and choose *Yes*
-(`start.bat` does this when it installs). Then open the *?* in Meshy, choose *Connect a
+(`start.bat` does this when it installs). Then press the cog in Meshy, choose *Connect a
 phone*, and point the phone's camera at the code: it opens Meshy and signs in. Everyone
-writes as the same radio, so sign your messages. On the phone, *Add Meshy to this phone*, at
-the bottom of the Home page, shows how to put an icon on the home screen.
+writes as the same radio, so sign your messages. On the phone, *Add Meshy to this phone*, in
+*Settings*, shows how to put an icon on the home screen.
 
 An older `config.toml` may say `host = "127.0.0.1"`, which keeps Meshy to this PC. Change
 it to `"0.0.0.0"`. Turn off sleep in Windows while you use it. If the router gives the PC
@@ -113,7 +113,7 @@ the sender's name is only text that they chose, so your names are not used there
 
 ## Display
 
-At the bottom of the Home page, *Display* has two separate choices, kept on each device:
+*Settings*, behind the cog, has two separate choices for the display, kept on each device:
 *Simple* or *Advanced*, and *Light* or *Dark*. Advanced adds the map, signal strength, hops,
 routes and live radio figures, in a compact layout.
 

@@ -688,37 +688,47 @@ $("open-new").onclick = () =>
 
 // The primer: what MeshCore's words mean. Its text is in index.html.
 
-$("open-primer").onclick = $("more-primer").onclick = () => {
+function showPrimer() {
   openSheet("How MeshCore works", $("primer").content.cloneNode(true));
   $("sheet").scrollTop = 0;
-};
+}
 
 // Letting another phone at home in: its camera opens the page and signs in.
 
 document.addEventListener("click", (event) => {
-  if (event.target.closest("[data-connect-phone]")) showConnectPhone();
-  if (event.target.closest("[data-display]")) showDisplay();
+  if (event.target.closest("[data-settings]")) showSettings();
+  if (event.target.closest("[data-help]")) showPrimer();
 });
 
-/** Each device keeps its own choice. Drafts are saved, so the page can simply start again. */
-function showDisplay() {
+/** Everything that is set once. Each device keeps its own display; the rest is shared. */
+function showSettings() {
   const pick = (key, now, options) =>
     make("div", { className: "pick" }, ...options.map(([value, name, about]) => {
       const button = make("button", { type: "button", ariaPressed: String(value === now) }, name, make("small", { textContent: about }));
       button.onclick = () => {
-        if (value === now) return $("sheet").close();
+        if (value === now) return;
         localStorage.setItem(key, value);
-        location.reload();
+        location.reload(); // drafts are saved
       };
       return button;
     }));
+  const target = emergency?.target;
   openSheet(
-    "Display",
+    "Settings",
+    make("h3", { textContent: "Check-ins" }),
+    make("div", {}, choice("Who gets them", target ? target.title : "Nobody chosen yet", showTargets)),
+    ...(emergency ? [practicePeriod()] : []),
+    make("h3", { textContent: "Your phones and paper" }),
+    make("div", {},
+      ...(canInstall ? [choice("Add Meshy to this phone", "Puts an icon on its home screen", showInstall)] : []),
+      choice("Connect a phone", "Shows a code for its camera", showConnectPhone),
+      choice("Print emergency instructions", "One sheet, for anyone in the house", () => (location.href = "/card")),
+    ),
     make("h3", { textContent: "How much to show" }),
-    pick("level", LEVEL, [["simple", "Simple", "Check in, messages and people"], ["advanced", "Advanced", "Compact, with the map, signal, hops and radio figures"]]),
+    pick("level", LEVEL, [["simple", "Simple", "Check in, messages and people"], ["advanced", "Advanced", "Adds the map, signal, hops and radio figures"]]),
     make("h3", { textContent: "Colours" }),
     pick("theme", THEME, [["light", "Light", "Pink and sage"], ["dark", "Dark", "Easier on the eyes at night"]]),
-    quiet("Only this device changes. Others in the house keep their own."),
+    quiet("How much to show, and the colours, only change on this device."),
   );
 }
 
@@ -995,8 +1005,7 @@ $("show-home").onclick = () => {
   followAddress();
 };
 $("leave-home").onclick = leaveHome;
-$("install").hidden = isIcon || !(isApple || isAndroid);
-$("install").onclick = showInstall;
+$("more-primer").onclick = showPrimer;
 $("show-chats").onclick = () => showList("chats");
 $("show-people").onclick = () => showList("people");
 $("show-map").onclick = () => {
@@ -1526,7 +1535,7 @@ function drawFacts() {
 // A wide screen shows the panel until it is closed, and remembers that. A smaller one
 // shows it only when asked. The width matches app.css.
 const wide = matchMedia("(min-width: 72rem)");
-$("app").classList.toggle("radio-closed", localStorage.getItem("radio-closed") === "yes");
+$("app").classList.toggle("radio-closed", !ADVANCED || localStorage.getItem("radio-closed") === "yes");
 
 function showRadio(open) {
   if (wide.matches) {

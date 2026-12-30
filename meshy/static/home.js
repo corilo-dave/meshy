@@ -79,7 +79,7 @@ function drawHomeStatus() {
     if (stats?.battery_mv < 3500) parts.push("Its battery is low. Plug it in.");
   } else {
     word = status === "connecting" ? "Looking for the radio…" : "Radio not connected";
-    parts.push("Is its screen on? Plug it in, bring it close to the computer, and turn off Bluetooth on nearby phones. Meshy keeps trying.");
+    parts.push("Is its screen on? Bring it near the computer, and turn off Bluetooth on phones nearby. Meshy keeps trying.");
     if (/different radio/.test(detail)) parts.splice(0, 1, detail);
   }
   const key = [word, ...parts, state.simulated].join("|");
@@ -102,15 +102,62 @@ function drawHome() {
   $("show-home").ariaLabel = helping ? "Home, someone needs help" : practice.due ? "Home, time to practise" : "Home";
   if (!homeOpen()) return;
   drawHomeStatus();
+  const unread = state.conversations.reduce((sum, c) => sum + c.unread, 0);
+  $("leave-home").textContent = unread ? `Messages · ${unread} new` : "Messages";
   const focused = document.activeElement?.dataset?.focus;
-  const parts = [target?.can_send ? checkInButtons(target) : chooseFirst(target)];
-  if (mine && Date.now() / 1000 + clockGap - mine.created_at < 7 * DAY) parts.push(myLast(mine));
-  const everyone = target ? [peopleBlock(target, people)] : [];
-  everyone[0]?.classList.add("everyone");
   // While something is really going on, nobody needs a reminder to practise.
-  parts.push(...(helping || active ? [...everyone, practiceBlock(target, practice, true)] : [practiceBlock(target, practice, false), ...everyone]));
+  const busy = helping || active;
+  const recent = mine && Date.now() / 1000 + clockGap - mine.created_at < 7 * DAY;
+  const parts = [target?.can_send ? checkInButtons(target) : chooseFirst(target)];
+  if (ADVANCED) {
+    if (recent) parts.push(myLast(mine));
+    const everyone = target ? [peopleBlock(target, people)] : [];
+    everyone[0]?.classList.add("everyone");
+    parts.push(...(busy ? [...everyone, practiceBlock(target, practice, true)] : [practiceBlock(target, practice, false), ...everyone]));
+  } else if (target) {
+    parts.push(make("div", { className: "lines" }, ...homeLines(busy, recent)));
+  }
   $("home-body").replaceChildren(...parts);
   if (focused) $("home-body").querySelector(`[data-focus="${CSS.escape(focused)}"]`)?.focus();
+  redrawHomeSheet();
+}
+
+/** At the simple level, the rest of the page is a few lines. Each opens its details. */
+function homeLines(busy, recent) {
+  const { mine, people, practice } = emergency;
+  const line = (kind, title, detail, className = "") =>
+    make("button", { type: "button", className: `line ${className}`, data: { focus: `line ${kind}` }, onclick: () => showHomeSheet(kind) }, make("b", { textContent: title }), make("span", { textContent: detail }));
+  const helping = people.filter((p) => p.help);
+  const lines = helping.slice(0, 2).map((p, i) => {
+    const row = line("people", `${p.name} needs help`, p.help.text, "needs-help");
+    row.dataset.focus += i;
+    return row;
+  });
+  if (helping.length > 2) lines.push(line("people", `${helping.length - 2} more need help`, "See everyone", "needs-help"));
+  if (recent) lines.push(line("mine", "Your last check-in", `${ago(mine.created_at)}. ${outcomeWords(mine)}`));
+  if (!helping.length) lines.push(line("people", "Your people", people.length ? `${people[0].name}, ${ago(people[0].at)}: ${people[0].text}` : "Nobody has written yet"));
+  if (!busy) {
+    const success = practice.last_success;
+    const waiting = practice.last_try?.status === "waiting" ? "Sent. Waiting for an answer" : "";
+    lines.push(line("practice", practice.due ? "Time to practise" : "Practice", waiting || (success ? `Last worked ${daysAgo(success.at)}` : "Try it once, so that you know it works"), practice.due ? "due" : ""));
+  }
+  return lines;
+}
+
+const HOME_SHEETS = {
+  people: ["Your people", () => peopleBlock(emergency.target, emergency.people)],
+  practice: ["Practice", () => practiceBlock(emergency.target, emergency.practice, false)],
+  mine: ["Your last check-in", () => myLast(emergency.mine)],
+};
+
+function showHomeSheet(kind) {
+  const [title, draw] = HOME_SHEETS[kind];
+  openSheet(title, make("div", { className: "home-sheet", data: { kind } }, draw()));
+}
+
+function redrawHomeSheet() {
+  const box = $("sheet").open && $("sheet-body").querySelector(".home-sheet");
+  if (box && emergency.target && !box.contains(document.activeElement)) box.replaceChildren(HOME_SHEETS[box.dataset.kind][1]());
 }
 
 const block = (title, ...content) => make("section", {}, ...(title ? [make("h3", { textContent: title })] : []), ...content);
@@ -129,7 +176,7 @@ function checkInButtons(target) {
     "",
     button("ok"),
     button("help"),
-    make("p", { className: "goes-to" }, "Goes to ", make("b", { textContent: target.title }), " ", make("button", { type: "button", className: "plain", textContent: "Change", ariaLabel: `Goes to ${target.title}. Change`, data: { focus: "choose" }, onclick: showTargets })),
+    make("p", { className: "goes-to" }, "Goes to ", make("b", { textContent: target.title })),
   );
 }
 
@@ -178,6 +225,7 @@ function peopleBlock(target, people) {
 }
 
 function openTarget(target, draft) {
+  if ($("sheet").open) $("sheet").close();
   // Never throw away something that was already being written.
   if (draft && !localStorage.getItem(draftKey(target.id))) saveDraft(target.id, draft);
   if (state.conversations.some((c) => c.id === target.id)) return openChat(target.id);
@@ -191,21 +239,28 @@ function practiceBlock(target, practice, later) {
   else lines.push(make("p", { textContent: "You have not had a successful practice yet." }));
   if (last && !last.answer) lines.push(make("p", { textContent: `Latest try, ${ago(last.created_at)}: ${outcomeWords(last)}` }));
   if (due && !later) lines.unshift(make("p", { className: "warning", textContent: success ? `It has been more than ${periodWords(days)}. Time to practise again.` : "Practise once now, so that you know it works." }));
-  const period = make("select", { ariaLabel: "Remind me to practise after", data: { focus: "period" } }, ...PERIODS.map(([n, words]) => make("option", { value: n, textContent: words })));
+  const go = make("button", { type: "button", className: due && !later ? "primary" : "secondary", textContent: CHECK_INS.test.button, disabled: !target?.can_send, data: { focus: "test" }, onclick: () => showCheckIn("test") });
+  const box = block("Practice", ...lines, go);
+  box.classList.toggle("is-due", due && !later);
+  return box;
+}
+
+/** After how long to be reminded to practise. */
+function practicePeriod() {
+  const { days } = emergency.practice;
+  const period = make("select", { ariaLabel: "Remind me to practise after" }, ...PERIODS.map(([n, words]) => make("option", { value: n, textContent: words })));
   if (!PERIODS.some(([n]) => n === days)) period.append(make("option", { value: days, textContent: periodWords(days) }));
   period.value = days;
   period.onchange = async () => {
     try {
       emergency = await api("PUT", "/emergency", { days: Number(period.value) });
     } catch (error) {
+      period.value = emergency.practice.days;
       toast(error.message);
     }
     drawHome();
   };
-  const go = make("button", { type: "button", className: due && !later ? "primary" : "secondary", textContent: CHECK_INS.test.button, disabled: !target?.can_send, data: { focus: "test" }, onclick: () => showCheckIn("test") });
-  const box = block("Practice", ...lines, go, make("label", { className: "period" }, "Remind me after ", period));
-  box.classList.toggle("is-due", due && !later);
-  return box;
+  return make("label", { className: "period" }, "Remind me to practise after ", period);
 }
 
 function daysAgo(seconds) {
@@ -285,8 +340,10 @@ function showCheckIn(kind) {
 const isApple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 const isAndroid = /Android/.test(navigator.userAgent);
 const isIcon = navigator.standalone === true || matchMedia("(display-mode: standalone)").matches;
+const canInstall = !isIcon && (isApple || isAndroid);
 
 async function showInstall() {
+  const before = location.hash || "#home";
   let code;
   try {
     code = (await api("GET", "/card")).access_code;
@@ -304,7 +361,7 @@ async function showInstall() {
   );
   history.replaceState(history.state, "", `#code=${encodeURIComponent(code)}`);
   $("sheet").addEventListener("close", () => {
-    if (location.hash.startsWith("#code=")) history.replaceState(history.state, "", "#home");
+    if (location.hash.startsWith("#code=")) history.replaceState(history.state, "", before);
   }, { once: true });
 }
 

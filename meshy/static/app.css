@@ -271,24 +271,26 @@ nav button:focus-visible { outline-offset: -3px; }
 #home { display: none; grid-row: 2; grid-column: 1; min-width: 0; min-height: 0; overflow-y: auto; background: var(--page); }
 .homing #home { display: block; }
 .homing #list, .homing #chat { display: none; }
-#home-page { display: grid; gap: 1rem; max-width: 36rem; margin: 0 auto; padding: calc(var(--top, env(safe-area-inset-top)) + 1rem) 1rem calc(1.5rem + env(safe-area-inset-bottom)); }
+#home-page { display: flex; flex-direction: column; gap: .7rem; min-height: 100%; max-width: 36rem; margin: 0 auto; padding: calc(var(--top, env(safe-area-inset-top)) + .4rem) 1rem calc(.8rem + env(safe-area-inset-bottom)); }
+#app #home header { min-height: 0; padding: 0; border: 0; background: none; }
+#home header h2 { flex: 1; }
 #home h2 { font-size: 1.35rem; }
 #home h3 { font-size: 1.2rem; }
-#home-status { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 0 .8rem; min-height: 9rem; padding: 1.1rem 1.2rem; border-radius: var(--round-large); background: var(--honey); overflow: hidden; isolation: isolate; }
+#home-status { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 0 .8rem; min-height: 7rem; padding: .8rem 1.1rem; border-radius: var(--round-large); background: var(--honey); overflow: hidden; isolation: isolate; }
 #home-status::before { content: ""; position: absolute; z-index: -1; right: -3rem; bottom: -7.6rem; width: 17rem; height: 9.5rem; border-radius: 50%; background: var(--dusk); }
 #home-status.ready { background: var(--sky); }
 #home-status.ready::before { background: var(--hill); }
 #home-status > div { align-self: center; }
 #home-status b { display: block; font: 700 1.9rem/1.1 var(--label); margin-bottom: .3rem; }
-.pigeon { width: 7.2rem; height: auto; stroke: none; overflow: visible; }
+.pigeon { width: 6.4rem; height: auto; stroke: none; overflow: visible; }
 #home-status .pigeon { margin-bottom: -.35rem; }
 /* Rules reach inside a symbol, but only custom properties tell two uses of it apart. */
 .awake { opacity: var(--awake, 1); }
 .shut { opacity: var(--shut, 0); }
 .asleep { --awake: 0; --shut: 1; }
 #home-body, #home-body section { display: grid; gap: .7rem; }
-#home-body { gap: 1.6rem; }
-.check-in { min-height: 4.75rem; border-radius: var(--round-large); font: 700 1.75rem/1.1 var(--label); }
+#home-body { gap: .8rem; }
+.check-in { min-height: 4.4rem; border-radius: var(--round-large); font: 700 1.75rem/1.1 var(--label); }
 .check-in.ok { background: var(--ok); color: #fff; }
 .check-in.help { background: var(--alert); color: #fff; }
 .goes-to { display: flex; flex-wrap: wrap; align-items: center; gap: 0 .35rem; overflow-wrap: anywhere; }
@@ -305,7 +307,19 @@ nav button:focus-visible { outline-offset: -3px; }
 .period select { min-height: var(--tap); padding: 0 .5rem; font-size: 1rem; background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: var(--round); }
 .steps { list-style: decimal; padding-left: 1.5rem; }
 .steps li { padding: .35rem 0; }
-#home-more { display: grid; gap: .6rem; padding-top: 1rem; border-top: 1px solid var(--line); }
+#leave-home { flex: none; margin-top: auto; }
+.no-911 { font-size: .9375rem; }
+.lines { display: grid; gap: .5rem; }
+.line { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 .8rem; width: 100%; padding: .5rem .95rem; border: 1px solid var(--line); border-radius: var(--round); background: var(--panel); text-align: left; }
+.line span { grid-column: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--quiet); font-size: .9375rem; }
+.line::after { content: ""; grid-area: 1 / 2 / span 2; width: .55rem; height: .55rem; border: solid var(--quiet); border-width: 2px 2px 0 0; transform: rotate(45deg); }
+.line.due { border-color: transparent; background: var(--honey); }
+.line.due b, .line.due span { color: var(--warn); }
+.line.needs-help { border: 2px solid var(--bad); }
+.line.needs-help b { color: var(--bad); }
+.line.needs-help span { color: var(--ink); white-space: normal; }
+.home-sheet section { display: grid; gap: .7rem; }
+.home-sheet section > h3 { display: none; }
 #show-home.alarm::after, #show-home.due::after { content: ""; display: inline-block; width: .55rem; height: .55rem; margin-left: .4rem; border-radius: 50%; background: var(--due); }
 #show-home.alarm::after { background: var(--bad); }
 #map header { padding-left: max(.25rem, env(safe-area-inset-left)); }
@@ -396,7 +410,7 @@ dd { margin: 0; overflow-wrap: anywhere; }
   #map { grid-column: 2; }
   .mapping #list, .homing #list { display: flex; }
   .homing #home { grid-column: 2; }
-  #leave-home { display: none; }
+  #leave-home, #home header .icon { display: none; }
   #back, #leave-map { display: none; }
   #map header { padding-left: 1.25rem; }
   #chat header { padding-left: 1.25rem; }
@@ -477,8 +491,6 @@ dd { margin: 0; overflow-wrap: anywhere; }
 .tick input { flex: none; width: 1.35rem; height: 1.35rem; min-height: 0; margin: 0; padding: 0; accent-color: var(--accent); }
 .row-actions { display: flex; flex-wrap: wrap; gap: 0 1.2rem; }
 .row-actions button { padding: 0; }
-.print-card { display: block; min-height: var(--tap); line-height: var(--tap); text-align: center; border: 1.5px solid var(--edge); border-radius: var(--round-pill); background: var(--panel); width: 100%; color: var(--accent); font-weight: 600; text-decoration: none; }
-#explain .print-card { margin-top: .8rem; }
 
 /* Active near you */
 .nearby { display: grid; gap: .8rem; padding-top: 1rem; border-top: 1px solid var(--line); }
