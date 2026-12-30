@@ -600,13 +600,21 @@ dd { margin: 0; overflow-wrap: anywhere; }
 :is(#sheet-body, #guide-body) select { width: 100%; min-height: var(--tap); padding: 0 .6rem; font-size: 1rem; background: var(--panel); color: var(--ink); border: 1px solid var(--edge); border-radius: var(--round); }
 #map-card .report { padding: 0; background: none; }
 #map-card .plain { justify-self: start; padding: 0; font-weight: 600; }
-.report.live { position: relative; cursor: pointer; padding-right: 3rem; }
+.report.live { position: relative; cursor: pointer; }
+.report.live .report-main { padding-right: 4rem; }
+.report-icons { position: absolute; top: 0; right: 0; display: flex; }
+.report-icons .map-it { width: 2.4rem; }
+.bulletin-note { display: flex; align-items: center; gap: .6rem; padding-right: 0; }
+.bulletin-note > svg { flex: none; width: 1.2rem; height: 1.2rem; color: var(--accent); }
+.bulletin-note .map-it { flex: none; width: 2.4rem; margin: -.5rem 0; }
+#add-bulletin { flex: none; display: grid; justify-items: center; align-content: center; padding: 0 .2rem; color: var(--accent); font-size: .75rem; font-weight: 600; line-height: 1.1; }
+#add-bulletin svg { width: 1.5rem; height: 1.5rem; }
 .map-it { display: inline-grid; place-items: center; color: var(--quiet); }
 .map-it svg { width: 1.15rem; height: 1.15rem; }
-.report.old .map-it { display: none; }
-.report .map-it { position: absolute; top: 0; right: 0; width: var(--tap); }
+.report.old .map-it[data-on-map] { display: none; }
+
 .meta .map-it { min-width: 0; width: 2rem; margin-left: -.7rem; padding: 0; color: var(--quiet); }
-.map-it:hover, .map-it.on-map, .on-map > .map-it, .meta .map-it:is(:hover, .on-map) { color: var(--accent); }
+.map-it:hover, .map-it.on-map, .on-map .map-it[data-on-map], .meta .map-it:is(:hover, .on-map) { color: var(--accent); }
 .report.on-map { outline: 2px solid var(--accent); outline-offset: 2px; }
 /* A route that the map keeps: its words, its line and its icon light up together. */
 .message .meta .trail.on-map { color: var(--accent); font-weight: 600; }

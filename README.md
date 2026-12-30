@@ -221,6 +221,9 @@ card, the map, the sums or the buttons, and earlier messages stay in their chat.
 Anyone can also type one by hand. The shape is described in `meshy/bulletins.py`. Nothing
 proves who sent a report, so Meshy always shows the name.
 
+In any chat, *Bulletin* beside the message box sends one there. In the chat it is a card, with
+*I got this* or *Update* on it, and an *i* that explains what people without Meshy see.
+
 Each of your reports shows where it went and what became of it: *Delivered*, *Not confirmed*
 (then press *Send again*), or who pressed *I got this*. A group or channel never confirms
 by itself, so *Sent* only means that it left your radio. After a while Meshy asks you whether

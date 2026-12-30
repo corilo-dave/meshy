@@ -1054,9 +1054,11 @@ function showMenu(button, box) {
   button.ariaExpanded = "true";
   document.body.append(menu);
   const at = button.getBoundingClientRect();
-  menu.style.top = `${at.bottom + 4}px`;
+  const above = at.bottom > innerHeight * 0.6; // there is no room below the message box
+  if (above) menu.style.bottom = `${innerHeight - at.top + 4}px`;
+  else menu.style.top = `${at.bottom + 4}px`;
   menu.style.left = `${Math.max(8, Math.min(innerWidth - menu.offsetWidth - 8, at.right - menu.offsetWidth))}px`;
-  menu.style.maxHeight = `${innerHeight - at.bottom - 12}px`;
+  menu.style.maxHeight = `${(above ? at.top : innerHeight - at.bottom) - 12}px`;
   menu.querySelector("button").focus();
 }
 
@@ -1451,6 +1453,7 @@ $("filter").onkeydown = (event) => {
   closeFilter();
 };
 $("add-repeater").onclick = chooseRepeater;
+$("add-bulletin").onclick = () => reportMenu($("add-bulletin"), { conversation_id: current, fixed: true });
 $("report-something").onclick = () => reportMenu($("report-something"));
 $("report-something").setAttribute("aria-haspopup", "true");
 $("bulletins-help").onclick = showAboutBulletins;

@@ -102,27 +102,46 @@ function reportCard(report, at, ...more) {
   return card;
 }
 
-/** A report in a chat. The mouse lights it up on an open map, and a click keeps it there. */
+const NOTE_PATHS = { got: "M5 12.5l4.5 4.5L19 7", ended: "M6 6l12 12M18 6L6 18" };
+
+/** A bulletin in a chat, at both levels: what it says, what became of it, and what one can do.
+ *  With an open map, the mouse lights it up there, and a click keeps it. */
 function chatReport(m) {
-  const card = reportCard(m.service, m.created_at);
-  if (!ADVANCED || !card.classList.contains("report")) return card;
+  const { service } = m;
+  const about = make("button", { type: "button", className: "map-it", title: "What is a bulletin?", ariaLabel: "What is a bulletin?", onclick: showAboutBulletins }, draw("svg", { viewBox: "0 0 24 24", "aria-hidden": "true" }, draw("path", { d: SYMBOLS.info[1] })));
+  if (service.withdrawn || service.receipt) {
+    return make("div", { className: "bubble bulletin-note" }, draw("svg", { viewBox: "0 0 24 24", "aria-hidden": "true" }, draw("path", { d: NOTE_PATHS[service.receipt ? "got" : "ended"] })), make("span", { textContent: reportWords(service) }), about);
+  }
   const mine = m.direction === "out";
-  const key = reportKey({ ...m.service, conversation_id: m.conversation_id, mine, from: mine ? "" : m.sender_name });
+  const key = reportKey({ ...service, conversation_id: m.conversation_id, mine, from: mine ? "" : m.sender_name });
   const find = () => [...services, ...removed].find((one) => one.id === m.id || reportKey(one) === key);
+  const now = find();
+  const latest = now?.id === m.id; // an earlier version only says what was said then
+  const more = [];
+  if (now && !latest) more.push(make("small", { textContent: "There is a newer version of this." }));
+  if (latest) {
+    const [news, tone] = reportNews(now);
+    if (news) more.push(make("small", { className: `reached ${tone}`, textContent: news }));
+    const button = (words, onclick) => make("button", { type: "button", className: "secondary", textContent: words, onclick });
+    const buttons = now.removed ? [] : [...gotButton(now, "secondary"), ...(mine ? [button("Update", () => showReportSheet({ ...fromService(now), fixed: true }))] : [])];
+    more.push(make("div", { className: "report-actions" }, ...buttons, button("More", () => showBulletin(now))));
+  }
+  const card = reportCard(service, m.created_at, ...more);
   const onIt = () => {
     const report = find();
-    return report?.position && !report.ended && !report.removed ? { report } : null;
+    return ADVANCED && report?.position && !report.ended && !report.removed ? { report } : null;
   };
   tieToMap(card, onIt).dataset.message = m.id;
   card.classList.add("live");
-  card.onclick = () => {
-    if (!getSelection().isCollapsed) return; // copying the words
+  card.onclick = (event) => {
+    if (event.target.closest("button") || !getSelection().isCollapsed) return; // its own button, or copying
     const s = find();
-    if (!s) return toast("This report is no longer current.");
+    if (!s) return toast("This bulletin is no longer current.");
     if (mapOpen() && onIt()) keepOnMap(onIt());
     else showBulletin(s);
   };
-  if (m.service.position && !card.classList.contains("ended")) card.append(mapButton(onIt, reportWords(m.service)));
+  const onMap = ADVANCED && service.position && !card.classList.contains("ended");
+  card.append(make("div", { className: "report-icons" }, ...(onMap ? [mapButton(onIt, reportWords(service))] : []), about));
   return card;
 }
 
@@ -140,6 +159,8 @@ function refreshServices(wait = 300) {
     summaries = fresh.summary ?? [];
     automatic = fresh.automatic ?? [];
     drawBulletins();
+    drawOne();
+    redrawChatReports();
     drawLayers();
     relateMap();
     drawMapCard();
@@ -259,7 +280,11 @@ let reading = null; // {id, key}
 
 const reportKey = (s) => [s.conversation_id, s.mine, s.from, s.kind, s.place.toLowerCase(), s.values?.title?.toLowerCase()].join("|");
 const readBulletin = (id) => ({ id, key: null });
-const showBulletin = (s) => openPage(`bulletin-${s.id}`);
+function showBulletin(s) {
+  if (ADVANCED) return openPage(`bulletin-${s.id}`);
+  openSheet("Bulletin", make("ul", { className: "services one-bulletin", data: { id: String(s.id) } }));
+  drawOne();
+}
 
 function readingNow() {
   const s = reading && [...services, ...removed].find((one) => one.id === reading.id || (reading.key && reportKey(one) === reading.key));
@@ -280,6 +305,27 @@ function drawReading() {
   box.append(actions);
   $("bulletin-body").replaceChildren(box);
   if (inside && focused) box.querySelector(`[data-focus="${CSS.escape(focused)}"]`)?.focus();
+}
+
+/** The cards in the open chat say what became of a report, so they follow it. */
+let chatReports = "";
+function redrawChatReports() {
+  if (!current || !state) return;
+  const mine = [...services, ...removed].filter((s) => s.conversation_id === current);
+  const now = JSON.stringify([current, mine.map((s) => [s.id, s.status, s.got, s.confirmed, s.removal, s.removed, s.ended])]);
+  if (now !== chatReports && shown.size) drawMessages();
+  chatReports = now;
+}
+
+/** The simple level shows one bulletin in a sheet. */
+function drawOne() {
+  const box = $("sheet").open && $("sheet-body").querySelector(".one-bulletin");
+  if (!box) return;
+  const s = [...services, ...removed].find((one) => String(one.id) === box.dataset.id || reportKey(one) === box.key);
+  if (!s) return $("sheet").close();
+  box.dataset.id = s.id;
+  box.key = reportKey(s);
+  box.replaceChildren(reportRow(s, (before) => showReportSheet(before)));
 }
 
 // The full list, in the guide of the simple level
@@ -467,11 +513,11 @@ const reportKinds = (then) => [
 ];
 
 /** The kinds of report, below the button that asks for them. */
-function reportMenu(button) {
+function reportMenu(button, before = {}) {
   if (menu) return closeMenu();
   showMenu(button, make("div", { className: "menu report-menu" }, ...Object.entries(REPORTS).map(([kind, about]) => make("button", { type: "button", onclick: () => {
     closeMenu();
-    showReportSheet({ kind });
+    showReportSheet({ ...before, kind });
   } }, reportIcon(kind), make("span", {}, make("b", { textContent: about.menu ?? about.title }), make("small", { textContent: about.ask }))))));
 }
 
@@ -505,6 +551,10 @@ function reportForm(before, done) {
   const about = REPORTS[before.kind];
   const weather = before.kind === "weather";
   const to = whereToSend(before);
+  if (to && before.fixed) { // it was started in a chat, so it goes there
+    to.row.hidden = true;
+    if (to.input.value !== before.conversation_id) return [quiet("You can’t write there now.")];
+  }
   if (!to) return [quiet("Add someone, make a group or join a channel first, so that there is somebody to tell.")];
   const number = (label, value, props) => field(label, { type: "number", inputMode: "decimal", value: value ?? "", ...props });
   let chosen = before.state ?? null;
@@ -559,7 +609,7 @@ function reportForm(before, done) {
   const draft = () => {
     const v = values();
     const known = Object.fromEntries(Object.entries(v.values).filter(([, value]) => value !== null));
-    return { replaces: before.replaces, kind: v.kind, ...known, place: v.place, valid: v.valid, every: v.every ?? "", position, conversation_id: to.input.value };
+    return { replaces: before.replaces, fixed: before.fixed, kind: v.kind, ...known, place: v.place, valid: v.valid, every: v.every ?? "", position, conversation_id: to.input.value };
   };
   const spot = make("div", { className: "spot" });
   const drawSpot = () => {
@@ -605,6 +655,7 @@ function reportForm(before, done) {
       valid.row,
       ...(ADVANCED && !notice ? [every.row] : []),
       to.row,
+      ...(before.fixed ? [make("p", {}, "Goes to ", make("b", { textContent: state.conversations.find((c) => c.id === before.conversation_id)?.title ?? "them" }))] : []),
       strangers,
       make("div", {}, quiet("They will see:"), text, room),
     ],
@@ -618,7 +669,7 @@ function reportForm(before, done) {
       if (!same(old.place, sent.place) || !same(old.values.title, sent.values.title)) await api("POST", `/services/${old.id}/end`, { client_id: endId });
     },
     () => {
-      localStorage.setItem("report to", to.input.value);
+      if (!before.fixed) localStorage.setItem("report to", to.input.value);
       localStorage.setItem("my area", place.input.value.trim());
       refreshServices(0);
       toast("Your report is on its way.");
