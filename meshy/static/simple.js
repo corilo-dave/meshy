@@ -38,11 +38,12 @@ function whoAndWhere() {
   };
 }
 
+const initialsOf = (name) => (name.match(/[\p{L}\p{N}]+/gu) ?? []).map((word) => [...word][0]).slice(0, 2).join("").toUpperCase() || "?";
+
 function badgeFor(kind, name) {
   if (kind === "channels") return make("span", { className: "face hash", textContent: "#", ariaHidden: "true" });
-  const letters = (name.match(/[\p{L}\p{N}]+/gu) ?? []).map((word) => [...word][0]);
   const tint = [...name].reduce((sum, letter) => sum + letter.codePointAt(0), 0) % 4;
-  return make("span", { className: `face tint${tint}${kind === "groups" ? " many" : ""}`, textContent: letters.slice(0, 2).join("").toUpperCase() || "?", ariaHidden: "true" });
+  return make("span", { className: `face tint${tint}${kind === "groups" ? " many" : ""}`, textContent: initialsOf(name), ariaHidden: "true" });
 }
 
 function plainRow(kind, item) {

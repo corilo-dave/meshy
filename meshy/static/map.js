@@ -5,8 +5,8 @@
 
 const NIGHT = THEME === "dark";
 const COLOR = NIGHT
-  ? { person: "#f0a3b8", repeater: "#5f9fe0", room: "#e6e5dc", sensor: "#86c98f", water: "#0c1824", land: "#191c1e", shore: "#4a555d", grid: "rgb(160 165 163 / .1)", ring: "rgb(240 163 184 / .3)", pulse: "240 163 184", quiet: "#a0a5a3", ink: "#e6e5dc", halo: "#0c0e10", route: "#dba23f", alert: "#ff9a45", onAlert: "#17130a" }
-  : { person: "#a8345f", repeater: "#2f6f9f", room: "#25332c", sensor: "#2f7d4f", water: "#c7dde2", land: "#f6f5f0", shore: "#8fa9a6", grid: "rgb(37 51 44 / .07)", ring: "rgb(168 52 95 / .35)", pulse: "168 52 95", quiet: "#4f6057", ink: "#25332c", halo: "#ffffff", route: "#5b3f8c", alert: "#c2500a", onAlert: "#ffffff" };
+  ? { person: "#f0a3b8", repeater: "#5f9fe0", room: "#e6e5dc", sensor: "#86c98f", water: "#0c1824", land: "#191c1e", shore: "#4a555d", grid: "rgb(160 165 163 / .1)", ring: "rgb(240 163 184 / .3)", pulse: "240 163 184", quiet: "#a0a5a3", ink: "#e6e5dc", halo: "#0c0e10", route: "#dba23f", alert: "#ff9a45", onAlert: "#17130a", onPerson: "#17130a" }
+  : { person: "#a8345f", repeater: "#2f6f9f", room: "#25332c", sensor: "#2f7d4f", water: "#c7dde2", land: "#f6f5f0", shore: "#8fa9a6", grid: "rgb(37 51 44 / .07)", ring: "rgb(168 52 95 / .35)", pulse: "168 52 95", quiet: "#4f6057", ink: "#25332c", halo: "#ffffff", route: "#5b3f8c", alert: "#c2500a", onAlert: "#ffffff", onPerson: "#ffffff" };
 const KINDS = {
   1: { name: "Person", plural: "People", color: COLOR.person },
   2: { name: "Repeater", plural: "Repeaters", color: COLOR.repeater },
@@ -387,20 +387,29 @@ function paint(now) {
   // Bigger things to tap and read come last, so they are on top.
   const order = [2, 4, 3, 1];
   const shownPlaces = places().sort((a, b) => order.indexOf(a.type) - order.indexOf(b.type));
+  // People are what one looks for: whoever the open chat is with, or was chosen, gets a pin.
+  const pins = shownPlaces.filter((p) => isPinned(p));
   for (const p of shownPlaces) {
+    if (pins.includes(p)) continue;
     const [x, y] = toScreen(p);
     if (x < -20 || y < -20 || x > width + 20 || y > height + 20) continue;
     c.globalAlpha = related && !isRelated(p) ? FAINT : 1;
-    drawMarker(c, p.type, x, y);
+    if (p.type === 1) drawFace(c, p.name, x, y, FACE, font);
+    else drawMarker(c, p.type, x, y);
     c.globalAlpha = 1;
-    taken.push([x - 7, y - 7, x + 7, y + 7]);
+    const half = p.type === 1 ? FACE : 7;
+    taken.push([x - half, y - half, x + half, y + half]);
+  }
+  for (const p of pins) {
+    const [x, y] = toScreen(p);
+    taken.push([x - PIN, y - PIN_UP - PIN, x + PIN, y + 6]);
   }
   if (home) {
     const [x, y] = toScreen(home);
     drawMyMarker(c, x, y, now);
     label(c, "You", x, y, taken, font, true);
   }
-  if (target) {
+  if (target && !pins.includes(target)) {
     const [x, y] = toScreen(target);
     c.strokeStyle = COLOR.ink;
     c.lineWidth = 2;
@@ -417,11 +426,12 @@ function paint(now) {
   const near = (p) => Boolean(related) && isRelated(p);
   for (const p of shownPlaces.reverse().sort((a, b) => near(b) - near(a))) {
     const [x, y] = toScreen(p);
-    if (p === target || x < 0 || y < 0 || x > width || y > height) continue;
+    if (p === target || pins.includes(p) || x < 0 || y < 0 || x > width || y > height) continue;
     c.globalAlpha = related && !near(p) ? FAINT : 1;
-    label(c, p.name, x, y, taken, font, related?.keys.has(p.public_key) ?? false);
+    label(c, p.name, x, y, taken, font, related?.keys.has(p.public_key) ?? false, p.type === 1 ? FACE + 5 : 11);
     c.globalAlpha = 1;
   }
+  for (const p of pins) drawPin(c, p.name, ...toScreen(p), font);
   drawAlertsOnTop(c, font);
 }
 
@@ -572,6 +582,74 @@ function drawMarker(c, type, x, y) {
   c.fill();
 }
 
+const FACE = 12; // pixels, half the size of a person's badge
+const PIN = 18; // the same for the head of a pin
+const PIN_UP = 32; // how far the head is above its place
+
+const isPinned = (p) => p.type === 1 && (p.public_key === chosen || Boolean(related?.keys.has(p.public_key)));
+
+/** A person, as in the list of chats: a round badge with their initials. */
+function drawFace(c, name, x, y, half, font) {
+  c.beginPath();
+  c.arc(x, y, half, 0, Math.PI * 2);
+  c.strokeStyle = COLOR.halo;
+  c.lineWidth = 4;
+  c.stroke();
+  c.fillStyle = COLOR.person;
+  c.fill();
+  c.fillStyle = COLOR.onPerson;
+  c.font = `bold ${Math.round(half * 0.95)}px ${font}`;
+  c.textAlign = "center";
+  c.textBaseline = "middle";
+  c.fillText(initialsOf(name), x, y + 1);
+  c.textAlign = "left";
+}
+
+/** A large pin that stands on the place, with the name on a tag. Nothing may cover it. */
+function drawPin(c, name, x, y, font) {
+  const top = y - PIN_UP;
+  // Where it stands
+  c.beginPath();
+  c.ellipse(x, y, 9, 4, 0, 0, Math.PI * 2);
+  c.fillStyle = COLOR.person;
+  c.strokeStyle = COLOR.halo;
+  c.lineWidth = 3;
+  c.stroke();
+  c.fill();
+  c.beginPath();
+  c.arc(x, top, PIN, Math.PI * 0.8, Math.PI * 0.2);
+  c.lineTo(x, y);
+  c.closePath();
+  c.lineJoin = "round";
+  c.lineWidth = 6;
+  c.stroke();
+  c.fill();
+  // The name goes to whichever side has room.
+  c.font = `bold 15px ${font}`;
+  const text = name.length > 24 ? `${name.slice(0, 23)}…` : name;
+  const width = c.measureText(text).width + 18;
+  const right = x + PIN + 5 + width < $("map-canvas").clientWidth - 4;
+  const left = right ? x + PIN + 5 : x - PIN - 5 - width;
+  c.beginPath();
+  c.roundRect(left, top - 14, width, 28, ADVANCED ? 3 : 14);
+  c.lineWidth = 4;
+  c.stroke();
+  c.fill();
+  c.fillStyle = COLOR.onPerson;
+  c.textBaseline = "middle";
+  c.fillText(text, left + 9, top + 1);
+  // The head last, with a light edge inside, as on the badges
+  c.beginPath();
+  c.arc(x, top, PIN - 3, 0, Math.PI * 2);
+  c.strokeStyle = COLOR.onPerson;
+  c.lineWidth = 2;
+  c.stroke();
+  c.font = `bold 15px ${font}`;
+  c.textAlign = "center";
+  c.fillText(initialsOf(name), x, top + 1);
+  c.textAlign = "left";
+}
+
 function drawMyMarker(c, x, y, now) {
   const age = (now - pulse) / 1400;
   if (pulse && age < 1 && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
@@ -596,12 +674,12 @@ function drawMyMarker(c, x, y, now) {
 }
 
 /** Write a name beside its marker, unless it would cover something. */
-function label(c, name, x, y, taken, font, always) {
+function label(c, name, x, y, taken, font, always, room = 11) {
   c.font = `${always ? "bold 14px" : "13px"} ${font}`;
   c.textBaseline = "middle";
   const text = name.length > 24 ? `${name.slice(0, 23)}…` : name;
   const width = c.measureText(text).width;
-  const gap = always ? 18 : 11;
+  const gap = always ? 18 : room;
   const spots = [[x + gap, y], [x - gap - width, y], [x - width / 2, y - gap - 5], [x - width / 2, y + gap + 5]];
   const { clientWidth } = $("map-canvas");
   const free = spots.find(([left, middle]) => left > 4 && left + width < clientWidth - 4 && !taken.some((t) => left < t[2] && left + width > t[0] && middle - 8 < t[3] && middle + 8 > t[1]));
@@ -788,7 +866,11 @@ function drawMapCard() {
 function tapMap(x, y) {
   if (tapReport(x, y)) return;
   const near = places()
-    .map((p) => ({ p, d: Math.hypot(toScreen(p)[0] - x, toScreen(p)[1] - y) }))
+    .map((p) => {
+      const [px, py] = toScreen(p);
+      // The head of a pin counts as much as the place that it stands on.
+      return { p, d: Math.min(Math.hypot(px - x, py - y), isPinned(p) ? Math.hypot(px - x, py - PIN_UP - y) : Infinity) };
+    })
     .filter(({ d }) => d < 24)
     .sort((a, b) => a.d - b.d)
     .map(({ p }) => p.public_key);
