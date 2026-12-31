@@ -34,7 +34,7 @@ from .awake import pc_power
 from .config import Config
 from .db import SESSION_SECONDS, Database
 from .devices import ADMIN, REPEATER
-from .emergency import Emergency
+from .emergency import NOTES, WORDS, Emergency
 from .fake_radio import DemoRadio
 from .groups import Groups
 from .photos import MOST_BYTES as PHOTO_BYTES
@@ -171,7 +171,7 @@ class NameMatch(BaseModel):
 
 
 class CheckIn(BaseModel):
-    kind: Literal["ok", "heads", "help", "test"]
+    kind: Literal[tuple(WORDS | NOTES)]
     name: str = Field(max_length=100)
     note: str = Field(max_length=500)
     client_id: str = Field(min_length=8, max_length=64)
@@ -817,6 +817,10 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
     @api.post("/channels/{id}/invites")
     async def invite(id: str, body: Invite) -> dict:
         return groups().invite(id, body.public_key, body.how, body.client_id)
+
+    @api.get("/circles")
+    async def circles() -> dict:
+        return {"circles": groups().circles()}
 
     @api.get("/contacts/{key}/groups")
     async def groups_of_person(key: str) -> dict:

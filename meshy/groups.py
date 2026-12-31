@@ -6,7 +6,12 @@ matches), and what was heard (names, which anyone can make up). None of them may
 change a contact, or who a message is shown as coming from.
 """
 
+import time
+
+from . import receipts
 from .service import ChatService, Refused
+
+ASKED_FOR = 3 * 24 * 3600  # seconds in which one still waits for people to say that they got it
 
 
 class Groups:
@@ -56,6 +61,61 @@ class Groups:
             "invited": invited,
             "heard": [self._heard(row, contacts, matches) for row in self.db.names_heard(id)],
         }
+
+    def circles(self) -> list[dict]:
+        """Every private group as a circle: who is in it, who got our latest message there, and
+        what is new. "in" means that they were heard there, or that the owner said so. Somebody
+        who was only invited may never have come, so nobody has to wait for them."""
+        return [
+            self._circle(self.chat.describe(group))
+            for group in self.db.conversations()
+            if group["channel_kind"] == "private" and group["active"]
+        ]
+
+    def _circle(self, group: dict) -> dict:
+        found = self.people(group["id"])
+        people: dict[str, dict] = {}
+        for one in found["invited"]:
+            names = {one["radio_name"], *one["matched"]} if one["seen"] else set()
+            key = one["public_key"]
+            people[key] = {"public_key": key, "name": one["name"], "in": bool(one["seen"])}
+            people[key]["names"] = names
+        for one in found["heard"]:
+            if one["yours"]:
+                continue
+            known = one["match"] or one["maybe"]
+            id = known["public_key"] if known else one["name"]
+            start = {"public_key": known and known["public_key"], "names": set()}
+            person = people.setdefault(id, {**start, "name": known["name"] if known else id})
+            person["in"] = True
+            person["names"].add(one["name"])
+        message = self._asked(group["id"])
+        got = set(message["got"]) if message else set()
+        new = self.db.latest_incoming(group["id"], group["unread"]) if group["unread"] else []
+        called = [m["created_at"] for m in new if f"@[{self.chat.name}]" in m["text"]]
+        return {
+            "id": group["id"],
+            "title": group["title"],
+            "can_send": group["can_send"],
+            "unread": group["unread"],
+            "mentioned_at": max(called, default=None),
+            "message": message
+            and {"text": message["text"], "at": message["created_at"], "status": message["status"]},
+            "people": [
+                {key: person[key] for key in ("public_key", "name", "in")}
+                | {"got": bool(got & person["names"])}
+                # Everybody keeps their place, whoever wrote last.
+                for person in sorted(people.values(), key=lambda p: p["name"].casefold())
+            ],
+        }
+
+    def _asked(self, id: str) -> dict | None:
+        """Our latest message there that somebody can confirm."""
+        for message in self.db.sent_in(id, 20):
+            if receipts.can_be_confirmed(message):
+                fresh = time.time() - message["created_at"] < ASKED_FOR
+                return receipts.annotate(self.db, id, [message], False)[0] if fresh else None
+        return None
 
     def _invited(self, row: dict, contacts: dict, matches: list[dict]) -> dict:
         known = contacts.get(row["public_key"])

@@ -36,13 +36,7 @@
   [data-level=advanced] .across > ul { display: grid; grid-template-columns: 1fr 1fr; gap: 0 1.5rem; }
 }
 
-/* The form of the basic screen (simple.css), wider */
 [data-level=advanced] #tell-box { display: grid; gap: .5rem; }
-[data-level=advanced] #tell { padding: .9rem; border: 1px solid var(--line); }
-@container (min-width: 34rem) {
-  [data-level=advanced] #tell { grid-template-columns: 1fr 1fr; align-items: center; }
-  [data-level=advanced] #tell > :not(.to) { grid-column: 1 / -1; }
-}
 @container (min-width: 46rem) {
   .tiles { grid-template-columns: repeat(5, minmax(0, 1fr)); }
   #signal-charts { grid-template-columns: 3fr 2fr; }

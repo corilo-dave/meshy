@@ -11,6 +11,15 @@ from .service import ChatService, Refused
 
 WORDS = {"ok": "OK", "heads": "HEADS UP", "help": "NEED HELP", "test": "TEST"}
 KINDS = {word: kind for kind, word in WORDS.items()}
+# Labels that only say what a message is about. It is an ordinary one in every other way: it can
+# answer somebody, and says nothing about whether its writer is well.
+NOTES = {
+    "can": "CAN HELP",
+    "way": "ON MY WAY",
+    "meet": "MEET HERE",
+    "ask": "QUESTION",
+    "news": "UPDATE",
+}
 CHECK_IN = re.compile(r"(OK|HEADS UP|NEED HELP|TEST) - ([^:]+)(?:: *(.*))?", re.DOTALL)
 DAY = 24 * 3600
 PRACTISE_EVERY = 30  # days, until the owner chooses something else
@@ -72,7 +81,7 @@ class Emergency:
         if not name:
             raise Refused("no_name", "Write your name, so that they know who it is.")
         note = " ".join(note.split())
-        text = f"{WORDS[kind]} - {name}" + (f": {note}" if note else "")
+        text = f"{(WORDS | NOTES)[kind]} - {name}" + (f": {note}" if note else "")
         return self.chat.send(target["id"], client_id, text)
 
     # What is known
@@ -179,7 +188,7 @@ class Emergency:
         latest += [p["at"] for p in people if p["kind"] in ("ok", "heads", "help") or p["help"]]
         return {
             "target": target,
-            "words": WORDS,
+            "words": WORDS | NOTES,
             "mine": mine,
             "people": people,
             "practice": self._practice(),

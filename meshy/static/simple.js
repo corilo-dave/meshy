@@ -15,9 +15,9 @@ function placeButtons() {
     (roomForHome.matches ? $("people-page") : $("people")).prepend($("people-now"));
     return drawHome();
   }
-  if (roomForHome.matches) $("plain-home").firstElementChild.append($("plain-start"), $("plain-do"), $("practise"), $("plain-foot"));
+  if (roomForHome.matches) $("plain-home").firstElementChild.append($("plain-start"), $("plain-two"), $("plain-do"), $("plain-foot"));
   else {
-    $("plain-invites").after($("plain-start"), $("plain-do"), $("practise"));
+    $("plain-invites").after($("plain-start"), $("plain-two"), $("plain-do"));
     $("plain").append($("plain-foot"));
   }
   drawPlain();
@@ -97,9 +97,6 @@ function drawPlain() {
   const wrote = roomForHome.matches ? [] : [...people, ...groups].filter((item) => item.unread);
   if (wrote.length) urgent.push(plainLine(`New from ${listed.format(wrote.length > 3 ? [...wrote.slice(0, 2).map((item) => item.name), `${wrote.length - 2} more`] : wrote.map((item) => item.name))}`, wrote[0].text, "", () => openChat(wrote[0].id)));
   urgent.push(...updateNews()); // at the top: below the form, nobody found it
-  // One next step until the household is prepared. Without a radio, the panel above has it.
-  const [next] = emergency ? planLeft() : [];
-  if (next && !noRadio() && !state.looking_around && !state.plan.includes("rest") && !emergency.active) urgent.push(plainLine(`Next: ${PLAN[next][0].replace(/^(A|The|Your) /, (word) => word.toLowerCase())}`, `Your emergency plan: ${7 - planLeft().length} of 7 done`, "next-step", () => showGuide(next, { then: "plan" }, SETUP.includes(next))));
   $("plain-urgent").replaceChildren(...urgent);
   if (emergency) placeJobs();
   $("plain-news").replaceChildren(...news.filter((line) => !urgent.includes(line)), ...bulletinsNow());
@@ -115,13 +112,14 @@ function drawPlain() {
     drawPlain();
   };
   section("People", "people", few, ...(few.length < people.length ? [more] : []));
-  section("Groups", "groups", groups);
+  if (roomForHome.matches) section("Groups", "groups", groups); // on a phone they are the circles
   section("Channels", "channels", channels);
   if (!people.length && !groups.length) parts.push(make("div", { className: "empty" }, pigeon(), make("p", { textContent: "Nobody here yet. Find your people first." })));
   $("plain-rows").replaceChildren(...parts);
   drawTell();
   drawFindPeople();
-  if (emergency) drawPractise();
+  if (emergency) drawTwo();
+  drawCircles();
   refocus($("plain"), focused);
   refreshGuide();
 }
@@ -243,36 +241,4 @@ function drawStatusPanels() {
     const fix = make("button", { type: "button", className: "secondary", textContent: missing ? "Connect my radio" : "Help me fix it", onclick: () => (missing ? showGuide("radio", {}, true) : showGuide(reachable ? "fix" : "unreachable")) });
     box.replaceChildren(words, pigeonButton(!ready), ...((missing ? ADVANCED : !reachable || (!ready && status !== "connecting")) ? [fix] : []));
   }
-}
-
-/** Practising is for everyone, so it is here and not on the advanced screen: how long ago it
- *  was, and now or later. */
-function drawPractise() {
-  const box = $("practise");
-  const { practice, target, active, people } = emergency;
-  const { last_success: success, last_try: last, due, remind_at: next } = practice;
-  // Only when it is time, or while one has no answer yet. When the next one is, is in the settings.
-  // With nobody to write to, or while something is really going on, it would be in the way.
-  const waiting = last && !last.answer && now() - last.created_at < 2 * DAY;
-  box.hidden = !target?.can_send || active || people.some((p) => p.help) || !(waiting || (due && success));
-  if (box.hidden || box.contains(document.activeElement)) return;
-  box.classList.toggle("due", due);
-  const later = make("select", { ariaLabel: "Remind me to practise in" }, make("option", { value: "", textContent: "Remind me in…" }), ...PERIODS.map(([n, words]) => make("option", { value: n, textContent: words })));
-  later.onchange = async () => {
-    const words = later.selectedOptions[0].textContent;
-    try {
-      emergency = await api("PUT", "/emergency", { days: Number(later.value) });
-      toast(`Meshy reminds you in ${words}.`);
-    } catch (error) {
-      toast(error.message);
-    }
-    later.blur();
-    drawPlain();
-  };
-  box.replaceChildren(
-    make("h2", { id: "practise-title", textContent: due ? "Time to practise" : "Practice" }),
-    make("p", {}, ...(success ? ["Your last practice was ", make("b", { textContent: daysAgo(success.at) }), "."] : ["You have not practised yet. Try it once, so that you know it works."])),
-    ...(last && !last.answer ? [quiet(`Latest try, ${ago(last.created_at)}: ${outcomeWords(last)}`)] : []),
-    ...(!due && next ? [quiet(`Next reminder: ${new Date(next * 1000).toLocaleDateString([], { day: "numeric", month: "long" })}.`)] : []),
-    make("div", { className: "practise-now" }, make("button", { type: "button", className: due ? "primary" : "secondary", textContent: "Practise now", data: { focus: "practise" }, onclick: () => showGuide("practice") }), later));
 }

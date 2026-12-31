@@ -191,7 +191,6 @@ const STEPS = {
   start: {
     title: "What would you like to do?",
     draw: () => [make("div", {},
-      choice("Set up and share", planLeft().length ? `Your emergency plan: ${7 - planLeft().length} of 7 done` : "Your emergency plan, and how to bring others in", () => guideTo("plan")),
       choice("Reach someone", "Add a person, start a group, or find a local channel", () => guideTo("reach")),
       choice("Change or remove something", "Names, people, groups, and how Meshy looks", () => guideTo("change")),
       choice("Fix something", "We’ll find out what is wrong, together", () => guideTo("trouble")),

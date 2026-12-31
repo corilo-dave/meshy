@@ -124,6 +124,7 @@ const onUpdate = {
     if (!state) return;
     const others = state.conversations.filter((c) => c.id !== conversation.id);
     state.conversations = [conversation, ...others];
+    if (conversation.channel_kind === "private") refreshCircles();
     drawList();
     if (conversation.id === current) {
       drawChatFrame();
@@ -137,6 +138,7 @@ const onUpdate = {
     else drawList();
   },
   message(message) {
+    refreshCircles();
     refreshHome();
     if (message.conversation_id !== current) return;
     if (message.receipt) return loadChat().catch(() => {}); // it changes other messages
@@ -146,6 +148,7 @@ const onUpdate = {
     addMessages([message]);
   },
   message_status(message) {
+    refreshCircles();
     refreshHome();
     if (message.conversation_id !== current || !shown.has(message.id)) return;
     if (message.status === "cancelled") shown.delete(message.id);
@@ -171,6 +174,7 @@ const onUpdate = {
   },
   // Someone was invited to a group, or a name was heard there.
   group({ id }) {
+    refreshCircles();
     refreshGroup(id);
     if (guide?.data.id === id) api("GET", `/channels/${id}/people`).then((people) => {
       guide.data.people = people;
@@ -213,6 +217,7 @@ async function reload() {
   refreshGroup();
   refreshHome(0);
   refreshServices(0);
+  refreshCircles(0);
   if (current) await loadChat();
 }
 

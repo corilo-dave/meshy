@@ -6,8 +6,9 @@ sends and receives short text messages with no network. Meshy runs on a PC besid
 radio, and phones at home open it in their browser over Wi-Fi. Once installed, it needs no
 internet.
 
-- **Let your people know:** write to them from the first page (in *Advanced*, under *People*), with a label if you like: *I'm OK*, *Heads up* or
-  *I need help*.
+- **Let your people know:** write to them from the first page (in *Advanced*, under *People*), with a label if you like, such as *I'm OK*,
+  *I need help* or *On my way*.
+- **Circles:** each group is a circle with everybody's face on it. It lights up as people press *Got it*, and closes when all have.
 - **Practise:** Meshy checks that it works, and reminds you to try again.
 - **Bulletins:** put a name on a pin, for everyone to see on the map (*Advanced*). *Basic* lists them in words, with how far away they are.
 - **Two screens:** *Basic*, with a guide for everything, and *Advanced*, with radio figures.
@@ -69,9 +70,15 @@ Then, each time, with no internet needed:
 Open http://localhost:8080/ and enter the access code that it prints. Press Ctrl+C to
 stop it. On Mac or Linux, use `.venv/bin/` in place of `.venv\Scripts\`.
 
+**The first page of *Basic*** has *Set up*, a nest with an egg for each part of your plan, and *Practise*, a flock that flies out with
+your practice and is home once somebody answered. Below them you write to your people. Then come **your circles**: press the
+middle to write to everyone, or a face to write to that person. After you send something, the ring shows who pressed *Got it*. Someone
+whom you invited is faint until they were heard in the group, and nobody waits for them. People who use another MeshCore app have
+no *Got it* button, so their part stays unlit.
+
 **Set up and share** is the one place for all that is done once, in *Everything else* (*Basic*) or at the top of
 *My equipment* (*Advanced*). First **your emergency plan**, in seven steps that show what is done: a radio, your people, a
-group, a practice, a backup, your phones and the printed sheet. *Basic* shows the next step on its first screen. Then
+group, a practice, a backup, your phones and the printed sheet. *Basic* shows how far you are on its first screen. Then
 **bring others in**: invite someone, give a neighbour Meshy, help them choose a radio, find people nearby, and in
 *Advanced* put up a repeater or make a room. *Settings* only has how Meshy behaves.
 

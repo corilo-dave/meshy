@@ -3,8 +3,9 @@
 import asyncio
 
 import pytest
-from helpers import ALICE, BOB, DM, PUBLIC, dm, group, scenario, until
+from helpers import ALICE, BOB, DM, PUBLIC, Chat, dm, group, scenario, until
 
+from meshy import receipts
 from meshy.cards import channel_link
 from meshy.groups import Groups
 from meshy.radio import Contact, Incoming
@@ -195,3 +196,47 @@ async def test_refused(chat):
         await hear(chat, said("Alice"))
         with pytest.raises(Refused, match="contacts"):
             groups.match(id, "Alice", BOB)
+
+
+def test_a_group_as_a_circle(tmp_path):
+    """Who is in it, who got our latest message, and who called us."""
+    chat = Chat(tmp_path)
+
+    async def script():
+        async with chat.running():
+            home = (await chat.service.join_channel("private", "Family"))["id"]
+            slot = chat.db.conversation(home)["channel_slot"]
+            groups = Groups(chat.service)
+            groups.invite(home, ALICE, "qr")
+
+            def circle():
+                (found,) = groups.circles()
+                return found, {p["name"]: (p["in"], p["got"]) for p in found["people"]}
+
+            def hear(text, second):
+                chat.radio.deliver(Incoming("channel", text, second, slot=slot))
+
+            assert circle()[1] == {"Alice": (False, False)}  # invited, and never heard
+            id = chat.send("Water at the hall", home)
+            await until(lambda: chat.status(id) == "sent")
+            hear("Alice: hello", 1)
+            hear("Zoe: hi", 2)
+            await until(lambda: len(chat.db.names_heard(home)) == 2)
+            assert circle()[1] == {"Alice": (True, False), "Zoe": (True, False)}
+            code = receipts.code(chat.db.message(id))
+            hear(f'Alice: GOT IT - "Water at the hall" [{code}]', 3)
+            await until(lambda: circle()[1]["Alice"][1])
+            found, people = circle()
+            assert people == {"Alice": (True, True), "Zoe": (True, False)}
+            assert found["message"]["text"] == "Water at the hall"
+            assert found["mentioned_at"] is None and found["unread"]
+            hear(f"Zoe: @[{chat.service.name}] which hall?", 4)
+            await until(lambda: circle()[0]["mentioned_at"])
+            # A newer message of ours starts a new round.
+            again = chat.send("At the church", home)
+            await until(lambda: chat.status(again) == "sent")
+            assert not any(got for _, got in circle()[1].values())
+            await chat.service.leave_channel(home)
+            assert groups.circles() == []
+
+    asyncio.run(script())
