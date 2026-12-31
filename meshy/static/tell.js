@@ -69,10 +69,10 @@ function fitTell() {
   $("tell-preview").querySelector("p").textContent = `${chat?.kind === "channel" ? `${state.radio.name}: ` : ""}${text}`;
   $("tell-preview").querySelector("small").textContent = `They will see:${ADVANCED && left >= 0 ? ` (${limit - left} of ${limit} bytes)` : ""}`;
   $("tell-left").textContent = left < 0 ? `${-left} characters too long` : left < 30 && !ADVANCED ? `${left} left` : "";
-  $("tell-warning").textContent = [quickLabel === "help" ? `This does not reach 911. If any phone works, call 911 first. ${open ? "In an open channel, most people get no alarm: a group is better." : "It sounds an alarm in every Meshy that gets it."}` : "", open ? `Anyone can read ${chat.title}.` : "", state.radio.status === "connected" ? "" : "The radio is not connected. Your message waits, and goes out when it is."].filter(Boolean).join(" ");
+  $("tell-warning").textContent = [state.looking_around ? "This is a simulation: nobody gets it." : "", quickLabel === "help" ? `This does not reach 911. If any phone works, call 911 first. ${open ? "In an open channel, most people get no alarm: a group is better." : "It sounds an alarm in every Meshy that gets it."}` : "", open ? `Anyone can read ${chat.title}.` : "", state.radio.status === "connected" ? "" : "The radio is not connected. Your message waits, and goes out when it is."].filter(Boolean).join(" ");
   $("tell").classList.toggle("started", written);
   $("tell-send").disabled = !to || left < 0 || !written;
-  $("tell-send").textContent = to ? `Send to ${tellTitle()}` : "Send";
+  $("tell-send").textContent = `${to ? `Send to ${tellTitle()}` : "Send"}${state.looking_around ? " (pretend)" : ""}`;
   $("tell-sent").hidden = !told;
   if (told) $("tell-sent").replaceChildren(`Sent to ${told.title}. `, make("button", { type: "button", className: "plain", textContent: "Open the chat", onclick: () => openChat(told.to) }));
 }

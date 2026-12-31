@@ -42,20 +42,34 @@ function drawSettings() {
       choice("Fix something", "Works without internet", () => showGuide("trouble")),
       choice("How MeshCore works", "Two-way radios and messages, in plain words", showPrimer))] : []),
     quiet(ADVANCED ? "The sun or moon changes the colours, and the pigeon with the headset leads back to the basic screen. Both only on this device." : "The sun or moon changes the colours, and the pigeon leads to the advanced screen. Both only on this device."),
-    ...(state.update.can ? [make("div", { className: "settings-card" },
-      ...(state.update.new ? [choice("A new version is ready", state.update.new, showUpdate)] : []),
-      settingSwitch("Look for new versions", "Asks GitHub once a day, when there is internet. Nothing is installed by itself", state.update.wanted, (on) => api("PUT", "/update", { marked: on }).catch((error) => toast(error.message))))] : []),
+    ...(state.update.can ? [card("New versions",
+      ...(state.update.new ? [choice("A new version is ready", `${state.update.new}. Press to install it`, showUpdate)] : []),
+      checkRow(),
+      settingSwitch("Look by itself", "Asks GitHub once a day, when there is internet. Nothing is installed by itself", state.update.wanted, (on) => api("PUT", "/update", { marked: on }).catch((error) => toast(error.message))))] : []),
     make("p", { className: "version", textContent: /^\d/.test(state.version) ? `Meshy ${state.version}` : `Meshy · ${state.version}` }),
   ));
 }
 
 // A new version. Nothing is installed unless somebody presses the button (updates.py).
 
+/** Looks now, and says what the last look found. */
+function checkRow() {
+  const { new: version, looking: busy, looked_at: at, answered, wanted } = state.update;
+  const words = busy ? "Asking GitHub…"
+    : !at ? (wanted ? "Not checked yet. Meshy looks soon after it starts" : "Not checked yet")
+    : !answered ? `Could not reach GitHub ${ago(at)}. Is there internet?`
+    : `${version ? "Found a new one" : "You have the latest"}. Checked ${ago(at)}`;
+  const row = choice("Check now", words, () => api("POST", "/update/look").catch((error) => toast(error.message)));
+  row.disabled = busy;
+  row.querySelector("small").setAttribute("role", "status");
+  return row;
+}
+
 /** A line about it where one starts, but never while someone needs help. */
 function updateNews() {
   const { update } = state;
   const wanted = update.new && !emergency?.people.some((p) => p.help);
-  return wanted ? [plainLine("A new Meshy is ready", update.doing ? UPDATE_WORDS[update.doing] : "See what it takes to install it", "", showUpdate)] : [];
+  return wanted ? [plainLine("A new Meshy is ready", update.doing ? UPDATE_WORDS[update.doing] : "See what it takes to install it", "next-step", showUpdate)] : [];
 }
 
 const UPDATE_WORDS = { downloading: "Downloading it…", checking: "Checking it, and copying your messages…", restarting: "Meshy starts again. This page comes back by itself, in a minute or two…" };

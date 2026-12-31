@@ -26,6 +26,7 @@ from .service import ChatService, channel_id, radio_change
 log = logging.getLogger("meshy")
 
 FIRST = 1
+PRETEND = 0  # the simulated radio of "Just look around", which is never saved in the list
 # To tell radios apart at a glance. The page has the shades. No red: that is for help.
 BRIGHT = ("rose", "cyan", "orange", "purple", "yellow", "green", "magenta")  # in this order
 COLOURS = (*BRIGHT, "blue", "teal", "violet", "rust", "grey")
@@ -64,6 +65,7 @@ class Radios:
         if FIRST not in self.known:
             name, key = self.home.get("radio_name") or "", self.home.get("radio_key") or ""
             self.known[FIRST] = {"id": FIRST, "name": name, "key": key}
+        self._real = FIRST  # what comes back after looking around
         now = int(self.home.get("radio_now") or FIRST)
         self._open(now if now in self.known else FIRST)
 
@@ -78,7 +80,8 @@ class Radios:
         self.service = ChatService(self.db, lambda kind, body: self._publish(id, kind, body))
         self.service.radio_chosen = lambda setup=self.setup: setup.current() is not None
         self.service.is_known_elsewhere = lambda key: self._is_elsewhere(id, key)
-        self.service.alarm = self.alerts.hear
+        if id != PRETEND:  # nobody may be alarmed by pretend people
+            self.service.alarm = self.alerts.hear
 
     def start(self) -> None:
         work = radio.supervise(
@@ -100,7 +103,7 @@ class Radios:
         self.home.close()
 
     def overview(self) -> list[dict]:
-        return [self._entry(id) for id in self.known]
+        return [self._entry(id) for id in ([PRETEND] if self.looking_around else self.known)]
 
     def _colour(self, id: int) -> str:
         """The one that was chosen, or else the first that is free."""
@@ -121,8 +124,9 @@ class Radios:
         self._tell("radios", {"radios": self.overview()})
 
     def _save(self) -> None:
-        self.home.set("radios", json.dumps(list(self.known.values())))
-        self.home.set("radio_now", str(self.now))
+        real = [entry for id, entry in self.known.items() if id != PRETEND]
+        self.home.set("radios", json.dumps(real))
+        self.home.set("radio_now", str(self._real if self.looking_around else self.now))
 
     def _publish(self, id: int, kind: str, body: dict) -> None:
         if id != self.now:
@@ -140,6 +144,7 @@ class Radios:
 
     async def add(self, transport: str, where: str) -> dict:
         """Get to know a radio, without using it. Returns its place in the list."""
+        self._must_be_real()
         RadioSetup.check(transport, where)
         async with self._lock:
             id = max(self.known) + 1
@@ -202,6 +207,7 @@ class Radios:
         return json.loads(self.home.get("plan") or "[]")
 
     def mark_plan(self, part: str, done: bool) -> None:
+        self._must_be_real()
         others = [one for one in self.plan() if one != part]
         self.home.set("plan", json.dumps([*others, part] if done else others))
         self._tell("plan", {"plan": self.plan()})
@@ -234,6 +240,7 @@ class Radios:
         return [await self._use(id, "get_channel", slot) for slot in range(info.max_channels)]
 
     def _is_idle(self) -> None:
+        self._must_be_real()
         if self.restoring and self.restoring["running"]:
             raise Refused("busy", "A backup is being restored. Wait until it is done.", 409)
 
@@ -425,6 +432,8 @@ class Radios:
 
     def _config_of(self, id: int) -> RadioConfig:
         """config.toml is about the first radio. The others were chosen on the page."""
+        if id == PRETEND:
+            return replace(self.config, transport="fake")
         if id == FIRST or self.config.transport == "fake":
             return self.config
         return replace(self.config, transport="ask")
@@ -492,6 +501,7 @@ class Radios:
     async def choose(self, transport: str, where: str) -> None:
         """Use the radio that is found there: one we know, or a new one. Which of the two it
         is shows for certain once it is connected and says its key."""
+        self._must_be_real()
         async with self._lock:
             for id in self.known:
                 if self._where(id) == (transport, where):
@@ -512,7 +522,37 @@ class Radios:
                 self.setup.choose(transport, where)
                 self.service.radio_changed()
 
+    @property
+    def looking_around(self) -> bool:
+        return self.now == PRETEND
+
+    def _must_be_real(self) -> None:
+        if self.looking_around:
+            raise Refused("simulation", "This is a simulation. Leave it first.", 409)
+
+    async def look_around(self, on: bool) -> None:
+        """A simulated radio with pretend people, to see what Meshy does. Everyone at home sees
+        it, so it is only there while they have no radio: it must never stand in the way of a
+        real one. A restart ends it, and nothing of it is kept."""
+        async with self._lock:
+            if on == self.looking_around:
+                return
+            if on:
+                if any(entry["key"] for entry in self.known.values()):
+                    message = "You have a radio. The simulation is only for those without one."
+                    raise Refused("has_radio", message, 409)
+                self._real = self.now
+                self._delete(PRETEND)
+                self.known[PRETEND] = {"id": PRETEND, "name": "Simulated radio", "key": ""}
+                await self._switch(PRETEND)
+            else:
+                await self._switch(self._real)
+                self.known.pop(PRETEND)
+                self._delete(PRETEND)
+                self._tell("radios", {"radios": self.overview()})
+
     async def use(self, id: int) -> None:
+        self._must_be_real()
         async with self._lock:
             if id not in self.known:
                 raise Refused("not_found", "Meshy does not know that radio.", 404)
@@ -568,7 +608,7 @@ class Radios:
         if db is not self.home:
             db.close()
         self.start()
-        self._tell("switched", {})
+        self._tell("switched", {"simulation": id == PRETEND, "real": self.known[id]["key"] != ""})
 
     def _is_elsewhere(self, id: int, key: str) -> bool:
         """Called when a radio says its key. If we know it already, go to its own history."""

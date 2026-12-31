@@ -107,6 +107,8 @@ def test_it_says_when_there_is_a_newer_one(meshy, github):
     asyncio.run(meshy.look())
     assert meshy.overview()["new"] == NEW
     assert meshy.told[-1]["new"] == NEW
+    assert meshy.told[0]["looking"] and not meshy.told[-1]["looking"]
+    assert meshy.told[-1]["looked_at"] and meshy.told[-1]["answered"]
     meshy.set_wanted(False)
     assert meshy.overview()["new"] is None and not meshy.wanted
 
@@ -114,7 +116,7 @@ def test_it_says_when_there_is_a_newer_one(meshy, github):
 def test_the_same_or_an_older_one_is_no_news(meshy, github):
     github[updates.LATEST]["tag_name"] = "v2026.12.31-46"
     asyncio.run(meshy.look())
-    assert meshy.overview()["new"] is None and not meshy.told
+    assert meshy.overview()["new"] is None and meshy.overview()["answered"]
 
 
 @pytest.mark.parametrize("answer", [None, b"<html>Sorry</html>", {"message": "rate limit"}])
@@ -124,7 +126,8 @@ def test_without_github_nothing_happens(meshy, github, answer):
     else:
         github[updates.LATEST] = answer
     asyncio.run(meshy.look())
-    assert not meshy.told and not meshy.overview()["problem"]
+    now = meshy.overview()
+    assert now["answered"] is False and not (now["new"] or now["problem"] or now["looking"])
 
 
 def installed(meshy, monkeypatch, works=True):

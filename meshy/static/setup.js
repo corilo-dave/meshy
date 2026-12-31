@@ -67,12 +67,14 @@ const RADIO_STEPS = {
   radio: {
     title: () => (noRadio() ? "Let’s set up your radio" : "Let’s set up a radio"),
     draw: (data) => [
-      say("A two-way radio (a transceiver) sends and receives your messages, without any phone network or internet. MeshCore is the software inside it. Which is true for you?"),
+      say("A two-way radio (a transceiver) sends and receives your messages, without any phone network or internet. MeshCore is the software inside it."),
+      make("h3", { textContent: "Which is true for you?" }),
       make("div", {},
         choice("My radio has MeshCore on it", "It worked before, or was sold with it", () => guideTo("plugged", trip(data))),
         choice("My radio is new, or ran something else", "Meshy leads you through it. This part needs the internet", () => guideTo("flash", { ...trip(data), fresh: true })),
         choice("I have no radio yet", "What to look for", () => guideTo("buy", trip(data))),
-        ...(data.restore ? [] : [choice("My radio broke, or is lost", "A new one can take its place", () => guideTo("broken", trip(data)))])),
+        ...(data.restore ? [] : [choice("My radio broke, or is lost", "A new one can take its place", () => guideTo("broken", trip(data)))]),
+        ...(state.radios.some((r) => r.key) || state.looking_around ? [] : [lookChoice()])),
     ],
   },
   buy: {
@@ -280,17 +282,19 @@ const RADIO_STEPS = {
       return [
         good(radio.name, "It is in your list, and not active yet."),
         say(`${state.radio.name || "Your other radio"} stays active until you change it.`),
-        ...(data.restore ? [big("Put my backup on it", restore)] : data.fresh ? [big("Give it a name and region", () => guideTo("basics", { ...trip(data), radio }))] : [activateButton(radio), other("Set it up first", () => visitRadio(radio))]),
+        ...(data.restore ? [big("Put my backup on it", restore)] : data.fresh ? [big("Name it, and set its region", () => guideTo("basics", { ...trip(data), radio }))] : [activateButton(radio), other("Set it up first", () => visitRadio(radio))]),
         ...(data.restore || data.fresh ? [activateButton(radio, "secondary")] : []),
         ...(data.restore ? [] : [other("I have a backup to put on it", restore)]),
         other("Later", closeGuide),
       ];
     },
   },
-  /** A new radio is set for Europe, so somebody elsewhere would hear nobody and not know why. */
+  /** Who is on the air: the radio, and the person who uses it. On one page, because one name after
+   *  the other looked like the same question twice (the owner). A new radio is set for Europe, so
+   *  somebody elsewhere would hear nobody and not know why. */
   basics: {
     part: "radio",
-    title: "Its name and region",
+    title: "Who is on the air?",
     draw({ radio, ...data }) {
       const box = make("div", { className: "guide" });
       const form = async () => {
@@ -299,20 +303,31 @@ const RADIO_STEPS = {
         if (!box.isConnected) return;
         const current_ = data.fresh ? undefined : regionList.find(inRegion(now_));
         const unnamed = data.fresh && /^[0-9A-F]{8}$/i.test(now_.name); // its first name is a part of its key
-        const name = field("What should others see?", { value: unnamed ? "" : now_.name, required: true, maxLength: 31, autocomplete: "off", autocapitalize: "words", placeholder: "Ann, Oak Street" });
-        const region = select("Where are you?", [...(current_ ? [] : [["", data.fresh ? "Choose your region" : regionWords(now_)]]), ...regionList.map((r) => [r.title, r.title])], current_?.title ?? "");
+        const name = field("Your radio’s name", { value: unnamed ? "" : now_.name, required: true, maxLength: 31, autocomplete: "off", autocapitalize: "words", placeholder: "Oak Street 12" });
+        const person = field("Your first name", { value: myName(), required: true, maxLength: 30, autocapitalize: "words", placeholder: "Ann" });
+        const region = select("Where is the radio?", [...(current_ ? [] : [["", data.fresh ? "Choose your region" : regionWords(now_)]]), ...regionList.map((r) => [r.title, r.title])], current_?.title ?? "");
         region.input.required = Boolean(data.fresh);
-        box.replaceChildren(
-          say(data.fresh ? "Two things that every new radio needs:" : "Are these two right?"),
-          sheetForm("Continue", [name.row, region.row, quiet("Radios only hear each other with the same region setting. If your neighbours use another one, choose theirs. The law sets which frequencies are allowed where you are.")], async () => {
-            if (name.input.value.trim() !== now_.name) await api("PUT", `/radios/${now_.id}/name`, { name: name.input.value });
-            const chosen_ = regionList.find((r) => r.title === region.input.value);
-            if (chosen_ && !inRegion(now_)(chosen_)) await api("PUT", `/radios/${now_.id}/region`, { name: chosen_.title });
-          }, () => {
-            if (!radio) return guideOn();
-            toast(`${name.input.value} is ready.`);
-            guideTo("radioAdded", { radio: { ...radio, name: name.input.value.trim() } });
-          }));
+        const seen = make("p", { className: "key" });
+        const example = () => (seen.textContent = `${name.input.value.trim() || "Oak Street 12"}: OK - ${person.input.value.trim() || "Ann"}: All well here`);
+        const part = (title, words, ...rows) => make("section", { className: "who-part" }, make("h3", { textContent: title }), quiet(words), ...rows);
+        const all = sheetForm("Continue", [
+          part("The radio", "This is who you are to everyone else. The whole home shares it, whoever is writing. Some use a street, others a nickname. Strangers see it too.", name.row),
+          part("The person using it", "This is you, on this device. It signs your check-ins, so that they know which of you is writing.", person.row),
+          make("div", {}, quiet("In a group, they read:"), seen),
+          part("Its region", "Radios only hear each other with the same region setting. If your neighbours use another one, choose theirs. The law sets which frequencies are allowed where you are.", region.row),
+        ], async () => {
+          if (name.input.value.trim() !== now_.name) await api("PUT", `/radios/${now_.id}/name`, { name: name.input.value });
+          const chosen_ = regionList.find((r) => r.title === region.input.value);
+          if (chosen_ && !inRegion(now_)(chosen_)) await api("PUT", `/radios/${now_.id}/region`, { name: chosen_.title });
+          localStorage.setItem("my name", person.input.value.trim());
+        }, () => {
+          if (!radio) return guideOn();
+          toast(`${name.input.value} is ready.`);
+          guideTo("radioAdded", { radio: { ...radio, name: name.input.value.trim() } });
+        });
+        all.addEventListener("input", example);
+        example();
+        box.replaceChildren(say("On this network there are radios, not people. Messages go from radio to radio, and a radio doesn’t know who is holding it. So there are two names:"), all);
       };
       box.append(looking("Asking the radio…"));
       setTimeout(() => form().catch((error) => box.replaceChildren(make("p", { className: "warning", textContent: error.message }), other("Try again", drawGuide))));

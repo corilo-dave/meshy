@@ -37,7 +37,7 @@ from .emergency import Emergency
 from .fake_radio import DemoRadio
 from .groups import Groups
 from .radio_setup import RadioSetup, open_windows_settings, usb_ports
-from .radios import COLOURS, Radios
+from .radios import COLOURS, PRETEND, Radios
 from .service import ChatService, Refused
 from .updates import Updates, flasher_answers
 from .version import version
@@ -296,7 +296,9 @@ def maps_path(config: Config) -> Path:
 def make_radio_factory(setup: RadioSetup, id: int = 1, demos: dict | None = None):
     if setup.fake:
         demos = {} if demos is None else demos
-        name = "Demo radio" if id == 1 else f"Demo radio {id}"
+        name = {PRETEND: "Simulated radio", 1: "Demo radio"}.get(id, f"Demo radio {id}")
+        if id == PRETEND:  # new each time
+            demos.pop(id, None)
         if id not in demos:
             demos[id] = DemoRadio(name)
         return lambda: demos[id]
@@ -494,7 +496,8 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
             "environment": config.environment,
             "page": pages.version,
             "version": version(),
-            "simulated": config.radio.transport == "fake",
+            "simulated": app.state.radios.setup.fake,
+            "looking_around": app.state.radios.looking_around,
             "conversations": chat().conversations(),
             "people": chat().people(),
             "invites": chat().open_invites(),
@@ -530,6 +533,11 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
     async def look_for_updates(body: Marked) -> None:
         app.state.updates.set_wanted(body.marked)
 
+    @api.post("/update/look")
+    async def look_for_update() -> dict:
+        await app.state.updates.look()
+        return app.state.updates.overview()
+
     @api.post("/update", status_code=202)
     async def install_update() -> dict:
         app.state.updates.install()
@@ -552,6 +560,10 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
     @api.post("/radio/pair", status_code=204)
     async def pair_radio(body: Pairing) -> None:
         await app.state.radios.setup.pair(body.address, body.pin.replace(" ", ""))
+
+    @api.put("/look-around", status_code=204)
+    async def look_around(body: Marked) -> None:
+        await app.state.radios.look_around(body.marked)
 
     @api.get("/radio/ports")
     async def radio_ports(request: Request) -> dict:
