@@ -1,0 +1,109 @@
+/* The slideshow (slides.html). The slides are drawn on 1920 by 1080, in pixels, and slides.js
+   makes them fit. They look the same in the dark theme; only the page around them changes. */
+@font-face { font-family: Gabarito; src: url("/static/vendor/gabarito.ttf"); font-weight: 400 900; }
+:root { --page: #fbf7f7; --panel: #ffffff; --ink: #25332c; --accent: #33614a; --on-accent: #ffffff; --edge: #a9bcae; --label: Gabarito, "Arial Rounded MT Bold", system-ui, sans-serif; color-scheme: light; }
+[data-theme=dark] { --page: #0c0e10; --panel: #14171a; --ink: #e6e5dc; --accent: #f0a3b8; --on-accent: #17130a; --edge: #56606a; color-scheme: dark; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+h1, h2, h3, p { margin: 0; }
+body { display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; margin: 0; background: var(--page); color: var(--ink); font: 1.0625rem/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+#drawings { position: absolute; }
+header, body > nav { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .5rem max(1rem, env(safe-area-inset-right)) .5rem max(1rem, env(safe-area-inset-left)); }
+header { padding-top: calc(.5rem + env(safe-area-inset-top)); }
+header a { line-height: 2.75rem; color: var(--accent); }
+button { min-height: 2.75rem; padding: 0 1.5rem; border: 1.5px solid var(--edge); border-radius: 999px; background: var(--panel); color: var(--accent); font: 600 1rem/1.2 system-ui, sans-serif; cursor: pointer; }
+button:disabled { visibility: hidden; }
+#next { border-color: transparent; background: var(--accent); color: var(--on-accent); }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+main { flex: 1; width: min(100%, 72rem, max(20rem, (100vh - 17rem) * 16 / 9)); margin: 0 auto; }
+#stage { position: relative; overflow: hidden; aspect-ratio: 16 / 9; }
+#words { max-width: 48rem; margin: 0 auto; padding: 1rem; }
+#words summary { min-height: 2.75rem; line-height: 2.75rem; color: var(--accent); font-weight: 600; cursor: pointer; }
+/* The buttons stay in sight on a phone, where the words can be longer than the screen. */
+body > nav { position: sticky; bottom: 0; justify-content: center; padding-bottom: calc(.5rem + env(safe-area-inset-bottom)); background: var(--page); }
+#count { min-width: 5rem; text-align: center; }
+@media (min-width: 48rem) { main { padding: 0 1rem; } #stage { border-radius: 1.2rem; } }
+/* A phone on its side: the whole slide fits between the buttons, and the words are below it. */
+@media (max-height: 30rem) and (orientation: landscape) { main { width: min(100%, (100vh - 7.6rem) * 16 / 9); } }
+/* Full screen is for showing it to others: only the slide. The arrow keys, a click or a swipe turn it. */
+#stage:fullscreen { display: grid; place-content: center; border-radius: 0; aspect-ratio: auto; background: #17211c; }
+
+/* What is on the slides */
+#canvas { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; color: #25332c; line-height: 1.5; }
+#canvas section { position: absolute; inset: 0; padding: 112px 128px; overflow: hidden; }
+#canvas :is(h1, h2, h3) { font-family: var(--label); line-height: 1.05; }
+#canvas .scene { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; }
+#canvas .words { display: none; }
+#canvas .sage { background: #e6efe3; }
+#canvas .honey { background: #fdf1d6; }
+#canvas .night { background: #17211c; color: #eef3ea; }
+#canvas h1 { font-size: 136px; font-weight: 700; }
+#canvas h2 { font-size: 88px; font-weight: 700; }
+#canvas h3 { font-size: 36px; font-weight: 700; }
+#canvas .sub { font-size: 40px; line-height: 1.35; margin-top: 18px; color: #3d4f45; }
+#canvas .night .sub { color: #c9d6cb; }
+#canvas .head { position: relative; }
+#canvas .covertext { position: absolute; left: 128px; top: 128px; width: 760px; }
+#canvas .covertext .sub { margin-top: 32px; }
+#canvas .tag { font-size: 28px; font-weight: 700; margin-top: 36px; color: #8a2f50; }
+#canvas .lab { position: absolute; font-size: 28px; font-weight: 700; text-align: center; line-height: 1.3; color: #25332c; }
+#canvas .night .lab { color: #eef3ea; }
+#canvas .pola { position: absolute; width: 172px; padding: 12px 12px 8px; background: #fbfbf8; border-radius: 6px; box-shadow: 0 6px 18px rgb(37 51 44 / .25); }
+#canvas .pola svg { display: block; width: 148px; height: 148px; border-radius: 50%; }
+#canvas .pola p { font-size: 24px; font-weight: 700; text-align: center; line-height: 1.3; margin-top: 6px; white-space: nowrap; }
+#canvas .pill { position: absolute; font-size: 28px; font-weight: 700; line-height: 1.3; padding: 10px 24px; border-radius: 30px; white-space: nowrap; }
+#canvas .bad { background: #fbe4ea; color: #8f1d17; }
+#canvas .bad2 { background: #fbfbf8; color: #8f1d17; }
+#canvas .good { background: #2f6b47; color: #fbfbf8; }
+#canvas .phone { position: absolute; top: 370px; width: 340px; height: 570px; padding: 44px 28px; background: #fbfbf8; border: 14px solid #25332c; border-radius: 48px; display: flex; flex-direction: column; }
+#canvas .pname { font-size: 28px; font-weight: 700; text-align: center; }
+#canvas .bub { font-size: 32px; line-height: 1.3; padding: 18px 22px; margin-top: 90px; }
+#canvas .mine { background: #fbe4ea; border-radius: 24px; }
+#canvas .theirs { background: #d8e8f0; border-radius: 24px; }
+#canvas .pfoot { font-size: 24px; margin-top: 12px; color: #56675d; }
+#canvas .phone .pfoot { text-align: right; }
+#canvas .how { position: absolute; left: 760px; top: 620px; width: 400px; text-align: center; font-family: var(--label); font-size: 88px; font-weight: 700; color: #24506f; }
+#canvas .screen { position: absolute; left: 200px; top: 348px; width: 760px; height: 476px; background: #fbf7f7; border: 16px solid #25332c; border-radius: 22px; overflow: hidden; }
+#canvas .screen .bar { font-size: 24px; font-weight: 700; padding: 8px 24px; background: #e3e8e2; }
+#canvas .ready { background: #dfeadd; padding: 14px 28px; }
+#canvas .r1 { font-family: var(--label); font-size: 40px; font-weight: 700; line-height: 1.1; }
+#canvas .r2 { font-size: 24px; color: #3d4f45; }
+#canvas .msg { padding: 20px 28px; }
+#canvas .to { font-size: 28px; }
+#canvas .txt { font-size: 32px; line-height: 1.35; background: #fbe4ea; border-radius: 20px; padding: 16px 24px; margin-top: 12px; }
+#canvas .send { display: inline-block; font-size: 28px; font-weight: 700; background: #33614a; color: #fbfbf8; border-radius: 30px; padding: 8px 36px; margin-top: 16px; }
+#canvas .receipt { position: absolute; width: 250px; background: #fbfbf8; border-radius: 20px; padding: 18px 26px; box-shadow: 0 6px 18px rgb(37 51 44 / .2); }
+#canvas .ok { font-size: 36px; font-weight: 700; color: #2f6b47; line-height: 1.3; }
+#canvas .photorow { display: flex; gap: 64px; margin-top: 44px; }
+#canvas .eq { width: 1100px; }
+#canvas .pr { width: 500px; }
+#canvas .over { font-size: 28px; font-weight: 700; color: #33614a; margin-bottom: 16px; }
+#canvas .cards { display: flex; gap: 28px; }
+#canvas .card { width: 348px; background: #fbfbf8; border-radius: 24px; padding: 24px 24px 32px; }
+#canvas .card svg { display: block; width: 300px; height: 300px; border-radius: 50%; }
+#canvas .card h3 { margin-top: 22px; }
+#canvas .card p { font-size: 28px; margin-top: 6px; color: #3d4f45; }
+#canvas .sheet { width: 500px; background: #fbfbf8; border: 3px solid #25332c; padding: 30px; }
+#canvas .ph { display: flex; gap: 22px; align-items: center; margin-top: 22px; }
+#canvas .ph svg { flex: none; width: 136px; height: 136px; border-radius: 50%; }
+#canvas .ph p { flex: 1; font-size: 26px; line-height: 1.3; }
+#canvas .sheet .no911 { font-size: 28px; font-weight: 700; color: #8f1d17; margin-top: 22px; }
+#canvas .rows { position: absolute; left: 988px; top: 340px; width: 804px; height: 600px; display: flex; flex-direction: column; justify-content: space-between; }
+#canvas .rows p { font-size: 40px; line-height: 1.3; }
+#canvas .rows .note { font-size: 32px; background: #fdf1d6; border-radius: 20px; padding: 24px 30px; }
+#canvas .list { position: absolute; left: 128px; top: 366px; width: 960px; display: flex; flex-direction: column; gap: 26px; }
+#canvas .it { display: flex; gap: 24px; align-items: center; }
+#canvas .it svg { flex: none; width: 44px; height: 44px; fill: none; stroke: #f0c25a; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+#canvas .it p { font-size: 40px; line-height: 1.3; }
+#canvas .n911 { position: absolute; left: 128px; top: 866px; font-size: 32px; font-weight: 700; background: #fbe4ea; color: #8f1d17; padding: 14px 28px; border-radius: 20px; white-space: nowrap; }
+
+/* The pigeons arrive one after the other. */
+@media (prefers-reduced-motion: no-preference) {
+  .fly { animation: fly .6s ease-out both; }
+  .glide { animation: fly .9s ease-out both; }
+  .flyback { animation: fly-back .7s ease-out both; }
+  .second { animation-delay: .2s; }
+  .third { animation-delay: .4s; }
+}
+@keyframes fly { from { opacity: 0; transform: translate(-110px, 34px); } }
+@keyframes fly-back { from { opacity: 0; transform: translate(120px, 10px); } }

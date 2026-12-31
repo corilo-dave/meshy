@@ -460,6 +460,10 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
     def card_page(request: Request) -> Response:
         return pages.answer("card.html", request)
 
+    @app.get("/slides")
+    def slides_page(request: Request) -> Response:
+        return pages.answer("slides.html", request)
+
     @app.get("/api/running")
     async def running(request: Request) -> dict:
         """For a second copy that is started on this PC, to say which one is in its way."""

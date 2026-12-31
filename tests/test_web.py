@@ -1,5 +1,6 @@
 """The web API, against the simulated radio."""
 
+import re
 import time
 from dataclasses import replace
 
@@ -194,6 +195,21 @@ def test_printed_instructions(client, site):
     assert client.get("/api/card").status_code == 401
     # The page itself holds nothing of this household. It is filled in after logging in.
     assert client.get("/card").text == (STATIC / "card.html").read_text(encoding="utf-8")
+
+
+def test_slideshow(client, site):
+    """It holds nothing of this household, so anyone at home can open it without the code."""
+    client.cookies.clear()
+    page = client.get("/slides").text
+    assert page == (STATIC / "slides.html").read_text(encoding="utf-8")
+    for file in re.findall(r'(?:src|href)="(/static/[^"]+)"', page):
+        assert client.get(file).status_code == 200, file
+    # The content security policy would drop a style in the page without a word.
+    assert not re.search(r"\sstyle=|<style", page)
+    slides = re.findall(r"<section .*?</section>", page, re.S)
+    assert len(slides) == 13 and all('<div class="words">' in slide for slide in slides)
+    drawn = set(re.findall(r'<symbol id="([\w-]+)"', page))
+    assert drawn == set(re.findall(r'<use href="#([\w-]+)"', page))
 
 
 def test_photo_of_a_radio(client_factory):
