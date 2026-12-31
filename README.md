@@ -32,7 +32,7 @@ tries it. A merge to `main` then puts it on the download page. A push to `stagin
 [preview](https://github.com/corilo-dave/meshy/releases/tag/preview), which is for testing and
 may be half finished. A download asks
 GitHub once a day whether there is a newer release, tells it nothing about you, and says nothing if there is no
-internet. *Settings*, *Look for new versions* turns that off. Nothing updates by itself: press *Update now*. Meshy
+internet. *Settings*, *New versions* has *Check now*, says when it last looked, and turns it off with *Look by itself*. Nothing updates by itself: press *Update now*. Meshy
 checks the download, copies your messages into `data/before-update`, replaces itself and starts again. If the new
 version does not start, the old one comes back. A copy of the repository uses `git pull` instead. By hand: extract
 the new ZIP over the old folder.
@@ -74,7 +74,7 @@ group, a practice, a backup, your phones and the printed sheet. *Basic* shows th
 **bring others in**: invite someone, give a neighbour Meshy, help them choose a radio, find people nearby, and in
 *Advanced* put up a repeater or make a room. *Settings* only has how Meshy behaves.
 
-**Your radio.** You can start Meshy without one. It leads you through all of it: what to look for, putting
+**Your radio.** You can start Meshy without one. *Just look around* shows it with a simulated radio and pretend people, clearly marked, and sends nothing. It is only offered while you have no radio, and ends when you leave it or Meshy restarts. It leads you through all of it: what to look for, putting
 MeshCore on a new radio, connecting it, its name and region, your people, a group and a first practice.
 Later, press *Add a radio*. Only one part needs the internet: MeshCore's own
 [flasher](https://flasher.meshcore.io) puts the *companion* firmware on the radio, over a USB cable, in Chrome or Edge.

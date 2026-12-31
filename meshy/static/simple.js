@@ -15,14 +15,25 @@ function placeButtons() {
     (roomForHome.matches ? $("people-page") : $("people")).prepend($("people-now"));
     return drawHome();
   }
-  if (roomForHome.matches) $("plain-home").firstElementChild.append($("plain-do"), $("practise"), $("plain-foot"));
+  if (roomForHome.matches) $("plain-home").firstElementChild.append($("plain-start"), $("plain-do"), $("practise"), $("plain-foot"));
   else {
-    $("plain-invites").after($("plain-do"), $("practise"));
+    $("plain-invites").after($("plain-start"), $("plain-do"), $("practise"));
     $("plain").append($("plain-foot"));
   }
   drawPlain();
 }
 roomForHome.addEventListener("change", placeButtons);
+
+/** Without a radio nothing else can work, so nothing else is shown (simple.css). */
+function drawStart() {
+  const box = $("plain-start");
+  box.hidden = !noRadio();
+  if (box.hidden || box.children.length) return;
+  box.append(make("h2", { textContent: "Start with your radio" }),
+    say("Meshy sends your messages from radio to radio, without phone network or internet. So first it needs a two-way radio (a transceiver)."),
+    big("Set up my radio", () => showGuide("radio", {}, true)),
+    make("div", {}, lookChoice()));
+}
 
 const latestFirst = (a, b) => (b.at ?? 0) - (a.at ?? 0) || a.name.localeCompare(b.name);
 
@@ -76,6 +87,7 @@ function drawPlain() {
     if (!location.hash) showGuide("radio", {}, true);
   }
   drawStatusPanels();
+  drawStart();
   const focused = focusedIn($("plain"));
   const { people, groups, channels } = whoAndWhere();
   // Calls for help stay above the list, where they are seen from any chat.
@@ -84,9 +96,10 @@ function drawPlain() {
   // On a phone the list starts low, so say at the top who wrote. Channels can wait.
   const wrote = roomForHome.matches ? [] : [...people, ...groups].filter((item) => item.unread);
   if (wrote.length) urgent.push(plainLine(`New from ${listed.format(wrote.length > 3 ? [...wrote.slice(0, 2).map((item) => item.name), `${wrote.length - 2} more`] : wrote.map((item) => item.name))}`, wrote[0].text, "", () => openChat(wrote[0].id)));
+  urgent.push(...updateNews()); // at the top: below the form, nobody found it
   // One next step until the household is prepared. Without a radio, the panel above has it.
   const [next] = emergency ? planLeft() : [];
-  if (next && !noRadio() && !state.plan.includes("rest") && !emergency.active) urgent.push(plainLine(`Next: ${PLAN[next][0].replace(/^(A|The|Your) /, (word) => word.toLowerCase())}`, `Your emergency plan: ${7 - planLeft().length} of 7 done`, "next-step", () => showGuide(next, { then: "plan" }, SETUP.includes(next))));
+  if (next && !noRadio() && !state.looking_around && !state.plan.includes("rest") && !emergency.active) urgent.push(plainLine(`Next: ${PLAN[next][0].replace(/^(A|The|Your) /, (word) => word.toLowerCase())}`, `Your emergency plan: ${7 - planLeft().length} of 7 done`, "next-step", () => showGuide(next, { then: "plan" }, SETUP.includes(next))));
   $("plain-urgent").replaceChildren(...urgent);
   if (emergency) placeJobs();
   $("plain-news").replaceChildren(...news.filter((line) => !urgent.includes(line)), ...bulletinsNow());
@@ -155,13 +168,13 @@ function bulletinsNow() {
 /** What matters now, above everything else: calls for help, alerts, and your check-in. */
 function plainNews() {
   const reports = services.filter((s) => openBulletin(s) && s.kind === "alert").map(bulletinLine);
-  if (!emergency?.target) return [...reports, ...updateNews()];
+  if (!emergency?.target) return reports;
   const { target, mine, people } = emergency;
   const line = plainLine;
   const helping = people.filter((p) => p.help);
   const news = helping.map((p) => line(`${p.name} needs help`, `${p.help.text} · ${ago(p.help.at)}`, "needs-help", () => openTarget(target)));
   if (mine && !told && now() - mine.created_at < 2 * DAY) news.push(line("Your check-in", outcomeWords(mine), "", () => openTarget(target)));
-  return [...news, ...reports, ...updateNews()];
+  return [...news, ...reports];
 }
 
 /** On the advanced screen it is on duty in the control room. */
@@ -215,6 +228,8 @@ function drawStatusPanels() {
     ? ["No radio yet", "Let’s connect it"]
     : !reachable
     ? ["Can’t reach the computer", "Is it on, and is this phone on the home Wi-Fi?"]
+    : ready && state.looking_around
+      ? ["Simulation", "None of this is real"]
     : ready
       ? ["Ready", low ? "The radio’s battery is low. Plug it in." : `Connected to ${name}${state.simulated ? ", which is simulated" : ""}`]
       : [status === "connecting" ? "Looking for the radio…" : "Radio not connected", /different radio/.test(why) ? why : "Meshy keeps trying"];
@@ -226,7 +241,7 @@ function drawStatusPanels() {
     // The way home from anywhere: beside the list, no other button is needed for it.
     const words = make("button", { type: "button", className: "words", title: helping ? "Read it" : ADVANCED ? "My equipment" : "Home", onclick: helping ? showPeople : ADVANCED ? () => openPage("home") : goHome }, make("span", { role: "status" }, make("b", { textContent: word }), make("small", { textContent: detail })));
     const fix = make("button", { type: "button", className: "secondary", textContent: missing ? "Connect my radio" : "Help me fix it", onclick: () => (missing ? showGuide("radio", {}, true) : showGuide(reachable ? "fix" : "unreachable")) });
-    box.replaceChildren(words, pigeonButton(!ready), ...(missing || !reachable || (!ready && status !== "connecting") ? [fix] : []));
+    box.replaceChildren(words, pigeonButton(!ready), ...((missing ? ADVANCED : !reachable || (!ready && status !== "connecting")) ? [fix] : []));
   }
 }
 

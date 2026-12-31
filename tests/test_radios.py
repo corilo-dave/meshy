@@ -10,7 +10,7 @@ from meshy.config import RadioConfig
 from meshy.errors import Refused
 from meshy.fake_radio import FakeRadio
 from meshy.radio import Incoming, RadioLost
-from meshy.radios import Radios
+from meshy.radios import PRETEND, Radios
 
 ONE, TWO, THREE = (f"AA:BB:CC:DD:EE:0{n}" for n in (1, 2, 3))
 
@@ -62,7 +62,7 @@ def test_each_radio_keeps_its_own_messages(tmp_path):
             await using(radios, "Two")
             assert names(radios) == [("One", False), ("Two", True)]
             assert not any(c["last_message"] for c in radios.db.conversations())
-            assert radios.home.has_session(token) and ("switched", {}) in events
+            assert radios.home.has_session(token) and "switched" in [kind for kind, _ in events]
             await radios.use(1)
             await using(radios, "One")
             texts = [c["last_message"]["text"] for c in radios.db.conversations()]
@@ -171,3 +171,56 @@ def test_each_radio_has_its_colour(tmp_path):
                 radios.paint(9, "cyan")
 
     run(tmp_path, script)
+
+
+def test_looking_around_without_a_radio(tmp_path):
+    """A simulation, only while there is no radio, of which nothing stays."""
+    real = FakeRadio("Real")
+    events = []
+
+    def factory(setup, id):
+        def make():
+            now = setup.current()
+            if id == PRETEND:
+                assert now.transport == "fake"
+                return FakeRadio("Simulated radio")
+            if now is None:
+                raise RadioLost("None was chosen.")
+            return real
+
+        return make
+
+    def start():
+        config = RadioConfig(transport="ask")
+        radios = Radios(config, tmp_path / "m.db", lambda *event: events.append(event), factory)
+        radios.start()
+        return radios
+
+    async def script():
+        radios = start()
+        token = radios.home.new_session()
+        await radios.look_around(True)
+        await using(radios, "Simulated radio")
+        assert radios.looking_around and radios.setup.fake
+        assert radios.home.has_session(token)  # still logged in
+        for refused in (radios.add("ble", ONE), radios.choose("ble", ONE), radios.back_up(PRETEND)):
+            with pytest.raises(Refused, match="simulation"):
+                await refused
+        with pytest.raises(Refused, match="simulation"):
+            radios.mark_plan("paper", True)
+        await radios.close()
+
+        radios = start()  # a restart ends it
+        assert not radios.looking_around and [r["id"] for r in radios.overview()] == [1]
+        await radios.look_around(True)
+        await using(radios, "Simulated radio")
+        await radios.look_around(False)
+        assert events[-2] == ("switched", {"simulation": False, "real": False})
+        assert not list(tmp_path.glob("*radio0*")) and radios.setup.current() is None
+        await radios.choose("ble", ONE)
+        await using(radios, "Real")
+        with pytest.raises(Refused, match="You have a radio"):
+            await radios.look_around(True)
+        await radios.close()
+
+    asyncio.run(script())

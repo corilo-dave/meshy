@@ -24,6 +24,7 @@ import signal
 import sqlite3
 import subprocess
 import sys
+import time
 import urllib.request
 import zipfile
 from collections.abc import Callable
@@ -37,7 +38,7 @@ log = logging.getLogger("meshy")
 
 LATEST = "https://api.github.com/repos/corilo-dave/meshy/releases/latest"
 FILE = "Meshy-Windows.zip"
-FIRST_LOOK = 60  # seconds after the start: the radio comes first
+FIRST_LOOK = 15  # seconds after the start: the radio comes first, but someone may be waiting
 EVERY = 24 * 3600
 MOST_BYTES = 200_000_000
 ROOT = Path(__file__).parent.parent
@@ -166,6 +167,8 @@ class Updates:
         self._found: dict | None = None
         self._doing = ""  # "downloading", "checking" or "restarting"
         self._problem = ""
+        self._looking = False
+        self._looked: tuple[int, bool] | None = None  # when, and whether GitHub answered
         self._task: asyncio.Task | None = None
         self._work: asyncio.Task | None = None
 
@@ -197,6 +200,9 @@ class Updates:
             "new": self._found["version"] if self._found else None,
             "doing": self._doing,
             "problem": self._problem,
+            "looking": self._looking,
+            "looked_at": self._looked[0] if self._looked else None,
+            "answered": self._looked[1] if self._looked else None,
         }
 
     def _changed(self, **now: str) -> None:
@@ -214,16 +220,27 @@ class Updates:
             await asyncio.sleep(EVERY)
 
     async def look(self) -> None:
-        """Never a problem for anyone: this app is for when the internet is gone."""
+        """Never a problem for anyone: this app is for when the internet is gone. The settings
+        say how it went, for whoever wants to know."""
+        if not self.root:
+            raise Refused("no_update", "This copy of Meshy is not updated from here.", 409)
+        if self._looking or self._doing:
+            return
+        self._looking = True
+        self._changed()
+        found, answered = None, False
         try:
             found = await asyncio.to_thread(latest)
+            answered = True
         except Exception as error:  # no internet, or an answer that is not what it was
             log.info("Could not look for a new version (%s)", type(error).__name__)
-            return
+        finally:
+            self._looking = False
+        self._looked = (int(time.time()), answered)
         mine = number(read_version(self.root / "meshy"))
         if found and mine and number(found["version"]) > mine:
             self._found = found
-            self._changed()
+        self._changed()
 
     def install(self) -> None:
         if not self.root or not self._found:

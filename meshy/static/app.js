@@ -29,7 +29,7 @@ function connect() {
       retryDelay = 1000;
       const step = sessionStorage.getItem("open guide");
       sessionStorage.removeItem("open guide");
-      if (step) showGuide(step);
+      if (step) showGuide(step, {}, step === "radio");
       const words = sessionStorage.getItem("say");
       sessionStorage.removeItem("say");
       if (words) toast(words);
@@ -89,8 +89,10 @@ const onUpdate = {
     drawSettings();
   },
   // Another radio has other people, groups and messages, so begin anew with all of it.
-  switched() {
-    if (guide) sessionStorage.setItem("open guide", guide.step === "restoring" ? "restoring" : "connecting"); // someone is adding a radio
+  switched({ simulation, real }) {
+    if (simulation || state?.looking_around) { // in: to the first page. Out: back to setting up
+      if (!simulation && !real) sessionStorage.setItem("open guide", "radio");
+    } else if (guide) sessionStorage.setItem("open guide", guide.step === "restoring" ? "restoring" : "connecting"); // someone is adding a radio
     location.replace("/");
   },
   restore(news) {
@@ -502,6 +504,7 @@ $("more-primer").onclick = showPrimer;
 $("add-device").onclick = chooseKind;
 $("send-picked").onclick = sendPicked;
 $("radio-bar").onclick = showRadios;
+$("leave-simulation").onclick = () => lookAround(false).catch((error) => toast(error.message));
 $("clear-spotlight").onclick = () => highlight(null);
 $("clear-picked").onclick = () => {
   clearPicked();

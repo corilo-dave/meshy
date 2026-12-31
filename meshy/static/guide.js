@@ -100,7 +100,8 @@ function drawGuide() {
       drawGuide();
     } }));
   }
-  if (guide.walk && part >= 0) nav.append(make("button", { type: "button", className: "plain skip", textContent: "Skip this", hidden: isDone[SETUP[part]](), onclick: () => {
+  // Without a radio, none of the later parts can work.
+  if (guide.walk && part > 0) nav.append(make("button", { type: "button", className: "plain skip", textContent: "Skip this", hidden: isDone[SETUP[part]](), onclick: () => {
     delete guide.data.then;
     guideOn();
   } }));
@@ -146,6 +147,8 @@ const onlyChoose = () => Boolean(guide?.walk) && !emergency?.target?.can_send &&
 
 const myCardLink = () => `meshcore://contact/add?name=${encodeURIComponent(state.radio.name)}&public_key=${state.radio.public_key}&type=1`;
 const inviteIds = {}; // so that pressing Invite twice sends one message
+
+const PRACTICE_WORDS = "Practice, please answer";
 
 const STEPS = {
   // Where to begin
@@ -476,17 +479,24 @@ const STEPS = {
     draw() {
       const { target } = emergency;
       if (!target?.can_send) return [say("First we choose who hears from you."), big("Choose", () => guideTo("checkins", { then: "practice" }))];
-      const signed = field("Your first name, to sign it with", { value: localStorage.getItem("my name") ?? "", required: true, maxLength: 30, autocapitalize: "words" });
+      // The name is asked with the radio's (basics). Only somebody new on this device has none yet.
+      const signed = field("Your first name, to sign it with", { value: myName(), required: true, maxLength: 30, autocapitalize: "words" });
+      signed.row.hidden = Boolean(myName());
       const button = big("Send a practice message");
+      const seen = make("p", { className: "key" });
+      const example = () => (seen.textContent = `${target.kind === "dm" ? "" : `${state.radio.name}: `}${emergency.words.test} - ${signed.input.value.trim() || "…"}: ${PRACTICE_WORDS}`);
+      signed.input.oninput = example;
+      example();
       let clientId = uuid();
       return [
         say(target.kind === "dm" ? `Meshy sends ${target.title} a message marked TEST. It worked when their radio confirms it.` : `Meshy sends ${target.title} a message marked TEST. It worked when someone writes back. Tell them it’s coming, so that somebody answers.`),
         signed.row,
+        make("div", {}, quiet(`${target.title} will read:`), seen),
         doing(button, async () => {
           const name = signed.input.value.trim();
           if (!name) throw new Error("Write your name first.");
           localStorage.setItem("my name", name);
-          await api("POST", "/emergency/check-in", { kind: "test", name, note: "Practice, please answer", client_id: clientId });
+          await api("POST", "/emergency/check-in", { kind: "test", name, note: PRACTICE_WORDS, client_id: clientId });
           clientId = uuid();
           emergency = await api("GET", "/emergency");
           button.textContent = "Send another";

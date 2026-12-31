@@ -31,13 +31,13 @@ function aboutMe() {
   const online = radio.status === "connected";
   const change = (what) => () => (online ? changeRadio(activeRadio(), what) : toast("The radio has to be connected first."));
   return [
-    sheetForm("Save", [name.row, quiet("It signs your check-ins. It is kept on this device, because everyone at home shares the radio.")], async () => localStorage.setItem("my name", name.input.value.trim()), () => {
+    sheetForm("Save", [name.row, quiet("The person using this device. It signs your check-ins, because everyone at home shares one radio.")], async () => localStorage.setItem("my name", name.input.value.trim()), () => {
       toast("Saved.");
       drawMe();
       showMe();
     }),
     ...(radio.public_key ? [make("div", {},
-      choice("My radio’s name", `${radio.name}. Others see it in front of all you write`, change("name")),
+      choice("My radio’s name", `${radio.name}. This is who you are to everyone else`, change("name")),
       choice("My place", radio.position ? (radio.shares_position ? "Shared when the radio announces itself" : "Only you see it") : "Not set", change("position")))] : [noCodeYet()]),
   ];
 }

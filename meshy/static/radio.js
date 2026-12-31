@@ -124,12 +124,19 @@ function drawRadioBar() {
   const colour = noRadio() ? "" : active.colour;
   const { status } = state.radio;
   document.documentElement.dataset.radio = colour;
-  $("radio-bar").hidden = !colour;
+  $("simulation").hidden = !state.looking_around;
+  $("radio-bar").hidden = !colour || state.looking_around;
+  $("app").classList.toggle("no-radio", noRadio());
+  if (state.looking_around) document.documentElement.dataset.radio = "simulation"; // makes room for it
   $("radio-bar").dataset.colour = colour;
   $("radio-bar").querySelector("b").textContent = radioName(active);
   $("radio-bar").querySelector("span").textContent = status === "connected" ? "" : RADIO[status];
   document.querySelector("meta[name=theme-color]").content = colour ? getComputedStyle($("radio-bar")).backgroundColor : THEME === "dark" ? "#14171a" : "#ffffff";
 }
+
+/** Everyone at home sees the simulation, so it is only offered while they have no radio. */
+const lookAround = (on) => api("PUT", "/look-around", { marked: on });
+const lookChoice = () => choice("Just look around", "A simulation with pretend people. Nothing is sent, and you can leave it at any time", () => lookAround(true).catch((error) => toast(error.message)));
 
 function showRadios() {
   openSheet(state.radios.length > 1 ? "Your radios" : "Your radio", make("div", { className: "radio-cards" }, ...radioCards()),
@@ -183,7 +190,7 @@ function drawRadios() {
   if (state.radio.status === "connected") cards[0]?.querySelector(".report-actions").prepend(announce);
   $("radio-list").replaceChildren(
     make("h3", { textContent: state.radios.length > 1 ? `Your radios (${state.radios.length})` : "Your radio" }),
-    make("div", { className: "radio-cards" }, ...(noRadio() ? [] : cards), make("button", { type: "button", className: "secondary add-radio", textContent: noRadio() ? "Connect your radio" : "Add a radio", onclick: () => showGuide("radio") })),
+    make("div", { className: "radio-cards" }, ...(noRadio() ? [] : cards), make("button", { type: "button", className: "secondary add-radio", hidden: state.looking_around, textContent: noRadio() ? "Connect your radio" : "Add a radio", onclick: () => showGuide("radio") })),
     ...(state.radios.length > 1 ? [quiet("You see the messages, people and groups of the active one. For the others, new messages wait on the radio itself.")] : []));
 }
 

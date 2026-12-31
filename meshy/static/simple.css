@@ -219,3 +219,20 @@
 .part.is-done > i::before { content: ""; width: .4rem; height: .75rem; margin-top: -.15rem; border: solid var(--good); border-width: 0 2.5px 2.5px 0; transform: rotate(45deg); }
 #more-figures summary { cursor: pointer; font-weight: 600; color: var(--accent); }
 #more-figures[open] summary { margin-bottom: .7rem; }
+
+/* Without a radio there is only one thing to do */
+.no-radio :is(#plain-do, #plain-rows, #plain-urgent, #plain-invites, #people-now), .no-radio #practise { display: none !important; }
+#plain-start:not([hidden]) { display: grid; gap: .9rem; }
+#plain-start h2 { font: 700 1.5rem/1.15 var(--label); }
+.who-part { display: grid; gap: .5rem; }
+.who-part h3 { margin-top: .6rem; }
+
+/* The simulation: nobody may take it for the real thing. Stripes are used for nothing else. */
+#simulation { position: fixed; z-index: 3; inset: 0 0 auto; display: flex; align-items: center; justify-content: center; gap: 10px; height: var(--bar); padding: env(safe-area-inset-top) 8px 0 16px; background: repeating-linear-gradient(-45deg, #f2c230 0 14px, #e3ae12 14px 28px); color: #17130a; font: 600 14px/1.1 system-ui, sans-serif; }
+#simulation[hidden] { display: none; }
+#simulation b { font-size: 15px; text-transform: uppercase; letter-spacing: .04em; }
+#simulation span { min-width: 0; }
+#simulation em { font-style: normal; }
+@media (max-width: 47.99rem) { #simulation em { display: none; } }
+#simulation button { min-height: 0; margin-left: auto; padding: 5px 14px; border-radius: 99px; background: #17130a; color: #fff; font: 700 14px/1.1 system-ui, sans-serif; }
+@media (min-width: 48rem) { #simulation button { margin-left: 14px; } }
