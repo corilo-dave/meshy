@@ -91,7 +91,6 @@
 #tell-paper { display: grid; border: 1.5px solid var(--edge); border-radius: var(--round-large); background: var(--panel); }
 #tell-paper:focus-within { outline: 3px solid var(--focus, var(--accent)); outline-offset: 1px; }
 #tell-text { width: 100%; min-height: 6.5rem; padding: .9rem 1rem .3rem; border: 0; outline: 0; background: none; font-size: 1.125rem; line-height: 1.45; resize: vertical; }
-#tell-name-row { display: grid; gap: .3rem; font-weight: 600; }
 #tell-extras { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 .5rem; min-width: 0; margin: 0 .6rem .5rem; }
 #tell-label-row { margin-left: auto; }
 :is(#tell-label-row, #tell-place-row, #tell-to-row) { display: flex; align-items: center; gap: .3rem; min-width: 0; max-width: calc(100% - 1rem); color: var(--quiet); font-size: .9375rem; }

@@ -306,19 +306,20 @@ const RADIO_STEPS = {
         const current_ = data.fresh ? undefined : regionList.find(inRegion(now_));
         const unnamed = data.fresh && /^[0-9A-F]{8}$/i.test(now_.name); // its first name is a part of its key
         const name = field("Your radio’s name", { value: unnamed ? "" : now_.name, required: true, maxLength: 31, autocomplete: "off", autocapitalize: "words", placeholder: "Oak Street 12" });
-        const person = field("Your first name", { value: myName(), required: true, maxLength: 30, autocapitalize: "words", placeholder: "Ann" });
+        const person = field("Your first name (optional)", { value: myName(), maxLength: 30, autocapitalize: "words", placeholder: "Ann" });
         const region = select("Region", [...(current_ ? [] : [["", data.fresh ? "Choose your region" : regionWords(now_)]]), ...regionList.map((r) => [r.title, r.title])], current_?.title ?? "");
         region.input.required = Boolean(data.fresh);
         const near = placeFields();
         const seen = make("p", { className: "key" });
         const example = () => {
           const where = [near.hood.input.value.trim(), near.city.input.value.trim()].filter(Boolean).join(", ");
-          seen.textContent = `${name.input.value.trim() || "Oak Street 12"}: OK - ${person.input.value.trim() || "Ann"}: All well here${where ? ` (${where})` : ""}`;
+          const home = name.input.value.trim() || "Oak Street 12";
+          seen.textContent = `${home}: OK - ${person.input.value.trim() || home}: All well here${where ? ` (${where})` : ""}`;
         };
         const part = (title, words, ...rows) => make("section", { className: "who-part" }, make("h3", { textContent: title }), quiet(words), ...rows);
         const all = sheetForm("Continue", [
           part("The radio", "This is who you are to everyone else. The whole home shares it, whoever is writing. Some use a street, others a nickname. Strangers see it too.", name.row),
-          part("The person using it", "This is you, on this device. It signs your check-ins, the messages that say you are OK or need help, so that they know which of you is writing.", person.row),
+          part("The person using it", "Several people can write through one radio. With your name here, Meshy adds it to what you write on this device, so that others know which of you it is. Without one, they only see the radio’s name.", person.row),
           part("Where you live", `${WHY_PLACE} It goes with your check-ins. Leave it empty if you like.`, make("div", { className: "two" }, near.hood.row, near.city.row)),
           make("div", {}, quiet("In a group, they read:"), seen),
           part("The region of the radio", "Radios only hear each other with the same region setting. If your neighbours use another one, choose theirs. The law sets which frequencies are allowed where you are.", region.row),
@@ -335,7 +336,7 @@ const RADIO_STEPS = {
         });
         all.addEventListener("input", example);
         example();
-        box.replaceChildren(say("On this network there are radios, not people. Messages go from radio to radio, and a radio doesn’t know who is holding it. So there are two names:"), all);
+        box.replaceChildren(say("On this network there are radios, not people. Messages go from radio to radio, and a radio doesn’t know who is holding it. So there can be two names:"), all);
       };
       box.append(looking("Asking the radio…"));
       setTimeout(() => form().catch((error) => box.replaceChildren(make("p", { className: "warning", textContent: error.message }), other("Try again", drawGuide))));

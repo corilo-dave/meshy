@@ -5,6 +5,20 @@
 // message, with the link that MeshCore apps use for a contact. Loaded before app.js.
 
 const myName = () => (localStorage.getItem("my name") ?? "").trim();
+/** Who a label or a hello comes from. A name is optional: without one it is the radio. */
+const signer = () => (myName() || state.radio.name || "").replace(/[,:\n]/g, " ").trim();
+
+// A hello, a check-in or an invitation has its own form, and says itself who it is from.
+const OWN_FORM = /meshcore:\/\/|^[A-Z][A-Z ]+ - /;
+
+/** The message with my name below it, as in a letter: "Home by six - Dave". The radio puts its own
+ *  name in front, for all who share it. Left out if there is no room for it. */
+function signed(text, limit = 160) {
+  const name = signer();
+  const [words, end] = [text.trim(), ` - ${name}`];
+  if (!words || !myName() || name === state.radio.name || OWN_FORM.test(words) || words.endsWith(end)) return text;
+  return bytes(words + end) > limit ? text : words + end;
+}
 const meWords = () => (noRadio() ? "No radio yet" : `Radio ${state.radio.name || "not reached yet"}`);
 
 /** Above the people, on both screens, and not one of them: this opens a page and not a chat. */
@@ -40,17 +54,22 @@ const noCodeYet = () => quiet("Once a radio is connected, you can share here how
 
 function aboutMe() {
   const { radio } = state;
-  const name = field("My name", { value: myName(), required: true, maxLength: 30, autocapitalize: "words", placeholder: "Your first name is enough" });
+  const name = field("My name (optional)", { value: myName(), maxLength: 30, autocapitalize: "words", placeholder: "Your first name is enough" });
+  const example = () => [...(radio.public_key ? [make("div", {}, quiet("In a group, they read:"), make("p", { className: "key", textContent: `${radio.name}: ${signed("Home by six")}` }))] : [])];
   const online = radio.status === "connected";
   const change = (what) => () => (online ? changeRadio(activeRadio(), what) : toast("The radio has to be connected first."));
   return [
-    sheetForm("Save", [name.row, quiet("The person using this device. It signs your check-ins, because everyone at home shares one radio.")], async () => localStorage.setItem("my name", name.input.value.trim()), () => {
+    say("Everyone at home can write through the same radio. Others see the radio’s name, and then the name of whoever wrote."),
+    ...example(),
+    sheetForm("Save", [name.row, quiet("You, on this device. Meshy adds it to what you write. Leave it empty, and your messages only carry the radio’s name.")], async () => localStorage.setItem("my name", name.input.value.trim()), () => {
       toast("Saved.");
       drawMe();
+      fitTell();
+      fitText();
       showMe();
     }),
     ...(radio.public_key ? [make("div", {},
-      choice("My radio’s name", `${radio.name}. This is who you are to everyone else`, change("name")),
+      choice("My radio’s name", `${radio.name}. In front of all that is sent from it, whoever writes`, change("name")),
       choice("My neighbourhood", placeInWords() || "Not set", () => showPlace(() => showMe())),
       choice("The exact place of my radio", radio.position ? (radio.shares_position ? "Shared when the radio announces itself" : "Only you see it") : "Not set", change("position")))] : [noCodeYet()]),
   ];

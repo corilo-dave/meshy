@@ -248,6 +248,11 @@ the radio's name, and your neighbourhood. *Share who I am* sends both to a group
 In Meshy it is a card with *Add to my people*. People in a group need that before they can write to you
 alone. Someone who does not have you as a contact cannot read a private message, so show them your code.
 
+**Names.** Several people can write through one radio. The radio puts its own name in front of what it sends to a group or
+channel, and Meshy adds the name of who wrote it, as in a letter: `Oak Street: Home by six - Dave`. Your name is optional and kept on
+each device. Without one, everything only carries the radio's name. Meshy also leaves it out of an ordinary message that has no room
+for it. Strangers can read it in an open channel.
+
 **Your neighbourhood.** You can give your neighbourhood and city during setup, or later under *Me*. They are the same for
 everyone at home. They go with messages that have a label, `NEED HELP - Dave: Tree on the road (Kitsilano, Vancouver)`, and in a
 hello. A long message drops the city first, then the neighbourhood. *Place* below the message box changes that for one message:

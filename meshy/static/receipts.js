@@ -7,7 +7,7 @@
 const confirming = new Set(); // the messages to confirm next
 const MOST_PICKED = 20; // as in receipts.py
 const ENOUGH = 3; // answers in an open channel, where strangers may be listening too
-const PLEASE = /please confirm[.!]?$/i;
+const PLEASE = /please confirm[.!]?(?: - [^\n]{1,30})?$/i; // a name may follow
 const TICK = "M5 12.5l4.5 4.5L19 7";
 
 const tick = () => lineIcon(TICK);

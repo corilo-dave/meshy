@@ -15,7 +15,7 @@ const SETUP = Object.keys(SETUP_WORDS);
 const privateGroups = () => state.conversations.filter((c) => c.active && c.channel_kind === "private");
 const isDone = {
   radio: () => !noRadio(),
-  names: () => Boolean(myName()), // of the person: the radio always has one
+  names: () => localStorage.getItem("my name") !== null, // asked on this device: it may stay empty
   people: () => state.people.contacts.length > 0,
   group: () => Boolean(emergency?.target?.can_send),
   practice: () => Boolean(emergency?.practice.last_success),
@@ -261,7 +261,7 @@ const STEPS = {
       choice("Leave a group or channel", "", () => guideTo("leave")),
       choice("Add a radio, or use another", "This one is " + (state.radio.name || "not connected yet"), () => guideTo("radio")),
       choice("The photo of my radio", "So that anyone at home can recognize it", showRadios),
-      choice("My own name", localStorage.getItem("my name") || "Not set on this device", () => guideTo("name")),
+      choice("My own name", myName() || "Not set: your messages only carry the radio’s name", () => guideTo("name")),
       choice("How Meshy looks", "Dark colours, or more detail", () => guideTo("look")),
     )],
   },
@@ -314,10 +314,10 @@ const STEPS = {
   name: {
     title: "What’s your name?",
     draw() {
-      const name = field("Your first name is enough", { value: localStorage.getItem("my name") ?? "", required: true, maxLength: 30, autocapitalize: "words" });
+      const name = field("Your first name (optional)", { value: myName(), maxLength: 30, autocapitalize: "words" });
       return [
-        say("Everyone in your home shares one radio, so your messages for help should say who is writing."),
-        sheetForm("That’s me", [name.row], async () => localStorage.setItem("my name", name.input.value.trim()), guideOn),
+        say("Everyone at home can write through the same radio. With your name, Meshy adds it to what you write, so that others know which of you it is. Without one, they only see the radio’s name."),
+        sheetForm("Save", [name.row], async () => localStorage.setItem("my name", name.input.value.trim()), guideOn),
       ];
     },
   },
@@ -527,24 +527,14 @@ const STEPS = {
       const { target } = emergency;
       if (!target?.can_send) return [say("First we choose who hears it."), big("Choose", () => guideTo("checkins", { then: "practice" }))];
       if (practiceSent(data)) return [];
-      // The name is asked with the radio's (names). Only somebody new on this device has none yet.
-      const signed = field("Your first name, to sign it with", { value: myName(), required: true, maxLength: 30, autocapitalize: "words" });
-      signed.row.hidden = Boolean(myName());
-      const seen = make("p", { className: "key" });
-      const example = () => (seen.textContent = `${target.kind === "dm" ? "" : `${state.radio.name}: `}${emergency.words.test} - ${signed.input.value.trim() || "…"}: ${PRACTICE_WORDS}`);
-      signed.input.oninput = example;
-      example();
+      const seen = make("p", { className: "key", textContent: `${target.kind === "dm" ? "" : `${state.radio.name}: `}${emergency.words.test} - ${signer()}: ${PRACTICE_WORDS}` });
       const clientId = uuid();
       return [
         say(`Let’s try it. This is a check-in marked TEST, so nobody worries. It goes to your circle, ${target.title}.`),
         ...(target.kind === "dm" ? [] : [say("Tell them it’s coming, if you can, so that somebody answers.")]),
-        signed.row,
         make("div", {}, quiet(`${target.title} will read:`), seen),
         doing(big("Send the practice check-in"), async () => {
-          const name = signed.input.value.trim();
-          if (!name) throw new Error("Write your name first.");
-          localStorage.setItem("my name", name);
-          await api("POST", "/emergency/check-in", { kind: "test", name, note: PRACTICE_WORDS, client_id: clientId });
+          await api("POST", "/emergency/check-in", { kind: "test", name: signer(), note: PRACTICE_WORDS, client_id: clientId });
           emergency = await api("GET", "/emergency");
           data.again = false;
           drawGuide();

@@ -280,8 +280,10 @@ $("older").onclick = async () => {
 
 // Writing
 
-/** "Please confirm" is only words, so that anyone can ask it and everyone understands. */
+/** What goes out: with my name, unless a sensor gets it. "Please confirm" comes last. It is only
+ *  words, so that anyone can ask it and everyone understands. */
 function withRequest(text) {
+  if (conversation()?.device !== "sensor") text = signed(text, (conversation()?.limit ?? 160) - ($("ask-confirm").querySelector("input").checked ? 16 : 0));
   const wanted = answersIn(conversation()) && $("ask-confirm").querySelector("input").checked && text.trim() && !PLEASE.test(text.trim());
   return wanted ? `${text.trim().replace(/[.!?]?$/, (end) => end || ".")} Please confirm` : text;
 }
@@ -291,6 +293,7 @@ function fitText() {
   const follow = atBottom();
   box.style.height = "auto";
   box.style.height = `${box.scrollHeight + 2}px`;
+  box.placeholder = myName() && myName() !== state?.radio.name && conversation()?.device !== "sensor" ? `Message, signed ${myName()}` : "Message";
   const limit = conversation()?.limit ?? 0;
   const left = limit - new TextEncoder().encode(withRequest(box.value)).length;
   $("ask-confirm").hidden = !answersIn(conversation()) || !box.value.trim() || PLEASE.test(box.value.trim());

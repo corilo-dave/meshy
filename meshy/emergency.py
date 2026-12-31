@@ -78,8 +78,8 @@ class Emergency:
         if not target:
             raise Refused("no_target", "First choose who your check-ins go to.", 409)
         name = " ".join(name.replace(":", " ").split())
-        if not name:
-            raise Refused("no_name", "Write your name, so that they know who it is.")
+        # Several people may share the radio, and say who they are. They need not.
+        name = name or " ".join(self.chat.name.replace(":", " ").split())
         note = " ".join(note.split())
         text = f"{(WORDS | NOTES)[kind]} - {name}" + (f": {note}" if note else "")
         return self.chat.send(target["id"], client_id, text)

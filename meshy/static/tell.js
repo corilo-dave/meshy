@@ -27,7 +27,6 @@ function tellChoices() {
 
 const tellTo = () => $("tell-to").value;
 const tellTitle = () => $("tell-to").selectedOptions[0]?.dataset.name ?? "";
-const tellName = () => $("tell-name").value.trim();
 
 let tellPlace = null; // chosen for this message: "", "hood" or "exact". Else it goes with labels only
 
@@ -46,8 +45,8 @@ function withPlace(text, room = 99) {
 function tellParts() {
   const text = $("tell-text").value.trim();
   const limit = chatBy(tellTo())?.limit ?? 160;
-  if (!quickLabel) return { note: withPlace(text, limit - bytes(text)), start: "" };
-  const start = `${emergency.words[quickLabel]} - ${tellName() || "…"}`;
+  if (!quickLabel) return { note: signed(withPlace(text, limit - bytes(text)), limit), start: "" };
+  const start = `${emergency.words[quickLabel]} - ${signer()}`;
   const note = text.replace(/\s+/g, " ");
   return { start, note: withPlace(note, limit - bytes(start) - bytes(note) - 2) };
 }
@@ -95,7 +94,6 @@ function fitTell() {
   $("tell-label").value = quickLabel;
   $("tell-label-row").dataset.label = quickLabel;
   $("tell-label-row").querySelector("span").hidden = Boolean(quickLabel);
-  $("tell-name-row").hidden = !quickLabel || Boolean(localStorage.getItem("my name"));
   $("tell-text").placeholder = quickLabel ? LABEL_HINTS[quickLabel] : "Write a message…";
   const to = tellTo();
   const chat = chatBy(to);
@@ -104,8 +102,8 @@ function fitTell() {
   const written = Boolean($("tell-text").value.trim()) || (chosenLabel && Boolean(quickLabel));
   const left = limit - bytes(text);
   const open = isOpenChannel(chat);
-  // A label or a place changes what they read. In a group or channel the radio puts its name in front.
-  $("tell-preview").hidden = !written || !(quickLabel || placeChosen());
+  // A label, a place or a name changes what they read. In a group or channel the radio puts its name in front.
+  $("tell-preview").hidden = !written || text === $("tell-text").value.trim();
   $("tell-preview").querySelector("p").textContent = `${chat?.kind === "channel" ? `${state.radio.name}: ` : ""}${text}`;
   $("tell-preview").querySelector("small").textContent = "They will read:";
   $("tell-left").textContent = left < 0 ? `${-left} characters too long` : left < 30 ? `${left} left` : "";
@@ -125,18 +123,13 @@ async function sendTell(event) {
   if ($("tell-send").disabled) return;
   const error = $("tell-error");
   error.textContent = "";
-  if (quickLabel && !tellName()) {
-    error.textContent = "Write your first name, so that they know who it is.";
-    return $("tell-name").focus();
-  }
   const [to, title, text] = [tellTo(), tellTitle(), tellText()];
   const key = `${to} ${text}`;
   if (tellId?.key !== key) tellId = { key, id: uuid() };
   $("tell-send").disabled = true;
   try {
     if (quickLabel) {
-      localStorage.setItem("my name", tellName());
-      await api("POST", "/emergency/check-in", { kind: quickLabel, name: tellName(), note: tellParts().note, client_id: tellId.id, to });
+      await api("POST", "/emergency/check-in", { kind: quickLabel, name: signer(), note: tellParts().note, client_id: tellId.id, to });
     } else await api("POST", `/conversations/${encodeURIComponent(to)}/messages`, { client_id: tellId.id, text });
     // Whoever is told first is suggested from then on.
     if (!emergency.target?.can_send) emergency = await api("PUT", "/emergency", { target: to }).catch(() => emergency);
@@ -178,7 +171,6 @@ function drawFindPeople() {
 }
 
 function startTell() {
-  $("tell-name").value = localStorage.getItem("my name") ?? "";
   $("tell-label").replaceChildren(...Object.entries({ "": "None", ...LABELS }).map(([value, textContent]) => make("option", { value, textContent })));
   $("tell-label").oninput = () => { // before the form hears of it, which draws it again
     quickLabel = $("tell-label").value;

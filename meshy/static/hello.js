@@ -37,7 +37,7 @@ function showPlace(done = () => $("sheet").close()) {
   }));
 }
 
-const helloText = (note) => `HELLO - ${myName().replace(/[,:\n]/g, " ").trim()}${placeInWords() ? `, ${placeInWords()}` : ""}${note ? `: ${note}` : ""}`;
+const helloText = (note) => `HELLO - ${signer()}${placeInWords() ? `, ${placeInWords()}` : ""}${note ? `: ${note}` : ""}`;
 
 /** What a message says if it is a hello: {name, place, note}. */
 function readHello(text) {

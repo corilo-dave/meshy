@@ -79,14 +79,20 @@ async def test_choosing_who_to_tell(chat):
 async def test_a_check_in_is_a_plain_signed_message(chat):
     async with chat.running():
         id, emergency = await ready(chat)
-        with pytest.raises(Refused, match="your name"):
-            emergency.check_in("ok", "  ", "", "client-1")
         await check(chat, emergency, "help", "Sam: Lee", "  no water\n at home ")
         assert chat.texts(id) == ["NEED HELP - Sam Lee: no water at home"]
         view = emergency.overview()
         assert (view["mine"]["status"], view["active"]) == ("waiting", True)
         with pytest.raises(Refused, match="too long"):
             emergency.check_in("ok", "Sam", "x" * 160, "client-2")
+
+
+@scenario
+async def test_without_a_name_a_check_in_comes_from_the_radio(chat):
+    async with chat.running():
+        id, emergency = await ready(chat)
+        await check(chat, emergency, "ok", "  ", "")
+        assert chat.texts(id) == [f"OK - {chat.service.name}"]
 
 
 @scenario
