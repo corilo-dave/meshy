@@ -2,17 +2,20 @@
 
 // The guide: one question or one job at a time, in plain words, instead of menus. It walks
 // through setting up, and helps with everything else later. It takes the place of a chat, and
-// is in the address as #guide, so the phone's back gesture closes it. Loaded before app.js.
+// is in the address as #guide. The arrow and the phone's back gesture lead one step back, and out
+// of the guide from its first one. Loaded before app.js.
 
 let guide = null; // {step, data, walk, trail}
 
-// Few parts, because a household does this once and wants to be done. Phones and paper are
-// offered at the end.
 const WHERE_REGION = ADVANCED ? "in My equipment, under Set up" : "in Settings, under your radio";
-const SETUP = ["radio", "people", "group", "practice"];
+/** What is walked through in one go, each with a word that stays in sight. Few, because a
+ *  household does this once and wants to be done. The rest of the plan is offered at the end. */
+const SETUP_WORDS = { radio: "Radio", names: "Names", people: "People", group: "Core", practice: "Practice" };
+const SETUP = Object.keys(SETUP_WORDS);
 const privateGroups = () => state.conversations.filter((c) => c.active && c.channel_kind === "private");
 const isDone = {
   radio: () => !noRadio(),
+  names: () => Boolean(myName()), // of the person: the radio always has one
   people: () => state.people.contacts.length > 0,
   group: () => Boolean(emergency?.target?.can_send),
   practice: () => Boolean(emergency?.practice.last_success),
@@ -21,12 +24,12 @@ const isDone = {
   paper: () => state.plan.includes("paper"),
 };
 /** The emergency plan of a household, in the order that makes sense: what it is called, why, and
- *  how it is once it is done. The first four are walked through in one go. */
+ *  how it is once it is done. */
 const PLAN = {
   radio: ["A radio that works", "From what to look for to the first connection", () => state.radio.name],
   people: ["Your people", "Who matters most when nothing else works", () => countWords(state.people.contacts.length, "contact", "contacts")],
-  group: ["A group that hears you", "One message, and everyone knows", () => `Your messages go to ${emergency.target.title}`],
-  practice: ["A practice that worked", "So that you know it does", () => `The last one was ${daysAgo(emergency.practice.last_success.at)}`],
+  group: ["Your core", "The group or person that hears your check-ins", () => emergency.target.title],
+  practice: ["A practice that worked", "A check-in, only to try it", () => `The last one was ${daysAgo(emergency.practice.last_success.at)}`],
   backup: ["A backup of the radio", "If it breaks, a new one takes its place", () => "Save a new one when you join a group"],
   phones: ["Meshy on your phones", "For everyone at home, over Wi-Fi", () => "Add another whenever you like"],
   paper: ["The printed sheet", "For whoever is at home when no screen works", () => "Print it again when something changes"],
@@ -57,14 +60,29 @@ function showGuidePane(open) {
     $("guide-body").replaceChildren();
   } else {
     guide ??= { step: "start", data: {}, walk: false, trail: [] }; // the page was loaded here
-    drawGuide();
+    // Coming back from a page on top of it: keep what was being typed.
+    if ($("guide-body").children.length) refreshGuide();
+    else drawGuide();
   }
 }
 
 function guideTo(step, data = {}) {
   guide.trail.push({ step: guide.step, data: guide.data });
+  // One entry in the history for all steps, so that going back is noticed (goneBack).
+  if (!history.state?.step) history.pushState({ ...history.state, step: true, sheet: false, spare: false }, "");
   Object.assign(guide, { step, data });
   drawGuide();
+}
+
+const guideBack = () => (history.state?.step ? history.back() : goneBack());
+
+/** One step back, by the arrow or the phone's gesture. False if there is none. */
+function goneBack() {
+  if (!guide?.trail.length) return false;
+  Object.assign(guide, guide.trail.pop());
+  if (guide.trail.length) history.pushState({ ...history.state, step: true }, "");
+  drawGuide();
+  return true;
 }
 
 /** What comes after a job: whatever was waiting for it, the next part of setting up, or home. */
@@ -87,25 +105,20 @@ function drawGuide() {
   const part = SETUP.indexOf(step.part ?? guide.step);
   const box = make("div", { className: "guide" });
   if (guide.walk && part >= 0) {
-    box.append(make("p", { className: "progress", ariaLabel: `Part ${part + 1} of ${SETUP.length}` }, ...SETUP.map((_, i) => make("i", { className: i < part ? "past" : i === part ? "now" : "" })), make("span", { textContent: `${part + 1} of ${SETUP.length}` })));
+    box.append(make("ol", { className: "progress", ariaLabel: `Getting ready, part ${part + 1} of ${SETUP.length}` }, ...SETUP.map((one, i) => make("li", { className: i < part ? "past" : i === part ? "now" : "", textContent: SETUP_WORDS[one] }))));
   }
   box.append(...step.draw(guide.data));
   const live = box.querySelector(".live") ?? make("div", { className: "live" }); // a step can say where
   if (!live.parentNode) box.append(live);
   if (step.live) live.replaceChildren(...step.live(guide.data));
   const nav = make("div", { className: "guide-nav" });
-  if (guide.trail.length) {
-    nav.append(make("button", { type: "button", className: "plain", textContent: "Back", onclick: () => {
-      Object.assign(guide, guide.trail.pop());
-      drawGuide();
-    } }));
-  }
-  // Without a radio, none of the later parts can work.
-  if (guide.walk && part > 0) nav.append(make("button", { type: "button", className: "plain skip", textContent: "Skip this", hidden: isDone[SETUP[part]](), onclick: () => {
+  // Without a radio, its name and its region, none of the later parts can work.
+  if (guide.walk && part > SETUP.indexOf("names")) nav.append(make("button", { type: "button", className: "plain skip", textContent: "Skip this", hidden: goesOn(step, guide.data), onclick: () => {
     delete guide.data.then;
     guideOn();
   } }));
   if (nav.children.length) box.append(nav);
+  $("guide-back").hidden = !guide.trail.length;
   $("guide-title").textContent = typeof step.title === "function" ? step.title(guide.data) : step.title;
   $("guide-body").replaceChildren(box);
   $("guide-body").scrollTop = 0;
@@ -119,8 +132,17 @@ function refreshGuide() {
   const step = guide && STEPS[guide.step];
   if (live && step?.live && !live.contains(document.activeElement)) live.replaceChildren(...step.live(guide.data));
   const skip = live && $("guide-body").querySelector(".skip");
-  if (skip) skip.hidden = isDone[step.part ?? guide.step](); // it has a button of its own to go on
+  if (skip) skip.hidden = goesOn(step, guide.data);
 }
+
+/** Whether a step has a button of its own to go on, so that there is nothing to skip. */
+const goesOn = (step, data) => isDone[step.part ?? guide.step]() || Boolean(step.underWay?.(data));
+
+/** A practice of the last two days: how it is doing comes before sending another. */
+const practiceSent = (data) => {
+  const last = emergency.practice.last_try;
+  return last && !data.again && now() - last.created_at < 2 * DAY ? last : null;
+};
 
 const say = (textContent) => make("p", { textContent });
 const big = (textContent, onclick) => make("button", { type: "button", className: "primary", textContent, onclick });
@@ -142,6 +164,12 @@ function doing(button, action) {
   return box;
 }
 
+/** What it is all for. Said before anybody is asked to choose. */
+const coreWords = () => [
+  say("Every plan has a core: the family, friends or neighbours you turn to first."),
+  say("When something happens, you check in with them. One message tells them all that you are OK, or that you need help. Now and then you practise that, so that it works when it matters."),
+];
+
 /** There is a group, and nobody has said yet that it should hear from them. */
 const onlyChoose = () => Boolean(guide?.walk) && !emergency?.target?.can_send && privateGroups().length > 0;
 
@@ -162,6 +190,10 @@ const STEPS = {
       choice("Fix something", "We’ll find out what is wrong, together", () => guideTo("trouble")),
       choice("Settings", "Your radio, check-ins and sound", () => openPage("settings")),
       choice("How does this work?", "Two-way radios and messages, in plain words", showPrimer))],
+  },
+  primer: {
+    title: "How MeshCore works",
+    draw: () => primerParts(), // app.js, which is loaded later
   },
   // The one place for everything that is done once: a household that is prepared, and then a
   // neighbourhood. What is done shows by itself, except for phones and paper.
@@ -363,7 +395,7 @@ const STEPS = {
 
   group: {
     // With a group already there, it only has to be chosen.
-    title: () => (onlyChoose() ? STEPS.checkins.title : "Make a group"),
+    title: () => (onlyChoose() || !emergency.target?.can_send ? STEPS.checkins.title : "Make a group"),
     draw(data) {
       if (onlyChoose()) return STEPS.checkins.draw(data);
       const name = field("What shall we call it?", { value: privateGroups().length ? "" : "Family", required: true, maxLength: 31, autocapitalize: "sentences" });
@@ -373,7 +405,8 @@ const STEPS = {
       });
       const first = !emergency.target?.can_send;
       return [
-        say(`In a group, one message reaches everyone. Only people you invite can read it.${first ? " Your “I’m OK” and “I need help” will go to it." : ""}`),
+        ...(first ? coreWords() : []),
+        say(`${first ? "A private group is best for this: one" : "In a group, one"} message reaches everyone, and only people you invite can read it.`),
         sheetForm("Make the group", [name.row, ...(ticks.length ? [make("b", { textContent: "Who belongs in it?" }), make("div", { className: "pick-people" }, ...ticks.map((t) => t.row)), quiet("Those you tick get a message that lets them in. You can invite more later.")] : [])],
           () => api("POST", "/channels", { kind: "private", name: name.input.value }), async (made) => {
             if (first) emergency = await api("PUT", "/emergency", { target: made.id }).catch(() => emergency);
@@ -389,7 +422,7 @@ const STEPS = {
             guide.data = { then };
             guideOn();
           }),
-        ...(guide.walk ? [other("Just one person hears from me", () => guideTo("checkins"))] : []),
+        ...(guide.walk ? [other("My core is just one person", () => guideTo("checkins"))] : []),
       ];
     },
   },
@@ -447,7 +480,7 @@ const STEPS = {
 
   checkins: {
     part: "group",
-    title: "Who should hear from you?",
+    title: "Who is your core?",
     draw(data) {
       const error = make("p", { className: "error", role: "alert" });
       const row = (id, name, about) => choice(name, about, async () => {
@@ -465,55 +498,71 @@ const STEPS = {
       const now = emergency?.target?.id;
       const mark = (id, about) => (id === now ? "Chosen now" : about);
       return [
-        say("When you send “I’m OK” or “I need help”, who should get the message? A group is best, because everyone hears you at once."),
+        ...coreWords(),
+        say(groups.length ? "Which one is it? A group is best, because everyone hears you at once." : "A private group is best, because everyone hears you at once."),
         error,
         ...(groups.length ? [make("div", {}, ...groups.map((c) => row(c.id, c.title, mark(c.id, "Everyone in the group"))))] : [other("Make a group first", () => guideTo("group", { then: "checkins", after: data.then }))]),
-        ...(people.length ? [quiet("Or just one person:"), make("div", {}, ...people.map((p) => row(`dm-${p.public_key}`, p.name, mark(`dm-${p.public_key}`, ""))))] : []),
+        ...(people.length ? [quiet("Or just one person:"), make("div", {}, ...people.map((p) => row(`dm-${p.public_key}`, p.name, mark(`dm-${p.public_key}`, ""))))] : [other("Add the person first", () => guideTo("people", { then: "checkins" }))]),
         ...(open.length ? [make("details", {}, make("summary", { textContent: "An open channel, which strangers can read" }), ...open.map((c) => row(c.id, c.title, mark(c.id, "Anyone can read it"))))] : []),
       ];
     },
   },
 
   practice: {
-    title: "Try it out",
-    draw() {
+    title: "Practise a check-in",
+    underWay: practiceSent,
+    draw(data) {
       const { target } = emergency;
-      if (!target?.can_send) return [say("First we choose who hears from you."), big("Choose", () => guideTo("checkins", { then: "practice" }))];
-      // The name is asked with the radio's (basics). Only somebody new on this device has none yet.
+      if (!target?.can_send) return [say("First we choose who hears it."), big("Choose", () => guideTo("checkins", { then: "practice" }))];
+      if (practiceSent(data)) return [];
+      // The name is asked with the radio's (names). Only somebody new on this device has none yet.
       const signed = field("Your first name, to sign it with", { value: myName(), required: true, maxLength: 30, autocapitalize: "words" });
       signed.row.hidden = Boolean(myName());
-      const button = big("Send a practice message");
       const seen = make("p", { className: "key" });
       const example = () => (seen.textContent = `${target.kind === "dm" ? "" : `${state.radio.name}: `}${emergency.words.test} - ${signed.input.value.trim() || "…"}: ${PRACTICE_WORDS}`);
       signed.input.oninput = example;
       example();
-      let clientId = uuid();
+      const clientId = uuid();
       return [
-        say(target.kind === "dm" ? `Meshy sends ${target.title} a message marked TEST. It worked when their radio confirms it.` : `Meshy sends ${target.title} a message marked TEST. It worked when someone writes back. Tell them it’s coming, so that somebody answers.`),
+        say(`This is a check-in, only marked TEST. It goes to your core, ${target.title}, and shows whether they hear you, and you them.`),
+        ...(target.kind === "dm" ? [] : [say("Tell them it’s coming, if you can, so that somebody answers.")]),
         signed.row,
         make("div", {}, quiet(`${target.title} will read:`), seen),
-        doing(button, async () => {
+        doing(big("Send the practice check-in"), async () => {
           const name = signed.input.value.trim();
           if (!name) throw new Error("Write your name first.");
           localStorage.setItem("my name", name);
           await api("POST", "/emergency/check-in", { kind: "test", name, note: PRACTICE_WORDS, client_id: clientId });
-          clientId = uuid();
           emergency = await api("GET", "/emergency");
-          button.textContent = "Send another";
-          button.className = "secondary";
-          document.activeElement?.blur();
-          refreshGuide();
+          data.again = false;
+          drawGuide();
         }),
       ];
     },
-    live() {
-      const { last_try: last, last_success: success } = emergency.practice;
-      const parts = [];
-      if (last?.answer) parts.push(make("div", { className: "worked" }, emu(), make("div", {}, make("b", { textContent: "It worked!" }), say(outcomeWords(last).replace(" Open the chat to read it.", "")))));
-      else if (last) parts.push(make("p", { className: "warning", textContent: `${outcomeWords(last)}${last.status === "waiting" ? " You can close this. Meshy keeps listening." : ""}` }));
-      if (success && !last?.answer) parts.push(quiet(`It last worked ${daysAgo(success.at)}.`));
-      if (last) parts.push(big("Continue", guideOn));
-      return parts;
+    live(data) {
+      const { target, practice } = emergency;
+      const last = practiceSent(data);
+      const { last_success: success } = practice;
+      const again = make("button", { type: "button", className: "plain", textContent: "Send another", onclick: () => {
+        data.again = true;
+        drawGuide();
+      } });
+      if (!target?.can_send) return [];
+      if (!last) return success ? [quiet(`It last worked ${daysAgo(success.at)}.`)] : [];
+      const single = target.kind === "dm";
+      if (last.answer) return [good("It worked!", outcomeWords(last).replace(" Open the chat to read it.", "")), say("Your core hears you, and you hear them. Meshy reminds you to practise again."), big("Continue", guideOn), again];
+      const lost = ["failed", "unanswered"].includes(last.status);
+      const step = (className, title, words) => make("li", { className }, bold(title), make("small", { textContent: words }));
+      const gone = !["queued", "sending", "failed"].includes(last.status);
+      return [
+        make("ol", { className: "so-far", role: "status" },
+          step(gone ? "past" : "now", gone ? `Sent to ${last.to}` : last.status === "failed" ? "It may not have arrived" : last.status === "queued" ? "It waits for your radio" : "On its way…", gone ? `At ${when(last.created_at)}` : last.status === "queued" ? "It goes out by itself once the radio is connected" : last.status === "failed" ? "Their radio did not confirm it" : "This takes a few seconds"),
+          step(gone ? "now" : "", last.status === "unanswered" ? "Nobody has answered" : single ? `${last.to}’s radio confirms it` : "Somebody writes back", last.status === "unanswered" ? "A day has gone by" : single ? "By itself, if it is on and in reach" : "Any words will do. That can take minutes, or hours if nobody is near their radio")),
+        ...(lost ? [big("What to do now", () => guideTo("silence"))] : [say(`You don’t have to wait here. Meshy keeps listening${single ? "" : `: an answer appears in the chat with ${last.to}`}, and this part of your plan gets its tick by itself.`)]),
+        lost ? other("Continue", guideOn) : big("Continue", guideOn),
+        ...(lost ? [] : [other("Nobody answers", () => guideTo("silence"))]),
+        again,
+      ];
     },
   },
 
@@ -720,7 +769,7 @@ const STEPS = {
     title: "When the power is out",
     draw: () => [
       make("ol", { className: "steps" },
-        make("li", { textContent: "Send a check-in now, while everything still runs. Say when you will be on again." }),
+        make("li", { textContent: "Check in with your core now, while everything still runs. Say when you will be on again." }),
         make("li", { textContent: "Keep the radio on. It needs very little: a power bank lasts it a long time." }),
         make("li", { textContent: "The computer needs far more. When its battery runs low, turn it off and use the radio with a phone." }),
         make("li", { textContent: "Your Wi-Fi box is probably off, so phones can’t open Meshy. The computer itself still can." }),
@@ -765,7 +814,7 @@ const STEPS = {
         make("li", { textContent: `Both radios need the same region setting. It is ${WHERE_REGION}. If you hear nobody at all, check that first.` }),
         make("li", { textContent: "In a group, “Sent” only means that it left your radio. To one person, “Delivered” means that it arrived." }),
         make("li", { textContent: "New to each other? Both of you need the other as a contact." })),
-      big("Practise with someone", () => guideTo("practice")),
+      big("Practise again", () => guideTo("practice", { again: true })),
       other("Send them my details", () => guideTo("card")),
     ],
   },
@@ -803,8 +852,8 @@ function checks(health) {
   if (health.waiting) add(connected ? "poor" : "bad", "Your messages", `${health.waiting} ${health.waiting === 1 ? "is" : "are"} waiting to be sent.`, connected ? null : "fix");
   else if (health.failed) add("poor", "Your messages", `${health.failed} in the last day ${health.failed === 1 ? "was" : "were"} not confirmed.`, "notConfirmed", "What it means");
   if (!state.people.contacts.length) add("poor", "Your people", "You have nobody to write to yet.", "people", "Add someone");
-  if (!emergency?.target?.can_send) add("bad", "Check-ins", "Nobody gets them yet.", "checkins", "Choose");
-  else add("good", "Check-ins", `They go to ${emergency.target.title}.`);
+  if (!emergency?.target?.can_send) add("bad", "Your core", "Nobody hears your check-ins yet.", "checkins", "Choose");
+  else add("good", "Your core", `Your check-ins go to ${emergency.target.title}.`);
   const { practice } = emergency;
   if (practice.due || !practice.last_success) add("poor", "Practice", practice.last_success ? `It last worked ${daysAgo(practice.last_success.at)}.` : "You have never had an answer. Try it before you need it.", "practice", "Practise");
   else add("good", "Practice", `It last worked ${daysAgo(practice.last_success.at)}.`);

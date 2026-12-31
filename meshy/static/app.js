@@ -448,16 +448,22 @@ $("back").onclick = () => {
   if (history.state?.fromList) return history.go(history.state.spare ? -2 : -1); // see openSheet
   backToList();
 };
-addEventListener("popstate", followAddress);
+addEventListener("popstate", () => {
+  if (location.hash === "#guide" && !$("sheet").open) {
+    if (!guide) return history.back(); // left behind by a guide that something else took the place of
+    if (!history.state?.step && goneBack()) return;
+  }
+  followAddress();
+});
 addEventListener("hashchange", followAddress);
 
 // The primer: what MeshCore's words mean. Its text is in index.html.
 
 const showAboutBulletins = () => openSheet("How bulletins work", $("about-bulletins").content.cloneNode(true));
 
-function showPrimer() {
-  openSheet("How MeshCore works", $("primer").content.cloneNode(true), make("h3", { textContent: "Bulletins, which are Meshy’s own" }), $("about-bulletins").content.cloneNode(true));
-}
+const primerParts = () => [$("primer").content.cloneNode(true), make("h3", { textContent: "Bulletins, which are Meshy’s own" }), $("about-bulletins").content.cloneNode(true)];
+/** In the guide it is one more step, so the arrow leads back to where one was. */
+const showPrimer = () => (guide ? guideTo("primer") : openSheet("How MeshCore works", ...primerParts()));
 
 function backToList() {
   history.replaceState(null, "", "/");
@@ -498,6 +504,7 @@ $("change-topic").onclick = showTopic;
 startTell();
 $("open-guide").onclick = () => showGuide();
 $("close-guide").onclick = closeGuide;
+$("guide-back").onclick = guideBack;
 $("close-settings").onclick = () => (ADVANCED ? openPage("home") : goHome()); // where its button is
 placeButtons();
 $("more-primer").onclick = showPrimer;

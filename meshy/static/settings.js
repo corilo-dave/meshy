@@ -15,11 +15,11 @@ function changeView(key, value) {
 function drawSettings() {
   if (!$("app").classList.contains("setting") || !state || !emergency) return;
   if ($("settings-body").contains(document.activeElement) && document.activeElement.tagName === "SELECT") return;
-  const { target } = emergency;
+  const { target } = emergency; // the core: whoever hears the check-ins
   const { radio } = state;
   const none = noRadio();
   const card = (title, ...rows) => make("section", {}, make("h3", { textContent: title }), make("div", { className: "settings-card" }, ...rows));
-  const gets = choice("Who gets them", target ? target.title : "Nobody chosen yet", showTargets);
+  const gets = choice("Your core", target ? target.title : "Nobody chosen yet", showTargets);
   gets.classList.toggle("undone", !target);
   const radioWords = none ? "None yet" : `${radio.name || "Not reached yet"} · ${RADIO[radio.status].toLowerCase()}`;
   const gotIt = settingSwitch("“Got it” in open channels too", "Every answer there takes airtime from everyone nearby", localStorage.getItem("got in channels") === "on", (on) => {

@@ -159,12 +159,22 @@
 .guide details summary { min-height: var(--tap); line-height: var(--tap); color: var(--accent); font-weight: 600; cursor: pointer; }
 .doing { display: grid; gap: .4rem; }
 .guide-nav { display: flex; justify-content: space-between; border-top: 1px solid var(--line); padding-top: .4rem; }
+.guide-nav:not(:has(> :not([hidden]))) { display: none; }
 .guide-nav button:only-child { margin-inline: 0 auto; }
-.progress { display: flex; align-items: center; gap: .35rem; font-size: .875rem; color: var(--quiet); }
-.progress i { flex: 1; height: .4rem; border-radius: 1rem; background: var(--line); }
-.progress i.past { background: var(--hill); }
-.progress i.now { background: var(--pink); }
-.progress span { margin-left: .4rem; }
+.progress { display: flex; gap: .35rem; font-size: .8125rem; }
+.progress li { flex: 1; min-width: 0; padding-top: .35rem; border-top: .35rem solid var(--line); color: var(--quiet); text-align: center; }
+.progress .past { border-color: var(--hill); }
+.progress .now { border-color: var(--pink); color: var(--ink); font-weight: 700; }
+:is(#guide-back, #sheet-back) { margin-left: -.5rem; }
+/* What has happened so far, and what comes next */
+.so-far { display: grid; gap: 0; }
+.so-far li { position: relative; padding: 0 0 1rem 2.4rem; color: var(--quiet); }
+.so-far small { display: block; font-size: .9375rem; }
+.so-far li::before { content: ""; position: absolute; left: .2rem; top: .15rem; box-sizing: border-box; width: 1.2rem; height: 1.2rem; border: 2px solid var(--edge); border-radius: 50%; background: var(--page); }
+.so-far li:not(:last-child)::after { content: ""; position: absolute; left: .72rem; top: 1.5rem; bottom: 0; width: 2px; background: var(--edge); }
+.so-far .past b, .so-far .now b { color: var(--ink); }
+.so-far .past::before { border-color: var(--good); background: var(--good); }
+.so-far .now::before { border-color: var(--pink); }
 .looking::before { content: ""; display: inline-block; width: 1rem; height: 1rem; margin-right: .6rem; vertical-align: -.15rem; border: 3px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: turn 1s linear infinite; }
 @keyframes turn { to { transform: rotate(1turn); } }
 @media (prefers-reduced-motion: reduce) { .looking::before { animation: none; } }
