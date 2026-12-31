@@ -10,6 +10,7 @@
   --line: #dfe5dc;
   --ink: #25332c;
   --quiet: #56675d;
+  --tip: #93a199; /* an example in an empty field, which must not look like its content */
   --accent: #33614a;
   --on-accent: #ffffff;
   --mine: #fbe4ea;
@@ -64,6 +65,7 @@
   --edge: #56606a;
   --ink: #e6e5dc;
   --quiet: #a0a5a3;
+  --tip: #6b7276;
   --accent: #f0a3b8;
   --on-accent: #17130a;
   --ok: #3d6b34;
@@ -117,7 +119,7 @@ input, textarea {
   width: 100%; min-height: var(--tap); padding: .6rem .8rem; font-size: 1rem;
   background: var(--panel); border: 1px solid var(--edge); border-radius: var(--round);
 }
-::placeholder { color: var(--quiet); opacity: 1; }
+::placeholder { color: var(--tip); opacity: 1; font-style: italic; font-weight: 400; }
 svg { display: block; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .icon svg, #send svg { width: 1.5rem; height: 1.5rem; }
 #open-channel svg { stroke-width: 3.4; }
