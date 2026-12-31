@@ -309,6 +309,27 @@ nav button:focus-visible { outline-offset: -3px; }
 .group-chip { min-height: 1.9rem; padding: 0 .7rem; border: 1px solid var(--edge); border-radius: var(--round-pill); background: var(--raised); color: var(--ink); font-weight: 600; }
 .group-chip small { margin-left: .35rem; color: var(--quiet); font-weight: 400; }
 #chat-groups .plain { min-height: 1.9rem; margin-left: auto; padding: 0 .3rem; font-weight: 600; }
+/* Bulletins, pinned above the chat */
+#pinned { flex: none; max-height: 45%; overflow-y: auto; border-bottom: 1px solid var(--line); background: var(--panel); box-shadow: 0 2px 6px var(--shadow); z-index: 1; }
+#pinned[hidden] { display: none; }
+.pinned-one + .pinned-one { border-top: 1px solid var(--line); }
+.pinned-one.alert { box-shadow: inset 4px 0 0 var(--bulletin-alert); }
+.pinned-head { display: flex; align-items: center; gap: .6rem; width: 100%; min-height: 2.5rem; padding: .2rem 1.25rem; border-radius: 0; text-align: left; }
+.pinned-head .sky { flex: none; width: 1.35rem; height: 1.35rem; stroke-width: 1.9; color: var(--accent); }
+.pinned-head b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pinned-head small { flex: 1; overflow: hidden; color: var(--quiet); text-overflow: ellipsis; white-space: nowrap; }
+.pinned-head::after { content: ""; flex: none; width: .5rem; height: .5rem; margin-right: .2rem; border: solid var(--quiet); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.pinned-one.open .pinned-head::after { transform: rotate(-135deg); }
+.pinned-one .services { grid-template-columns: minmax(0, 1fr); padding: 0 1.25rem .8rem; }
+.pinned-one .report-main { display: none; } /* the line above it says that */
+.pinned-one.open .pinned-head { flex-wrap: wrap; }
+.pinned-one.open .pinned-head b { flex: 0 1 auto; white-space: normal; }
+#pinned > .plain { width: 100%; min-height: 2.2rem; font-weight: 600; }
+.versions summary { font-weight: 600; }
+.versions li { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); gap: .6rem; padding: .25rem 0; font-size: .9375rem; }
+.versions small { color: var(--quiet); }
+.bubble.change-note { padding-right: .95rem; cursor: pointer; text-align: left; min-height: 0; font-weight: 400; }
+.change-note .sky { flex: none; width: 1.35rem; height: 1.35rem; stroke-width: 1.9; color: var(--accent); }
 .highlight-all { margin: .6rem 0; }
 .quote small { color: var(--quiet); }
 .quote span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; color: var(--quiet); }

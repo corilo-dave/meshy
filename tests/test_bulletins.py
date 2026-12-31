@@ -402,3 +402,39 @@ def test_everything_that_can_be_added_to_it():
     assert text == "ALERT - Main St: Flood (water), red, within 1 km, go up | 6h"
     read = bulletins.read(text)
     assert read["values"] == {**values, "level": "bad"} and read["kind"] == "alert"
+
+
+@scenario
+async def test_one_bulletin_through_all_its_changes(chat):
+    async with chat.running():
+        for second, text in enumerate(
+            (
+                "NOTICE - Map pin: Road closed | 24h @49.281,-123.120",
+                "ALERT - Map pin: Road closed, within 1 km | 24h @49.281,-123.120",
+                "NOTICE - Main St: Road open, formerly Road closed, one lane | 6h @49.281,-123.120",
+                "NOTICE - Map pin: Free soup | 24h",
+                "NOTICE - Map pin: Road closed | 3h @49.300,-123.000",
+            ),
+            1,
+        ):
+            chat.radio.deliver(said(text, second))
+        await until(lambda: len(chat.texts(PUBLIC)) == 5)
+        second_road, soup, road = bulletins.overview(chat.db)
+        titles = [v["values"]["title"] for v in road["history"]]
+        assert titles == ["Road closed", "Road closed", "Road open"]
+        assert [v["kind"] for v in road["history"]] == ["notice", "alert", "notice"]
+        assert road["values"]["was"] == "Road closed" and road["values"]["note"] == "one lane"
+        # A later one of the old name is another bulletin.
+        assert len(second_road["history"]) == len(soup["history"]) == 1
+        chat.radio.deliver(said("NOTICE - Main St, Road open: no longer applies | ended", 9))
+        await until(lambda: len(chat.texts(PUBLIC)) == 6)
+        assert [s["values"]["title"] for s in bulletins.overview(chat.db)] == [
+            "Road closed",
+            "Free soup",
+        ]
+
+
+def test_a_new_name_says_what_it_was():
+    values = {"title": "Road open", "was": "Road closed", "note": "one lane"}
+    text = bulletins.write("notice", "", values, 6, None, None)
+    assert text == "NOTICE - Somewhere: Road open, formerly Road closed, one lane | 6h"

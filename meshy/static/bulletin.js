@@ -80,10 +80,17 @@ function bulletinForm(before, done) {
     for (let n = 2; taken.includes(clean(name)); n++) name = `${wanted.slice(0, 21)} ${n}`;
     return name;
   };
+  const same = (a, b) => (a ?? "").trim().toLowerCase() === (b ?? "").trim().toLowerCase();
+  /** Under another name or place it is still the same bulletin, if it says what it was. */
+  const formerly = () => {
+    const old = before.replaces;
+    if (!old || !inWords(old.kind) || old.ended || old.removed || old.conversation_id !== to.input.value) return null;
+    return same(old.values.title, title.input.value) && same(placeWords(old.place), place.input.value) ? null : old.values.title;
+  };
   const values = () => ({
     kind: alarm.checked ? "alert" : "notice",
     place: place.input.value,
-    values: { title: unique(title.input.value.trim()), symbol, colour: colour || null, within: Number(within.input.value) || null, note: note.input.value },
+    values: { title: unique(title.input.value.trim()), symbol, colour: colour || null, within: Number(within.input.value) || null, note: note.input.value, was: formerly() },
     valid: Number(valid.input.value) || null,
     position,
   });
@@ -127,11 +134,9 @@ function bulletinForm(before, done) {
   ], async () => {
     const sent = values();
     await api("POST", "/services", { ...sent, conversation_id: to.input.value, client_id: clientId });
-    // Under another name it is a new one, so the old one has to go.
+    // One of an older kind cannot become a pin, so it has to go.
     const old = before.replaces;
-    if (!old || old.ended || old.removed || old.conversation_id !== to.input.value) return;
-    const same = (a, b) => (a ?? "").trim().toLowerCase() === (b ?? "").trim().toLowerCase();
-    if (old.kind !== sent.kind || !same(placeWords(old.place), sent.place) || !same(old.values.title, sent.values.title)) await api("POST", `/services/${old.id}/end`, { client_id: endId });
+    if (old && !inWords(old.kind) && !old.ended && !old.removed && old.conversation_id === to.input.value) await api("POST", `/services/${old.id}/end`, { client_id: endId });
   }, () => {
     if (!before.fixed) localStorage.setItem("report to", to.input.value);
     refreshServices(0);

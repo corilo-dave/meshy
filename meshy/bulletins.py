@@ -19,9 +19,10 @@ its sender estimates. All but the place, one value and the time can be left out.
 of service is a new entry in KINDS and a way to draw it.
 A NOTICE is what Meshy's own form writes: a name on a pin, in the sender's own words. A symbol, a
 colour, how far it reaches and more words can follow. There can be several at one place, so what it
-says is a part of its name. Without a place in words it says "Map pin". An ALERT is the same, but
-sounds an alarm at the homes that get it (alerts.py). The other kinds came before it. Meshy still
-draws them, and sensors send WEATHER, but the form no longer offers them.
+says is a part of its name. One that gets another name says "formerly" and the one before, so
+that it stays the same bulletin. Without a place in words it says "Map pin". An ALERT is the same,
+but sounds an alarm at the homes that get it (alerts.py). The other kinds came before it. Meshy
+still draws them, and sensors send WEATHER, but the form no longer offers them.
 TELEMETRY tells someone how their message arrived. The four characters name that message, as in
 receipts.py, and "via" has the repeaters on its way, by the start of their keys.
 Like every message, it proves nothing about who sent it.
@@ -79,7 +80,10 @@ END = re.compile(r"(?P<kind>[A-Z]+) - (?P<place>[^:|@]{1,62}): no longer applies
 # Someone says that they got a report. The name is that of its sender, for where many write.
 GOT = re.compile(r"GOT IT - (?P<kind>[A-Z]+) - (?P<place>[^:|@]{1,62}): thanks(?:, (?P<to>.+))?")
 REACH = re.compile(r"within (\d{1,3}(?:\.\d{1,2})?) (km|m)")
+FORMERLY = re.compile(r"formerly (.{1,30})")
 UNSENT = ("queued", "failed")
+PINS = ("notice", "alert")  # one bulletin can be either: sounding an alarm is an option
+VERSIONS = 20  # of one bulletin, that the page is told about
 
 
 @dataclass(frozen=True)
@@ -189,7 +193,12 @@ def read_notice(body: str) -> dict | None:
     colour = next((part for part in notes if part in COLOURS), None)
     if colour:
         notes.remove(colour)
+    was = next((part for part in notes if FORMERLY.fullmatch(part)), None)
+    if was:
+        notes.remove(was)
     values = {"title": title, "symbol": symbol, "note": ", ".join(notes)}
+    if was:
+        values["was"] = FORMERLY.fullmatch(was)[1]
     if colour:
         values["colour"] = colour
     return {**values, "within": within} if within else values
@@ -207,7 +216,9 @@ def write_notice(values: dict) -> str:
     if (values.get("symbol") or "pin") != "pin":
         title += f" ({values['symbol']})"
     note = _clean(values.get("note") or "")
-    return ", ".join(filter(None, (title, values.get("colour"), _reach_words(values), note)))
+    was = _clean(re.sub(r"[,()]", " ", values.get("was") or ""))
+    parts = (title, values.get("colour"), _reach_words(values), was and f"formerly {was}", note)
+    return ", ".join(filter(None, parts))
 
 
 HEARD = re.compile(r"heard @\[([^\]]{1,40})\](?: at (\d{1,2}:\d{2}))?(?: \(([0-9a-z]{4})\))?")
@@ -357,8 +368,13 @@ def overview(db: "Database") -> list[dict]:
     return [service for service in everything(db) if not service["removed"]]
 
 
+def family(kind: str) -> str:
+    """A notice that turns into an alert is still the same bulletin."""
+    return "pin" if kind in PINS else kind
+
+
 def everything(db: "Database") -> list[dict]:
-    """The latest report of each service, the newest first, with how its value changed.
+    """The latest report of each service, the newest first, with its earlier versions.
 
     Only the sender can take a report back, so the same sender, conversation and place have
     to match. A private message and a room prove who that is. In a group or channel it is only
@@ -374,6 +390,7 @@ def everything(db: "Database") -> list[dict]:
     removals: dict[tuple, str] = {}  # of ours, that did not get through (yet)
     receipts: list[dict] = []
     services: dict[tuple, dict] = {}
+    renamed: dict[tuple, tuple] = {}  # an earlier title, and the bulletin that it became
     words = ["GOT IT - ", *(f"{word} - " for word in KINDS)]
     for message in db.starting_with(words, now - LOOK_BACK):  # the newest first
         report = message["service"]
@@ -381,12 +398,14 @@ def everything(db: "Database") -> list[dict]:
             continue
         mine = message["direction"] == "out"
         if report.get("receipt"):
-            about = (message["conversation_id"], report["kind"], report["place"].casefold())
+            kind = family(report["kind"])
+            about = (message["conversation_id"], kind, report["place"].casefold())
             receipts.append({"about": about, "mine": mine, "to": report["to"], **_who(message)})
             continue
         author = "" if mine else message["sender_name"]
         chat = message["conversation_id"]
-        key = (chat, mine, author, report["kind"], name_of(report).casefold())
+        kind = family(report["kind"])
+        key = (chat, mine, author, kind, name_of(report).casefold())
         if report["withdrawn"] and key not in services and key not in withdrawn:
             withdrawn.add(key)
             # Only a private message is confirmed, so in a channel "sent" is the end of it.
@@ -397,16 +416,24 @@ def everything(db: "Database") -> list[dict]:
             continue
         chart = KINDS[report["kind"].upper()].chart
         value = report["values"].get(chart) if chart else None
-        point = {"at": message["created_at"], "value": value}
+        point = {"id": message["id"], "at": message["created_at"], "value": value}
+        point |= {name: report[name] for name in ("kind", "place", "values", "valid", "position")}
+        # The newest come first, so whoever named this title last is what it became.
+        title = report["values"].get("title", "").casefold() if kind == "pin" else ""
+        key = renamed.get((chat, mine, author, title), key) if title else key
+        was = report["values"].get("was", "").casefold()
+        if was:
+            renamed[chat, mine, author, was] = key
         if key in services:
-            services[key]["history"].insert(0, point)
+            if len(services[key]["history"]) < VERSIONS:
+                services[key]["history"].insert(0, point)
             continue
         until = message["created_at"] + (report["valid"] or open_end(report["kind"])) * 3600
         every = report["every"] and report["every"] * 3600
         due = message["created_at"] + every if every else None
         # The newest come first, so these were all written after this report.
         signed = _clean(db.get("radio_name") or "" if mine else db.signed_as(message))
-        about = (chat, report["kind"], name_of(report).casefold())
+        about = (chat, kind, name_of(report).casefold())
         got = [r for r in receipts if r["about"] == about and r["to"] in (None, signed)]
         ours = next((r["status"] for r in got if r["mine"]), None)
         gone = "sender" if key in withdrawn else "here" if message["id"] in hidden else None

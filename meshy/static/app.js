@@ -347,7 +347,7 @@ function preview(conversation) {
   if (!last) return conversation.active ? "No messages yet" : `You left this ${groupWord(conversation)}`;
   if (last.invite) return `Invited you to ${last.invite.name}`;
   if (last.receipt) return `${last.direction === "out" ? "You" : who(last.sender_name) || conversation.title}: ${receiptWords(last)}`;
-  if (last.service) return `${last.direction === "out" ? "You" : who(last.sender_name) || ""}${last.direction === "out" || last.sender_name ? ": " : ""}${reportWords(last.service)}`;
+  if (last.service) return `${last.direction === "out" ? "You" : who(last.sender_name) || ""}${last.direction === "out" || last.sender_name ? ": " : ""}${last.service.withdrawn || last.service.receipt || isBlip(last.service) ? reportWords(last.service) : changeLine(last)}`;
   const shared = sharedContact(last.text);
   if (shared) return last.direction === "out" ? "You shared who you are" : `${last.sender_name ? `${who(last.sender_name)}: ` : ""}Shared a contact: ${shared.name}`;
   if (last.direction === "out") return `You: ${last.text}`;
@@ -532,6 +532,7 @@ let chatGroupsOf = null; // the chat that the groups are shown for
 function drawChatFrame() {
   const c = conversation();
   $("open-chat").hidden = !c;
+  drawPinned();
   $("no-chat").hidden = Boolean(c);
   if (!c) return;
   const person = c.kind === "dm" && state.people.contacts.find((p) => p.public_key === c.public_key);
@@ -542,6 +543,7 @@ function drawChatFrame() {
   if ($("show-group").hidden && group) countGroup();
   if (chatGroupsOf !== c.id) {
     chatGroupsOf = c.id;
+    [openPin, allPinned] = [null, false];
     $("chat-groups").hidden = true; // those of somebody else
     drawChatGroups();
   }

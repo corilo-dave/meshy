@@ -161,7 +161,7 @@ const asText = new Set(); // the bulletins that are shown as the sentence that w
 /** Below a bulletin in a chat: the other way to see that one. */
 function viewButton(m) {
   const text = asText.has(m.id);
-  const words = text ? "View as card" : "View as text";
+  const words = text ? "View as Meshy shows it" : "View as text";
   const button = make("button", { type: "button", className: "got-it aside", title: text ? "As Meshy draws it" : "What was sent, as other apps show it", data: { focus: `view ${m.id}` } }, draw("svg", { viewBox: "0 0 24 24", "aria-hidden": "true" }, draw("path", { d: text ? "M4 5h16v14H4zM4 10h16" : "M5 7h14M5 12h14M5 17h9" })), words);
   button.onclick = () => {
     if (!asText.delete(m.id)) asText.add(m.id);
@@ -170,43 +170,19 @@ function viewButton(m) {
   return button;
 }
 
-/** A bulletin in a chat, at both levels: what it says, what became of it, and what one can do.
- *  With an open map, the mouse lights it up there, and a click keeps it. */
+/** Telemetry in a chat is a card. Bulletins are pinned above it, and the chat only says what
+ *  changed (pinned.js). */
 function chatReport(m) {
   const { service } = m;
   const about = make("button", { type: "button", className: "map-it", title: "What is a bulletin?", ariaLabel: "What is a bulletin?", onclick: showAboutBulletins }, draw("svg", { viewBox: "0 0 24 24", "aria-hidden": "true" }, draw("path", { d: SYMBOLS.info[1] })));
   if (service.withdrawn || service.receipt) {
     return make("div", { className: "bubble bulletin-note" }, draw("svg", { viewBox: "0 0 24 24", "aria-hidden": "true" }, draw("path", { d: NOTE_PATHS[service.receipt ? "got" : "ended"] })), make("span", { textContent: reportWords(service) }), about);
   }
-  const mine = m.direction === "out";
-  const key = reportKey({ ...service, conversation_id: m.conversation_id, mine, from: mine ? "" : m.sender_name });
-  const find = () => [...services, ...removed].find((one) => one.id === m.id || reportKey(one) === key);
-  const now = find();
-  const latest = now?.id === m.id; // an earlier version only says what was said then
-  const more = [];
-  if (now && !latest) more.push(make("small", { textContent: "There is a newer version of this." }));
-  if (latest) {
-    const [news, tone] = reportNews(now);
-    if (news) more.push(make("small", { className: `reached ${tone}`, textContent: news }));
-    const button = (words, onclick) => make("button", { type: "button", className: "secondary", textContent: words, onclick });
-    const buttons = now.removed || (!BULLETINS && now.kind !== "alert") ? [] : [...gotButton(now, "secondary"), ...(mine && service.kind !== "telemetry" ? [button("Update", () => showBulletinForm({ ...fromService(now), fixed: true }))] : [])];
-    if (BULLETINS && !isBlip(service)) buttons.push(button("More", () => showBulletin(now)));
-    if (buttons.length) more.push(make("div", { className: "report-actions" }, ...buttons));
-  }
-  const card = reportCard(service, m.created_at, ...more);
-  const onIt = () => {
-    const report = find();
-    return ADVANCED && report?.position && !report.ended && !report.removed ? { report } : null;
-  };
+  if (!isBlip(service)) return changeNote(m);
+  const card = reportCard(service, m.created_at);
+  const find = () => services.find((one) => one.id === m.id);
+  const onIt = () => (ADVANCED && find()?.position && !find().ended ? { report: find() } : null);
   tieToMap(card, onIt).dataset.message = m.id;
-  card.classList.toggle("live", BULLETINS);
-  if (BULLETINS) card.onclick = (event) => {
-    if (event.target.closest("button") || !getSelection().isCollapsed) return; // its own button, or copying
-    const s = find();
-    if (!s) return toast("This bulletin is no longer current.");
-    if (mapOpen() && onIt()) keepOnMap(onIt());
-    else showBulletin(s);
-  };
   const onMap = ADVANCED && service.position && !card.classList.contains("ended");
   card.append(make("div", { className: "report-icons" }, ...(onMap ? [mapButton(onIt, reportWords(service))] : []), about));
   return card;
@@ -231,6 +207,7 @@ function refreshServices(wait = 300) {
     drawBulletins();
     drawOne();
     redrawChatReports();
+    drawList(); // it says what the latest change was
     drawLayers();
     relateMap();
     drawMapCard();
@@ -397,7 +374,8 @@ let chatReports = "";
 function redrawChatReports() {
   if (!current || !state) return;
   const mine = [...services, ...removed].filter((s) => s.conversation_id === current);
-  const now = JSON.stringify([current, mine.map((s) => [s.id, s.status, s.got, s.confirmed, s.removal, s.removed, s.ended])]);
+  const now = JSON.stringify([current, mine.map((s) => [s.id, s.status, s.got, s.confirmed, s.removal, s.removed, s.ended, s.history.length])]);
+  if (now !== chatReports) drawPinned();
   if (now !== chatReports && shown.size) drawMessages();
   chatReports = now;
 }
@@ -425,6 +403,8 @@ function reportRow(s, open) {
     make("small", {}, `${reportRoute(s)} · ${ago(s.at)}`, ...(news ? [" · ", make("b", { className: s.late ? "late" : "", textContent: news })] : [])),
     ...(reached ? [make("small", { className: `reached ${tone}`, textContent: reached })] : [])));
   if (isBlip(s)) return row; // nothing to change, answer or remove
+  row.append(...versionList(s));
+  if (!BULLETINS && s.kind !== "alert") return row;
   const button = (words, before, className = "secondary") => make("button", { type: "button", className, textContent: words, data: { focus: `${words} ${s.id}` }, onclick: () => open(before) });
   const actions = make("div", { className: "report-actions" });
   if (s.removed) {

@@ -286,6 +286,7 @@ and an alert still sounds. In the MeshCore app it is a normal sentence:
 
     NOTICE - Map pin: Road closed | 24h @49.281,-123.120
     ALERT - Main St: Flooding (warning), red, within 1 km, move uphill | 24h
+    NOTICE - Map pin: Road half open, formerly Road closed | 3h @49.281,-123.120
 
 **Bulletins are Meshy's own feature, not MeshCore's**, but each one is an ordinary message.
 Someone with only the MeshCore app misses nothing that was said. They see that sentence, a new
@@ -300,9 +301,11 @@ proves who sent a report, so Meshy always shows the name.
 It is changed only in the settings of *Advanced*, which asks first, and it holds for
 *Basic* too. The pigeons dress for it. Radios can be located while they send, and anyone can read an open channel.
 
-In any chat, *Bulletin* beside the message box sends one there. In the chat it is a card. *View as text* below it
-shows the sentence that was sent, and *View as card* goes back. The card comes with
-*I got this* or *Update* on it, and an *i* that explains what people without Meshy see.
+In any chat, *Bulletin* beside the message box sends one there. **It is pinned at the top of that chat**, so it
+does not scroll away, and always shows how things are now. Press it for the details, *I got this* or *Update*,
+and *What changed*, which lists earlier versions. The chat itself gets a line for each change, such as *Ann changed
+Road closed: moved 850 m, now reaches about 2 km*. Press that line to open the pinned bulletin. *View as text*
+below it shows the sentence that was sent. A bulletin leaves the top when it ends or is removed.
 
 Each of your reports shows where it went and what became of it: *Delivered*, *Not confirmed*
 (then press *Send again*), or who pressed *I got this*. In an open channel that button is off unless someone turns it on. A group or channel never confirms
