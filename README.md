@@ -11,7 +11,7 @@ internet.
 - **Circles:** each group is a circle with everybody's face on it. It lights up as people press *Got it*, and closes when all have.
 - **Practise:** Meshy checks that it works, and reminds you to try again.
 - **Bulletins:** put a name on a pin, for everyone to see on the map (*Advanced*). *Basic* lists them in words, with how far away they are.
-- **A slideshow for newcomers:** *How MeshCore works*, *When the pigeons fly* explains it all with carrier pigeons, to watch alone or show to neighbours in full screen.
+- **A slideshow for newcomers:** *How MeshCore works*, *When the pigeons fly* explains it all with carrier pigeons, to watch alone or show to neighbours in full screen. Somebody who starts without a radio is offered it first.
 - **Two screens:** *Basic*, with a guide for everything, and *Advanced*, with radio figures.
 
 **It does not reach 911 or any emergency service.** Messages can get lost, and depend on

@@ -62,8 +62,36 @@ const ownDevice = (role, more) => steps(
 
 const countWords = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
+/** The slideshow is a page of its own (slides.html). Afterwards the guide opens at this step. */
+function watchSlides(step) {
+  sessionStorage.setItem("open guide", step);
+  location.href = "/slides";
+}
+// If the browser kept this page as it was, it is still at the right place.
+addEventListener("pageshow", (event) => event.persisted && sessionStorage.removeItem("open guide"));
+
+/** Setting up from the beginning. Somebody new first hears what all this is, once. */
+const beginSetup = () => showGuide(localStorage.getItem("welcomed") ? "radio" : "welcome", {}, true);
+const welcomed = () => localStorage.setItem("welcomed", "yes");
+
 /** The part of the guide about the radio itself. */
 const RADIO_STEPS = {
+  welcome: {
+    title: "Welcome to Meshy",
+    draw: () => [
+      make("div", { className: "worked" }, pigeon(), make("div", {}, bold("When the pigeons fly"), say("How messages get through when phones and the internet are down."))),
+      say("New to this? A short slideshow explains it with pigeons. It takes a few minutes, and then we set up your radio."),
+      big("Watch the slideshow", () => {
+        welcomed();
+        watchSlides("radio");
+      }),
+      other("Go straight to setting up", () => {
+        welcomed();
+        guideTo("radio");
+      }),
+      quiet("You find it again under “How does this work?”."),
+    ],
+  },
   radio: {
     title: () => (noRadio() ? "Let’s set up your radio" : "Let’s set up a radio"),
     draw: (data) => [

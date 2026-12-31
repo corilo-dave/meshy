@@ -6,6 +6,8 @@
 const $ = (id) => document.getElementById(id);
 const slides = [...document.querySelectorAll("#canvas section")];
 let at = 0;
+// Meshy goes on where one left it: watchSlides in setup.js.
+const settingUp = sessionStorage.getItem("open guide") === "radio";
 
 if (localStorage.getItem("theme") === "dark") document.documentElement.dataset.theme = "dark";
 
@@ -22,7 +24,7 @@ function show(number) {
   $("words").replaceChildren(...slides[at].querySelector(".words").cloneNode(true).children);
   $("count").textContent = `${at + 1} of ${slides.length}`;
   $("back").disabled = at === 0;
-  $("next").disabled = at === slides.length - 1;
+  $("next").textContent = at < slides.length - 1 ? "Next" : settingUp ? "Set up my radio" : "Back to Meshy";
   history.replaceState(null, "", `#${at + 1}`);
 }
 
@@ -36,7 +38,7 @@ function fit() {
 }
 
 $("back").onclick = () => show(at - 1);
-$("next").onclick = () => show(at + 1);
+$("next").onclick = () => (at < slides.length - 1 ? show(at + 1) : (location.href = "/"));
 $("full").hidden = !document.fullscreenEnabled; // an iPhone has none
 $("full").onclick = () => $("stage").requestFullscreen().catch(() => {});
 

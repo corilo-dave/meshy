@@ -35,7 +35,7 @@ function drawStart() {
   if (box.hidden || box.children.length) return;
   box.append(make("h2", { textContent: "Start with your radio" }),
     say("Meshy sends your messages from radio to radio, without phone network or internet. So first it needs a two-way radio (a transceiver)."),
-    big("Set up my radio", () => showGuide("radio", {}, true)),
+    big("Set up my radio", beginSetup),
     make("div", {}, lookChoice()));
 }
 
@@ -88,7 +88,7 @@ function drawPlain() {
   if (ADVANCED || !state) return;
   if (noRadio() && !asked && emergency) {
     asked = true;
-    if (!location.hash) showGuide("radio", {}, true);
+    if (!location.hash) beginSetup();
   }
   drawStatusPanels();
   drawStart();
@@ -254,7 +254,7 @@ function drawStatusPanels() {
     for (const [name_, on_] of [["ready", ready && !low], ["alarm", Boolean(helping)]]) box.classList.toggle(name_, on_);
     // The way home from anywhere: beside the list, no other button is needed for it.
     const words = make("button", { type: "button", className: "words", title: helping ? "Read it" : ADVANCED ? "Overview" : "Home", onclick: helping ? showPeople : ADVANCED ? () => openPage("home") : goHome }, make("span", { role: "status" }, make("b", { textContent: word }), make("small", { textContent: detail })));
-    const fix = make("button", { type: "button", className: "secondary", textContent: missing ? "Connect my radio" : "Help me fix it", onclick: () => (missing ? showGuide("radio", {}, true) : showGuide(reachable ? "fix" : "unreachable")) });
+    const fix = make("button", { type: "button", className: "secondary", textContent: missing ? "Connect my radio" : "Help me fix it", onclick: () => (missing ? beginSetup() : showGuide(reachable ? "fix" : "unreachable")) });
     box.replaceChildren(words, pigeonButton(!ready), ...((missing ? ADVANCED : !reachable || (!ready && status !== "connecting")) ? [fix] : []));
   }
 }
