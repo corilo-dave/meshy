@@ -39,13 +39,10 @@ function drawSettings() {
       choice("Print emergency instructions", "One sheet, for anyone in the house", () => (location.href = "/card")),
       ...(ADVANCED ? [] : [shareMeshyRow()]),
     ),
-    card(ADVANCED ? "Alerts and answers" : "Alerts", ...alarmSettings(),
+    // The topic is under Bulletins, at the advanced level.
+    card("Alerts and answers", ...alarmSettings(),
       ...(state.awake.can ? [settingSwitch("Keep the computer awake", awakeWords(), state.awake.wanted, (on) => api("PUT", "/awake", { marked: on }).catch((error) => toast(error.message)))] : []),
-      ...(ADVANCED ? [gotIt] : [])),
-    // Its topic is under Bulletins, at the advanced level.
-    ...(ADVANCED ? [] : [card("On this device",
-      settingSwitch("Use bulletins on this screen", "Report what is happening around you. Advanced always has them, with a map", BULLETINS, (on) => changeView("basic bulletins", on ? "on" : "off")),
-      gotIt)]),
+      gotIt),
     card("When something is wrong",
       ...(ADVANCED ? [] : [choice("Check everything", "Tests the radio, this computer and your setup", () => showGuide("checkup"))]),
       choice("Get help", "Works without internet", () => showGuide("trouble")),

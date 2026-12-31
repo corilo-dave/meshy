@@ -3,7 +3,8 @@
 [data-level=advanced] #plain { display: none !important; }
 /* In a chat, only the way back and the words. The guide does the rest. */
 [data-level=simple] :is(#open-channel, #edit-name, #open-group) { display: none !important; }
-[data-bulletins=off] #add-bulletin { display: none !important; }
+/* Bulletins are only read here. */
+[data-level=simple] #add-bulletin { display: none !important; }
 [data-level=simple] #chat-title.only-heard { display: block; }
 
 #plain { grid-row: 2; grid-column: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--page); }
@@ -62,7 +63,9 @@
 #open-guide small { color: var(--quiet); }
 #open-guide b { font: 700 1.0625rem/1.25 var(--label); }
 #plain-rows { display: contents; }
-#plain-urgent, #plain-news { display: grid; gap: .6rem; }
+#plain-urgent, #plain-news, #plain-news section { display: grid; gap: .6rem; }
+#plain-news h2 { margin: .4rem 0 0; font: 700 1.15rem/1.2 var(--label); }
+#plain-news section span { white-space: normal; }
 :is(#plain-urgent, #plain-news):empty { display: none; }
 
 #practise { display: grid; gap: .5rem; padding: .9rem; border: 1.5px solid var(--edge); border-radius: var(--round-large); background: var(--panel); }

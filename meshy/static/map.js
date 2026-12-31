@@ -130,6 +130,7 @@ function bearing(a, b) {
 }
 
 const compass = (degrees) => ["N", "NE", "E", "SE", "S", "SW", "W", "NW"][Math.round(degrees / 45) % 8];
+const inFull = { N: "north", NE: "north-east", E: "east", SE: "south-east", S: "south", SW: "south-west", W: "west", NW: "north-west" };
 const kilometres = (km) => (km < 1 ? `${Math.round(km * 1000)} m` : `${km < 10 ? Number(km.toFixed(1)) : Math.round(km)} km`);
 
 const worldX = (lon) => (lon + 180) / 360;

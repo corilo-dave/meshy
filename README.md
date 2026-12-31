@@ -9,7 +9,7 @@ internet.
 - **Let your people know:** write to them from the first page (in *Advanced*, under *People*), with a quick *I'm OK*, *Heads up* or
   *I need help*.
 - **Practise:** Meshy checks that it works, and reminds you to try again.
-- **Bulletins:** put a name on a pin, for everyone to see on the map (*Advanced*).
+- **Bulletins:** put a name on a pin, for everyone to see on the map (*Advanced*). *Basic* lists them in words, with how far away they are.
 - **Two screens:** *Basic*, with a guide for everything, and *Advanced*, with radio figures.
 
 **It does not reach 911 or any emergency service.** Messages can get lost, and depend on
@@ -285,9 +285,13 @@ switching it off. Do those with a cable. This has only been tried with the simul
 A bulletin is a name on a pin: *Road closed*, *Free soup*, *Power is out*. Press *Add a bulletin* on the
 map or under *Bulletins* (*Advanced*), tap the place, type the name, and send it. You can choose another
 pin. *Sound an alarm* is off until you turn it on. *More options* has a colour, how far it reaches, how
-long it holds (a day, unless you change it), details and the place in words. *Basic* leaves bulletins out:
-turn them on for a device under *Settings*. Without that, received ones can still be read in the chats,
-and an alert still sounds. In the MeshCore app it is a normal sentence:
+long it holds (a day, unless you change it), details and the place in words.
+
+**In *Basic* they are to read**, in a short list on the first screen: *Road closed, 1.2 km north-east of you, until
+18:00*. Alerts are at the top. Press one for the details, *I got this* or its chat. There is no map there, and
+nothing to add one with: *Heads up* tells your people. The distance is from your radio, if it has a position.
+
+In the MeshCore app it is a normal sentence:
 
     NOTICE - Map pin: Road closed | 24h @49.281,-123.120
     ALERT - Main St: Flooding (warning), red, within 1 km, move uphill | 24h
@@ -306,7 +310,7 @@ proves who sent a report, so Meshy always shows the name.
 It is changed only at the bottom of *Bulletins* in *Advanced*, which asks first, and it holds for
 *Basic* too. The pigeons dress for it. Radios can be located while they send, and anyone can read an open channel.
 
-In any chat, *Bulletin* beside the message box sends one there. **It is pinned at the top of that chat**, so it
+In any chat, *Bulletin* (*Advanced*) beside the message box sends one there. **It is pinned at the top of that chat**, so it
 does not scroll away, and always shows how things are now. Press it for the details, *I got this* or *Update*,
 and *What changed*, which lists earlier versions. The chat itself gets a line for each change, such as *Ann changed
 Road closed: moved 850 m, now reaches about 2 km*. Press that line to open the pinned bulletin. *View as text*

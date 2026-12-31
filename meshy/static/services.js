@@ -187,7 +187,10 @@ function chatReport(m) {
   return card;
 }
 
-const when = (seconds) => (dayName(seconds) === "Today" ? clock(seconds) : `${dayName(seconds)} at ${clock(seconds)}`);
+const when = (seconds) => {
+  if (dayName(seconds) === "Today") return clock(seconds);
+  return `${dayName(seconds - DAY) === "Today" ? "tomorrow" : dayName(seconds)} at ${clock(seconds)}`;
+};
 
 function refreshServices(wait = 300) {
   clearTimeout(servicesTimer);
@@ -261,6 +264,15 @@ function reportButton(s, words, className, action, done) {
     refreshServices(0);
   };
   return button;
+}
+
+/** How far away it is, in words, for the basic level, which has no map. */
+function farWords(s) {
+  const home = me();
+  if (!s.position || !home) return "";
+  const at = { lat: s.position[0], lon: s.position[1] };
+  const km = distance(home, at);
+  return km < 0.05 ? "right where your radio is" : `${kilometres(km)} ${inFull[compass(bearing(home, at))]} of you`;
 }
 
 /** Everyone nearby shares the airtime, so an open channel needs only a few answers, and a
@@ -383,23 +395,29 @@ function drawOne() {
   if (!s) return $("sheet").close();
   box.dataset.id = s.id;
   box.first = s.first;
-  box.replaceChildren(reportRow(s, (before) => showBulletinForm(before)));
+  const chat = chatOf(s);
+  box.replaceChildren(reportRow(s), ...(chat && chat.id !== current ? [make("li", {}, other("Open the chat", () => {
+    $("sheet").close();
+    openChat(chat.id);
+  }))] : []));
 }
 
 // The full list, in the guide of the simple level
 
-/** One report, with who sent it. `open` shows the form, filled in. */
-function reportRow(s, open) {
+/** One report, with who sent it. `open` shows the form, filled in. The basic level has none: there
+ *  a bulletin is read, answered, confirmed or removed, but not written. */
+function reportRow(s, open = null) {
   const chat = chatOf(s);
   const [reached, tone] = reportNews(s);
   const news = s.removed ? "" : s.late ? "The next one is late" : s.ended ? "Ended" : "";
+  const far = ADVANCED || s.ended || s.removed ? "" : farWords(s) || (s.position ? "Your radio has no position, so the distance is not known" : "");
   const row = make("li", { className: s.ended ? "ended" : "" }, reportCard(s, s.at,
+    ...(far ? [make("p", { textContent: capital(far) })] : []),
     ...(s.history.filter((point) => typeof point.value === "number").length > 1 ? [historyLine(s)] : []),
     make("small", {}, `${reportRoute(s)} · ${ago(s.at)}`, ...(news ? [" · ", make("b", { className: s.late ? "late" : "", textContent: news })] : [])),
     ...(reached ? [make("small", { className: `reached ${tone}`, textContent: reached })] : [])));
   if (isBlip(s)) return row; // nothing to change, answer or remove
   row.append(...versionList(s));
-  if (!BULLETINS && s.kind !== "alert") return row;
   const button = (words, before, className = "secondary") => make("button", { type: "button", className, textContent: words, data: { focus: `${words} ${s.id}` }, onclick: () => open(before) });
   const actions = make("div", { className: "report-actions" });
   if (s.removed) {
@@ -408,7 +426,7 @@ function reportRow(s, open) {
       const clientId = uuid();
       actions.append(reportButton(s, "Try again", "secondary", () => api("POST", `/services/${s.id}/end`, { client_id: clientId }), "Telling them again."));
     }
-    if (s.mine && s.removed === "sender") actions.append(other("Report it again", () => open(fromService(s))));
+    if (open && s.mine && s.removed === "sender") actions.append(other("Report it again", () => open(fromService(s))));
     if (actions.childElementCount) row.append(actions);
     return row;
   }
@@ -420,7 +438,7 @@ function reportRow(s, open) {
     actions.append(reportButton(s, "Yes, it is", "primary", () => api("POST", "/services", { kind, place, values, valid, every, position, conversation_id, client_id: clientId }), "Sent again, as of now."));
   }
   actions.append(...gotButton(s, "secondary"));
-  if (s.mine) actions.append(button("Update it", fromService(s), s.late && !askAgain(s) ? "primary" : "secondary"));
+  if (open && s.mine) actions.append(button("Update it", fromService(s), s.late && !askAgain(s) ? "primary" : "secondary"));
   actions.append(make("button", { type: "button", className: "plain", textContent: s.mine && !s.ended ? "Remove it" : "Hide", data: { focus: `remove ${s.id}` }, onclick: () => showRemoveReport(s, chat) }));
   row.append(actions);
   return row;
@@ -464,7 +482,7 @@ function showRemoveReport(s, chat) {
 }
 
 /** What several people say about one place, as shares of one bar. Their reports open below. */
-function summaryRow(group, open) {
+function summaryRow(group) {
   const reports = group.ids.map((id) => services.find((s) => s.id === id)).filter(Boolean);
   const total = group.counts.reduce((sum, c) => sum + c.count, 0);
   const words = group.counts.map((c) => `${c.count} say ${c.state}`).join(", ");
@@ -477,7 +495,7 @@ function summaryRow(group, open) {
   const card = make("div", { className: "bubble report" },
     make("div", { className: "report-main" }, reportIcon(group.kind, most), make("div", {}, make("small", { textContent: `${REPORTS[group.kind].title} · ${group.place}` }), make("b", { className: "words", textContent: `${total} reports` }))),
     bar, make("p", { textContent: capital(words) }), make("small", { textContent: `Latest ${ago(group.at)}` }));
-  const details = make("details", { data: { group: `${group.kind} ${group.place}` } }, make("summary", { textContent: "Who said what" }), make("ul", { className: "services" }, ...reports.map((s) => reportRow(s, open))));
+  const details = make("details", { data: { group: `${group.kind} ${group.place}` } }, make("summary", { textContent: "Who said what" }), make("ul", { className: "services" }, ...reports.map((s) => reportRow(s))));
   details.open = openGroups.has(details.dataset.group);
   details.ontoggle = () => (details.open ? openGroups.add(details.dataset.group) : openGroups.delete(details.dataset.group));
   return make("li", {}, card, details);
@@ -485,9 +503,9 @@ function summaryRow(group, open) {
 const openGroups = new Set(); // so that news does not close what is being read
 
 /** Places with several reports first, then every other report. */
-function reportRows(open) {
+function reportRows() {
   const grouped = new Set(summaries.flatMap((group) => group.ids));
-  return [...summaries.map((group) => summaryRow(group, open)), ...services.filter((s) => !grouped.has(s.id) && !isBlip(s)).map((s) => reportRow(s, open))];
+  return [...summaries.map((group) => summaryRow(group)), ...services.filter((s) => !grouped.has(s.id) && !isBlip(s)).map((s) => reportRow(s))];
 }
 
 /** On the home page: what matters most, in a line. The rest is in the Bulletins tab. */

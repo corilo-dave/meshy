@@ -156,7 +156,7 @@ const STEPS = {
         parts.push(quiet("Or tell me what you need:"));
       }
       parts.push(make("div", {},
-        ...(BULLETINS ? [choice("I want to report what’s happening", "A name on a pin, for everyone to see", () => guideTo("report"))] : []),
+        ...(ADVANCED ? [choice("I want to report what’s happening", "A name on a pin, for everyone to see", () => addBulletin())] : []),
         choice("I want to reach someone", "Add a person, start a group, or find a local channel", () => guideTo("reach")),
         choice("I want to be ready for an emergency", "Practise, choose who hears from you, print the instructions", () => guideTo("prepare")),
         choice("I want to change or remove something", "Names, people, groups, and how Meshy looks", () => guideTo("change")),
@@ -661,18 +661,13 @@ const STEPS = {
     },
   },
 
-  // Reports
+  // All bulletins, for the basic level. The advanced one has a tab for them.
 
-  report: {
-    title: "Add a bulletin",
-    draw: (data) => bulletinForm(data, () => (services.length ? guideTo("reports") : closeGuide())),
-  },
   reports: {
     title: "Bulletins",
-    draw: () => [big("Add a bulletin", () => guideTo("report")), make("button", { type: "button", className: "plain", textContent: "How bulletins work", onclick: showAboutBulletins })],
+    draw: () => [say("What others have reported. To tell your people something, use Heads up on the first screen."), make("button", { type: "button", className: "plain", textContent: "How bulletins work", onclick: showAboutBulletins })],
     live() {
-      const open = (before) => guideTo("report", before);
-      const rows = [...reportRows(open), ...removedPart((s) => reportRow(s, open))];
+      const rows = [...reportRows(), ...removedPart((s) => reportRow(s))];
       return [...(services.length ? [] : [quiet("Nothing is reported now.")]), ...(rows.length ? [make("ul", { className: "services" }, ...rows)] : [])];
     },
   },
@@ -828,8 +823,8 @@ const STEPS = {
         make("li", { textContent: "Keep the radio on. It needs very little: a power bank lasts it a long time." }),
         make("li", { textContent: "The computer needs far more. When its battery runs low, turn it off and use the radio with a phone." }),
         make("li", { textContent: "Your Wi-Fi box is probably off, so phones can’t open Meshy. The computer itself still can." }),
-        ...(BULLETINS ? [make("li", { textContent: "Report the power cut, so that others know how far it reaches." })] : [])),
-      ...(BULLETINS ? [big("Report it", () => guideTo("report", { title: "Power is out", symbol: "power" }))] : []),
+        make("li", { textContent: ADVANCED ? "Report the power cut, so that others know how far it reaches." : "Tell others where the power is out, with Heads up on the first screen." })),
+      ...(ADVANCED ? [big("Report it", () => addBulletin({ title: "Power is out", symbol: "power" }))] : []),
       other("Use the radio with a phone", () => guideTo("withoutPC")),
       other("I hear nobody", () => guideTo("repeaters")),
     ],

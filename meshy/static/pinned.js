@@ -80,7 +80,7 @@ function drawPinned() {
   box.replaceChildren(...rows.map((s) => {
     const on_ = s === open;
     const ends = s.valid ? `until ${when(s.until)}` : "";
-    const about = [placeWords(s.place), s.values.within ? kilometres(s.values.within) : "", ends].filter(Boolean).join(" · ");
+    const about = [placeWords(s.place), ADVANCED ? "" : farWords(s), s.values.within ? (ADVANCED ? kilometres(s.values.within) : `reaches about ${kilometres(s.values.within)}`) : "", ends].filter(Boolean).join(" · ");
     const head = make("button", { type: "button", className: "pinned-head", ariaExpanded: String(on_), data: { focus: `pin ${s.first}` }, onclick: () => {
       openPin = on_ ? null : s.first;
       drawPinned();
@@ -88,7 +88,7 @@ function drawPinned() {
     } }, reportIcon(s.kind, s.values), make("b", { textContent: pinTitle(s) }), make("small", { textContent: about }));
     tieToMap(head, () => (ADVANCED && s.position ? { report: s } : null));
     const item = make("section", { className: `pinned-one${s.kind === "alert" ? " alert" : ""}${on_ ? " open" : ""}` }, head);
-    if (on_) item.append(make("ul", { className: "services" }, reportRow(s, (before) => showBulletinForm({ ...before, fixed: true }))));
+    if (on_) item.append(make("ul", { className: "services" }, reportRow(s, ADVANCED ? (before) => showBulletinForm({ ...before, fixed: true }) : null)));
     return item;
   }), ...(all.length > rows.length || (allPinned && all.length > FEW_PINNED + 1) ? [make("button", { type: "button", className: "plain", textContent: allPinned ? "Show fewer" : `Show all ${all.length} bulletins`, data: { focus: "all pins" }, onclick: () => {
     allPinned = !allPinned;
@@ -105,7 +105,7 @@ function lightPinned(s, on) {
 
 /** Opens it where it is pinned. What has ended or was removed is only in the lists. */
 function openPinned(s) {
-  if (s.ended || s.removed || s.conversation_id !== current) return BULLETINS ? showBulletin(s) : toast(s.removed ? "It was removed." : "It has ended.");
+  if (s.ended || s.removed || s.conversation_id !== current) return showBulletin(s);
   openPin = s.first;
   drawPinned();
   lightPinned(s, true);

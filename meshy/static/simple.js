@@ -85,7 +85,7 @@ function drawPlain() {
   const wrote = roomForHome.matches ? [] : [...people, ...groups].filter((item) => item.unread);
   if (wrote.length) urgent.push(plainLine(`New from ${listed.format(wrote.length > 3 ? [...wrote.slice(0, 2).map((item) => item.name), `${wrote.length - 2} more`] : wrote.map((item) => item.name))}`, wrote[0].text, "", () => openChat(wrote[0].id)));
   $("plain-urgent").replaceChildren(...urgent);
-  $("plain-news").replaceChildren(...news.filter((line) => !urgent.includes(line)));
+  $("plain-news").replaceChildren(...news.filter((line) => !urgent.includes(line)), ...bulletinsNow());
   const parts = [];
   const section = (title, kind, items, ...more) => {
     const mine = kind === "people" ? [make("li", {}, meRow())] : [];
@@ -111,16 +111,37 @@ function drawPlain() {
 
 const plainLine = (title, detail, className, onclick) => make("button", { type: "button", className: `line ${className}`, data: { focus: `line ${title}` }, onclick }, make("b", { textContent: title }), make("span", { textContent: detail }));
 
-/** What matters now, above everything else: calls for help, and your check-in. */
+const FEW_BULLETINS = 3; // more than this wait behind a button
+
+/** One bulletin in words: what, where from here, until when and from whom. */
+function bulletinLine(s) {
+  const [news, tone] = reportNews(s);
+  const doubt = askAgain(s);
+  const yours = s.mine ? (doubt ? "is this still true?" : tone === "late" ? news : "from you") : "";
+  const words = [farWords(s), s.values.within ? `reaches about ${kilometres(s.values.within)}` : "", s.valid ? `until ${when(s.until)}` : "", yours || `from ${reportRoute(s)}`].filter(Boolean).join(" · ");
+  const alert = s.kind === "alert";
+  const line = plainLine(`${alert ? "Alert: " : ""}${reportWords(s)}`, capital(words), alert ? "needs-help is-alert" : s.mine && (doubt || tone === "late") ? "due" : "", () => showBulletin(s));
+  line.dataset.focus = `bulletin ${s.first}`;
+  return line;
+}
+
+const openBulletin = (s) => !isBlip(s) && (!s.ended || unsent(s));
+
+/** What is happening around here, to read. There is no map here, and adding one is for the advanced
+ *  level. Alerts are above, with the calls for help. Nothing is shown when nothing is reported. */
+function bulletinsNow() {
+  const all = services.filter((s) => openBulletin(s) && s.kind !== "alert");
+  // Without this, hiding the only one could not be undone.
+  const hidden = removed.some((s) => s.removed === "here" && !isBlip(s));
+  if (!all.length && !hidden) return [];
+  const more = all.length > FEW_BULLETINS || hidden;
+  return [make("section", {}, make("h2", { textContent: "Bulletins" }), ...all.slice(0, FEW_BULLETINS).map(bulletinLine),
+    ...(more ? [make("button", { type: "button", className: "plain", textContent: all.length > FEW_BULLETINS ? `Show all ${all.length} bulletins` : "Show hidden bulletins", data: { focus: "all bulletins" }, onclick: () => showGuide("reports") })] : []))];
+}
+
+/** What matters now, above everything else: calls for help, alerts, and your check-in. */
 function plainNews() {
-  const open = services.filter((s) => !s.ended && (BULLETINS ? !isBlip(s) : s.kind === "alert"));
-  const rest = open.length > 1 ? ` and ${open.length - 1} more` : "";
-  // Always there with bulletins on, so that everyone knows where to look and where to report.
-  const lost = services.find((s) => s.status === "failed");
-  const doubt = services.find((s) => askAgain(s) && !s.ended);
-  const latest = lost ? `Your report was not confirmed: ${reportWords(lost)}` : doubt ? `Is this still true? ${reportWords(doubt)}` : open.length ? `${reportWords(open[0])}${rest}` : "Nothing reported. Power out? Road closed? Tell others";
-  const alert = !lost && open[0]?.kind === "alert"; // they come first
-  const reports = !BULLETINS ? (alert ? [plainLine("Alert", latest, "needs-help is-alert", () => openChat(open[0].conversation_id))] : []) : [plainLine(alert ? "Alert" : "Bulletins", latest, lost ? "due" : alert ? "needs-help is-alert" : "", () => showGuide("reports"))];
+  const reports = services.filter((s) => openBulletin(s) && s.kind === "alert").map(bulletinLine);
   if (!emergency?.target) return [...reports, ...updateNews()];
   const { target, mine, people } = emergency;
   const line = plainLine;

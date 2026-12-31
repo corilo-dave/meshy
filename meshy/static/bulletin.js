@@ -16,9 +16,8 @@ function fromService(s) {
   return { replaces: s, ...words, title: words.title.slice(0, 24), alert: s.kind === "alert", place: placeWords(s.place), valid: s.valid, position: s.position, conversation_id: s.conversation_id };
 }
 
-/** First where, with a map at hand, and then what. */
+/** First where, on the map, and then what. Only the advanced level has this. */
 function addBulletin(before = {}) {
-  if (!ADVANCED) return showBulletinForm(before);
   pickOnMap((p) => showBulletinForm({ ...before, position: [p.lat, p.lon] }), () => {}, () => showBulletinForm(before));
 }
 
@@ -103,7 +102,7 @@ function bulletinForm(before, done) {
       preview();
     };
     spot.replaceChildren(make("span", { textContent: position ? "On the map" : "Not on the map" }),
-      ...(ADVANCED ? [other(position ? "Move it" : "Choose on the map", () => pickOnMap((p) => showBulletinForm({ ...draft(), position: [p.lat, p.lon] }), () => showBulletinForm(draft())))] : []),
+      other(position ? "Move it" : "Choose on the map", () => pickOnMap((p) => showBulletinForm({ ...draft(), position: [p.lat, p.lon] }), () => showBulletinForm(draft()))),
       ...(home && !position ? [other("Put it where my radio is", set([home.lat, home.lon]))] : []),
       ...(position ? [make("button", { type: "button", className: "plain", textContent: "Take it off", onclick: set(null) })] : []));
   };
