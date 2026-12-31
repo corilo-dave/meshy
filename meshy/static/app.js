@@ -482,7 +482,7 @@ function followAddress() {
   if (homing || setting || guiding || id?.startsWith("bulletin-")) id = null;
   for (const [name, open] of [["setting", setting], ["homing", homing], ["reading", Boolean(reading)], ["chatting", Boolean(id)]]) $("app").classList.toggle(name, open);
   showGuidePane(guiding);
-  lightCog(...document.querySelectorAll(".cog"));
+  $("open-settings").ariaPressed = String(setting);
   drawSettings();
   if (homing) {
     drawHome();
@@ -1030,23 +1030,6 @@ function changeView(key, value) {
   location.reload();
 }
 
-const COG_PATH = "M12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8zM10.3 3h3.4l.5 2.6 1.7.9 2.5-.9 1.7 2.9-2 1.8v1.9l2 1.8-1.7 2.9-2.5-.9-1.7.9-.5 2.6h-3.4l-.5-2.6-1.7-.9-2.5.9-1.7-2.9 2-1.8v-1.9l-2-1.8 1.7-2.9 2.5.9 1.7-.9z";
-
-/** The cog in the header of the advanced level. It is lit while the settings are open. */
-function cogButton() {
-  const cog = make("button", { type: "button", className: "cog", title: "Settings", ariaLabel: "Settings", onclick: () => toggleMenu(cog) }, draw("svg", { viewBox: "0 0 24 24", "aria-hidden": "true" }, draw("path", { d: COG_PATH })));
-  cog.setAttribute("aria-haspopup", "true");
-  cog.ariaExpanded = "false";
-  lightCog(cog);
-  return cog;
-}
-
-function lightCog(...cogs) {
-  for (const cog of cogs) {
-    if ($("app").classList.contains("setting")) cog.setAttribute("aria-current", "page");
-    else cog.removeAttribute("aria-current");
-  }
-}
 
 function goHome() {
   if (ADVANCED) return openPage("home");
@@ -1062,28 +1045,14 @@ function openPage(name) {
   followAddress();
 }
 
-// The menu under the cog. The colours and the level change without leaving the page.
+// Menus. One is open at a time, below the button that opens it.
 
 let menu = null;
-
-function toggleMenu(cog) {
-  if (menu) return closeMenu();
-  const pair = (words, key, now, options, change = (value) => changeView(key, value)) =>
-    make("div", { className: "menu-pair", role: "group", ariaLabel: words }, make("span", { textContent: words }), ...options.map(([value, name]) =>
-      make("button", { type: "button", textContent: name, ariaPressed: String(value === now), onclick: () => (value === now ? closeMenu() : change(value)) })));
-  menu = make("div", { className: "menu" },
-    ...(BULLETINS ? [pair("Bulletins", "bulletins", reportSet(), [["emergency", "Emergency"], ["protest", "Protest"]], chooseSet)] : []),
-    make("button", { type: "button", className: "menu-page", textContent: "All settings", onclick: () => {
-      closeMenu();
-      openPage("settings");
-    } }));
-  showMenu(cog, menu);
-}
 
 /** Puts a menu below the button that opens it. */
 function showMenu(button, box) {
   menu = box;
-  menu.cog = button;
+  menu.opener = button;
   button.ariaExpanded = "true";
   document.body.append(menu);
   const at = button.getBoundingClientRect();
@@ -1097,13 +1066,13 @@ function showMenu(button, box) {
 
 function closeMenu(back = false) {
   if (!menu) return;
-  menu.cog.ariaExpanded = "false";
-  if (back) menu.cog.focus();
+  menu.opener.ariaExpanded = "false";
+  if (back) menu.opener.focus();
   menu.remove();
   menu = null;
 }
 addEventListener("pointerdown", (event) => {
-  if (menu && !menu.contains(event.target) && !menu.cog.contains(event.target)) closeMenu();
+  if (menu && !menu.contains(event.target) && !menu.opener.contains(event.target)) closeMenu();
 });
 addEventListener("keydown", (event) => {
   if (event.key === "Escape") closeMenu(true);
@@ -1157,7 +1126,9 @@ function drawSettings() {
     ),
     card("Alerts", ...alarmSettings()),
     ...(state.awake.can ? [card("The computer that runs Meshy", settingSwitch("Keep it awake", awakeWords(), state.awake.wanted, (on) => api("PUT", "/awake", { marked: on }).catch((error) => toast(error.message))))] : []),
-    ...(ADVANCED ? [] : [card("Bulletins", ...(BULLETINS ? [settingSwitch("For a protest", "Offers gatherings, police and medics, instead of power and water", reportSet() === "protest", (on) => chooseSet(on ? "protest" : "emergency"))] : []), settingSwitch("Use bulletins on this screen", "Report power, water, roads and more. Advanced always has them, with a map", BULLETINS, (on) => changeView("basic bulletins", on ? "on" : "off")))]),
+    card("Bulletins",
+      ...(ADVANCED ? [] : [settingSwitch("Use bulletins on this screen", "Report power, water, roads and more. Advanced always has them, with a map", BULLETINS, (on) => changeView("basic bulletins", on ? "on" : "off"))]),
+      ...(BULLETINS ? [settingSwitch("For a protest", "Offers gatherings, police and medics, instead of power and water", reportSet() === "protest", (on) => chooseSet(on ? "protest" : "emergency"))] : [])),
     card("Got it",
       settingSwitch("Also in open channels", "Private messages and groups always have it. In a channel, every answer takes airtime from everyone nearby", localStorage.getItem("got in channels") === "on", (on) => {
         localStorage.setItem("got in channels", on ? "on" : "off");
@@ -1168,7 +1139,7 @@ function drawSettings() {
       choice("Get help", "Works without internet", () => showGuide("trouble")),
       choice("How MeshCore works", "Two-way radios and messages, in plain words", showPrimer),
     ),
-    quiet(ADVANCED ? "The sun or moon changes the colours, and the robot pigeon leads back to the basic screen. Which bulletins are offered is in the menu under the cog. All of that only changes on this device, and so does “Got it”." : "The sun or moon changes the colours, and the pigeon leads to the advanced screen. They only change on this device, and so do bulletins and “Got it”."),
+    quiet(ADVANCED ? "The sun or moon changes the colours, and the robot pigeon leads back to the basic screen. They only change on this device, and so do bulletins and “Got it”." : "The sun or moon changes the colours, and the pigeon leads to the advanced screen. They only change on this device, and so do bulletins and “Got it”."),
     make("p", { className: "version", textContent: /^\d/.test(state.version) ? `Meshy ${state.version}` : `Meshy · ${state.version}` }),
   ));
 }
@@ -1483,6 +1454,8 @@ function showList(name) {
   }
 }
 $("leave-home").onclick = leaveHome;
+$("open-settings").onclick = () => ($("app").classList.contains("setting") ? goHome() : openPage("settings"));
+$("home-settings").onclick = () => openPage("settings");
 startTell();
 $("open-guide").onclick = () => showGuide();
 $("close-guide").onclick = closeGuide;

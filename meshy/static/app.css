@@ -538,7 +538,7 @@ dd { margin: 0; overflow-wrap: anywhere; }
   #bulletin { grid-column: 2; }
   #bulletin header { padding-left: 1.25rem; }
   .homing #home { grid-column: 2; }
-  #leave-home, #home header .icon { display: none; }
+  #leave-home, #home-settings { display: none; }
   [data-level=advanced] #back, #chat-map, #leave-bulletin { display: none; }
   #map header { padding-left: 1.25rem; }
   #chat header { padding-left: 1.25rem; }

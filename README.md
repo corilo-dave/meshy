@@ -41,7 +41,7 @@ Meshy needs from the internet. After that it starts Meshy and opens the page, wi
 internet needed. For an icon on the desktop, right-click `start.bat`, choose *Show more
 options*, *Send to*, *Desktop (create shortcut)*, and name it Meshy.
 
-**For the rest of the household,** open *Settings* (*Advanced*: under the cog; *Basic*: *Everything else*) and choose
+**For the rest of the household,** open *Settings* (*Advanced*: the cog beside *Find a name*; *Basic*: *Everything else*) and choose
 *Print emergency instructions*. That is one sheet, filled in with your own radio, address
 and access code, for someone who has never used it. You can add a photo of your radio to it.
 The photo stays in `data` on your PC.
@@ -280,7 +280,7 @@ card, the map, the sums or the buttons, and earlier messages stay in their chat.
 Anyone can also type one by hand. The shape is described in `meshy/bulletins.py`. Nothing
 proves who sent a report, so Meshy always shows the name.
 
-**Two sets.** The menu under the cog (*Basic*: *All settings*) says which bulletins are at hand on a device: *Emergency*, or
+**Two sets.** *Settings* says which bulletins are at hand on a device: *Emergency*, or
 *Protest* with gatherings, police, surveillance, ways out, medics and the air. Every Meshy shows all
 of them, whichever it offers. The protest ones count as old after two hours without an update,
 instead of a day. Radios can be located while they send, and anyone can read an open channel.

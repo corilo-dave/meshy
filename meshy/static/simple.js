@@ -171,7 +171,7 @@ function drawStatusPanels() {
     // The way home from anywhere: beside the list, no other button is needed for it.
     const words = make("button", { type: "button", className: "words", title: "Home", onclick: goHome }, make("span", { role: "status" }, make("b", { textContent: word }), make("small", { textContent: detail })));
     const fix = make("button", { type: "button", className: "secondary", textContent: missing ? "Connect my radio" : "Help me fix it", onclick: () => (missing ? showGuide("radio", {}, true) : showGuide(reachable ? "fix" : "unreachable")) });
-    box.replaceChildren(words, ...(ADVANCED ? [cogButton()] : []), pigeonButton(!ready), ...(missing || !reachable || (!ready && status !== "connecting") ? [fix] : []));
+    box.replaceChildren(words, pigeonButton(!ready), ...(missing || !reachable || (!ready && status !== "connecting") ? [fix] : []));
   }
 }
 
