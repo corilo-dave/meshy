@@ -75,7 +75,7 @@ def annotate(db: "Database", conversation: str, messages: list[dict], room: bool
             # What we do not have, or no longer have, is still worth a line in the chat.
             message["unknown"] = sum(name not in known for name in message["receipt"])
         elif can_be_confirmed(message):
-            name = code(message, room)
+            name = message["code"] = code(message, room)
             message["got"] = got.get(name, [])
             message["i_got"] = ours.get(name) if message["direction"] == "in" else None
     return messages

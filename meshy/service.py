@@ -10,7 +10,7 @@ from collections import deque
 from collections.abc import Callable
 from dataclasses import asdict
 
-from . import bulletins, receipts, regions
+from . import bulletins, receipts, regions, replies
 from .automatic import Automatic
 from .cards import LINK, BadLink, ChannelLink, channel_link, read_link, short_name
 from .db import Database
@@ -33,6 +33,7 @@ from .radio import (
 log = logging.getLogger("meshy")
 
 TEXT_BYTES = 160
+TELEMETRY_HOURS = 6  # on the map
 ECHO_TIME = 180  # seconds in which a repeater can still pass on a private message
 CHANNEL_NAME_BYTES = 31
 PUBLIC_SECRET = bytes.fromhex("8b3387e9c5cdea6ac9e5edbaa115cd72")
@@ -212,10 +213,20 @@ class ChatService:
         return bool(contact) and contact["type"] == ROOM
 
     def with_receipts(self, id: str, messages: list[dict]) -> list[dict]:
-        return receipts.annotate(self.db, id, messages, self._is_room(self.conversation(id)))
+        """With who got each message, and what it answers."""
+        receipts.annotate(self.db, id, messages, self._is_room(self.conversation(id)))
+        return replies.annotate(self.db, messages, self.name)
 
-    def confirm(self, id: str, message_ids: list[int], client_id: str) -> dict:
-        """Say in one message that a person here has seen all of these."""
+    def messages_from(self, id: str, name: str) -> list[dict]:
+        """The latest that somebody of this name wrote there."""
+        self.conversation(id)
+        own = name.casefold() == self.name.casefold()
+        found = self.db.latest_from(id, name.strip(), own, None, 20)
+        return [message for message in found if replies.is_post(message)][:5]
+
+    def confirm(self, id: str, message_ids: list[int], client_id: str | None) -> dict:
+        """Say in one message that a person here has seen all of these. Without a client_id it
+        only shows the text."""
         conversation = self.conversation(id)
         messages = [self.db.message(one) for one in sorted(set(message_ids))]
         if not messages or not all(
@@ -234,7 +245,7 @@ class ChatService:
         text = receipts.write(messages, room)
         if len(text.encode()) > conversation["limit"]:
             text = receipts.write(messages, room, names=False)
-        return self.send(id, client_id, text)
+        return self.send(id, client_id, text) if client_id else {"text": text}
 
     def _on_group_packet(self, packet: GroupPacket) -> None:
         if self.nearby.hear(packet.data, packet.joined):
@@ -488,7 +499,7 @@ class ChatService:
             message.author if kind == ROOM else "",
         )
         if saved:
-            self.publish("message", saved)
+            self.publish("message", self.with_receipts(conversation, [saved])[0])
             target = self.db.get("emergency_target")
             self.alarm(saved, self.db.conversation(conversation), target)
             if saved["service"]:
@@ -670,7 +681,7 @@ class ChatService:
         return self._queue(self.db.add_outgoing(conversation_id, text, client_id))
 
     def _queue(self, message: dict) -> dict:
-        self.publish("message", message)
+        self.publish("message", self.with_receipts(message["conversation_id"], [message])[0])
         self.conversation_changed(message["conversation_id"])
         self._start_sender(message["conversation_id"])
         if message["invite_to"]:
@@ -720,6 +731,40 @@ class ChatService:
             raise Refused("bad_report", "Say where it is, and what you see.")
         return self.send(conversation, client_id, text)
 
+    def telemetry(self, id: int, wanted: dict, client_id: str | None) -> dict:
+        """Tell the sender of a message how it arrived here. What is in `wanted` was chosen by
+        the person: nothing about this place goes out by itself. Without a client_id it only
+        shows the text."""
+        message = self.db.message(id)
+        if not message or message["direction"] != "in" or message["receipt"]:
+            raise Refused("not_found", "That is not someone's message.", 404)
+        chat = self.conversation(message["conversation_id"])
+        room = self._is_room(self.db.conversation(chat["id"]))
+        name = self.db.signed_as(message) or chat.get("radio_name") or chat["title"]
+        heard = time.strftime("%H:%M", time.localtime(message["created_at"]))
+        values = {"about": name, "heard_at": heard, "code": receipts.code(message, room)}
+        if wanted["hops"]:
+            values["hops"] = message["hops"]
+        if wanted["signal"]:
+            values["snr"] = message["snr"]
+        path = (message["path"] or "").split()
+        if wanted["route"] and len(path) == message["hops"]:
+            values["via"] = path
+        values |= {"km": wanted["km"], "note": wanted["note"]}
+        place, position = wanted["place"] or "Somewhere", wanted["position"]
+
+        def text() -> str:
+            return bulletins.write("telemetry", place, values, TELEMETRY_HOURS, None, position)
+
+        if len(text().encode()) > chat["limit"] and "via" in values:
+            values["via"] = [key[:2] for key in path]  # usually still enough to tell them apart
+        if len(text().encode()) > chat["limit"]:
+            values.pop("via", None)  # the hops still say how many
+        size = len(text().encode())
+        if not client_id:
+            return {"text": text(), "bytes": size, "limit": chat["limit"]}
+        return {"message": self.report(chat["id"], client_id, text())}
+
     def end_report(self, id: int, client_id: str) -> dict:
         """Tell everyone who got a report of ours that it is over."""
         message = self._outgoing(id)
@@ -729,14 +774,17 @@ class ChatService:
         text = bulletins.write_end(report)
         return self.send(message["conversation_id"], client_id, text)
 
-    def confirm_report(self, id: int, client_id: str) -> dict:
-        """Tell the sender of a report that a person here has seen it."""
+    def confirm_report(self, id: int, client_id: str | None) -> dict:
+        """Tell the sender of a report that a person here has seen it. Without a client_id it
+        only shows the text."""
         message = self.db.message(id)
         report = message["service"] if message else None
         if not bulletins.is_report(report) or message["direction"] != "in":
             raise Refused("not_found", "That is not someone's report.", 404)
         # A private message has one reader. Anywhere else, say whose report it was.
         text = bulletins.write_got(report, self.db.signed_as(message))
+        if not client_id:
+            return {"text": text}
         return self.send(message["conversation_id"], client_id, text)
 
     def hide_report(self, id: int) -> None:

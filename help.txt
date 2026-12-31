@@ -19,7 +19,10 @@ THE MESHY WINDOW CLOSES, OR SHOWS AN ERROR
 5. Does it say that it could not be installed? That needs the internet, once.
    Until then, use a phone. See below. The ZIP from the download page needs no
    internet to start.
-6. Does it say that it is still inside the ZIP file? Right-click the ZIP file, choose
+6. Does Windows say that the file came from the internet, and refuse? Delete this
+   folder. Right-click the ZIP file, choose Properties, tick Unblock, press OK, and
+   extract it again.
+7. Does it say that it is still inside the ZIP file? Right-click the ZIP file, choose
    Extract All, and start it from the new folder.
 
 

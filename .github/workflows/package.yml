@@ -23,18 +23,32 @@ jobs:
   build:
     name: Build and try it
     runs-on: windows-latest
+    outputs:
+      version: ${{ steps.name.outputs.version }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
           python-version: "3.13"
+      # The same name on the release and in the settings of the app
+      - id: name
+        shell: bash
+        run: |
+          if [ "$GITHUB_REF" = refs/heads/main ]; then
+            echo "version=$(date -u +%Y.%m.%d)-$GITHUB_RUN_NUMBER" >> "$GITHUB_OUTPUT"
+          else
+            echo "version=Preview, $(date -u '+%Y-%m-%d %H:%M') UTC" >> "$GITHUB_OUTPUT"
+          fi
       - run: python -m tools.package
+        env:
+          MESHY_VERSION: ${{ steps.name.outputs.version }}
       - name: Start the unpacked copy, as someone would
         shell: pwsh
         run: |
           Expand-Archive dist/Meshy-Windows.zip "$env:RUNNER_TEMP/try me"
           Set-Location "$env:RUNNER_TEMP/try me/Meshy"
           Copy-Item config.example.toml config.toml
+          if (-not (Get-Content meshy/VERSION.txt)) { exit 1 }
           python/python -c "import bleak.backends.winrt.client, serial, meshcore"
           if ($LASTEXITCODE) { exit 1 }
           $app = Start-Process python/python -ArgumentList '-m','meshy','--fake-radio' -PassThru -RedirectStandardError log.txt
@@ -67,8 +81,8 @@ jobs:
           name: Meshy-Windows
       - env:
           GH_TOKEN: ${{ github.token }}
+          version: ${{ needs.build.outputs.version }}
         run: |
-          version="$(date -u +%Y.%m.%d)-${{ github.run_number }}"
           gh release create "v$version" Meshy-Windows.zip --target "$GITHUB_SHA" --latest \
             --title "Meshy $version" --notes-file docs/download.md
 
@@ -86,9 +100,9 @@ jobs:
           name: Meshy-Windows
       - env:
           GH_TOKEN: ${{ github.token }}
+          title: ${{ needs.build.outputs.version }}
         run: |
           mv Meshy-Windows.zip Meshy-Preview.zip
-          title="Preview, $(date -u '+%Y-%m-%d %H:%M') UTC"
           {
             echo "**For testing. It may be half finished.** For everyday use, take the"
             echo "[latest release](https://github.com/$GITHUB_REPOSITORY/releases/latest)."

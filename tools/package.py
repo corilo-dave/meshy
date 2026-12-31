@@ -4,15 +4,18 @@
 
 It needs the internet, and runs on Windows. GitHub does this: see .github/workflows/package.yml.
 Only files that are in the repository go in, so no message, key or access code can.
+MESHY_VERSION is the name that its settings page shows.
 """
 
 import hashlib
 import io
+import os
 import shutil
 import subprocess
 import sys
 import urllib.request
 import zipfile
+from datetime import date
 from pathlib import Path
 
 ROOT = Path(__file__).parent.parent
@@ -57,6 +60,8 @@ def main() -> None:
     for name in tracked():
         (folder / name).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(ROOT / name, folder / name)
+    name = os.environ.get("MESHY_VERSION") or f"Own build, {date.today()}"
+    (folder / "meshy" / "VERSION.txt").write_text(name + "\n", "utf-8")
     add_python(folder / "python")
     print(shutil.make_archive(str(BUILD / "Meshy-Windows"), "zip", BUILD, "Meshy"))
 

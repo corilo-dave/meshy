@@ -743,13 +743,14 @@ function drawFiltered() {
 }
 
 function drawMessage(m, channel, room) {
-  const row = make("li", { className: `message ${m.direction}` });
+  const row = make("li", { className: `message ${m.direction}`, data: { id: String(m.id) } });
   if (m.direction === "in" && (channel || room)) {
     const name = m.sender_name;
     row.append(make("p", { className: "sender" }, name && channel ? linkButton(name, "Who is this?", () => showMention(name)) : name || "Unknown"));
   }
   row.classList.toggle("picked", confirming.has(m.id));
-  row.append(...(m.invite ? inviteCard(m) : m.service ? [chatReport(m)] : m.receipt ? [receiptNote(m)] : [make("div", { className: "bubble" }, ...richText(m.text))]));
+  row.classList.toggle("spotlit", Boolean(spotlight) && isFrom(m, spotlight));
+  row.append(...(m.invite ? inviteCard(m) : m.service && bulletinLook() === "cards" ? [chatReport(m)] : m.receipt ? [receiptNote(m)] : [make("div", { className: "bubble" }, ...quoteOf(m), ...richText(m.text))]));
   const meta = make("p", { className: "meta" }, make("time", { textContent: clock(m.created_at) }));
   if (m.direction === "in") meta.append(...signalDetail(m));
   if (m.direction === "out") {
@@ -833,6 +834,8 @@ function markRead() {
 
 function leaveChat() {
   clearPicked();
+  spotlight = null;
+  drawSpotlight();
   if (filter) filter.found = null; // it stays on for the next chat
   if (readTimer && seenTo) tellRead(current, seenTo);
   clearTimeout(readTimer);
@@ -871,7 +874,7 @@ $("older").onclick = async () => {
 
 /** "Please confirm" is only words, so that anyone can ask it and everyone understands. */
 function withRequest(text) {
-  const wanted = $("ask-confirm").querySelector("input").checked && text.trim() && !PLEASE.test(text.trim());
+  const wanted = answersIn(conversation()) && $("ask-confirm").querySelector("input").checked && text.trim() && !PLEASE.test(text.trim());
   return wanted ? `${text.trim().replace(/[.!?]?$/, (end) => end || ".")} Please confirm` : text;
 }
 
@@ -882,7 +885,7 @@ function fitText() {
   box.style.height = `${box.scrollHeight + 2}px`;
   const limit = conversation()?.limit ?? 0;
   const left = limit - new TextEncoder().encode(withRequest(box.value)).length;
-  $("ask-confirm").hidden = !box.value.trim() || PLEASE.test(box.value.trim());
+  $("ask-confirm").hidden = !answersIn(conversation()) || !box.value.trim() || PLEASE.test(box.value.trim());
   $("counter").hidden = left > 30;
   $("counter").textContent = left < 0 ? `${-left} over the limit` : `${left} left`;
   $("counter").classList.toggle("over", left < 0);
@@ -1088,6 +1091,7 @@ function toggleMenu(cog) {
     pair("Colours", "theme", THEME, [["light", "Light"], ["dark", "Dark"]]),
     pair("Screen", "level", LEVEL, [["simple", "Basic"], ["advanced", "Advanced"]]),
     pair("Bulletins", "bulletins", reportSet(), [["emergency", "Emergency"], ["protest", "Protest"]], chooseSet),
+    pair("Bulletins in chats", "bulletin look", bulletinLook(), [["cards", "Cards"], ["text", "Text"]], chooseLook),
     make("button", { type: "button", className: "menu-page", textContent: "All settings", onclick: () => {
       closeMenu();
       openPage("settings");
@@ -1170,12 +1174,18 @@ function drawSettings() {
       choice("Share Meshy", "A link to download it, for a neighbour’s computer", showShareMeshy),
     ),
     card("Alerts", ...alarmSettings()),
+    card("Got it",
+      settingSwitch("Also in open channels", "Private messages and groups always have it. In a channel, every answer takes airtime from everyone nearby", localStorage.getItem("got in channels") === "on", (on) => {
+        localStorage.setItem("got in channels", on ? "on" : "off");
+        refreshServices(0);
+      })),
     card("When something is wrong",
       choice("Check everything", "Tests the radio, this computer and your setup", () => showGuide("checkup")),
       choice("Get help", "Works without internet", () => showGuide("trouble")),
       choice("How MeshCore works", "Two-way radios and messages, in plain words", showPrimer),
     ),
-    quiet("The colours, the basic or advanced screen, and which bulletins are offered are in the menu under the cog. They only change on this device."),
+    quiet("The colours, the basic or advanced screen, which bulletins are offered and whether chats show them as cards or as text are in the menu under the cog. They only change on this device, and so does “Got it”."),
+    make("p", { className: "version", textContent: /^\d/.test(state.version) ? `Meshy ${state.version}` : `Meshy · ${state.version}` }),
   ));
 }
 
@@ -1186,6 +1196,7 @@ function showShareMeshy() {
     make("p", { textContent: "Meshy is free. Each household needs its own computer with Windows and its own two-way radio. This page has the download, and the steps:" }),
     qrPicture(DOWNLOAD, "QR code of the download page"),
     ...linkRows(DOWNLOAD),
+    make("p", {}, make("b", { textContent: "Before extracting the ZIP: " }), "right-click it, choose Properties, tick Unblock and press OK. Otherwise Windows can refuse to start Meshy."),
     quiet("Do it while there is internet. For later, keep the downloaded ZIP file on a USB stick: it works without internet."),
     make("p", { className: "warning", textContent: "Don’t give anyone your own Meshy folder. It holds your messages and your access code." }));
 }
@@ -1505,6 +1516,7 @@ $("filter").onkeydown = (event) => {
 };
 $("add-repeater").onclick = chooseRepeater;
 $("send-picked").onclick = sendPicked;
+$("clear-spotlight").onclick = () => highlight(null);
 $("clear-picked").onclick = () => {
   clearPicked();
   drawPicked();

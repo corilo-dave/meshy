@@ -38,6 +38,7 @@ from .groups import Groups
 from .radio_setup import RadioSetup, open_windows_settings
 from .radios import Radios
 from .service import ChatService, Refused
+from .version import version
 
 log = logging.getLogger("meshy")
 
@@ -185,7 +186,7 @@ class ReportValues(BaseModel):
 
 
 class Report(BaseModel):
-    kind: Literal[tuple(kind.lower() for kind in bulletins.KINDS)]
+    kind: Literal[tuple(kind.lower() for kind in bulletins.KINDS if kind != "TELEMETRY")]
     place: str = Field(max_length=30)
     values: ReportValues
     valid: int | None = Field(default=None, ge=1, le=240)  # hours, or None if not known
@@ -216,7 +217,7 @@ class Pairing(BaseModel):
 
 class GotIt(BaseModel):
     message_ids: list[int] = Field(min_length=1, max_length=50)
-    client_id: str = Field(min_length=8, max_length=64)
+    client_id: str | None = Field(default=None, min_length=8, max_length=64)
 
 
 class OwnPosition(BaseModel):
@@ -229,15 +230,32 @@ class Power(BaseModel):
     power: int = Field(ge=1, le=30)
 
 
+class TelemetryChoice(BaseModel):
+    """What the person wants to share about a message that they received."""
+
+    hops: bool = True
+    signal: bool = True
+    route: bool = True
+    km: float | None = Field(default=None, ge=0, le=20000)
+    place: str = Field(default="", max_length=30)
+    position: tuple[float, float] | None = None
+    note: str = Field(default="", max_length=80)
+    client_id: str | None = Field(default=None, min_length=8, max_length=64)
+
+
 class RepeaterJob(BaseModel):
     job: str = Field(max_length=20)
     value: str = Field(default="", max_length=60)
 
 
 class EndReport(BaseModel):
-    """Also for saying that you got one."""
-
     client_id: str = Field(min_length=8, max_length=64)
+
+
+class GotReport(BaseModel):
+    """Without a client_id, nothing is sent: it asks what would be."""
+
+    client_id: str | None = Field(default=None, min_length=8, max_length=64)
 
 
 def database_path(config: Config) -> Path:
@@ -350,6 +368,7 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
     hub = app.state.hub = Hub()
     maps = maps_path(config)
     pages = Pages(STATIC)
+    version()  # now, before the files can change
     started = int(time.time())
     # Browsers share cookies between ports, and one PC can run two copies.
     cookie = f"meshy_{re.sub('[^a-z0-9]', '_', config.environment.lower())}"
@@ -439,6 +458,7 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
             "radios": app.state.radios.overview(),
             "environment": config.environment,
             "page": pages.version,
+            "version": version(),
             "simulated": config.radio.transport == "fake",
             "conversations": chat().conversations(),
             "people": chat().people(),
@@ -611,6 +631,10 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
         page = app.state.radios.db.messages(id, before, max(1, min(limit, 200)))
         return {"messages": chat().with_receipts(id, page)}
 
+    @api.get("/conversations/{id}/from")
+    async def messages_from(id: str, name: str) -> dict:
+        return {"messages": chat().messages_from(id, name[:40])}
+
     @api.post("/conversations/{id}/got", status_code=202)
     async def got(id: str, body: GotIt) -> dict:
         return chat().confirm(id, body.message_ids, body.client_id)
@@ -650,12 +674,16 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
             "automatic": chat().automatic.overview(),
         }
 
+    @api.post("/messages/{id}/telemetry")
+    async def send_telemetry(id: int, body: TelemetryChoice) -> dict:
+        return chat().telemetry(id, body.model_dump(exclude={"client_id"}), body.client_id)
+
     @api.post("/services/{id}/end")
     async def end_report(id: int, body: EndReport) -> dict:
         return {"message": chat().end_report(id, body.client_id)}
 
     @api.post("/services/{id}/got")
-    async def confirm_report(id: int, body: EndReport) -> dict:
+    async def confirm_report(id: int, body: GotReport) -> dict:
         return {"message": chat().confirm_report(id, body.client_id)}
 
     @api.post("/services/{id}/hide", status_code=204)

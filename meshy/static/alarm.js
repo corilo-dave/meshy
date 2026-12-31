@@ -95,16 +95,17 @@ function stopAlarm() {
   api("POST", "/alert/seen").catch((error) => toast(error.message));
 }
 
+function settingSwitch(words, about, checked, change) {
+  const box = make("input", { type: "checkbox", checked });
+  box.onchange = () => change(box.checked);
+  return make("label", { className: "switch" }, box, make("span", {}, make("b", { textContent: words }), make("small", { textContent: about })));
+}
+
 function alarmSettings() {
-  const tick = (words, about, checked, change) => {
-    const box = make("input", { type: "checkbox", checked });
-    box.onchange = () => change(box.checked);
-    return make("label", { className: "switch" }, box, make("span", {}, make("b", { textContent: words }), make("small", { textContent: about })));
-  };
   const { alert, on_pc: here } = state;
   return [
-    ...(alert.can_sound ? [tick("Sound on the computer", "Also when no page is open. Turn its volume up", alert.sound, (on) => api("PUT", "/alert/sound", { marked: on }).catch((error) => toast(error.message)))] : []),
-    ...(here && alert.can_sound ? [] : [tick("Sound on this device", "Only while Meshy is open and the screen is on", soundHere(), (on) => localStorage.setItem("alarm", on ? "on" : "off"))]),
+    ...(alert.can_sound ? [settingSwitch("Sound on the computer", "Also when no page is open. Turn its volume up", alert.sound, (on) => api("PUT", "/alert/sound", { marked: on }).catch((error) => toast(error.message)))] : []),
+    ...(here && alert.can_sound ? [] : [settingSwitch("Sound on this device", "Only while Meshy is open and the screen is on", soundHere(), (on) => localStorage.setItem("alarm", on ? "on" : "off"))]),
     ...(here && window.isSecureContext && window.Notification && Notification.permission === "default" ? [choice("Show a Windows notification too", "When Meshy is behind other windows", () => Notification.requestPermission().then(drawSettings))] : []),
     choice("Try the sound", here && alert.can_sound ? "A few seconds, on this computer" : "A few seconds, on this device", tryAlarm),
   ];

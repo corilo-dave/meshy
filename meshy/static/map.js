@@ -73,7 +73,7 @@ function relateMap(opened = false) {
   const c = conversation();
   if (!c) {
     if (opened) forgetShown();
-    related = readingNow()?.position && !readingNow().removed ? { id: null, bulletin: reading.id, keys: new Set(), placed: [], stops: [], words: reportWords(readingNow()) } : null;
+    related = readingNow()?.position && !readingNow().removed ? { id: null, bulletin: reading.id, keys: new Set(), placed: [], stops: readingNow().kind === "telemetry" ? telemetryStops(readingNow()) : [], words: reportWords(readingNow()) } : null;
     mapWords();
     return redraw();
   }
@@ -622,11 +622,13 @@ const itemKey = (item) => (item.spot ? `spot ${item.spot.id}` : item.report ? `r
 const sameItem = (a, b) => itemKey(a) === itemKey(b);
 const isKept = (item) => kept.some((other) => sameItem(other, item));
 const lit = () => (hovered && !isKept(hovered) ? [...kept, hovered] : kept);
-const litRoutes = () => lit().flatMap((item) => (item.route ? [item.route] : []));
+/** Of telemetry too: the way that the message took to whoever heard it. */
+const litRoutes = () => lit().flatMap((item) => (item.route ? [item.route] : item.report?.kind === "telemetry" ? [{ stops: telemetryStops(item.report) }] : []));
 
 /** The corners that must be in view to see all of it. */
 function cornersOf({ report, route: way, spot }) {
   if (way) return way.stops.filter((stop) => stop.lat !== null);
+  if (report?.kind === "telemetry") return telemetryStops(report).filter((stop) => stop.lat !== null);
   const [lat, lon] = spot ? [spot.lat, spot.lon] : report.position;
   const north = (report?.values.within ?? 1) / 111;
   const east = north / Math.cos(radians(lat));
@@ -821,10 +823,12 @@ function drawLayers() {
   }).filter(Boolean);
   const reports = mappable();
   const alerts = reports.filter((s) => s.kind === "alert").length;
-  const chats = [...new Set(reports.filter((s) => s.kind !== "alert").map((s) => s.conversation_id))].map((id) => {
+  const telemetry = reports.filter((s) => s.kind === "telemetry").length;
+  const chats = [...new Set(reports.filter((s) => layerOf(s) === s.conversation_id).map((s) => s.conversation_id))].map((id) => {
     const title = state.conversations.find((c) => c.id === id)?.title ?? "A chat you left";
     return row(`chat ${id}`, title, reports.filter((s) => layerOf(s) === id).length, !hiddenChats.has(id), flip(hiddenChats, id));
   });
+  if (telemetry) chats.push(row("chat telemetry", "Telemetry", telemetry, !hiddenChats.has("telemetry"), flip(hiddenChats, "telemetry")));
   if (alerts) chats.unshift(row("chat alerts", "Alerts", alerts, !hiddenChats.has("alerts"), flip(hiddenChats, "alerts")));
   const reaches = reports.some((s) => s.values.within) ? [row("reaches", "How far they reach", null, showReaches, (on) => (showReaches = on))] : [];
   const part = (title, rows) => (rows.length ? [make("h3", { textContent: title }), ...rows] : []);
