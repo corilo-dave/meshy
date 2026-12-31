@@ -391,6 +391,7 @@ function uncover() {
 }
 
 function followAddress() {
+  $("sheet").close();
   let id = decodeURIComponent(location.hash.slice(1)) || null;
   if (id === "map") { // where the map was before it was a panel
     id = ADVANCED ? "home" : null;
@@ -442,7 +443,7 @@ function followAddress() {
 }
 
 $("back").onclick = () => {
-  if (history.state?.fromList) return history.back();
+  if (history.state?.fromList) return history.go(history.state.spare ? -2 : -1); // see openSheet
   backToList();
 };
 addEventListener("popstate", followAddress);
@@ -454,7 +455,6 @@ const showAboutBulletins = () => openSheet("How bulletins work", $("about-bullet
 
 function showPrimer() {
   openSheet("How MeshCore works", $("primer").content.cloneNode(true), make("h3", { textContent: "Bulletins, which are Meshy’s own" }), $("about-bulletins").content.cloneNode(true));
-  $("sheet").scrollTop = 0;
 }
 
 function backToList() {
@@ -463,6 +463,7 @@ function backToList() {
 }
 
 function goHome() {
+  $("sheet").close();
   if (ADVANCED && roomForHome.matches) return openPage("home");
   if (!location.hash) return;
   backToList();
@@ -470,6 +471,7 @@ function goHome() {
 
 /** Opens a page or a chat. It is in the address, so that the phone's back gesture works. */
 function openPage(name) {
+  $("sheet").close();
   if (location.hash === `#${name}`) return;
   if (location.hash) history.replaceState(history.state, "", `#${name}`);
   else history.pushState({ fromList: true }, "", `#${name}`);
@@ -595,7 +597,8 @@ if (ADVANCED) {
   };
 }
 addEventListener("keydown", (event) => {
-  if (event.key !== "Escape" || $("sheet").open) return;
+  if (event.key !== "Escape" || event.defaultPrevented) return;
+  if ($("sheet").open) return leaveSheet();
   if (mapOpen() && !mapPicker && (chosen || selected)) clearMap();
   else if (!wide.matches && cover) closePanel(cover);
 });
@@ -627,6 +630,8 @@ addEventListener("online", () => {
   if (state) connect();
 });
 
+roomForHome.addEventListener("change", coverPage);
+wide.addEventListener("change", coverPage);
 startMap();
 // A scanned code brings the access code along. The part after # never leaves the phone
 // by itself, and it is taken out of the address at once.

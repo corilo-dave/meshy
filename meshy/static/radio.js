@@ -168,7 +168,7 @@ function drawRadios() {
   if (key === radiosDrawn) return;
   radiosDrawn = key;
   const cards = radioCards();
-  const announce = make("button", { type: "button", className: "secondary", textContent: "Announce me", title: "Sends your radio’s name across the mesh, so others can add you. Once in a while is enough." });
+  const announce = make("button", { type: "button", className: "secondary", textContent: "Announce my radio", title: "Sends your radio’s name across the mesh, so others can add you. Once in a while is enough." });
   announce.onclick = async () => {
     announce.disabled = true;
     try {

@@ -571,17 +571,20 @@ th { color: var(--quiet); }
 #hops-tip { position: absolute; top: 0; left: 0; right: 0; font-size: .8125rem; line-height: 1.5rem; text-align: center; background: var(--raised); }
 
 .update-now { display: grid; gap: .8rem; }
-.sheet-tabs { margin: -.2rem -1.1rem .2rem; }
+.sheet-tabs { margin: -.4rem 0 .4rem; }
 .sheet-tabs button { padding: 0 .4rem; }
-/* Sheet: from the bottom on a phone, in the middle on a wide screen */
-dialog {
+/* A sheet is a page in the place of a chat. The alarm is the only box on top of everything. */
+#sheet { position: relative; inset: auto; z-index: 2; grid-row: 2; grid-column: 1; width: auto; height: auto; max-width: none; max-height: none; min-width: 0; min-height: 0; margin: 0; padding: 0; border: 0; background: var(--page); color: var(--ink); overflow-y: auto; }
+#sheet:focus { outline: none; }
+#sheet > header { position: sticky; top: 0; z-index: 1; }
+#alarm {
   width: 100%; max-width: 32rem; max-height: 94dvh; margin: auto auto 0; padding: 0;
   border: 0; border-radius: var(--round-large) var(--round-large) 0 0; background: var(--panel); color: var(--ink); overflow: auto; box-shadow: 0 0 40px var(--shadow);
 }
 dialog::backdrop { background: var(--shade); }
 dialog header { position: sticky; top: 0; display: flex; align-items: center; z-index: 1; background: var(--panel); padding: .8rem .6rem .4rem 1.2rem; }
 dialog h2 { flex: 1; font-size: 1.4rem; overflow-wrap: anywhere; }
-#sheet-body { padding: .2rem 1.1rem calc(1.2rem + env(safe-area-inset-bottom)); display: grid; gap: .8rem; }
+#sheet-body { max-width: 36rem; margin: 0 auto; padding: 1.1rem max(1rem, env(safe-area-inset-right)) calc(1.5rem + env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left)); display: grid; gap: .8rem; }
 #sheet-body form { display: grid; gap: .7rem; }
 #sheet-body label { display: grid; gap: .3rem; font-weight: 600; }
 .choice { width: 100%; text-align: left; padding: .7rem 0; border-radius: 0; border-bottom: 1px solid var(--line); }
@@ -608,7 +611,9 @@ dd { margin: 0; overflow-wrap: anywhere; }
   #map header { padding-left: 1.25rem; }
   #chat header { padding-left: 1.25rem; }
   .conversation.current, .bulletin.current { background: var(--raised); box-shadow: inset 4px 0 0 var(--pink); }
-  dialog { margin: auto; border-radius: var(--round-large); }
+  #alarm { margin: auto; border-radius: var(--round-large); }
+  #sheet { grid-column: 2; }
+  #sheet > header { padding-left: 1.25rem; }
 }
 @media (min-width: 72rem) { :root { --list: 340px; } }
 @media (min-width: 90rem) { :root { --list: 384px; } }

@@ -106,17 +106,42 @@ function ago(seconds) {
   return `${dayName(seconds)} at ${clock(seconds)}`;
 }
 
-// Sheets
+// Sheets: pages in the place of a chat, for one thing at a time. They are no boxes on top of the
+// page (the owner's wish): only the alarm is, because it has to interrupt. They are not in the
+// address, but the phone's back gesture closes one, so each has an entry in the history.
+
+let sheetFrom = null; // what had the focus before
 
 function openSheet(title, ...content) {
   $("sheet-title").textContent = title;
   $("sheet-body").replaceChildren(...content);
-  if (!$("sheet").open) $("sheet").showModal();
+  $("sheet").scrollTop = 0;
+  if ($("sheet").open) return;
+  sheetFrom = document.activeElement;
+  // An entry that an earlier one left behind is used again.
+  if (history.state?.spare) history.replaceState({ ...history.state, spare: false, sheet: true }, "");
+  else history.pushState({ ...history.state, sheet: true }, "");
+  $("sheet").show();
+  $("sheet").focus(); // the page, and not its cross
+  coverPage();
 }
-$("close-sheet").onclick = () => $("sheet").close();
-$("sheet").onclick = (event) => {
-  if (event.target === $("sheet")) $("sheet").close();
-};
+
+/** What lies below cannot be reached with the keyboard. The lists beside it can. */
+function coverPage() {
+  const on = $("sheet").open;
+  const beside = [...(roomForHome.matches ? [$("list"), $("plain")] : []), ...(wide.matches ? [$("map")] : []), $("sheet"), $("banner")];
+  for (const part of $("app").children) part.inert = on && !beside.includes(part);
+}
+
+/** Closed by the person, and not because something else opens. */
+const leaveSheet = () => (history.state?.sheet ? history.back() : $("sheet").close());
+$("close-sheet").onclick = leaveSheet;
+$("sheet").addEventListener("close", () => {
+  if (history.state?.sheet) history.replaceState({ ...history.state, sheet: false, spare: true }, "");
+  coverPage();
+  if (document.activeElement === document.body && sheetFrom?.isConnected) sheetFrom.focus();
+  sheetFrom = null;
+});
 
 const quiet = (textContent) => make("p", { className: "quiet", textContent });
 
@@ -178,9 +203,6 @@ function toast(text, label, action) {
     button.onclick = () => action().catch((error) => toast(error.message));
     box.append(button);
   }
-  // An open sheet covers everything else on the page.
-  ($("sheet").open ? $("sheet") : document.body).append(box);
   box.hidden = false;
   toastTimer = setTimeout(() => (box.hidden = true), label ? 10000 : 4000);
 }
-$("sheet").addEventListener("close", () => document.body.append($("toast")));

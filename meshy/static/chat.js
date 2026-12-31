@@ -354,6 +354,7 @@ const conversation = () => chatBy(current);
 const draftKey = (id) => `draft ${id}`;
 
 function openChat(id) {
+  $("sheet").close();
   uncover();
   if (id === current) return;
   openPage(id);

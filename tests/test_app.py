@@ -12,6 +12,7 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
+from meshy import __main__ as program
 from meshy import config, web
 from meshy.web import create_app
 
@@ -151,3 +152,31 @@ def test_every_step_of_the_guide_has_a_name_of_its_own():
     found = guide[guide.index("const STEPS") :] + radio[radio.index("const RADIO_STEPS") :]
     names = re.findall(r"^  (\w+): \{$", found, re.M)
     assert len(names) > 30 and len(names) == len(set(names))
+
+
+def test_a_second_copy_says_which_one_is_running(tmp_path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "config.toml").write_text("")
+    monkeypatch.setattr(sys, "argv", ["meshy"])
+    monkeypatch.setattr(program, "answers", lambda port: True)
+    monkeypatch.setattr(program, "is_meshy", lambda port: True)
+    for other, words in (
+        ({"version": "1", "folder": "C:\\Other"}, "version 1, in C:\\Other"),
+        ({"version": "1", "folder": str(tmp_path)}, "in another window"),
+        ({}, "Another copy"),  # an older one
+    ):
+        monkeypatch.setattr(program, "running_copy", lambda port, other=other: other)
+        with pytest.raises(SystemExit) as end:
+            program.main()
+        assert end.value.code == program.ALREADY_RUNNING
+        assert words in capsys.readouterr().out
+    # start.bat keeps the window open for that number, before it looks for any other problem.
+    script = (ROOT / "start.bat").read_text("utf-8")
+    assert script.index(f"if errorlevel {program.ALREADY_RUNNING} (") < script.index("because of")
+
+
+def test_only_this_pc_hears_which_copy_runs():
+    app = create_app(config.Config())
+    assert TestClient(app).get("/api/running").status_code == 409
+    here = TestClient(app, client=("127.0.0.1", 5000)).get("/api/running").json()
+    assert here["folder"] == str(Path.cwd()) and here["version"]

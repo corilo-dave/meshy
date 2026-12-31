@@ -179,7 +179,7 @@
         <h3>What is a contact?</h3>
         <p>Someone whose key is saved on your radio, so you can write to each other privately. It does not mean that you know them, or that they are nearby.</p>
         <h3>What is announcing?</h3>
-        <p>Your radio calls out “I’m here” with its name and key, and its position if you share that. Others who hear it can add you. Radios that people chat from do it only when someone taps Announce, and only radios that are on at that moment hear it.</p>
+        <p>Your radio calls out “I’m here” with its name and key, and its position if you share that. Others who hear it can add you. Radios that people chat from do it only when someone presses <i>Announce my radio</i>, and only radios that are on at that moment hear it.</p>
         <h3>Who is online?</h3>
         <p>MeshCore can’t say. Radios stay silent when idle, so Meshy shows when it last heard from each person: an announcement, a message, or a delivery confirmation. Hearing from someone in a channel does not count, because names there can’t be verified.</p>
         <button id="more-primer" type="button" class="secondary">How MeshCore works</button>
@@ -203,10 +203,9 @@
           <h2 id="tell-title">Let your people know</h2>
           <form id="tell">
             <label class="to">To <select id="tell-to"></select></label>
-            <div id="tell-labels" role="group" aria-label="Add a quick label"></div>
+            <label class="to">Label <select id="tell-label"></select></label>
             <label id="tell-name-row" hidden>Your first name <input id="tell-name" maxlength="30" autocapitalize="words" autocomplete="off"></label>
             <textarea id="tell-text" rows="1" aria-label="Message" autocapitalize="sentences"></textarea>
-            <p id="tell-help" class="quiet"></p>
             <div id="tell-preview" hidden><small></small><p class="key"></p></div>
             <p id="tell-warning" class="warning"></p>
             <p id="tell-left" class="quiet"></p>
@@ -388,6 +387,16 @@
     </div>
   </section>
 
+  <dialog id="sheet" tabindex="-1" aria-labelledby="sheet-title">
+    <header>
+      <h2 id="sheet-title"></h2>
+      <button id="close-sheet" class="icon" aria-label="Close">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </header>
+    <div id="sheet-body"></div>
+  </dialog>
+
   <section id="map" aria-label="Map">
     <header>
       <div class="titles">
@@ -419,16 +428,6 @@
 </div>
 
 <div id="toast" role="status" hidden></div>
-
-<dialog id="sheet" aria-labelledby="sheet-title">
-  <header>
-    <h2 id="sheet-title"></h2>
-    <button id="close-sheet" class="icon" aria-label="Close">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
-    </button>
-  </header>
-  <div id="sheet-body"></div>
-</dialog>
 
 <dialog id="alarm" role="alertdialog" aria-labelledby="alarm-title">
   <h2 id="alarm-title"></h2>
@@ -485,7 +484,7 @@
 
     <h3>What they do</h3>
     <dl>
-      <dt>Announce</dt><dd>A radio calls out its name and key, so others can add it. MeshCore calls this an advert. Yours does it only when you tap <i>Announce me</i>.</dd>
+      <dt>Announce</dt><dd>A radio calls out its name and key, so others can add it. MeshCore calls this an advert. Yours does it only when you tap <i>Announce my radio</i>.</dd>
       <dt>Add</dt><dd>Save someone’s key as a contact. They need yours too before they can read your messages.</dd>
       <dt>Join</dt><dd>Save the key of a channel or group on your radio.</dd>
       <dt>Invite</dt><dd>Give someone a group’s key. They can pass it on.</dd>

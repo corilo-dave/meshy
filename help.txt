@@ -6,8 +6,9 @@ If any phone works and someone is in danger, call 911. Meshy cannot reach 911.
 
 THE MESHY WINDOW CLOSES, OR SHOWS AN ERROR
 
-1. Is another black window called Meshy open already? Use that one, and go to
-   http://localhost:8080 in a web browser.
+1. Is another black window called Meshy open already? Only one can run at a time.
+   Use that one, and go to http://localhost:8080 in a web browser. Or close it, and
+   start this one again.
 2. Restart the computer. Then double-click the Meshy icon, or start.bat in this
    folder, and wait two minutes.
 3. Does it say that config.toml has a mistake? Rename config.toml to
