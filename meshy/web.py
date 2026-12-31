@@ -12,7 +12,7 @@ import socket
 import time
 from dataclasses import asdict
 from pathlib import Path
-from typing import Literal
+from typing import Annotated, Literal
 from urllib.parse import urlsplit
 
 import anyio
@@ -189,13 +189,14 @@ class CheckIn(BaseModel):
     name: str = Field(max_length=100)
     note: str = Field(max_length=500)
     client_id: str = Field(min_length=8, max_length=64)
-    to: str | None = Field(default=None, max_length=100)  # or else who usually gets them
+    to: str | None = Field(default=None, max_length=100)  # or else the whole circle
 
 
 class EmergencySettings(BaseModel):
-    """Who check-ins go to, and after how many days to ask for another practice."""
+    """Who is in one's circle, and after how many days to ask for another practice."""
 
-    target: str | None = Field(default=None, max_length=80)
+    circle: list[Annotated[str, Field(max_length=100)]] | None = Field(default=None, max_length=50)
+    decline: str | None = Field(default=None, max_length=100)  # who counts on us, and is not in it
     days: int | None = Field(default=None, ge=1, le=366)
 
 
@@ -493,9 +494,7 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
         wrong_codes.pop(address, None)
         response = JSONResponse({"ok": True})
         token = app.state.radios.home.new_session()
-        response.set_cookie(
-            cookie, token, max_age=SESSION_SECONDS, httponly=True, samesite="lax"
-        )
+        response.set_cookie(cookie, token, max_age=SESSION_SECONDS, httponly=True, samesite="lax")
         return response
 
     api = APIRouter(prefix="/api", dependencies=[Depends(require_login)])
@@ -640,12 +639,16 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
 
     @api.put("/emergency")
     async def configure(body: EmergencySettings) -> dict:
-        emergency().configure(body.target, body.days)
+        emergency().configure(body.circle, body.days, body.decline)
         return emergency().overview()
 
     @api.post("/emergency/check-in", status_code=202)
     async def check_in(body: CheckIn) -> dict:
-        return emergency().check_in(**body.model_dump())
+        return {"messages": emergency().check_in(**body.model_dump())}
+
+    @api.post("/emergency/messages", status_code=202)
+    async def tell_circle(body: NewMessage) -> dict:
+        return {"messages": emergency().send(body.client_id, body.text)}
 
     @api.get("/card")
     async def card() -> dict:
@@ -824,9 +827,7 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
     @api.post("/services")
     async def report(body: Report) -> dict:
         values = body.values.model_dump()
-        text = bulletins.write(
-            body.kind, body.place, values, body.valid, body.every, body.position
-        )
+        text = bulletins.write(body.kind, body.place, values, body.valid, body.every, body.position)
         if not body.conversation_id or not body.client_id:
             ok = bulletins.is_report(bulletins.read(text))
             return {"text": text, "bytes": len(text.encode()), "ok": ok}
@@ -854,7 +855,7 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
 
     @api.get("/circles")
     async def circles() -> dict:
-        return {"circles": groups().circles()}
+        return groups().circles()
 
     @api.get("/contacts/{key}/groups")
     async def groups_of_person(key: str) -> dict:

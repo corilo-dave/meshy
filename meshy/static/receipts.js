@@ -78,6 +78,7 @@ function gotPreview(text, chat, about, words) {
     make("div", {}, `In Meshy, ${about} shows: `, make("span", { className: "got" }, tick(), words)),
     make("div", { textContent: "Other apps show this message:" }),
     make("p", { className: "key", textContent: text }),
+    ...(/\(you are in my circle\) \[/.test(text) ? [make("small", { className: "quiet", textContent: "It also tells them that this chat is in your circle, so they know that their alarm sounds at your home." })] : []),
     make("small", { className: "quiet", textContent: `${readers} Nothing is sent until you press Send.` }));
 }
 

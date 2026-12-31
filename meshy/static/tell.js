@@ -13,7 +13,7 @@ let told = null; // {to, title}: what was just sent, until the next one is writt
 
 /** Everyone one can write to, one's circle first. */
 function tellChoices() {
-  const usual = emergency?.target?.can_send ? emergency.target.id : null;
+  const usual = myCircle()[0]?.id ?? null;
   const channels = state.conversations.filter((c) => c.kind === "channel" && c.active && c.can_send);
   const groups = channels.filter((c) => c.channel_kind === "private");
   return {
@@ -24,8 +24,9 @@ function tellChoices() {
   };
 }
 
-/** It always goes to one's circle (the owner's decision). Others are written to in their chats. */
-const tellTo = () => (emergency?.target?.can_send ? emergency.target.id : "");
+/** It always goes to all of one's circle (the owner's decision). Others are written to in their
+ *  chats. The words must fit everywhere, and a radio with a long name leaves a group less room. */
+const tellLimit = () => Math.min(160, ...myCircle().map((one) => one.limit));
 
 // "" or "hood", which stays until it is changed. "exact" is only for the one message.
 let tellPlace = localStorage.getItem("tell place") ?? "";
@@ -43,7 +44,7 @@ function withPlace(text, room = 99) {
 /** All of it: "(Dave) [OK] Home by six". The place gives way first, and then the name. */
 function tellText() {
   const text = $("tell-text").value.trim();
-  const limit = chatBy(tellTo())?.limit ?? 160;
+  const limit = tellLimit();
   const label = quickLabel || tellLoud ? `[${quickLabel ? signWord(quickLabel) : ""}${tellLoud ? "!" : ""}]` : "";
   const room = limit - bytes(signed(`${label} ${text}`.trim()));
   return signed(`${label} ${withPlace(text, room)}`.trim(), limit);
@@ -93,7 +94,7 @@ function drawPlaces() {
 
 function drawTell() {
   if (!state || !emergency) return;
-  $("tell-box").hidden = !tellTo(); // the place of the circle says how to choose one
+  $("tell-box").hidden = !myCircle().length; // the place of the circle says how to choose one
   fitTell();
 }
 
@@ -104,27 +105,26 @@ function fitTell() {
   drawLabels();
   $("tell-label-row").querySelector("span").hidden = Boolean(quickLabel);
   $("tell-text").placeholder = quickLabel ? SIGNS[quickLabel][2] : "Write a message…";
-  const to = tellTo();
-  const chat = chatBy(to);
-  const limit = chat?.limit ?? 160;
+  const all = myCircle();
+  const limit = tellLimit();
   const text = tellText();
   const written = Boolean($("tell-text").value.trim()) || (chosenLabel && Boolean(quickLabel)) || (tellLoud && Boolean(quickLabel));
   const left = limit - bytes(text);
-  const open = isOpenChannel(chat);
+  $("tell-who").textContent = all.length > 1 ? `Goes to ${circleNames()}, one after the other.` : `Goes to ${circleNames()}.`;
   // A label, a place or a name changes what they read. In a group or channel the radio puts its name in front.
   $("tell-preview").hidden = !written || text === $("tell-text").value.trim();
-  $("tell-preview").querySelector("p").textContent = chat?.kind === "channel" ? asRead(state.radio.name, text) : text;
+  $("tell-preview").querySelector("p").textContent = all[0]?.kind === "channel" ? asRead(state.radio.name, text) : text;
   $("tell-preview").querySelector("small").textContent = "They will read:";
   $("tell-left").textContent = left < 0 ? `${-left} characters too long` : left < 30 ? `${left} left` : "";
   $("tell-911").hidden = !["help", "heads", "warning"].includes(quickLabel); // the owner's wish: only when it matters
-  $("tell-warning").textContent = [state.looking_around ? "This is a simulation: nobody gets it." : "", open ? `Anyone can read ${chat.title}${placeChosen() === "exact" ? ", and see exactly where you are" : ""}.` : "", state.radio.status === "connected" ? "" : "The radio is not connected. Your message waits, and goes out when it is."].filter(Boolean).join(" ");
+  $("tell-warning").textContent = [state.looking_around ? "This is a simulation: nobody gets it." : "", state.radio.status === "connected" ? "" : "The radio is not connected. Your message waits, and goes out when it is."].filter(Boolean).join(" ");
   $("tell").classList.toggle("started", written);
-  $("tell-send").disabled = !to || left < 0 || !written;
+  $("tell-send").disabled = !all.length || left < 0 || !written;
   $("tell-loud").querySelector("input").checked = tellLoud;
   warnOfAlarm($("tell-alarm"), $("tell-send"), tellLoud, true);
   $("tell-send").textContent = `${tellLoud ? "Sound the alarm in your circle" : "Send to your circle"}${state.looking_around ? " (pretend)" : ""}`;
   $("tell-sent").hidden = !told;
-  if (told) $("tell-sent").replaceChildren(`Sent to ${told.title}. ${isOpenChannel(chat) ? "" : chat?.kind === "dm" ? "The ring closes when it arrives. " : ADVANCED ? "The lights show who got it. " : "The ring shows who got it. "}`, make("button", { type: "button", className: "plain", textContent: "Open the chat", onclick: () => openChat(told.to) }));
+  if (told) $("tell-sent").replaceChildren(`Sent to ${told.title}. ${ADVANCED ? "The lights show who got it. " : "The ring shows who got it. "}`, ...(told.to ? [make("button", { type: "button", className: "plain", textContent: "Open the chat", onclick: () => openChat(told.to) })] : []));
 }
 
 async function sendTell(event) {
@@ -132,14 +132,15 @@ async function sendTell(event) {
   if ($("tell-send").disabled) return;
   const error = $("tell-error");
   error.textContent = "";
-  const [to, title, text] = [tellTo(), emergency.target.title, tellText()];
-  const key = `${to} ${text}`;
+  const [ids, title, text] = [myCircle().map((one) => one.id), circleNames(), tellText()];
+  const key = `${ids} ${text}`;
   if (tellId?.key !== key) tellId = { key, id: uuid() };
   $("tell-send").disabled = true;
   try {
-    await api("POST", `/conversations/${encodeURIComponent(to)}/messages`, { client_id: tellId.id, text });
+    await api("POST", "/emergency/messages", { client_id: tellId.id, text });
     tellId = null;
-    told = { to, title };
+    told = { to: ids.length === 1 ? ids[0] : null, title };
+    refreshCircles(0);
     if (quickLabel === "help") quickLabel = "";
     localStorage.setItem("last label", quickLabel);
     chosenLabel = tellLoud = false;

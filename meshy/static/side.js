@@ -57,24 +57,3 @@ function drawSide() {
   drawPeople();
   refocus($("side-list"), focused);
 }
-
-/** My circle, in rows: a light for each person, and what is known about reaching them. */
-function circleTable(circle) {
-  const { waiting } = pointsOf(circle);
-  const rows = circle.people.map((p) => {
-    const contact = p.public_key && contactBy(p.public_key);
-    const state_ = !p.in ? "Invited, not heard here" : !waiting ? "" : p.got ? "Got it" : "Not confirmed";
-    const name = contact ? make("button", { type: "button", className: "link", textContent: p.name, title: "Write to them", onclick: () => startDirect(contact) }) : p.name;
-    return make("tr", {}, make("td", { className: "lights" }, make("i", { className: !p.in ? "faint" : waiting && p.got ? "lit" : "" })), make("th", { scope: "row" }, name),
-      make("td", { textContent: state_ }), make("td", { textContent: contact ? heardWords(contact).replace("Heard ", "") : "–" }), make("td", { textContent: !contact || contact.hops === null ? "–" : contact.hops === 0 ? "Direct" : String(contact.hops) }));
-  });
-  const { message } = circle;
-  const inside = circle.people.filter((p) => p.in);
-  const got = inside.filter((p) => p.got).length;
-  return make("div", { className: "circle-table" },
-    make("p", {}, message ? `“${labelInWords(writerOf(message.text).words)}”` : "Nothing sent to them in the last three days."),
-    ...(message ? [make("p", { className: "quiet", textContent: `${ago(message.at)} · ${waiting ? `${got} of ${inside.length} got it` : "not sent"}` })] : []),
-    ...(waiting && inside.length ? [make("div", { className: "meter", role: "img", ariaLabel: `${got} of ${inside.length} got it` }, ...inside.map((p) => make("i", { className: p.got ? "lit" : "" })))] : []),
-    ...(rows.length ? [make("table", {}, make("thead", {}, make("tr", {}, ...["", "Name", "Latest message", "Heard", "Hops"].map((words) => make("th", { textContent: words })))), make("tbody", {}, ...rows))] : [quiet("Nobody was heard here yet.")]),
-    other("Open the chat", () => writeTo(circle.id)));
-}

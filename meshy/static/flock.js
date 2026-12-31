@@ -63,7 +63,7 @@ function drawTwo() {
   const words = out ? `The flock is out, since ${clock(last.created_at)}` : !success ? "Send the flock out, to see that it finds your people" : due ? "Time to let the flock out again" : `All home again. The last flight was ${ago(success.at)}`;
   const focused = focusedIn(box);
   const cards = [];
-  if (emergency.target) cards.push(homeCard(due && !out && !active ? "due" : "", flockPicture(out ? "out" : success && !due ? "home" : "wire"), "Practise", words, () => showGuide("practice", { from: showCircle })));
+  if (myCircle().length) cards.push(homeCard(due && !out && !active ? "due" : "", flockPicture(out ? "out" : success && !due ? "home" : "wire"), "Practise", words, () => showGuide("practice", { from: showCircle })));
   if (!state.looking_around) {
     const left = planLeft();
     const done = Object.keys(PLAN).map((part) => !left.includes(part));

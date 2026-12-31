@@ -140,7 +140,7 @@ def _hash(token: str) -> str:
 # Settings that are about the radio, and not about the home
 OF_RADIO = (
     *("radio_name", "radio_key", "radio_choice", "announced_at", "backup", "invites_declined"),
-    *("emergency_target", "emergency_days", "emergency_asked"),
+    *("emergency_target", "emergency_days", "emergency_asked", "circle_sent", "circle_declined"),
 )
 
 
@@ -842,6 +842,15 @@ class Database:
             "WHERE direction = 'in' AND conversation_id = ? ORDER BY id DESC LIMIT ?",
             conversation,
             limit,
+        )
+
+    def maybe_counting(self, conversation: str) -> list[dict]:
+        """What came in and may show that this chat is in its sender's circle, the newest first."""
+        return self._messages(
+            "WHERE direction = 'in' AND conversation_id = ? AND (instr(text, '[TEST]')"
+            " OR instr(text, '!]') OR instr(text, '(you are in my circle) ['))"
+            " ORDER BY id DESC LIMIT 200",
+            conversation,
         )
 
     def replies(self, message: dict, latest: int) -> list[dict]:

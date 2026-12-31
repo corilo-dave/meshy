@@ -49,15 +49,14 @@ function managedRow({ face, name, about, card }, verb, consequence, action, ...t
   return row;
 }
 
-const isMine = (id) => id === emergency?.target?.id;
-const personToManage = (p) => managedRow({ face: badgeFor("people", p.name || "?"), name: p.name || "No name", about: isMine(`dm-${p.public_key}`) ? "Your circle" : heardWords(p), card: () => showPerson(p) }, "Remove",
-  `${isMine(`dm-${p.public_key}`) ? "This is your circle. " : ""}Your messages stay. You can’t write to each other until you add them again.`, () => api("DELETE", `/contacts/${p.public_key}`));
+const personToManage = (p) => managedRow({ face: badgeFor("people", p.name || "?"), name: p.name || "No name", about: isMine(`dm-${p.public_key}`) ? "In your circle" : heardWords(p), card: () => showPerson(p) }, "Remove",
+  `${isMine(`dm-${p.public_key}`) ? "They are in your circle, and would no longer hear your check-ins. " : ""}Your messages stay. You can’t write to each other until you add them again.`, () => api("DELETE", `/contacts/${p.public_key}`));
 
 function chatToManage(c) {
   const group = c.channel_kind === "private";
   const invite = make("button", { type: "button", className: "plain", textContent: "Invite", ariaLabel: `Invite someone to ${c.title}`, onclick: () => showInvite(c) });
-  return managedRow({ face: badgeFor(group ? "groups" : "channels", c.title), name: c.title, about: isMine(c.id) ? "Your circle" : group ? "Only people you invite" : "Anyone can read it" }, "Leave",
-    `${isMine(c.id) ? "This is your circle. " : ""}${group ? "You need a new invitation to come back." : "You can join again at any time."}`, () => api("DELETE", `/channels/${c.id}`), ...(group ? [invite] : []));
+  return managedRow({ face: badgeFor(group ? "groups" : "channels", c.title), name: c.title, about: isMine(c.id) ? "In your circle" : group ? "Only people you invite" : "Anyone can read it" }, "Leave",
+    `${isMine(c.id) ? "It is in your circle, and would no longer hear your check-ins. " : ""}${group ? "You need a new invitation to come back." : "You can join again at any time."}`, () => api("DELETE", `/channels/${c.id}`), ...(group ? [invite] : []));
 }
 
 /** One box for a name, a radio or a link. It keeps listening for a name that it does not know. */

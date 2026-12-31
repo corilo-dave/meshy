@@ -5,7 +5,8 @@
 
 Anyone else can read it. In the brackets, every four characters name one message. Both sides
 make them from the text and the time that its sender gave it, so they need no extra message.
-Like a name in a channel, it proves nothing.
+Like a name in a channel, it proves nothing. If the chat is in the circle of whoever confirms
+(circle.py), it says so before the brackets: "(you are in my circle)".
 """
 
 import hashlib
@@ -19,6 +20,8 @@ LETTERS = "0123456789abcdefghjkmnpqrstvwxyz"  # without i, l, o and u, which are
 MOST = 20  # messages in one confirmation
 SHAPE = re.compile(rf"GOT IT - .+ \[((?:[{LETTERS}]{{4}}){{1,{MOST}}})\]", re.S)
 START = "GOT IT - "
+# For whoever wrote to somebody in a chat of their own circle. Nobody says that it is not in it.
+COUNTS = " (you are in my circle)"
 LOOK_BACK = 14 * 24 * 3600
 
 
@@ -36,7 +39,15 @@ def read(text: str) -> list[str] | None:
     return re.findall("....", found[1]) if found else None
 
 
-def write(messages: list[dict], room: bool = False, names: bool = True) -> str:
+def counts(text: str) -> bool:
+    """Whether a confirmation says that its writer has this chat in their circle. The words of
+    the message it is about end in a quotation mark, so they cannot be mistaken for it."""
+    return read(text) is not None and text[: text.rindex(" [")].endswith(COUNTS)
+
+
+def write(
+    messages: list[dict], room: bool = False, names: bool = True, circle: bool = False
+) -> str:
     codes = "".join(code(message, room) for message in messages)
     if len(messages) == 1:
         words = " ".join(re.sub(r'[\[\]"|]', " ", messages[0]["text"]).split())
@@ -50,7 +61,7 @@ def write(messages: list[dict], room: bool = False, names: bool = True) -> str:
         listed = ", ".join(re.sub(r"[\[\]]", " ", name) for name in who)
         if names and listed and len(listed.encode()) <= 40:
             about += f" from {listed}"
-    return f"{START}{about} [{codes}]"
+    return f"{START}{about}{COUNTS if circle else ''} [{codes}]"
 
 
 def can_be_confirmed(message: dict) -> bool:

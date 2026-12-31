@@ -17,7 +17,7 @@ const isDone = {
   radio: () => !noRadio(),
   names: () => localStorage.getItem("my name") !== null, // asked on this device: it may stay empty
   people: () => state.people.contacts.length > 0,
-  group: () => Boolean(emergency?.target?.can_send),
+  group: () => myCircle().length > 0,
   practice: () => Boolean(emergency?.practice.last_success),
   backup: () => state.radio.backed_up,
   phones: () => state.plan.includes("phones"),
@@ -28,7 +28,7 @@ const isDone = {
 const PLAN = {
   radio: ["A radio that works", "From what to look for to the first connection", () => state.radio.name],
   people: ["Your people", "Who matters most when nothing else works", () => countWords(state.people.contacts.length, "contact", "contacts")],
-  group: ["Your circle", "The people you check in with first", () => emergency.target.title],
+  group: ["Your circle", "The people you check in with first", () => circleNames()],
   practice: ["A practice that worked", "A check-in, only to try it", () => `The last one was ${daysAgo(emergency.practice.last_success.at)}`],
   backup: ["A backup of the radio", "If it breaks, a new one takes its place", () => "Save a new one when you join a group"],
   phones: ["Meshy on your phones", "For everyone at home, over Wi-Fi", () => "Add another whenever you like"],
@@ -181,17 +181,25 @@ function doing(button, action) {
 
 /** What it is all for. Said before anybody is asked to choose. */
 const circleWords = () => [
-  say("Your circle is the people you’d think of first: family, friends, the neighbours next door. It can be a group, or just one person."),
-  say("When something happens, you check in with them. One message, and they all know that you’re OK, or that you need a hand. Set it up once, and practise now and then: that’s all it takes to be ready."),
+  say("Your circle is the people you’d think of first: family, friends, the neighbours next door. It can be a group, just one person, or several of each."),
+  say("When something happens, you check in with them. You write one message, and they all get it. If it can’t wait, you can sound an alarm in their homes, and theirs sounds in yours. Set it up once, and practise now and then: that’s all it takes to be ready."),
 ];
 
 /** There is a group, and nobody has said yet that it should hear from them. */
-const onlyChoose = () => Boolean(guide?.walk) && !emergency?.target?.can_send && privateGroups().length > 0;
+const onlyChoose = () => Boolean(guide?.walk) && !isDone.group() && privateGroups().length > 0;
 
 const myCardLink = () => `meshcore://contact/add?name=${encodeURIComponent(state.radio.name)}&public_key=${state.radio.public_key}&type=1`;
 const inviteIds = {}; // so that pressing Invite twice sends one message
 
 const PRACTICE_WORDS = "Practice, please answer";
+/** Sends it to the whole circle, or to one part that has not answered. */
+const practise = (button, data, clientId, to = null) => doing(button, async () => {
+  await api("POST", "/emergency/check-in", { kind: "test", name: myName(), note: PRACTICE_WORDS, client_id: clientId, to });
+  emergency = await api("GET", "/emergency");
+  data.again = false;
+  refreshCircles(0);
+  drawGuide();
+});
 
 const STEPS = {
   // Where to begin
@@ -414,7 +422,7 @@ const STEPS = {
 
   group: {
     // With a group already there, it only has to be chosen.
-    title: () => (onlyChoose() || !emergency.target?.can_send ? STEPS.checkins.title : "Make a group"),
+    title: () => (onlyChoose() || !isDone.group() ? STEPS.checkins.title : "Make a group"),
     draw(data) {
       if (onlyChoose()) return STEPS.checkins.draw(data);
       const name = field("What shall we call it?", { value: privateGroups().length ? "" : "Family", required: true, maxLength: 31, autocapitalize: "sentences" });
@@ -422,13 +430,13 @@ const STEPS = {
         const input = make("input", { type: "checkbox" });
         return { p, input, row: make("label", { className: "switch" }, input, make("span", {}, make("b", { textContent: p.name }), make("small", { textContent: heardWords(p) }))) };
       });
-      const first = !emergency.target?.can_send;
+      const first = !isDone.group();
       return [
         ...(first ? circleWords() : []),
         say(`${first ? "The easiest way is a private group: one" : "In a group, one"} message reaches everyone, and only people you invite can read it.`),
         sheetForm("Make the group", [name.row, ...(ticks.length ? [make("b", { textContent: "Who belongs in it?" }), make("div", { className: "pick-people" }, ...ticks.map((t) => t.row)), quiet("Those you tick get a message that lets them in. You can invite more later.")] : [])],
           () => api("POST", "/channels", { kind: "private", name: name.input.value }), async (made) => {
-            if (first) emergency = await api("PUT", "/emergency", { target: made.id }).catch(() => emergency);
+            if (first) emergency = await api("PUT", "/emergency", { circle: [made.id] }).catch(() => emergency);
             const chosen = ticks.filter((t) => t.input.checked);
             const failed = [];
             for (const { p } of chosen) await api("POST", `/channels/${made.id}/invites`, { public_key: p.public_key, how: "message", client_id: uuid() }).catch(() => failed.push(p.name));
@@ -501,28 +509,21 @@ const STEPS = {
     part: "group",
     title: "Who is in your circle?",
     draw(data) {
-      const error = make("p", { className: "error", role: "alert" });
-      const row = (id, name, about) => choice(name, about, async () => {
-        try {
-          emergency = await api("PUT", "/emergency", { target: id });
-          drawPlain();
-          guideOn();
-        } catch (problem) {
-          error.textContent = problem.message;
-        }
-      });
-      const groups = privateGroups();
-      const people = state.people.contacts;
-      const open = state.conversations.filter((c) => c.active && isOpenChannel(c));
-      const now = emergency?.target?.id;
-      const mark = (id, about) => (id === now ? "Chosen now" : about);
+      const go = big("Continue", guideOn);
+      const ready = () => {
+        go.disabled = !isDone.group();
+        nav.hidden = go.disabled; // no way out twice
+      };
+      const nav = quiet("You can change this at any time, on the page of your circle.");
+      const picker = circlePicker(ready);
+      ready();
       return [
         ...circleWords(),
-        say(groups.length ? "Which group is it?" : "A private group is easiest: everyone hears you at once."),
-        error,
-        ...(groups.length ? [make("div", {}, ...groups.map((c) => row(c.id, c.title, mark(c.id, "Everyone in the group"))))] : [other("Make a group first", () => guideTo("group", { then: "checkins", after: data.then }))]),
-        ...(people.length ? [quiet("Or just one person:"), make("div", {}, ...people.map((p) => row(`dm-${p.public_key}`, p.name, mark(`dm-${p.public_key}`, ""))))] : [other("Add the person first", () => guideTo("people", { then: "checkins" }))]),
-        ...(open.length ? [make("details", {}, make("summary", { textContent: "An open channel, which strangers can read" }), ...open.map((c) => row(c.id, c.title, mark(c.id, "Anyone can read it"))))] : []),
+        make("button", { type: "button", className: "plain", textContent: "How circles work", onclick: showCircleHelp }),
+        picker,
+        ...(privateGroups().length ? [] : [other("Make a group", () => guideTo("group", { then: "checkins", after: data.then }))]),
+        ...(state.people.contacts.length ? [] : [other("Add a person", () => guideTo("people", { then: "checkins" }))]),
+        go, nav,
       ];
     },
   },
@@ -531,45 +532,47 @@ const STEPS = {
     title: "Practise a check-in",
     underWay: practiceSent,
     draw(data) {
-      const { target } = emergency;
-      if (!target?.can_send) return [say("First we choose who hears it."), big("Choose", () => guideTo("checkins", { then: "practice" }))];
+      const all = myCircle();
+      if (!all.length) return [say("First we choose who hears it."), big("Choose", () => guideTo("checkins", { then: "practice" }))];
       if (practiceSent(data)) return [];
-      const seen = make("p", { className: "key", textContent: target.kind === "dm" ? signed(`[TEST] ${PRACTICE_WORDS}`) : asRead(state.radio.name, signed(`[TEST] ${PRACTICE_WORDS}`)) });
+      const text = signed(`[TEST] ${PRACTICE_WORDS}`);
+      const groups = all.filter((one) => one.kind === "channel").map((one) => one.title);
+      const people = all.filter((one) => one.kind === "dm").map((one) => one.title);
       const clientId = uuid();
       return [
-        say(`Let’s try it. This is a check-in marked TEST, so nobody worries. It goes to your circle, ${target.title}.`),
-        ...(target.kind === "dm" ? [] : [say("Tell them it’s coming, if you can, so that somebody answers.")]),
-        make("div", {}, quiet(`${target.title} will read:`), seen),
-        doing(big("Send the practice check-in"), async () => {
-          await api("POST", "/emergency/check-in", { kind: "test", name: myName(), note: PRACTICE_WORDS, client_id: clientId });
-          emergency = await api("GET", "/emergency");
-          data.again = false;
-          drawGuide();
-        }),
+        say(`Let’s try it. This is a check-in marked TEST, so nobody worries. It goes to your circle: ${circleNames()}.`),
+        ...(groups.length ? [say(`In ${listed.format(groups)}, somebody has to press “Got it” or write back. One is enough${groups.length > 1 ? " in each" : ""}, so tell them it’s coming, if you can.`)] : []),
+        ...(people.length ? [say(`${listed.format(people)} ${people.length > 1 ? "need" : "needs"} to do nothing: their radio confirms it by itself.`)] : []),
+        make("div", {}, quiet("They will read:"), make("p", { className: "key", textContent: groups.length ? asRead(state.radio.name, text) : text })),
+        practise(big("Send the practice check-in"), data, clientId),
       ];
     },
     live(data) {
-      const { target, practice } = emergency;
+      const { practice } = emergency;
       const last = practiceSent(data);
       const { last_success: success } = practice;
-      const again = make("button", { type: "button", className: "plain", textContent: "Send another", onclick: () => {
+      if (!isDone.group()) return [];
+      if (!last) return success ? [quiet(`It last worked ${daysAgo(success.at)}.`)] : [];
+      const again = make("button", { type: "button", className: "plain", textContent: "Send another to everyone", onclick: () => {
         data.again = true;
         drawGuide();
       } });
-      if (!target?.can_send) return [];
-      if (!last) return success ? [quiet(`It last worked ${daysAgo(success.at)}.`)] : [];
-      const single = target.kind === "dm";
-      if (last.answer) return [good("It worked!", outcomeWords(last).replace(" Open the chat to read it.", "")), say("Your circle hears you. Meshy reminds you to practise again."), big("Continue", guideOn), again];
-      const lost = ["failed", "unanswered"].includes(last.status);
-      const step = (className, title, words) => make("li", { className }, bold(title), make("small", { textContent: words }));
-      const gone = !["queued", "sending", "failed"].includes(last.status);
+      const words = ({ id, last_try: one }) => {
+        if (!one) return "Not practised with yet";
+        if (one.answer) return one.answer.how === "delivered" ? `It arrived at their radio ${ago(one.answer.at)}` : `${who(one.answer.by)} answered ${ago(one.answer.at)}`;
+        return { queued: "It waits for your radio", sending: "On its way…", waiting: id.startsWith("dm-") ? "Sent. Their radio has not confirmed it yet" : "Sent. Nobody has answered yet", unanswered: "Nobody answered within a day", failed: "It may not have arrived" }[one.status];
+      };
+      const open = practice.parts.filter((one) => !one.last_try?.answer);
+      const stuck = open.filter((one) => !one.last_try || ["failed", "unanswered"].includes(one.last_try.status));
+      const list = make("ol", { className: "so-far", role: "status" }, ...practice.parts.map((one) => make("li", { className: open.includes(one) ? "now" : "past" }, bold(one.title), make("small", { textContent: words(one) }))));
+      if (!open.length) return [good("It worked!", practice.parts.length > 1 ? "Every part of your circle answered." : ""), list, say("Your circle hears you. Meshy reminds you to practise again."), big("Continue", guideOn), again];
+      const lost = stuck.length > 0;
       return [
-        make("ol", { className: "so-far", role: "status" },
-          step(gone ? "past" : "now", gone ? `Sent to ${last.to}` : last.status === "failed" ? "It may not have arrived" : last.status === "queued" ? "It waits for your radio" : "On its way…", gone ? `At ${when(last.created_at)}` : last.status === "queued" ? "It goes out by itself once the radio is connected" : last.status === "failed" ? "Their radio did not confirm it" : "This takes a few seconds"),
-          step(gone ? "now" : "", last.status === "unanswered" ? "Nobody has answered" : single ? `${last.to}’s radio confirms it` : "Somebody writes back", last.status === "unanswered" ? "A day has gone by" : single ? "By itself, if it is on and in reach" : "Any words will do. That can take minutes, or hours if nobody is near their radio")),
-        ...(lost ? [big("What to do now", () => guideTo("silence"))] : [say(`You don’t have to wait here. Meshy keeps listening${single ? "" : `: an answer appears in the chat with ${last.to}`}, and this part of your plan gets its tick by itself.`)]),
-        lost ? other("Continue", guideOn) : big("Continue", guideOn),
-        ...(lost ? [] : [other("Nobody answers", () => guideTo("silence"))]),
+        list,
+        ...stuck.map((one) => practise(other(`Practise with ${one.title}${one.last_try ? " again" : ""}`), data, uuid(), one.id)),
+        ...(lost ? [] : [say("You don’t have to wait here. Meshy keeps listening, and this part of your plan gets its tick by itself.")]),
+        big("Continue", guideOn),
+        other("Nobody answers", () => guideTo("silence")),
         again,
       ];
     },
@@ -861,8 +864,8 @@ function checks(health) {
   if (health.waiting) add(connected ? "poor" : "bad", "Your messages", `${health.waiting} ${health.waiting === 1 ? "is" : "are"} waiting to be sent.`, connected ? null : "fix");
   else if (health.failed) add("poor", "Your messages", `${health.failed} in the last day ${health.failed === 1 ? "was" : "were"} not confirmed.`, "notConfirmed", "What it means");
   if (!state.people.contacts.length) add("poor", "Your people", "You have nobody to write to yet.", "people", "Add someone");
-  if (!emergency?.target?.can_send) add("bad", "Your circle", "Nobody hears your check-ins yet.", "checkins", "Choose");
-  else add("good", "Your circle", `Your check-ins go to ${emergency.target.title}.`);
+  if (!isDone.group()) add("bad", "Your circle", "Nobody hears your check-ins yet.", "checkins", "Choose");
+  else add("good", "Your circle", `Your check-ins go to ${circleNames()}.`);
   const { practice } = emergency;
   if (practice.due || !practice.last_success) add("poor", "Practice", practice.last_success ? `It last worked ${daysAgo(practice.last_success.at)}.` : "You have never had an answer. Try it before you need it.", "practice", "Practise");
   else add("good", "Practice", `It last worked ${daysAgo(practice.last_success.at)}.`);

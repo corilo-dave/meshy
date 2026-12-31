@@ -2,7 +2,7 @@
 
 An alarm is rare and serious. Its sender turns it on for one message or bulletin to their circle,
 whatever it is about: no label or kind sounds one by itself (signs.py). And a home only sounds it
-for its own circle: the group or person it chose, and whoever belongs to that group.
+for whoever is in its own circle, in person or by a group (circle.py).
 
 The PC that runs Meshy sounds it by itself, with no page open: it is the one device that is
 always on. Pages that are open show it and sound it too. It stops when someone at home says
@@ -24,6 +24,7 @@ log = logging.getLogger("meshy")
 SOUND = Path(__file__).parent / "static" / "alarm.wav"
 SOUND_FOR = 5 * 60  # seconds. The page keeps showing it after that.
 TRY_FOR = 4
+TWICE = 15 * 60  # seconds in which the same words from the same radio are one alarm
 TOO_OLD = 24 * 3600  # it waited on the radio while Meshy was off
 
 
@@ -58,6 +59,7 @@ class Alerts:
         self.play = play
         self.calls: dict[tuple, dict] = {}  # by chat, and who or what it is
         self._loud: set[tuple] = set()  # what already sounded, so that an update does not
+        self._came: dict[tuple, tuple] = {}  # radio and words: through which chat, and when
         self._end: asyncio.TimerHandle | None = None
 
     def overview(self) -> dict:
@@ -67,23 +69,34 @@ class Alerts:
             "can_sound": self.play is not None,
         }
 
-    def hear(self, message: dict, conversation: dict, in_circle: Callable[[], bool]) -> None:
-        """Every message that comes in. Only one's own circle can set it off."""
-        found = self._read(message)
+    def hear(
+        self, message: dict, conversation: dict, in_circle: Callable[[], bool], radio: str = ""
+    ) -> None:
+        """Every message that comes in. Only one's own circle can set it off. `radio` is its
+        sender's, because the same alarm can come through a group and in private."""
+        found = self._read(message, radio)
         if not found:
             return
         key, over, facts = found
         id = conversation["id"]
         key = (id, *key)
         if over:
-            self._loud.discard(key)
-            if self.calls.pop(key, None):
+            here = {key}
+            if any(one[1:] == key[1:] for one in self.calls) and in_circle():
+                here |= {one for one in self.calls if one[1:] == key[1:]}  # the other ways it came
+            self._loud -= here
+            if [one for one in here if self.calls.pop(one, None)]:
                 if not self.calls:
                     self._sound(False)
                 self._changed()
             return
         if time.time() - message["sender_ts"] > TOO_OLD or not in_circle():
             return
+        twin = (radio, message["text"])
+        way, at = self._came.get(twin, (id, 0))
+        if way != id and abs(message["sender_ts"] - at) < TWICE:
+            return  # one alarm for whoever is in the sender's circle twice
+        self._came[twin] = (id, message["sender_ts"])
         if key in self._loud and key not in self.calls:
             return  # an update of an alert that someone here has seen
         was = (message["service"] or {}).get("values", {}).get("was", "")
@@ -111,12 +124,12 @@ class Alerts:
         self._changed()
 
     @staticmethod
-    def _read(message: dict) -> tuple[tuple, bool, dict] | None:
+    def _read(message: dict, radio: str = "") -> tuple[tuple, bool, dict] | None:
         """What it is, whether it is over, and what to show."""
         report = message["service"]
         if report and report["kind"] == "alert" and not report.get("receipt"):
             sender = message["sender_name"] or ""
-            key = ("alert", sender, bulletins.name_of(report).casefold())
+            key = ("alert", sender or radio, bulletins.name_of(report).casefold())
             if report["withdrawn"]:
                 return key, True, {}
             values = report["values"]
@@ -127,7 +140,7 @@ class Alerts:
         if bulletins.is_report(report) and report["kind"] == "notice":
             # Its sender turned the alarm off. For any other notice there is nothing to end.
             name = bulletins.name_of(report).casefold()
-            return ("alert", message["sender_name"] or "", name), True, {}
+            return ("alert", message["sender_name"] or radio, name), True, {}
         found = signs.parse(message["text"])
         if not found:
             return None
@@ -139,7 +152,7 @@ class Alerts:
         word = signs.LABELS.get(kind, "")
         title = "{} needs help" if kind == "help" else "Alarm from {}" + (word and f": {word}")
         words = {"kind": "help" if kind == "help" else "alarm", "title": title}
-        return ("help", name), over, {**words, "text": message["text"], "from": name}
+        return ("help", name or radio), over, {**words, "text": message["text"], "from": name}
 
     def seen(self) -> None:
         """Someone at home saw it. Nobody else is told."""

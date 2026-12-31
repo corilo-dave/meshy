@@ -14,14 +14,15 @@ from collections.abc import Callable
 from dataclasses import asdict, replace
 from pathlib import Path
 
-from . import backup, radio, signs
+from . import backup, circle, radio, signs
 from .alerts import Alerts
 from .awake import Awake, Power
 from .config import RadioConfig
 from .db import Database
 from .devices import REPEATER
 from .errors import Refused
-from .fake_town import FAMILY, group_secret
+from .fake_radio import fake_key
+from .fake_town import CIRCLE, GROUPS, group_secret
 from .groups import Groups
 from .photos import Photos
 from .radio_setup import NONE, RadioSetup
@@ -91,9 +92,12 @@ class Radios:
         self.service.radio_chosen = lambda setup=self.setup: setup.current() is not None
         self.service.is_known_elsewhere = lambda key: self._is_elsewhere(id, key)
         if id != PRETEND:  # nobody may be alarmed by pretend people
-            circle = Groups(self.service)
+            groups = Groups(self.service)
             self.service.alarm = lambda message, chat: self.alerts.hear(
-                message, chat, lambda: circle.in_my_circle(chat)
+                message,
+                chat,
+                lambda: groups.in_my_circle(chat, message),
+                groups.radio_of(chat, message),
             )
 
     def start(self) -> None:
@@ -619,8 +623,12 @@ class Radios:
                 self._delete(PRETEND)
                 self.known[PRETEND] = {"id": PRETEND, "name": "Simulated radio", "key": ""}
                 await self._switch(PRETEND)
-                # Its check-ins go to the family, as in a home that is set up.
-                self.db.set("emergency_target", channel_id(group_secret(FAMILY)))
+                # With a circle, as in a home that is set up.
+                ids = [
+                    channel_id(group_secret(one)) if one in GROUPS else f"dm-{fake_key(one)}"
+                    for one in CIRCLE
+                ]
+                circle.save(self.service, ids)
                 if self.known[self._real]["key"]:
                     self._looking = asyncio.create_task(self._look_no_longer())
             else:

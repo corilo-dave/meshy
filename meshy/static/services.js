@@ -589,7 +589,7 @@ function whereToSend(before) {
     ...state.people.contacts.map((p) => [`dm-${p.public_key}`, nameAndRadio(p)]),
     ...open.map((c) => [c.id, `${c.title}, which anyone can read`]),
   ];
-  return options.length ? select("Who should know?", options, before.conversation_id ?? (emergency?.target?.can_send ? emergency.target.id : null) ?? localStorage.getItem("report to")) : null;
+  return options.length ? select("Who should know?", options, before.conversation_id ?? myCircle()[0]?.id ?? localStorage.getItem("report to")) : null;
 }
 
 // On the map

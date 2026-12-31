@@ -14,7 +14,7 @@ async def test_the_town_is_full_and_answers(chat: Chat):
         await until(lambda: not town.inbox)
         titles = {c["title"] for c in chat.db.conversations() if c["kind"] == "channel"}
         assert titles == {"Public", *OPEN, *GROUPS}
-        circles = {c["title"]: c for c in Groups(chat.service).circles()}
+        circles = {c["title"]: c for c in Groups(chat.service).circles()["groups"]}
         for name, members in GROUPS.items():
             assert {p["name"] for p in circles[name]["people"]} == set(members), name
         assert circles["Oak Street"]["mentioned_at"]
@@ -25,7 +25,8 @@ async def test_the_town_is_full_and_answers(chat: Chat):
         chat.service.send(id, "client-1", "Home soon")
 
         def everyone():
-            family = next(c for c in Groups(chat.service).circles() if c["title"] == FAMILY)
+            circles = Groups(chat.service).circles()["groups"]
+            family = next(c for c in circles if c["title"] == FAMILY)
             return all(p["got"] for p in family["people"])
 
         await until(everyone)

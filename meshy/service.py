@@ -11,7 +11,7 @@ from collections import deque
 from collections.abc import Callable
 from dataclasses import asdict
 
-from . import bulletins, receipts, regions, replies
+from . import bulletins, circle, receipts, regions, replies
 from .automatic import Automatic
 from .cards import LINK, BadLink, ChannelLink, channel_link, read_link, short_name
 from .db import Database
@@ -245,9 +245,11 @@ class ChatService:
         for message in messages:
             message["sender_name"] = self.db.signed_as(message)
         room = self._is_room(conversation)
-        text = receipts.write(messages, room)
-        if len(text.encode()) > conversation["limit"]:
-            text = receipts.write(messages, room, names=False)
+        ours = id in [one["id"] for one in circle.members(self)]
+        for names, tell in ((True, ours), (False, ours), (False, False)):
+            text = receipts.write(messages, room, names, tell)
+            if len(text.encode()) <= conversation["limit"]:
+                break
         return self.send(id, client_id, text) if client_id else {"text": text}
 
     def _on_group_packet(self, packet: GroupPacket) -> None:

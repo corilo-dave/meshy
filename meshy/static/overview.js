@@ -14,12 +14,12 @@ function practiceTile({ last_try: last, last_success: success, due, remind_at: a
 }
 
 /** Whom one reaches first, and who confirmed what one last wrote there. */
-function circleTile({ target }) {
-  if (!target) return ["Your circle", "Not chosen", "Your check-ins go nowhere yet", "late"];
-  const circle = circles.find((c) => c.id === target.id);
-  if (!circle) return ["Your circle", target.title, "An open channel", ""];
-  const inside = circle.people.filter((p) => p.in).length;
-  return ["Your circle", target.title, circle.message ? middleWords({ ...circle, unread: 0, mentioned_at: null })[1] : countWords(inside, "person heard", "people heard"), ""];
+function circleTile() {
+  const all = myCircle();
+  if (!all.length) return ["Your circle", "Not chosen", "Your check-ins go nowhere yet", "late"];
+  const whole = wholeCircle();
+  const words = whole?.message ? middleWords({ ...whole, unread: 0, mentioned_at: null })[1] : "Nothing sent lately";
+  return ["Your circle", all.length === 1 ? all[0].title : [["channel", "group", "groups"], ["dm", "person", "people"]].map(([kind, ...words]) => [all.filter((one) => one.kind === kind).length, ...words]).filter(([n]) => n).map((one) => countWords(...one)).join(", "), words, ""];
 }
 
 function newsTile() {
@@ -36,10 +36,10 @@ function drawOverview() {
   const left = state.looking_around ? [] : planLeft(); // a simulation cannot be set up
   const done = Object.keys(PLAN).length - left.length;
   const ready = isReady();
-  const tiles = [practiceTile(practice), circleTile(emergency), newsTile(),
+  const tiles = [practiceTile(practice), circleTile(), newsTile(),
     ...(state.looking_around ? [] : [["Set up", `${done} of ${done + left.length}`, ready && left.length ? "The rest is extra" : left.length ? "" : "All done", left.length ? "" : "good"]])];
   const todo = [
-    ...(mine?.status === "failed" ? [["Your last check-in may not have arrived", mine.text, () => openTarget({ id: mine.conversation_id })]] : []),
+    ...(mine?.status === "failed" ? [["Your last check-in may not have arrived", mine.text, () => openTarget(mine.parts.find((one) => one.status === "failed").conversation_id)]] : []),
     ...(practice.due && !left.includes("practice") ? [["Practise a check-in", practice.last_success ? "The last one was a while ago" : "None has worked yet", () => showGuide("practice")]] : []),
     ...left.map((part) => [PLAN[part][0], PLAN[part][1], () => doPart(part)]),
   ];

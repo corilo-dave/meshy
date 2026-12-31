@@ -6,7 +6,7 @@ sends and receives short text messages with no network. Meshy runs on a PC besid
 radio, and phones at home open it in their browser over Wi-Fi. Once installed, it needs no
 internet.
 
-- **Let your circle know:** choose one circle, a group or just one person. Your messages go there, with a label if you like, such as *I'm OK*,
+- **Let your circle know:** choose the groups and people you think of first. One message goes to all of them, with a label if you like, such as *I'm OK*,
   *I need help* or *On my way*.
 - **Circles:** each group is a circle with everybody's face on it. It lights up as people press *Got it*, and closes when all have.
 - **Practise:** Meshy checks that it works, and reminds you to try again.
@@ -77,11 +77,14 @@ add or remove some (on a computer, it shows when the mouse is there). *Everythin
 **Pigeons.** In *Basic*, everyone is a pigeon of their own, with other feathers, crest and eyes. Point at one with the mouse for the initial. That is only for fun, only on your
 device, and never sent. *Me* gives you another one, and *Settings* has *Pigeons* or *Initials*.
 
-**My circle.** One group is your circle, or just one person. Choose it once, and practise with it now and then: that is all it takes
-to be ready. *My circle* opens its page: what you write there always goes to your circle, the ring shows who got it. At its
-top, *Set up* is a nest where an egg fills each outline of your plan, and *Practise* is a flock that flies out with your practice and is home once somebody answered. *Change* chooses another, and so does
-*Make this my circle* on the page of a group. *Advanced* has the same page, with figures
+**My circle.** Your circle is your own list of the groups and people to tell first, in any mix. A group is shared by everyone in it; a circle is yours, and nobody is told whom you chose. Choose it once, and practise with it now and then: that is all it takes
+to be ready. *My circle* opens its page: what you write there goes to every group and person in your circle, one after the other, and each is a point on the ring. A group lights up with the first *Got it*, and shows how many pressed it. A person lights up when the message arrives at their radio, which is not the same as *Got it*. Press a point to see who is in it and who answered. With a single group, the ring shows its people. *How circles work* explains it all in the app. At its
+top, *Set up* is a nest where an egg fills each outline of your plan, and *Practise* is a flock that flies out with your practice and is home once somebody answered. *Change* adds or removes some, and so does
+*Add to my circle* on the page of a group or person. Open channels cannot be in a circle, because any stranger could then set off your alarm. *Advanced* has the same page, with figures
 instead of drawings: your last practice, what is still to be done, and a row with a light for each person, which goes on when they press *Got it*.
+
+**Who has you in theirs.** Every home makes its own circle, so yours and theirs can differ. A practice and an alarm only go to one's own circle, and *Got it* in a chat of your circle adds
+`(you are in my circle)`. From that, Meshy shows *Has you in their circle* beside a name, and how long ago it was. If somebody has you in theirs and is not in yours, it says so, and you can add them or leave it. No sign does not mean no: they may have an older Meshy.
 
 **Your other groups** are drawn as circles too. Press the
 middle to write to everyone, or a face to write to that person. After you send something, the ring shows who pressed *Got it*. Someone
@@ -237,7 +240,8 @@ more in the app. Private groups have random keys, so they cannot be found.
 turn it off again. Before you send, a red note says that it will sound, and the button turns red. In the message it is an exclamation mark: `[HELP!]`, `[WARNING!]`
 or just `[!]`.
 
-A home sounds it only for its own circle: in that chat, or in private from somebody who belongs to it. Anyone else's message is shown, and stays silent.
+A home sounds it for anyone in its circle: a person it added, or anybody in a group it added, through a group or in private. If the same alarm comes in two ways, it sounds once. Anyone else's message is shown, and stays silent.
+Yours sounds in the homes that have you in their circle, so agree on that with your people.
 A home that has not chosen a circle yet hears its private groups and contacts. The computer that runs Meshy
 sounds it for up to five minutes, even with no page open, and every open page shows it. It stops when
 someone at home presses *I've seen it* or *I got this*, or when its sender takes it back or sends *OK* or *All clear*. A bulletin with an alarm is

@@ -49,7 +49,7 @@ function bulletinForm(before, done) {
     preview();
   });
   const alarm = make("input", { type: "checkbox", checked: Boolean(before.alert) });
-  const alarmRow = make("label", { className: "switch" }, alarm, make("span", {}, make("b", { textContent: "Sound an alarm" }), make("small", { textContent: "In the homes of your circle. Only for what cannot wait" })));
+  const alarmRow = make("label", { className: "switch" }, alarm, make("span", {}, make("b", { textContent: "Sound an alarm" }), make("small", { textContent: "In the homes there that have you in their circle. Only for what cannot wait" })));
   const loud = () => alarm.checked && isMine(to.input.value); // only for one's circle
   const colours = pickOne("Colour", "pin-colours", [["", "Usual"], ...Object.keys(PIN_COLOURS).map((key) => [key, capital(key)])].map(([key, words]) => {
     const dot = make("i");
