@@ -8,19 +8,26 @@
 
 #plain { grid-row: 2; grid-column: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--page); }
 .chatting #plain { display: none; }
-#plain-status { flex: none; position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: .3rem 1rem; padding: calc(var(--top, env(safe-area-inset-top)) + .55rem) 1.1rem .55rem; background: var(--honey); }
+#plain-status { flex: none; position: relative; isolation: isolate; overflow: hidden; display: flex; flex-wrap: wrap; align-items: center; gap: .3rem 1rem; padding: calc(var(--top, env(safe-area-inset-top)) + .55rem) 1.1rem .55rem; background: var(--honey); }
 #plain-status.ready { background: var(--sky); }
 #plain-status .words { flex: 1; min-width: 0; }
 #plain-status .words span { display: block; font-size: .9375rem; overflow-wrap: anywhere; }
 #plain-status b { font: 700 1.5rem/1.1 var(--label); }
 #plain-status > .secondary { flex: 1 0 100%; margin-bottom: .3rem; }
 /* The pigeon itself is what one presses. Its hat is a hint of where that leads. */
-.pigeon-button { flex: none; align-self: end; display: grid; min-height: 0; padding: 1rem .3rem 0; border-radius: var(--round); }
+.scene { position: relative; flex: none; align-self: end; padding: 1.1rem 1.5rem 0 0; --light: #fff3bd; --glow: rgb(255 205 80 / .42); }
+[data-theme=dark] .scene { --light: #cfe0ff; --glow: rgb(150 180 255 / .34); }
+/* The glow, around the middle of the sun or the moon */
+.scene::before { content: ""; position: absolute; z-index: -1; top: -5.1rem; right: -5.1rem; width: 12.5rem; height: 12.5rem; border-radius: 50%; background: radial-gradient(closest-side, var(--glow), transparent); pointer-events: none; }
+.pigeon-button { display: grid; min-height: 0; padding: 0; border-radius: var(--round); }
+.scene .pigeon { filter: drop-shadow(-.2rem .1rem .15rem var(--shadow)); }
+[data-theme=dark] .scene .pigeon { filter: brightness(.82) saturate(.8) drop-shadow(0 0 .3rem rgb(150 180 255 / .35)); }
+.shine { fill: none; stroke: var(--light, transparent); stroke-width: 2.6; stroke-linecap: round; opacity: .85; }
+.sky-button { position: absolute; top: 0; right: 0; display: grid; place-items: start end; width: var(--tap); height: var(--tap); min-height: 0; padding: .2rem .2rem 0 0; }
 .pigeon-button .pigeon { width: 5.2rem; }
 .hat { opacity: var(--hat, 0); }
 @media (hover: hover) { .pigeon-button:hover { --hat: 1; } }
 .pigeon-button:is(:active, :focus-visible) { --hat: 1; }
-#plain-status .sky-button { flex: none; align-self: start; display: grid; place-items: center; width: var(--tap); height: var(--tap); margin: -.1rem -.7rem 0 0; }
 .sky-button svg { width: 1.7rem; height: 1.7rem; stroke: var(--due); fill: var(--due); fill-opacity: .35; }
 [data-theme=dark] .sky-button svg { stroke: #dfe3ec; fill: #dfe3ec; }
 #plain-list .home { position: relative; display: flex; align-items: center; gap: .7rem; padding: .3rem 1rem; border: 1px solid var(--line); border-radius: var(--round-large); background: var(--panel); font: 700 1.0625rem/1.2 var(--label); }

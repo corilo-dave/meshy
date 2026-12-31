@@ -1043,7 +1043,7 @@ function headerIcons() {
   const cog = icon("cog", "Settings", COG_PATH, () => toggleMenu(cog));
   cog.setAttribute("aria-haspopup", "true");
   cog.ariaExpanded = "false";
-  const box = make("span", { className: "header-icons" }, skyButton(), icon("home", "Home", HOME_PATH, goHome), cog);
+  const box = make("span", { className: "header-icons" }, icon("home", "Home", HOME_PATH, goHome), cog);
   lightIcons(box);
   return box;
 }

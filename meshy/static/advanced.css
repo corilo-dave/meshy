@@ -90,7 +90,7 @@
 /* The header leads home, and the two switches are always beside it */
 #go-home { cursor: pointer; }
 /* The same panel as on the basic screen, with the robot */
-[data-level=advanced] :is(#list > header, #app #home header) { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: .2rem .6rem; padding-bottom: .6rem; background: var(--honey); }
+[data-level=advanced] :is(#list > header, #app #home header) { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: .2rem .6rem; padding-bottom: .6rem; background: var(--honey); position: relative; isolation: isolate; overflow: hidden; }
 [data-level=advanced] :is(#list > header, #app #home header).ready { background: var(--sky); }
 :is(#list > header, #home header) .header-icons { align-self: end; margin-left: -.5rem; }
 .mascot { grid-area: 1 / 2 / 3; align-self: end; }
