@@ -73,6 +73,8 @@ function drawPlain() {
   const parts = roomForHome.matches ? news.filter((line) => line.classList.contains("needs-help")) : news;
   if (parts.length) parts.splice(0, parts.length, make("div", { className: "lines" }, ...parts));
   $("plain-news").replaceChildren(...(roomForHome.matches ? news.filter((line) => !line.classList.contains("needs-help")) : []));
+  // On a phone this list is the home page itself.
+  if (roomForHome.matches) parts.unshift(make("button", { type: "button", className: "home go-home", onclick: goHome, data: { focus: "home" } }, draw("svg", { viewBox: "0 0 24 24", "aria-hidden": "true" }, draw("path", { d: HOME_PATH })), "Home"));
   const section = (title, kind, items, ...more) => {
     if (items.length) parts.push(make("section", {}, make("h2", { textContent: title }), make("ul", {}, ...items.map((item) => plainRow(kind, item))), ...more));
   };
@@ -87,12 +89,13 @@ function drawPlain() {
   section("Channels", "channels", channels);
   if (!people.length && !groups.length) parts.push(make("div", { className: "empty" }, pigeon(), make("p", { textContent: "Nobody here yet. Let’s add your people." })));
   $("plain-list").replaceChildren(...parts);
+  lightIcons($("plain"));
   $("plain-goes").hidden = !emergency?.target?.can_send;
   $("plain-to").textContent = emergency?.target ? `Goes to ${emergency.target.title}` : "";
   const left = emergency ? setupLeft() : [];
-  $("open-guide").textContent = left.length ? "Help me get set up" : "Help me do something else";
-  $("open-guide").classList.toggle("start", left.length > 0);
-  $("open-guide").classList.toggle("dot-due", left.length > 0 && homeDot().due); // practice is a part of it
+  $("next-step").hidden = !left.length;
+  $("next-step").textContent = NEXT[left[0]] ?? "";
+  $("next-step").onclick = () => showGuide(left[0], {}, true);
   if (focused) $("plain").querySelector(`[data-focus="${CSS.escape(focused)}"]`)?.focus();
   refreshGuide();
 }
@@ -121,6 +124,14 @@ function plainNews() {
 
 const pigeon = (asleep) => draw("svg", { viewBox: "0 0 132 100", class: asleep ? "pigeon asleep" : "pigeon", "aria-hidden": "true" }, draw("use", { href: "#pigeon" }));
 
+/** The sun by day, the moon by night: pressing it changes the colours. */
+function skyButton() {
+  const night = THEME === "dark";
+  const words = night ? "Light colours" : "Dark colours";
+  return make("button", { type: "button", className: "sky-button", title: words, ariaLabel: words, onclick: () => changeView("theme", night ? "light" : "dark") },
+    draw("svg", { viewBox: "0 0 24 24", "aria-hidden": "true" }, draw("path", { d: night ? "M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10z" : "M12 7.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9zM12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" })));
+}
+
 function drawPlainStatus() {
   if (ADVANCED || !state) return;
   const { status, name, stats } = state.radio;
@@ -140,9 +151,9 @@ function drawPlainStatus() {
   if (box.dataset.key === key) return;
   box.dataset.key = key;
   box.className = ready && !low ? "ready" : "not-ready";
-  const words = make("button", { type: "button", className: "go-home", title: "Home", onclick: goHome }, make("span", { role: "status" }, make("b", { textContent: word }), make("span", { textContent: detail })));
+  const words = make("div", { className: "words", role: "status" }, make("b", { textContent: word }), make("span", { textContent: detail }));
   const fix = make("button", { type: "button", className: "secondary", textContent: missing ? "Connect my radio" : "Help me fix it", onclick: () => (missing ? showGuide("radio", {}, true) : showGuide(reachable ? "fix" : "unreachable")) });
-  box.replaceChildren(words, headerIcons(), pigeon(!ready), ...(missing || !reachable || (!ready && status !== "connecting") ? [fix] : []));
+  box.replaceChildren(words, skyButton(), make("div", { className: "perch" }, pigeon(!ready), levelSwitch()), ...(missing || !reachable || (!ready && status !== "connecting") ? [fix] : []));
 }
 
 function plainCheckIn(kind) {

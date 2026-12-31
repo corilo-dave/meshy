@@ -10,12 +10,25 @@
 .chatting #plain { display: none; }
 #plain-status { flex: none; position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: .3rem 1rem; padding: calc(var(--top, env(safe-area-inset-top)) + .55rem) 1.1rem .55rem; background: var(--honey); }
 #plain-status.ready { background: var(--sky); }
-#plain-status .go-home { flex: 1; min-width: 0; padding: 0; border-radius: .5rem; text-align: left; }
-#plain-status .go-home span { display: block; }
-#plain-status .go-home span span { font-size: .9375rem; overflow-wrap: anywhere; }
+#plain-status .words { flex: 1; min-width: 0; }
+#plain-status .words span { display: block; font-size: .9375rem; overflow-wrap: anywhere; }
 #plain-status b { font: 700 1.5rem/1.1 var(--label); }
 #plain-status > .secondary { flex: 1 0 100%; margin-bottom: .3rem; }
-#plain-status .pigeon { flex: none; width: 4.2rem; margin-bottom: -.55rem; align-self: end; }
+/* The pigeon stands on the switch, under the sun or the moon. */
+.perch { flex: none; display: grid; justify-items: center; }
+.perch .pigeon { width: 4rem; margin-bottom: -.12rem; }
+.sky-button { flex: none; align-self: start; display: grid; place-items: center; width: var(--tap); height: var(--tap); margin: -.1rem -1rem 0 0; }
+.sky-button svg { width: 1.7rem; height: 1.7rem; stroke: var(--due); fill: var(--due); fill-opacity: .35; }
+[data-theme=dark] .sky-button svg { stroke: #dfe3ec; fill: #dfe3ec; }
+.level-switch { position: relative; display: inline-flex; align-items: center; gap: .4rem; min-height: 0; padding: .25rem .6rem .25rem .3rem; border: 1.5px solid var(--edge); border-radius: 1rem; background: var(--panel); color: var(--ink); font-size: .8125rem; font-weight: 600; line-height: 1; }
+.level-switch::after { content: ""; position: absolute; inset: -.6rem -.4rem; } /* room for a finger */
+.level-switch i { width: 1.7rem; height: 1rem; border-radius: 1rem; background: var(--off); }
+.level-switch i::before { content: ""; display: block; width: .8rem; height: .8rem; margin: .1rem; border-radius: 50%; background: var(--panel); box-shadow: 0 1px 2px var(--shadow); }
+.level-switch[aria-checked=true] i { background: var(--accent); }
+.level-switch[aria-checked=true] i::before { margin-left: .8rem; }
+#plain-list .home { position: relative; display: flex; align-items: center; gap: .7rem; padding: .3rem 1rem; border: 1px solid var(--line); border-radius: var(--round-large); background: var(--panel); font: 700 1.0625rem/1.2 var(--label); }
+#plain-list .home svg { width: 1.4rem; height: 1.4rem; stroke-width: 1.8; }
+#plain-list .home[aria-current] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 #plain-home { display: none; }
 #plain-list { flex: 1; min-height: 0; overflow-y: auto; display: grid; align-content: start; gap: 1.1rem; padding: 1rem max(1rem, env(safe-area-inset-right)) 1rem max(1rem, env(safe-area-inset-left)); }
 #plain-list h2 { margin-bottom: .4rem; font-size: 1.15rem; }
@@ -40,9 +53,11 @@
 #plain-foot { flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; padding: .7rem 1rem calc(.7rem + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: var(--panel); }
 #plain-foot .check-in { min-height: 4rem; font-size: 1.4rem; }
 #plain-foot p { grid-column: 1 / -1; font-size: .8125rem; color: var(--quiet); text-align: center; }
-#open-guide { grid-column: 1 / -1; }
-#open-guide.start { border-color: transparent; background: var(--honey); color: var(--warn); font-weight: 700; }
-[data-theme=dark] #open-guide.start { background: var(--blush); color: var(--accent); }
+#next-step, #open-guide { grid-column: 1 / -1; }
+#open-guide { font-weight: 600; }
+.pick-people { display: grid; gap: .5rem; max-height: 16rem; overflow-y: auto; }
+#guide-body .pick-people .switch { display: flex; }
+.far-away[open] { display: grid; gap: .9rem; }
 
 /* The guide, where a chat would be */
 #guide { display: none; grid-row: 2; grid-column: 1; min-width: 0; min-height: 0; flex-direction: column; background: var(--page); }
@@ -56,16 +71,16 @@
 #guide-body label { display: grid; gap: .3rem; font-weight: 600; }
 #guide-body h3 { font-size: 1.0625rem; }
 
-/* The icons beside "Ready", and the menu under the cog */
+/* The icons of the advanced header, and the menu under the cog */
 .header-icons { flex: none; display: flex; gap: .15rem; align-self: center; color: var(--quiet); }
-.header-icons button { position: relative; display: grid; place-items: center; width: var(--tap); height: var(--tap); border-radius: var(--round); }
+.header-icons button:not(.level-switch) { position: relative; display: grid; place-items: center; width: var(--tap); height: var(--tap); border-radius: var(--round); }
+.header-icons .level-switch { align-self: center; padding: .2rem; border-color: transparent; background: none; }
 .header-icons svg { width: 1.35rem; height: 1.35rem; stroke-width: 1.8; }
 .header-icons [aria-current] { background: var(--accent); color: var(--on-accent); }
-@media (pointer: fine) { .header-icons button { width: 2.4rem; height: 2.4rem; min-height: 0; } }
+@media (pointer: fine) { .header-icons button:not(.level-switch) { width: 2.4rem; height: 2.4rem; min-height: 0; } }
 @media (hover: hover) { .header-icons button:not([aria-current]):hover { color: var(--ink); background: var(--shadow); } }
 /* Left out where home is already open and nothing else can be */
 #home .header-icons .home { display: none; }
-@media (max-width: 47.99rem) { [data-level=simple] .header-icons .home { display: none; } }
 .menu { position: fixed; z-index: 5; display: grid; gap: .7rem; width: 17rem; padding: .9rem; border: 1px solid var(--line); border-radius: var(--round-large); background: var(--panel); box-shadow: 0 8px 30px var(--shadow); }
 .menu-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 0; }
 .menu-pair span { grid-column: 1 / -1; margin-bottom: .25rem; font-size: .875rem; color: var(--quiet); }

@@ -40,7 +40,7 @@ Meshy needs from the internet. After that it starts Meshy and opens the page, wi
 internet needed. For an icon on the desktop, right-click `start.bat`, choose *Show more
 options*, *Send to*, *Desktop (create shortcut)*, and name it Meshy.
 
-**For the rest of the household,** open *Settings*, under the cog, and choose
+**For the rest of the household,** open *Settings* (*Advanced*: under the cog; *Basic*: the help button, *change something*) and choose
 *Print emergency instructions*. That is one sheet, filled in with your own radio, address
 and access code, for someone who has never used it. You can add a photo of your radio to it.
 The photo stays in `data` on your PC.
@@ -164,7 +164,8 @@ the sender's name is only text that they chose, so your names are not used there
 ## Display
 
 There are two separate choices, kept on each device: *Basic* or *Advanced*, and *Light* or
-*Dark*. They are in the menu under the cog, beside *Ready*. Basic is one screen and a
+*Dark*. In *Basic*, the sun or moon beside the pigeon changes the colours, and the pigeon stands on the switch to
+*Advanced*. In *Advanced*, the same switch leads back, and the colours are in the menu under the cog. Basic is one screen and a
 guide. Advanced adds the map, signal strength, hops, routes, rooms, sensors and live radio
 figures, in a compact layout.
 
@@ -277,7 +278,7 @@ card, the map, the sums or the buttons, and earlier messages stay in their chat.
 Anyone can also type one by hand. The shape is described in `meshy/bulletins.py`. Nothing
 proves who sent a report, so Meshy always shows the name.
 
-**Two sets.** The menu under the cog says which bulletins are at hand on a device: *Emergency*, or
+**Two sets.** The menu under the cog (*Basic*: *All settings*) says which bulletins are at hand on a device: *Emergency*, or
 *Protest* with gatherings, police, surveillance, ways out, medics and the air. Every Meshy shows all
 of them, whichever it offers. The protest ones count as old after two hours without an update,
 instead of a day. Radios can be located while they send, and anyone can read an open channel.

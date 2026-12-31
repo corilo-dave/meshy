@@ -400,10 +400,10 @@ nav button:focus-visible { outline-offset: -3px; }
 .line.needs-help { border: 2px solid var(--bad); }
 .line.needs-help b { color: var(--bad); }
 .line.needs-help span { color: var(--ink); white-space: normal; }
-.header-icons .alarm::after, .header-icons .due::after { position: absolute; top: .3rem; right: .3rem; box-shadow: 0 0 0 2px var(--panel); content: ""; display: inline-block; width: .55rem; height: .55rem; border-radius: 50%; background: var(--due); }
-.header-icons .alarm::after { background: var(--bad); }
+:is(.header-icons, #plain-list) .home:is(.alarm, .due)::after { position: absolute; top: .3rem; right: .3rem; box-shadow: 0 0 0 2px var(--panel); content: ""; display: inline-block; width: .55rem; height: .55rem; border-radius: 50%; background: var(--due); }
+:is(.header-icons, #plain-list) .home.alarm::after { background: var(--bad); }
 /* The same dot, on what it is about */
-:is(.dot-due, .dot-help) > h3::after, .line.dot-due b::after, #open-guide.dot-due::after { content: ""; display: inline-block; width: .55rem; height: .55rem; margin-left: .5rem; border-radius: 50%; background: var(--due); }
+:is(.dot-due, .dot-help) > h3::after, .line.dot-due b::after { content: ""; display: inline-block; width: .55rem; height: .55rem; margin-left: .5rem; border-radius: 50%; background: var(--due); }
 .dot-help > h3::after { background: var(--bad); }
 #map-tools { flex: none; padding: .5rem 1rem; border-bottom: 1px solid var(--line); }
 #map-grow { display: none; }

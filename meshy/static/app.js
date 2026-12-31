@@ -1035,14 +1035,20 @@ function changeView(key, value) {
 const HOME_PATH = "M3.5 11.5 12 4l8.5 7.5M6 9.5V20h4.5v-5.5h3V20H18V9.5";
 const COG_PATH = "M12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8zM10.3 3h3.4l.5 2.6 1.7.9 2.5-.9 1.7 2.9-2 1.8v1.9l2 1.8-1.7 2.9-2.5-.9-1.7.9-.5 2.6h-3.4l-.5-2.6-1.7-.9-2.5.9-1.7-2.9 2-1.8v-1.9l-2-1.8 1.7-2.9 2.5.9 1.7-.9z";
 
-/** Two quiet icons beside "Ready", at both levels. Each is lit while its page is open. */
+/** The way to the advanced screen and back: a slide, the same one on both. */
+function levelSwitch() {
+  const words = ADVANCED ? "Advanced screen: on. Press for the basic one" : "Show the advanced screen";
+  return make("button", { type: "button", className: "level-switch", role: "switch", ariaChecked: String(ADVANCED), title: words, ariaLabel: words, onclick: () => changeView("level", ADVANCED ? "simple" : "advanced") }, make("i"), ...(ADVANCED ? [] : ["Advanced"]));
+}
+
+/** Quiet icons in the header of the advanced level. Each is lit while its page is open. */
 function headerIcons() {
   const icon = (page, words, path, onclick) =>
     make("button", { type: "button", className: page, title: words, ariaLabel: words, onclick }, draw("svg", { viewBox: "0 0 24 24", "aria-hidden": "true" }, draw("path", { d: path })));
   const cog = icon("cog", "Settings", COG_PATH, () => toggleMenu(cog));
   cog.setAttribute("aria-haspopup", "true");
   cog.ariaExpanded = "false";
-  const box = make("span", { className: "header-icons" }, icon("home", "Home", HOME_PATH, goHome), cog);
+  const box = make("span", { className: "header-icons" }, levelSwitch(), icon("home", "Home", HOME_PATH, goHome), cog);
   lightIcons(box);
   return box;
 }
@@ -1056,7 +1062,7 @@ function lightIcons(place = document) {
   const page = $("app").classList;
   const home = ADVANCED ? page.contains("homing") : !["chatting", "guiding", "setting"].some((name) => page.contains(name));
   for (const [name, open] of [["home", home], ["cog", page.contains("setting")]]) {
-    for (const button of place.querySelectorAll(`.header-icons .${name}`)) {
+    for (const button of place.querySelectorAll(`:is(.header-icons, #plain-list) .${name}`)) {
       if (open) button.setAttribute("aria-current", "page");
       else button.removeAttribute("aria-current");
     }
@@ -1064,7 +1070,7 @@ function lightIcons(place = document) {
   // A dot on the way home: red when someone needs help, amber when it is time to practise.
   // The same dot marks the section that it is about.
   const { helping, due } = homeDot();
-  for (const button of place.querySelectorAll(".header-icons .home")) {
+  for (const button of place.querySelectorAll(":is(.header-icons, #plain-list) .home")) {
     button.classList.toggle("alarm", helping);
     button.classList.toggle("due", due);
     button.ariaLabel = button.title = helping ? "Home, someone needs help" : due ? "Home, time to practise" : "Home";
@@ -1181,7 +1187,7 @@ function drawSettings() {
       choice("Share Meshy", "A link to download it, for a neighbour’s computer", showShareMeshy),
     ),
     card("Alerts", ...alarmSettings()),
-    ...(ADVANCED ? [] : [card("Bulletins", settingSwitch("Use bulletins on this screen", "Report power, water, roads and more. Advanced always has them, with a map", BULLETINS, (on) => changeView("basic bulletins", on ? "on" : "off")))]),
+    ...(ADVANCED ? [] : [card("Bulletins", ...(BULLETINS ? [settingSwitch("For a protest", "Offers gatherings, police and medics, instead of power and water", reportSet() === "protest", (on) => chooseSet(on ? "protest" : "emergency"))] : []), settingSwitch("Use bulletins on this screen", "Report power, water, roads and more. Advanced always has them, with a map", BULLETINS, (on) => changeView("basic bulletins", on ? "on" : "off")))]),
     card("Got it",
       settingSwitch("Also in open channels", "Private messages and groups always have it. In a channel, every answer takes airtime from everyone nearby", localStorage.getItem("got in channels") === "on", (on) => {
         localStorage.setItem("got in channels", on ? "on" : "off");
@@ -1192,7 +1198,7 @@ function drawSettings() {
       choice("Get help", "Works without internet", () => showGuide("trouble")),
       choice("How MeshCore works", "Two-way radios and messages, in plain words", showPrimer),
     ),
-    quiet(`The colours${BULLETINS ? ", the basic or advanced screen, and which bulletins are offered" : " and the basic or advanced screen"} are in the menu under the cog. They only change on this device${ADVANCED ? "" : ", and so do bulletins"}, and so does “Got it”.`),
+    quiet(ADVANCED ? "The colours, the basic or advanced screen, and which bulletins are offered are in the menu under the cog. They only change on this device, and so does “Got it”." : "The sun or moon beside the pigeon changes the colours, and the switch under it shows the advanced screen. They only change on this device, and so do bulletins and “Got it”."),
     make("p", { className: "version", textContent: /^\d/.test(state.version) ? `Meshy ${state.version}` : `Meshy · ${state.version}` }),
   ));
 }
