@@ -75,7 +75,12 @@ let groupFocus = null; // what was just pressed: it is replaced when the list is
 
 function showGroup(c) {
   const box = make("div", { className: "group-people", data: { id: c.id } }, quiet("Loading…"));
-  openSheet("People in this group", ...circleOf(c.id), box);
+  const mine = c.id === emergency?.target?.id;
+  const making = mine ? quiet("This is your circle: your messages, check-ins and practices go here first.") : doing(other("Make this my circle", null), async () => {
+    await makeCircle(c.id);
+    showGroup(c);
+  });
+  openSheet("People in this group", ...circleOf(c.id), making, box);
   loadGroup(box);
 }
 

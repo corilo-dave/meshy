@@ -125,7 +125,10 @@ class Emergency:
         return {**kept, "to": chat, "status": status, "answer": answer}
 
     def _practice(self) -> dict:
+        # A practice with another circle says nothing about this one.
+        target = self.db.get("emergency_target")
         tries = self.db.sent_starting_with("TEST - ")
+        tries = [m for m in tries if not target or m["conversation_id"] == target]
         days = int(self.db.get("emergency_days") or PRACTISE_EVERY)
         success = None
         for message in tries:

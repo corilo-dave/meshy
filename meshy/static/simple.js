@@ -10,14 +10,18 @@ const roomForHome = matchMedia("(min-width: 48rem)"); // as in simple.css
 
 /** On a phone it is all one page. Beside the list there is room for a home page. */
 function placeButtons() {
-  if (ADVANCED) { // the same form, with the people
-    $("people-now").prepend($("tell-box"));
+  if (ADVANCED) { // the same form, on the overview beside the circle
+    $("overview-talk").append($("tell-box"), $("main-circle"));
     (roomForHome.matches ? $("people-page") : $("people")).prepend($("people-now"));
     return drawHome();
   }
-  if (roomForHome.matches) $("plain-home").firstElementChild.append($("plain-start"), $("plain-two"), $("plain-do"), $("plain-foot"));
+  if (roomForHome.matches) {
+    $("plain-list").prepend($("plain-urgent"), $("plain-invites"), $("plain-cards"));
+    $("my-circle").before($("plain-start"));
+    $("my-circle").after($("plain-two"), $("plain-do"), $("plain-foot"));
+  }
   else {
-    $("plain-invites").after($("plain-start"), $("plain-two"), $("plain-do"));
+    $("plain-invites").after($("plain-start"), $("plain-cards"), $("plain-two"), $("plain-do"));
     $("plain").append($("plain-foot"));
   }
   drawPlain();
@@ -98,7 +102,6 @@ function drawPlain() {
   if (wrote.length) urgent.push(plainLine(`New from ${listed.format(wrote.length > 3 ? [...wrote.slice(0, 2).map((item) => item.name), `${wrote.length - 2} more`] : wrote.map((item) => item.name))}`, wrote[0].text, "", () => openChat(wrote[0].id)));
   urgent.push(...updateNews()); // at the top: below the form, nobody found it
   $("plain-urgent").replaceChildren(...urgent);
-  if (emergency) placeJobs();
   $("plain-news").replaceChildren(...news.filter((line) => !urgent.includes(line)), ...bulletinsNow());
   const parts = [];
   const section = (title, kind, items, ...more) => {
@@ -110,12 +113,12 @@ function drawPlain() {
     everyoneShown = true;
     drawPlain();
   };
-  parts.push(make("section", {}, make("ul", {}, make("li", {}, meRow()))));
   section("People", "people", few, ...(few.length < people.length ? [more] : []));
   if (roomForHome.matches) section("Groups", "groups", groups); // on a phone they are the circles
   section("Channels", "channels", channels);
   if (!people.length && !groups.length) parts.push(make("div", { className: "empty" }, pigeon(), make("p", { textContent: "Nobody here yet. Find your people first." })));
   $("plain-rows").replaceChildren(...parts);
+  drawTopCards();
   drawTell();
   drawFindPeople();
   if (emergency) drawTwo();
@@ -124,14 +127,27 @@ function drawPlain() {
   refreshGuide();
 }
 
-/** Finding people comes first until there is somebody to tell. After that, telling them does. */
-function placeJobs() {
-  const [box, find, tell] = [$("plain-do"), $("find-people"), $("tell-box")];
-  const first = emergency.target?.can_send ? tell : find;
-  if (box.firstElementChild === first || box.contains(document.activeElement)) return;
-  if (first === tell) box.append(find); // below the bulletins
-  else box.prepend(find);
+/** Me, and my circle: whom one thinks of first. Each opens its own page. */
+function drawTopCards() {
+  const { target, practice, people } = emergency ?? {};
+  const circle = circles.find((c) => c.id === target?.id);
+  const [tone, words] = circle ? middleWords(circle) : ["", ""];
+  const helping = people?.some((p) => p.help);
+  const news = helping ? "Somebody needs help" : !target ? "Choose who is in it" : circle?.message || circle?.unread ? words : practice.due ? "Time to practise" : "Ready when you need it";
+  const card = (className, picture_, title, name, detail, onclick) => make("button", { type: "button", className: `top-card ${className}`, data: { focus: `card ${title}` }, onclick }, picture_, make("b", { textContent: title }), make("span", { textContent: name }), make("small", { textContent: detail }));
+  const mine = badgeFor("groups", target?.title ?? "?");
+  $("plain-cards").replaceChildren(
+    card("me-row", badgeFor("people", myName() || "Me"), "Me", myName() || "Add your name", meWords(), chooseMe),
+    card(`circle-card${helping || ["new", "called"].includes(tone) ? " new" : practice?.due ? " due" : ""}`, make("div", { className: "ring" }, ...(circle ? [ringOf(circle)] : []), mine), "My circle", target?.title ?? "Not chosen yet", news, showCircle));
 }
+
+/** On a phone a page of its own. On a wide screen it is what the main area shows by itself. */
+function showCircle() {
+  if (ADVANCED || roomForHome.matches) return goHome();
+  openPage("circle");
+}
+$("leave-circle").onclick = leaveHome;
+$("change-circle").onclick = showTargets;
 
 const plainLine = (title, detail, className, onclick) => make("button", { type: "button", className: `line ${className}`, data: { focus: `line ${title}` }, onclick }, make("b", { textContent: title }), make("span", { textContent: detail }));
 
@@ -237,7 +253,7 @@ function drawStatusPanels() {
     box.dataset.key = key;
     for (const [name_, on_] of [["ready", ready && !low], ["alarm", Boolean(helping)]]) box.classList.toggle(name_, on_);
     // The way home from anywhere: beside the list, no other button is needed for it.
-    const words = make("button", { type: "button", className: "words", title: helping ? "Read it" : ADVANCED ? "My equipment" : "Home", onclick: helping ? showPeople : ADVANCED ? () => openPage("home") : goHome }, make("span", { role: "status" }, make("b", { textContent: word }), make("small", { textContent: detail })));
+    const words = make("button", { type: "button", className: "words", title: helping ? "Read it" : ADVANCED ? "Overview" : "Home", onclick: helping ? showPeople : ADVANCED ? () => openPage("home") : goHome }, make("span", { role: "status" }, make("b", { textContent: word }), make("small", { textContent: detail })));
     const fix = make("button", { type: "button", className: "secondary", textContent: missing ? "Connect my radio" : "Help me fix it", onclick: () => (missing ? showGuide("radio", {}, true) : showGuide(reachable ? "fix" : "unreachable")) });
     box.replaceChildren(words, pigeonButton(!ready), ...((missing ? ADVANCED : !reachable || (!ready && status !== "connecting")) ? [fix] : []));
   }

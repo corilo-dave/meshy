@@ -35,6 +35,7 @@
 <script src="/static/telemetry.js" defer></script>
 <script src="/static/flock.js" defer></script>
 <script src="/static/circle.js" defer></script>
+<script src="/static/overview.js" defer></script>
 <script src="/static/simple.js" defer></script>
 <script src="/static/hello.js" defer></script>
 <script src="/static/setup.js" defer></script>
@@ -148,7 +149,7 @@
       <button id="show-chats" aria-pressed="true">Chats</button>
       <button id="show-people" aria-pressed="false">People</button>
       <button id="show-bulletins" aria-pressed="false">Bulletins</button>
-      <button id="show-radio" title="My equipment" aria-pressed="false">Radio</button>
+      <button id="show-radio" aria-pressed="false">Overview</button>
     </nav>
     <div id="chats">
       <div class="pair"><button id="add-group" type="button" class="secondary">Add a group or channel</button></div>
@@ -207,16 +208,35 @@
       <div id="plain-urgent"></div>
       <div id="plain-invites"></div>
       <section id="plain-start" hidden></section>
+      <div id="plain-cards"></div>
       <div id="plain-two"></div>
       <div id="plain-do">
+        <section id="plain-circles" hidden></section>
+        <div id="plain-news"></div>
         <section id="find-people" aria-labelledby="find-title">
           <h2 id="find-title">Find your people</h2>
           <input id="plain-find" type="search" aria-label="A name, a radio, or a link they sent you" placeholder="A name, a radio, or their link" autocomplete="off" autocapitalize="off" spellcheck="false">
           <div id="plain-found"></div>
           <button id="add-another-way" type="button" class="plain">Add a person another way</button>
         </section>
+      </div>
+      <div id="plain-rows"></div>
+    </div>
+    <div id="plain-foot">
+      <button id="open-guide" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8zM10.3 3h3.4l.5 2.6 1.7.9 2.5-.9 1.7 2.9-2 1.8v1.9l2 1.8-1.7 2.9-2.5-.9-1.7.9-.5 2.6h-3.4l-.5-2.6-1.7-.9-2.5.9-1.7-2.9 2-1.8v-1.9l-2-1.8 1.7-2.9 2.5.9 1.7-.9z"/></svg><span><b>Everything else</b><small>People, groups, settings and help</small></span><svg class="on" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+    </div>
+  </section>
+
+  <section id="plain-home" aria-labelledby="circle-title">
+    <header>
+      <button id="leave-circle" class="icon" aria-label="Back to the list"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <h2 id="circle-title">My circle</h2>
+      <button id="change-circle" type="button" class="plain">Change</button>
+    </header>
+    <div>
+      <div id="my-circle">
         <section id="tell-box" aria-labelledby="tell-title">
-          <h2 id="tell-title">Let your people know</h2>
+          <h2 id="tell-title">Let your circle know</h2>
           <form id="tell">
             <div id="tell-paper">
               <textarea id="tell-text" rows="4" aria-labelledby="tell-title" autocapitalize="sentences"></textarea>
@@ -231,22 +251,13 @@
             <p id="tell-left" class="quiet"></p>
             <p id="tell-error" class="error" role="alert"></p>
             <button id="tell-send" class="primary">Send</button>
-            <label id="tell-to-row"><span></span> <select id="tell-to"></select></label>
             <p id="tell-sent" role="status" hidden></p>
           </form>
         </section>
-        <section id="plain-circles" hidden></section>
-        <div id="plain-news"></div>
+        <section id="main-circle" hidden></section>
+        <div id="circle-practice"></div>
       </div>
-      <div id="plain-rows"></div>
     </div>
-    <div id="plain-foot">
-      <button id="open-guide" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8zM10.3 3h3.4l.5 2.6 1.7.9 2.5-.9 1.7 2.9-2 1.8v1.9l2 1.8-1.7 2.9-2.5-.9-1.7.9-.5 2.6h-3.4l-.5-2.6-1.7-.9-2.5.9-1.7-2.9 2-1.8v-1.9l-2-1.8 1.7-2.9 2.5.9 1.7-.9z"/></svg><span><b>Everything else</b><small>People, groups, settings and help</small></span><svg class="on" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
-    </div>
-  </section>
-
-  <section id="plain-home" aria-label="Home">
-    <div></div>
   </section>
 
   <section id="chat" aria-label="Chat">
@@ -355,17 +366,21 @@
     <div id="guide-body"></div>
   </section>
 
-  <section id="home" aria-label="My equipment">
+  <section id="home" aria-label="Overview">
     <header>
       <button id="leave-home" class="icon" aria-label="Back to the list">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
       </button>
-      <h2>My equipment</h2>
+      <h2>Overview</h2>
       <button id="open-plan" type="button" class="secondary"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5l1.8 1.8L9 5M4 15.5l1.8 1.8L9 14M12.5 7H20M12.5 16H20"/></svg>Set up and share</button>
       <button id="open-settings" type="button" class="secondary"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8zM10.3 3h3.4l.5 2.6 1.7.9 2.5-.9 1.7 2.9-2 1.8v1.9l2 1.8-1.7 2.9-2.5-.9-1.7.9-.5 2.6h-3.4l-.5-2.6-1.7-.9-2.5.9-1.7-2.9 2-1.8v-1.9l-2-1.8 1.7-2.9 2.5.9 1.7-.9z"/></svg>Settings</button>
     </header>
     <div id="home-page">
       <div id="home-news"></div>
+      <section id="overview-state" aria-labelledby="overview-title" hidden></section>
+      <div id="overview-talk"></div>
+      <section id="overview-groups" hidden></section>
+      <h2 class="overview-part">My equipment</h2>
       <div id="radio-list"></div>
       <section id="active-radio" aria-labelledby="active-title">
         <header><div><h3 id="active-title"></h3><p id="facts" class="quiet"></p></div><div class="active-do"><button id="announce" type="button" class="secondary" title="Tells radios in reach that yours is here, so that others can add you. Once in a while is enough.">Announce my radio</button><button id="check-everything" type="button" class="secondary">Check everything</button></div></header>

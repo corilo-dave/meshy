@@ -21,7 +21,8 @@ function signed(text, limit = 160) {
 }
 const meWords = () => (noRadio() ? "No radio yet" : `Radio ${state.radio.name || "not reached yet"}`);
 
-/** Above the people, on both screens, and not one of them: this opens a page and not a chat. */
+/** Above the people of the advanced level, and not one of them: this opens a page and not a chat.
+ *  The basic level has a card (drawTopCards). */
 function meRow() {
   const name = myName();
   return make("button", { type: "button", className: "who me-row", data: { focus: "me" }, onclick: chooseMe },
@@ -33,6 +34,7 @@ const ME_TABS = { me: "Me", code: "My code", meshy: "Share Meshy" };
 /** While its page is open, Me is the one that is chosen in the list, and no chat is (app.css). */
 function markMe() {
   const titles = [$("sheet-title").textContent, ...sheetsBelow.map((page) => page.title)];
+  $("app").classList.toggle("on-page", $("sheet").open);
   $("app").classList.toggle("on-me", $("sheet").open && titles.some((title) => Object.values(ME_TABS).includes(title)));
 }
 

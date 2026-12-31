@@ -74,7 +74,18 @@ const RADIO_STEPS = {
         choice("My radio is new, or ran something else", "Meshy leads you through it. This part needs the internet", () => guideTo("flash", { ...trip(data), fresh: true })),
         choice("I have no radio yet", "What to look for", () => guideTo("buy", trip(data))),
         ...(data.restore ? [] : [choice("My radio broke, or is lost", "A new one can take its place", () => guideTo("broken", trip(data)))]),
-        ...(state.radios.some((r) => r.key) || state.looking_around ? [] : [lookChoice()])),
+        ...(state.looking_around ? [] : state.radios.some((r) => r.key) ? [choice("A simulated radio", "A pretend neighbourhood with groups, people and channels, to try things", () => guideTo("pretend"))] : [lookChoice()])),
+    ],
+  },
+  /** With a real radio it takes that one's place for a while, for everyone. So it asks first. */
+  pretend: {
+    part: "radio",
+    title: "Try a simulated radio?",
+    draw: () => [
+      say("It has five groups with many people in them, open channels, repeaters, a room and a sensor. They answer you, and nothing is really sent."),
+      make("p", { className: "warning", textContent: `Meanwhile ${state.radio.name || "your own radio"} is not connected, for everyone at home. Its new messages wait on the radio, and a call for help sounds no alarm.` }),
+      doing(big("Start the simulation"), () => lookAround(true)),
+      quiet("Press Leave at the top to go back. It also ends by itself after an hour, or when Meshy restarts. Nothing of it is kept."),
     ],
   },
   buy: {

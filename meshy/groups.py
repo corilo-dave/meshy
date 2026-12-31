@@ -64,13 +64,41 @@ class Groups:
 
     def circles(self) -> list[dict]:
         """Every private group as a circle: who is in it, who got our latest message there, and
-        what is new. "in" means that they were heard there, or that the owner said so. Somebody
-        who was only invited may never have come, so nobody has to wait for them."""
-        return [
+        what is new. The owner's own circle can also be one person. "in" means that they were
+        heard there, or that the owner said so. Somebody who was only invited may never have
+        come, so nobody has to wait for them."""
+        groups = [
             self._circle(self.chat.describe(group))
             for group in self.db.conversations()
             if group["channel_kind"] == "private" and group["active"]
         ]
+        target = self.db.get("emergency_target") or ""
+        person = target.startswith("dm-") and self.db.contact(target.removeprefix("dm-"))
+        return [self._circle_of_one(target, person), *groups] if person else groups
+
+    def _circle_of_one(self, id: str, person: dict) -> dict:
+        """Their radio confirms a message by itself, so nobody has to press "Got it"."""
+        chat = self.db.conversation(id)  # none before the first message
+        message = self._asked(id) if chat else None
+        got = bool(message) and (message["status"] == "delivered" or bool(message["got"]))
+        one = {"public_key": person["public_key"], "name": person["name"], "in": True, "got": got}
+        return {
+            "id": id,
+            "title": person["name"],
+            "can_send": True,
+            "unread": chat["unread"] if chat else 0,
+            "mentioned_at": None,
+            "message": self._short(message),
+            "people": [one],
+        }
+
+    @staticmethod
+    def _short(message: dict | None) -> dict | None:
+        return message and {
+            "text": message["text"],
+            "at": message["created_at"],
+            "status": message["status"],
+        }
 
     def _circle(self, group: dict) -> dict:
         found = self.people(group["id"])
@@ -99,8 +127,7 @@ class Groups:
             "can_send": group["can_send"],
             "unread": group["unread"],
             "mentioned_at": max(called, default=None),
-            "message": message
-            and {"text": message["text"], "at": message["created_at"], "status": message["status"]},
+            "message": self._short(message),
             "people": [
                 {key: person[key] for key in ("public_key", "name", "in")}
                 | {"got": bool(got & person["names"])}

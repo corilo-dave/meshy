@@ -419,18 +419,20 @@ function followAddress() {
   }
   if (!ADVANCED && id === "home") id = null; // the simple level has one screen
   uncover();
+  if (ADVANCED && id === "circle") id = "home"; // it is there
   const homing = id === "home";
+  const circling = id === "circle";
   const guiding = id === "guide";
   const setting = id === "settings";
   const peopling = ADVANCED && id === "people";
   reading = ADVANCED && id?.startsWith("bulletin-") ? { id: Number(id.slice(9)) } : null;
-  if (homing || peopling || setting || guiding || id?.startsWith("bulletin-")) id = null;
-  for (const [name, open] of [["setting", setting], ["homing", homing], ["peopling", peopling], ["reading", Boolean(reading)], ["chatting", Boolean(id)]]) $("app").classList.toggle(name, open);
+  if (homing || circling || peopling || setting || guiding || id?.startsWith("bulletin-")) id = null;
+  for (const [name, open] of [["setting", setting], ["homing", homing], ["circling", circling], ["peopling", peopling], ["reading", Boolean(reading)], ["chatting", Boolean(id)]]) $("app").classList.toggle(name, open);
   showGuidePane(guiding);
   if (peopling) showList("people");
   drawPanels();
   drawSettings();
-  if (homing || peopling) {
+  if (homing || circling || peopling) {
     drawHome();
     refreshHome(0);
   }

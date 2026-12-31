@@ -6,7 +6,7 @@ sends and receives short text messages with no network. Meshy runs on a PC besid
 radio, and phones at home open it in their browser over Wi-Fi. Once installed, it needs no
 internet.
 
-- **Let your people know:** write to them from the first page (in *Advanced*, under *People*), with a label if you like, such as *I'm OK*,
+- **Let your circle know:** choose one circle, a group or just one person. Your messages go there, with a label if you like, such as *I'm OK*,
   *I need help* or *On my way*.
 - **Circles:** each group is a circle with everybody's face on it. It lights up as people press *Got it*, and closes when all have.
 - **Practise:** Meshy checks that it works, and reminds you to try again.
@@ -47,7 +47,7 @@ Meshy needs from the internet. After that it starts Meshy and opens the page, wi
 internet needed. For an icon on the desktop, right-click `start.bat`, choose *Show more
 options*, *Send to*, *Desktop (create shortcut)*, and name it Meshy.
 
-**For the rest of the household,** open *Settings* (*Advanced*: at the top of *My equipment*; *Basic*: *Everything else*) and choose
+**For the rest of the household,** open *Settings* (*Advanced*: at the top of the *Overview*; *Basic*: *Everything else*) and choose
 *Print emergency instructions*. That is one sheet, filled in with your own radio, address
 and access code, for someone who has never used it. It has the photo
 of the active radio, and *Our repeaters*: photo, name and place of those that you look after. Write in the box where each
@@ -70,19 +70,25 @@ Then, each time, with no internet needed:
 Open http://localhost:8080/ and enter the access code that it prints. Press Ctrl+C to
 stop it. On Mac or Linux, use `.venv/bin/` in place of `.venv\Scripts\`.
 
-**The first page of *Basic*** has *Set up*, a nest seen from above with an outline for each part of your plan that fills in with an egg, and *Practise*, a flock that flies out with
-your practice and is home once somebody answered. Below them you write to your people. Then come **your circles**: press the
+**The first page of *Basic*** has *Set up*, a nest seen from above with an outline for each part of your plan that fills in with an egg, below two cards, *Me* and *My circle*.
+
+**My circle.** One group is your circle, or just one person. Choose it once, and practise with it now and then: that is all it takes
+to be ready. *My circle* opens its page: what you write there always goes to your circle, the ring shows who got it, and
+*Practise* is a flock that flies out with your practice and is home once somebody answered. *Change* chooses another, and so does
+*Make this my circle* on the page of a group. In *Advanced*, all this is at the top of the *Overview*, with what is still to be done.
+
+**Your other groups** are drawn as circles too. Press the
 middle to write to everyone, or a face to write to that person. After you send something, the ring shows who pressed *Got it*. Someone
 whom you invited is faint until they were heard in the group, and nobody waits for them. People who use another MeshCore app have
 no *Got it* button, so their part stays unlit.
 
 **Set up and share** is the one place for all that is done once, in *Everything else* (*Basic*) or at the top of
-*My equipment* (*Advanced*). First **your emergency plan**, in seven steps that show what is done: a radio, your people, a
-group, a practice, a backup, your phones and the printed sheet. *Basic* shows how far you are on its first screen. Then
+the *Overview* (*Advanced*). First **your emergency plan**, in seven steps that show what is done: a radio, your people, a
+group, a practice, a backup, your phones and the printed sheet. Both screens show how far you are. Then
 **bring others in**: invite someone, give a neighbour Meshy, help them choose a radio, find people nearby, and in
 *Advanced* put up a repeater or make a room. *Settings* only has how Meshy behaves.
 
-**Your radio.** You can start Meshy without one. *Just look around* shows it with a simulated radio and pretend people, clearly marked, and sends nothing. It is only offered while you have no radio, and ends when you leave it or Meshy restarts. It leads you through all of it: what to look for, putting
+**Your radio.** You can start Meshy without one. *Just look around* shows it with a simulated radio and pretend people, clearly marked, and sends nothing. With a radio of your own, it is under *Add a radio*, *A simulated radio*: five groups full of people who answer, open channels, repeaters, a room and a sensor. **Meanwhile your own radio is not connected**, for everyone at home, so it ends by itself after an hour, when you press *Leave*, or when Meshy restarts. Meshy leads you through all of it: what to look for, putting
 MeshCore on a new radio, connecting it, its name and region, your people, a group and a first practice.
 Later, press *Add a radio*. Only one part needs the internet: MeshCore's own
 [flasher](https://flasher.meshcore.io) puts the *companion* firmware on the radio, over a USB cable, in Chrome or Edge.
@@ -329,8 +335,8 @@ Meshy does not show who is in: the room only tells that about its admins. This h
 
 ## A repeater you look after
 
-*Advanced* opens with *My equipment*: your radios, the figures and live traffic of the active one, and
-your repeaters and sensors. Pressing *Ready*, at the top left, leads back to it, and on a phone the tab *Radio* does. There, press *Add or manage one*, *A repeater*, and log in
+*Advanced* opens with the *Overview*. Below your circle and groups, it has *My equipment*: your radios, the figures and live traffic of the active one, and
+your repeaters and sensors. Pressing *Ready*, at the top left, leads back to it, and on a phone the tab *Overview* does. There, press *Add or manage one*, *A repeater*, and log in
 with its admin password. Then you can check its battery, noise and traffic, see whom it hears,
 make it announce itself, set its clock, change its name, place and transmit power, stop or start
 repeating, and restart it. It all goes over the air, so your radio must be able to reach it, and

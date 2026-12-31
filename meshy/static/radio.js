@@ -135,7 +135,7 @@ function drawRadioBar() {
   document.querySelector("meta[name=theme-color]").content = colour ? getComputedStyle($("radio-bar")).backgroundColor : THEME === "dark" ? "#14171a" : "#ffffff";
 }
 
-/** Everyone at home sees the simulation, so it is only offered while they have no radio. */
+/** Everyone at home sees the simulation. With a real radio, a page asks first (setup.js). */
 const lookAround = (on) => api("PUT", "/look-around", { marked: on });
 const lookChoice = () => choice("Just look around", "A simulation with pretend people. Nothing is sent, and you can leave it at any time", () => lookAround(true).catch((error) => toast(error.message)));
 

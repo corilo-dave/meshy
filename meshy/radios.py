@@ -21,6 +21,7 @@ from .config import RadioConfig
 from .db import Database
 from .devices import REPEATER
 from .errors import Refused
+from .fake_town import FAMILY, group_secret
 from .photos import Photos
 from .radio_setup import NONE, RadioSetup
 from .service import ChatService, channel_id, radio_change
@@ -33,6 +34,7 @@ PRETEND = 0  # the simulated radio of "Just look around", which is never saved i
 BRIGHT = ("rose", "cyan", "orange", "purple", "yellow", "green", "magenta")  # in this order
 COLOURS = (*BRIGHT, "blue", "teal", "violet", "rust", "grey")
 REACH_SECONDS = 60  # Bluetooth can take a while
+LOOK_SECONDS = 3600  # then a real radio takes its place back
 VISIT_SECONDS = 60  # without a request, before Meshy lets go of a radio that is not in use
 
 
@@ -59,6 +61,7 @@ class Radios:
         # A radio that is not in use, while it is being set up: its id, itself and its facts
         self._visited: tuple[int, radio.Radio, radio.RadioInfo] | None = None
         self._leaving: asyncio.Task | None = None
+        self._looking: asyncio.Task | None = None  # ends the simulation
         # Entries whose radio has become another one of the list, from a backup
         self._replaced: set[int] = set()
         self.restoring: dict | None = None  # how far it is, or how the last one ended
@@ -100,7 +103,7 @@ class Radios:
         self.awake.close()
         await self._leave()
         self.service.stopping = True
-        for task in [*self._later, self._task]:
+        for task in [*self._later, self._looking, self._task]:
             if task:
                 task.cancel()
                 await asyncio.gather(task, return_exceptions=True)
@@ -584,24 +587,34 @@ class Radios:
 
     async def look_around(self, on: bool) -> None:
         """A simulated radio with pretend people, to see what Meshy does. Everyone at home sees
-        it, so it is only there while they have no radio: it must never stand in the way of a
-        real one. A restart ends it, and nothing of it is kept."""
+        it, and a real radio is not connected meanwhile. So that one comes back by itself, after
+        a while and after a restart. Nothing of the simulation is kept."""
+        if on and self.restoring and self.restoring["running"]:
+            raise Refused("busy", "A backup is being restored. Wait until it is done.", 409)
         async with self._lock:
             if on == self.looking_around:
                 return
             if on:
-                if any(entry["key"] for entry in self.known.values()):
-                    message = "You have a radio. The simulation is only for those without one."
-                    raise Refused("has_radio", message, 409)
                 self._real = self.now
                 self._delete(PRETEND)
                 self.known[PRETEND] = {"id": PRETEND, "name": "Simulated radio", "key": ""}
                 await self._switch(PRETEND)
+                # Its check-ins go to the family, as in a home that is set up.
+                self.db.set("emergency_target", channel_id(group_secret(FAMILY)))
+                if self.known[self._real]["key"]:
+                    self._looking = asyncio.create_task(self._look_no_longer())
             else:
+                if self._looking and self._looking is not asyncio.current_task():
+                    self._looking.cancel()
+                self._looking = None
                 await self._switch(self._real)
                 self.known.pop(PRETEND)
                 self._delete(PRETEND)
                 self._tell("radios", {"radios": self.overview()})
+
+    async def _look_no_longer(self) -> None:
+        await asyncio.sleep(LOOK_SECONDS)
+        await self.look_around(False)
 
     async def use(self, id: int) -> None:
         self._must_be_real()

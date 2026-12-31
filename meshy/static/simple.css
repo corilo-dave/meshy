@@ -70,7 +70,38 @@
 :is(#plain-urgent, #plain-news):empty { display: none; }
 
 /* Set up and practise: a nest and a flock (flock.js) */
-#plain-two { display: grid; grid-template-columns: 1fr 1fr; gap: .7rem; }
+#plain-two:empty, #plain-two[hidden] { display: none; }
+#plain-two .home-card, #circle-practice .home-card { grid-template-columns: 8rem minmax(0, 1fr); align-items: center; align-content: center; gap: 0 1rem; width: 100%; }
+:is(#plain-two, #circle-practice) .home-card svg { grid-row: span 2; margin: 0; }
+:is(#plain-two, #circle-practice) .home-card b { align-self: end; }
+:is(#plain-two, #circle-practice) .home-card small { align-self: start; }
+
+/* Me and my circle, first of all */
+#plain-cards { display: grid; grid-template-columns: 1fr 1fr; gap: .7rem; }
+.top-card { display: grid; justify-items: center; align-content: start; gap: .15rem; min-width: 0; padding: .9rem .6rem .8rem; border: 1.5px solid var(--line); border-radius: var(--round-large); background: var(--panel); text-align: center; }
+.top-card b { font: 700 1.2rem/1.2 var(--label); }
+.top-card :is(small, span:not(.face)) { max-width: 100%; overflow: hidden; color: var(--quiet); font-size: .875rem; line-height: 1.35; text-overflow: ellipsis; }
+.top-card span:not(.face) { color: var(--ink); font-size: 1rem; font-weight: 600; white-space: nowrap; }
+.top-card .face, .top-card .ring { width: 4rem; height: 4rem; margin-bottom: .35rem; font-size: 1.5rem; }
+.ring { position: relative; display: grid; place-items: center; }
+.ring svg { position: absolute; inset: -.55rem; width: calc(100% + 1.1rem); height: calc(100% + 1.1rem); fill: none; stroke: var(--edge); stroke-width: 4; }
+.ring .lit { stroke: var(--good); stroke-width: 7; }
+.ring .faint { stroke-dasharray: 2 5; }
+.ring .face { width: 2.6rem; height: 2.6rem; margin: 0; font-size: 1.05rem; }
+.top-card.due { border-color: var(--due); }
+#app .top-card.new { border-color: var(--pink); background: var(--blush); }
+
+/* The page of my circle: a page of its own on a phone, and the main area on a wide screen */
+#plain-home > header { position: sticky; top: 0; z-index: 2; }
+#plain-home h2 { flex: 1; }
+#my-circle { display: grid; gap: 1.3rem; }
+#my-circle section { display: grid; gap: .6rem; }
+#my-circle :is([hidden], :empty:is(div)) { display: none; }
+@media (max-width: 47.99rem) {
+  [data-level=simple] .circling #plain { display: none; }
+  [data-level=simple] .circling #plain-home { display: block; grid-row: 2; grid-column: 1; min-width: 0; min-height: 0; overflow-y: auto; background: var(--page); }
+  #plain-home > div { padding: 1rem 1rem calc(1.5rem + env(safe-area-inset-bottom)); }
+}
 .home-card { display: grid; justify-items: start; align-content: start; min-width: 0; padding: .7rem .85rem .85rem; border-radius: var(--round-large); background: var(--sky); text-align: left; }
 .home-card svg { width: 100%; max-width: 13rem; height: auto; margin: 0 auto .45rem; stroke: none; fill: none; overflow: visible; }
 .home-card b { font: 700 1.2rem/1.2 var(--label); }
@@ -80,7 +111,7 @@
 /* Finding people, and letting them know */
 #plain-do, #plain-do section { display: grid; gap: .7rem; }
 #plain-do { gap: 1.3rem; }
-#plain-do h2 { margin: 0; font: 700 1.3rem/1.15 var(--label); }
+:is(#plain-do, #my-circle) h2 { margin: 0; font: 700 1.3rem/1.15 var(--label); }
 #plain-found { display: grid; gap: .6rem; }
 #plain-found:empty { display: none; }
 #plain-found .rows { overflow: hidden; border: 1px solid var(--line); border-radius: var(--round-large); background: var(--panel); }
@@ -93,12 +124,8 @@
 #tell-text { width: 100%; min-height: 6.5rem; padding: .9rem 1rem .3rem; border: 0; outline: 0; background: none; font-size: 1.125rem; line-height: 1.45; resize: vertical; }
 #tell-extras { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 .5rem; min-width: 0; margin: 0 .6rem .5rem; }
 #tell-label-row { margin-left: auto; }
-:is(#tell-label-row, #tell-place-row, #tell-to-row) { display: flex; align-items: center; gap: .3rem; min-width: 0; max-width: calc(100% - 1rem); color: var(--quiet); font-size: .9375rem; }
-:is(#tell-label-row, #tell-place-row, #tell-to-row) select { field-sizing: content; min-width: 0; max-width: 100%; min-height: 2.5rem; padding: 0 .3rem; border: 0; border-radius: var(--round-pill); background: transparent; color: var(--ink); font: 600 1rem/1.2 system-ui, sans-serif; }
-#tell-to-row { justify-self: center; max-width: 100%; }
-#tell-to-row span { flex: none; }
-#tell-to-row.needed { color: var(--ink); font-weight: 600; }
-#tell-to-row.needed select { padding: 0 .8rem; border: 1.5px solid var(--accent); background: var(--panel); }
+:is(#tell-label-row, #tell-place-row) { display: flex; align-items: center; gap: .3rem; min-width: 0; max-width: calc(100% - 1rem); color: var(--quiet); font-size: .9375rem; }
+:is(#tell-label-row, #tell-place-row) select { field-sizing: content; min-width: 0; max-width: 100%; min-height: 2.5rem; padding: 0 .3rem; border: 0; border-radius: var(--round-pill); background: transparent; color: var(--ink); font: 600 1rem/1.2 system-ui, sans-serif; }
 /* One shade for light and dark, on the edge. The words stay readable in ink. */
 #tell-label-row { --shade: var(--accent); }
 #tell-label-row[data-label=ok] { --shade: #3a9b60; }
@@ -203,10 +230,15 @@
   #guide, #settings { grid-column: 2; }
   /* The main area holds the home page, a chat or the guide. */
   [data-level=simple] #app:not(.chatting) #chat { display: none; }
-  [data-level=simple] #app:not(.chatting, .guiding, .setting) #plain-home { display: grid; grid-row: 2; grid-column: 2; min-height: 0; overflow-y: auto; padding: 2rem; }
-  #plain-home > div { display: grid; gap: 1.3rem; width: 100%; max-width: 34rem; margin: auto; }
+  [data-level=simple] #app:not(.chatting, .guiding, .setting) #plain-home { display: grid; grid-row: 2; grid-column: 2; align-content: start; min-height: 0; overflow-y: auto; }
+  #plain-home > div { display: grid; gap: 1.6rem; width: 100%; max-width: 36rem; margin: 0 auto; padding: 1.5rem 1.5rem 2rem; }
+  #plain-home > header { padding-left: 1.25rem; }
+  #plain-circles .circles:not(.one) { grid-template-columns: 1fr 1fr; }
+  #plain-circles .circle.large { grid-column: auto; }
+  #leave-circle { display: none; }
+  #app .top-card.me-row { box-shadow: none; }
+  :is(.on-me .top-card.me-row, #app:not(.chatting, .guiding, .setting, .on-page) .top-card.circle-card) { border-color: var(--accent); background: var(--raised); }
   #plain-home #plain-do { gap: 1.8rem; }
-  #plain-home #plain-do h2 { font-size: 1.7rem; }
   #plain-home #plain-foot { padding: 0; border: 0; background: none; }
   #plain-home #open-guide { padding: .8rem 1.1rem; background: var(--panel); }
   #guide-body { padding-top: 1.8rem; }
@@ -237,7 +269,7 @@
 #more-figures[open] summary { margin-bottom: .7rem; }
 
 /* Without a radio there is only one thing to do */
-.no-radio :is(#plain-do, #plain-rows, #plain-urgent, #plain-invites, #people-now) { display: none !important; }
+.no-radio :is(#plain-cards, #my-circle, #plain-do, #plain-rows, #plain-urgent, #plain-invites, #people-now, #overview-talk, #overview-groups) { display: none !important; }
 #plain-start:not([hidden]) { display: grid; gap: .9rem; }
 #plain-start h2 { font: 700 1.5rem/1.15 var(--label); }
 .who-part { display: grid; gap: .5rem; }
@@ -268,6 +300,9 @@
 .point { position: absolute; display: grid; justify-items: center; width: 23cqw; min-height: 0; padding: 0; transform: translate(-50%, -50%); }
 .point .face { width: 19cqw; height: 19cqw; border: 2px solid var(--page); font-size: 7.5cqw; }
 .point small { position: absolute; top: 100%; max-width: 29cqw; overflow: hidden; padding: 0 .2rem; border-radius: .4rem; background: var(--page); font: 600 clamp(.6875rem, 5cqw, .875rem)/1.15 system-ui, sans-serif; text-overflow: ellipsis; white-space: nowrap; }
+.crowd .point { width: 16cqw; }
+.crowd .point .face { width: 14.5cqw; height: 14.5cqw; font-size: 5.6cqw; }
+.crowd .point small { max-width: 23cqw; font-size: clamp(.625rem, 4.2cqw, .8125rem); }
 .point.above small { top: auto; bottom: 100%; }
 .point.faint { opacity: .5; }
 .point.waits .face { background: var(--raised); color: var(--quiet); box-shadow: 0 0 0 1.5px var(--edge); }

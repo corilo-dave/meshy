@@ -36,6 +36,7 @@ from .db import SESSION_SECONDS, Database
 from .devices import ADMIN, REPEATER
 from .emergency import NOTES, WORDS, Emergency
 from .fake_radio import DemoRadio
+from .fake_town import TownRadio
 from .groups import Groups
 from .photos import MOST_BYTES as PHOTO_BYTES
 from .radio_setup import RadioSetup, open_windows_settings, usb_ports
@@ -300,7 +301,7 @@ def make_radio_factory(setup: RadioSetup, id: int = 1, demos: dict | None = None
         if id == PRETEND:  # new each time
             demos.pop(id, None)
         if id not in demos:
-            demos[id] = DemoRadio(name)
+            demos[id] = TownRadio(name) if id == PRETEND else DemoRadio(name)
 
         def pretend() -> radio.Radio:
             if setup.current() is None:

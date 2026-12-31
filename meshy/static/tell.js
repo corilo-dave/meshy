@@ -1,7 +1,7 @@
 "use strict";
 
-// The home page of the basic screen has two jobs: finding your people, and letting them know.
-// Anything else is behind one button. The form to let them know is on the advanced one as well. Loaded before app.js, which provides the helpers.
+// Letting one's circle know, on its page (basic) and on the overview (advanced), and finding
+// people. Loaded before app.js, which provides the helpers.
 
 const LABELS = { ok: "I’m OK", help: "I need help", heads: "Heads up", can: "I can help", way: "On my way", meet: "Meet here", ask: "Question", news: "Update" };
 const LABEL_HINTS = { ok: "Where you are, who is with you", help: "What you need, and where you are", heads: "What they should know", can: "What you have, or can do", way: "Where to, and when you will be there", meet: "Where, and when", ask: "What would you like to know?", news: "What has changed?" };
@@ -12,7 +12,7 @@ let chosenLabel = false; // by hand, for this message: then it can go without an
 let tellId = null; // {text, id}: so that pressing Send twice sends one message
 let told = null; // {to, title}: what was just sent, until the next one is written
 
-/** Everyone one can write to, the ones who usually hear from you first. */
+/** Everyone one can write to, one's circle first. */
 function tellChoices() {
   const usual = emergency?.target?.can_send ? emergency.target.id : null;
   const channels = state.conversations.filter((c) => c.kind === "channel" && c.active && c.can_send);
@@ -25,8 +25,8 @@ function tellChoices() {
   };
 }
 
-const tellTo = () => $("tell-to").value;
-const tellTitle = () => $("tell-to").selectedOptions[0]?.dataset.name ?? "";
+/** It always goes to one's circle (the owner's decision). Others are written to in their chats. */
+const tellTo = () => (emergency?.target?.can_send ? emergency.target.id : "");
 
 let tellPlace = null; // chosen for this message: "", "hood" or "exact". Else it goes with labels only
 
@@ -73,17 +73,7 @@ function drawPlaces() {
 
 function drawTell() {
   if (!state || !emergency) return;
-  const { groups, people, open, first } = tellChoices();
-  const list = $("tell-to");
-  const key = JSON.stringify([groups, people, open, first]);
-  if (list.dataset.key !== key) {
-    const before = list.dataset.touched ? list.value : "";
-    list.dataset.key = key;
-    const part = (title, rows) => (rows.length ? [make("optgroup", { label: title }, ...rows.map(([value, words, name = words]) => make("option", { value, textContent: words, data: { name } })))] : []);
-    list.replaceChildren(...(first ? [] : [make("option", { value: "", textContent: groups.length + people.length + open.length ? "Choose who…" : "Nobody yet" })]),
-      ...part("Groups", groups), ...part("One person", people), ...part("Channels, which strangers can read", open));
-    list.value = [before, first].find((id) => id && [...list.options].some((o) => o.value === id)) ?? "";
-  }
+  $("tell-box").hidden = !tellTo(); // the place of the circle says how to choose one
   fitTell();
 }
 
@@ -109,13 +99,11 @@ function fitTell() {
   $("tell-left").textContent = left < 0 ? `${-left} characters too long` : left < 30 ? `${left} left` : "";
   $("tell-911").hidden = !["help", "heads"].includes(quickLabel); // the owner's wish: only when it matters
   $("tell-warning").textContent = [state.looking_around ? "This is a simulation: nobody gets it." : "", quickLabel === "help" ? (open ? "In an open channel, most people get no alarm: a group is better." : "It sounds an alarm in every Meshy that gets it.") : "", open ? `Anyone can read ${chat.title}${placeChosen() === "exact" ? ", and see exactly where you are" : ""}.` : "", state.radio.status === "connected" ? "" : "The radio is not connected. Your message waits, and goes out when it is."].filter(Boolean).join(" ");
-  $("tell-to-row").querySelector("span").textContent = to ? "Change who gets it:" : "First choose who gets it:";
-  $("tell-to-row").classList.toggle("needed", !to);
   $("tell").classList.toggle("started", written);
   $("tell-send").disabled = !to || left < 0 || !written;
-  $("tell-send").textContent = `${to ? `Send to ${tellTitle()}` : "Send"}${state.looking_around ? " (pretend)" : ""}`;
+  $("tell-send").textContent = `Send to your circle${state.looking_around ? " (pretend)" : ""}`;
   $("tell-sent").hidden = !told;
-  if (told) $("tell-sent").replaceChildren(`Sent to ${told.title}. `, make("button", { type: "button", className: "plain", textContent: "Open the chat", onclick: () => openChat(told.to) }));
+  if (told) $("tell-sent").replaceChildren(`Sent to ${told.title}. ${isOpenChannel(chat) ? "" : chat?.kind === "dm" ? "The ring closes when it arrives. " : "The ring shows who got it. "}`, make("button", { type: "button", className: "plain", textContent: "Open the chat", onclick: () => openChat(told.to) }));
 }
 
 async function sendTell(event) {
@@ -123,7 +111,7 @@ async function sendTell(event) {
   if ($("tell-send").disabled) return;
   const error = $("tell-error");
   error.textContent = "";
-  const [to, title, text] = [tellTo(), tellTitle(), tellText()];
+  const [to, title, text] = [tellTo(), emergency.target.title, tellText()];
   const key = `${to} ${text}`;
   if (tellId?.key !== key) tellId = { key, id: uuid() };
   $("tell-send").disabled = true;
@@ -131,8 +119,6 @@ async function sendTell(event) {
     if (quickLabel) {
       await api("POST", "/emergency/check-in", { kind: quickLabel, name: signer(), note: tellParts().note, client_id: tellId.id, to });
     } else await api("POST", `/conversations/${encodeURIComponent(to)}/messages`, { client_id: tellId.id, text });
-    // Whoever is told first is suggested from then on.
-    if (!emergency.target?.can_send) emergency = await api("PUT", "/emergency", { target: to }).catch(() => emergency);
     tellId = null;
     told = { to, title };
     if (quickLabel === "help") quickLabel = "";
@@ -191,10 +177,6 @@ function startTell() {
   $("tell").oninput = () => {
     if ($("tell-text").value) told = null;
     $("tell-error").textContent = "";
-    fitTell();
-  };
-  $("tell-to").onchange = () => {
-    $("tell-to").dataset.touched = "yes";
     fitTell();
   };
   $("plain-find").oninput = drawFindPeople;

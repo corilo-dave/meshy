@@ -1,7 +1,6 @@
 "use strict";
 
-// What the People tab of the advanced level opens with: the form of tell.js, and who has been
-// heard. Also what both levels need for check-ins and practice. Loaded before app.js, which
+// What the People tab of the advanced level opens with: who has been heard. Also what both levels need for check-ins and practice. Loaded before app.js, which
 // provides the helpers used here.
 
 let emergency = null;
@@ -34,8 +33,10 @@ function drawHome() {
   if (!state || !emergency) return;
   const { target, mine, people } = emergency;
   const helping = people.some((p) => p.help);
-  // On the page of the radio, only what cannot wait: an alert, or a bulletin that did not get out.
+  // On the overview, first what cannot wait: an alert, or a bulletin that did not get out.
   $("home-news").replaceChildren(...updateNews(), ...(services.some((s) => (s.kind === "alert" && !s.ended) || unsent(s)) ? [servicesBlock()] : []));
+  drawOverview();
+  drawCircles();
   const focused = focusedIn($("home-body"));
   const recent = mine && Date.now() / 1000 + clockGap - mine.created_at < 7 * DAY;
   drawTell();
@@ -134,13 +135,19 @@ function daysAgo(seconds) {
   return `${days === 1 ? "1 day" : `${days} days`} ago, on ${date}`;
 }
 
+async function makeCircle(id) {
+  emergency = await api("PUT", "/emergency", { target: id });
+  drawHome();
+  drawCircles();
+  drawSettings();
+  toast(`${emergency.target.title} is your circle now.`);
+}
+
 function showTargets() {
   const pick = (id) => async () => {
     try {
-      emergency = await api("PUT", "/emergency", { target: id });
+      await makeCircle(id);
       $("sheet").close();
-      drawHome();
-      drawSettings();
     } catch (problem) {
       error.textContent = problem.message;
     }
@@ -152,7 +159,7 @@ function showTargets() {
   const rows = (title, list) => (list.length ? [make("h3", { textContent: title }), make("div", {}, ...list)] : []);
   openSheet(
     "Who is in your circle?",
-    quiet("The people you check in with first. A private group is easiest: everyone hears you at once, and only people you invite can read it."),
+    quiet("The people you check in with first. Any group can be your circle, and so can one person. Choose once, and practise now and then."),
     error,
     ...rows("Private groups", groups.map((c) => choice(c.title, "Everyone in the group", pick(c.id)))),
     ...(groups.length ? [] : [make("button", { type: "button", className: "secondary", textContent: "Create a private group", onclick: () => showPrivate(false) })]),

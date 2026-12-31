@@ -223,8 +223,8 @@ def test_each_radio_has_its_colour(tmp_path):
     run(tmp_path, script)
 
 
-def test_looking_around_without_a_radio(tmp_path):
-    """A simulation, only while there is no radio, of which nothing stays."""
+def test_looking_around(tmp_path, monkeypatch):
+    """A simulation, of which nothing stays."""
     real = FakeRadio("Real")
     events = []
 
@@ -269,8 +269,14 @@ def test_looking_around_without_a_radio(tmp_path):
         assert not list(tmp_path.glob("*radio0*")) and radios.setup.current() is None
         await radios.choose("ble", ONE)
         await using(radios, "Real")
-        with pytest.raises(Refused, match="You have a radio"):
-            await radios.look_around(True)
+
+        # Also with a radio, which comes back by itself.
+        monkeypatch.setattr("meshy.radios.LOOK_SECONDS", 0.2)
+        await radios.look_around(True)
+        await using(radios, "Simulated radio")
+        assert not real.online
+        await using(radios, "Real")
+        assert not radios.looking_around and not list(tmp_path.glob("*radio0*"))
         await radios.close()
 
     asyncio.run(script())

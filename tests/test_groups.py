@@ -240,3 +240,16 @@ def test_a_group_as_a_circle(tmp_path):
             assert groups.circles() == []
 
     asyncio.run(script())
+
+
+@scenario
+async def test_a_circle_can_be_one_person(chat):
+    async with chat.running():
+        groups = Groups(chat.service)
+        chat.db.set("emergency_target", f"dm-{ALICE}")
+        (one,) = groups.circles()  # before the first message
+        assert (one["title"], one["message"], one["people"][0]["got"]) == ("Alice", None, False)
+        chat.service.send(f"dm-{ALICE}", "client-1", "Home soon")
+        # Nobody has to press anything: the radio confirms it.
+        await until(lambda: groups.circles()[0]["people"][0]["got"])
+        assert groups.circles()[0]["message"]["status"] == "delivered"

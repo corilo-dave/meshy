@@ -34,7 +34,12 @@ const PLAN = {
   phones: ["Meshy on your phones", "For everyone at home, over Wi-Fi", () => "Add another whenever you like"],
   paper: ["The printed sheet", "For whoever is at home when no screen works", () => "Print it again when something changes"],
 };
+/** All that it takes (the owner's words): a circle, and a practice with it now and then. */
+const isReady = () => isDone.radio() && state.radio.status === "connected" && isDone.group() && isDone.practice() && !emergency.practice.due;
+const READY_WORDS = "To be ready for an emergency you need a circle, and to practise with it now and then. That is all.";
 const planLeft = () => Object.keys(PLAN).filter((part) => !isDone[part]());
+/** One part of it, from elsewhere than the plan itself. */
+const doPart = (part) => showGuide(part, { then: "plan" });
 const markPlan = (part) => {
   if (!state.plan.includes(part)) state.plan.push(part);
   api("PUT", `/plan/${part}`, { marked: true }).catch((error) => toast(error.message));
@@ -176,8 +181,8 @@ function doing(button, action) {
 
 /** What it is all for. Said before anybody is asked to choose. */
 const circleWords = () => [
-  say("Your circle is the people you’d think of first: family, friends, the neighbours next door."),
-  say("When something happens, you check in with them. One message, and they all know that you’re OK, or that you need a hand. Now and then you practise together, so that it’s easy when it counts."),
+  say("Your circle is the people you’d think of first: family, friends, the neighbours next door. It can be a group, or just one person."),
+  say("When something happens, you check in with them. One message, and they all know that you’re OK, or that you need a hand. Set it up once, and practise now and then: that’s all it takes to be ready."),
 ];
 
 /** There is a group, and nobody has said yet that it should hear from them. */
@@ -223,7 +228,7 @@ const STEPS = {
       const next = left.find((part) => SETUP.includes(part));
       return [
         make("h3", { textContent: "Your emergency plan" }),
-        left.length ? quiet(`${7 - left.length} of 7 done. Stop whenever you like: this list waits.`) : make("div", { className: "worked" }, pigeon(), make("div", {}, bold("You’re ready!"), say("Practise now and then. Meshy reminds you."))),
+        left.length ? quiet(isReady() ? `You’re ready: you have a circle, and a practice reached it. ${7 - left.length} of 7 done, and the rest is extra.` : `${READY_WORDS} The rest makes it easier. ${7 - left.length} of 7 done.`) : make("div", { className: "worked" }, pigeon(), make("div", {}, bold("You’re ready!"), say("Practise now and then. Meshy reminds you."))),
         ...(next ? [big(left.length === 7 ? "Start" : "Carry on", () => showGuide(next, {}, true))] : []),
         make("div", {}, ...Object.keys(PLAN).map(row)),
         ...(!ADVANCED && left.length && !state.plan.includes("rest") ? [make("button", { type: "button", className: "plain", textContent: "Stop reminding me of the rest", onclick: () => {
