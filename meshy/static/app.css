@@ -605,7 +605,9 @@ dd { margin: 0; overflow-wrap: anywhere; }
 
 /* People in this group */
 #open-group { margin: -.5rem 0 -.7rem -.4rem; cursor: pointer; }
+#show-group { width: auto; display: inline-flex; align-items: center; gap: .3rem; padding: 0 .5rem; font-weight: 700; }
 .group-people { display: grid; gap: .8rem; }
+.written { display: grid; gap: .4rem; }
 .group-people h3 { margin-top: .6rem; }
 .group-people li { padding: .7rem 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
 .group-people li p { color: var(--quiet); font-size: .875rem; }

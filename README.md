@@ -196,6 +196,10 @@ two numbers such as `49.2827, -123.1207` show how far that is, and a pin on the 
 addresses, email addresses, phone numbers and MeshCore links do what they say. Web links need the
 internet.
 
+**People in a group.** The button with a number above a group lists everyone you invited and every name
+heard there. Press one for their messages in the group and what is known about them. MeshCore has no
+member list, so someone who only reads is not on it.
+
 **Replies.** MeshCore only sends the name that a reply is for, not which message. Meshy shows the latest
 message of that name before the reply above it; press it to go there. That is a guess: your radio may
 have missed the one that was meant. Press any *@name* for their latest messages in the chat, and to

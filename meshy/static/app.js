@@ -500,6 +500,8 @@ function followAddress() {
   $("no-messages").hidden = true;
   $("send-error").textContent = "";
   $("new-below").hidden = true;
+  $("show-group").hidden = true; // until it is known whether this is a group
+  $("group-count").textContent = "";
   $("text").value = id ? localStorage.getItem(draftKey(id)) || "" : "";
   relateMap(true);
   if (!state) return;
@@ -526,6 +528,8 @@ function drawChatFrame() {
   const group = c.active && c.channel_kind === "private";
   $("chat-title").classList.toggle("only-heard", Boolean(person || group)); // a button shows it
   $("open-group").hidden = !group;
+  if ($("show-group").hidden && group) countGroup();
+  $("show-group").hidden = !group;
   $("open-group").firstElementChild.textContent = c.title;
   $("open-group").ariaLabel = `${c.title}. People in this group`;
   $("edit-name").hidden = !person || !$("name-edit").hidden;
@@ -596,6 +600,7 @@ function addMessages(messages) {
   }
   const follow = atBottom() || messages.some((m) => m.direction === "out");
   for (const message of messages) shown.set(message.id, message);
+  countGroup(); // it may be from a new name
   drawMessages();
   if (follow) toBottom();
   else $("new-below").hidden = false;
@@ -1633,7 +1638,7 @@ function editChatName() {
   $("edit-name").hidden = true;
 }
 $("edit-name").onclick = editChatName;
-$("open-group").onclick = () => showGroup(conversation());
+$("open-group").onclick = $("show-group").onclick = () => showGroup(conversation());
 
 async function showNames(person, box) {
   const { changes } = await api("GET", `/contacts/${person.public_key}/names`).catch(() => ({ changes: [] }));
@@ -2028,7 +2033,7 @@ $("open-channel").onclick = () => {
     return openSheet(c.title, make("div", {}, ...(person ? [about] : []), rename, choice("Send them my card", "They need it to read your messages", () => showCard()), remove));
   }
   if (c.channel_kind === "private") rows.push(choice("Invite someone", "In a direct message, or with a QR code", () => showInvite(c)));
-  if (c.channel_kind === "private") rows.push(choice("People in this group", "Who you invited, and names heard", () => showGroup(c)));
+  if (c.channel_kind === "private") rows.push(choice("People in this group", "What each of them wrote, and what is known", () => showGroup(c)));
   rows.push(choice(`Leave this ${groupWord(c)}`, "Its messages stay under Left, until you delete them", () => showLeave(c)));
   openSheet(c.title, make("div", {}, ...rows));
 };

@@ -249,9 +249,9 @@ Before either one, say: “Anyone with this invite can read and write in the gro
 
 ### People in this group
 
-Open it from the group’s menu and by tapping its title. The heading reads like “4 invited · 2 names heard”, with this line always visible: “MeshCore has no member list. This is what you did and what your radio heard. Others may have the key.”
+Open it with the button above the chat, which counts the people, at both levels; also from the group’s menu and its title. It is one short list, the latest to write first: you, whoever you invited, and every name heard, with matched names under their contact. Pressing one opens a popup with what they wrote there first, and then all that is below (the owner’s wish, 30 December 2026). This line is always visible under the list: “MeshCore has no member list. These are the people you invited and the names your radio heard. Others may have the key.”
 
-| Section | Who is in it | Shown for each |
+| Kind | Who that is | Shown for each |
 | --- | --- | --- |
 | **You** | The owner’s radio | Name |
 | **Invited by you** | Contacts the owner invited | Your name for them and their radio’s name; how and when invited; for a direct message, its status; whether you marked them as in the group; when their radio was last heard; last known hops; whether they share a position, with a link to the map |
