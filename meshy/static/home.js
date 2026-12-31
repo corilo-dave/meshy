@@ -9,12 +9,6 @@ let emergency = null;
 let homeTimer = 0;
 let homeTurn = 0;
 
-const CHECK_INS = {
-  ok: { button: "I’m OK", title: "Tell them you’re OK", hint: "Where you are, who is with you" },
-  heads: { button: "Heads up", title: "Give them a heads up", hint: "What they should know" },
-  help: { button: "I need help", title: "Ask for help", hint: "What you need, and where you are" },
-  test: { button: "Practise now", title: "Send a practice message", hint: "" },
-};
 const PERIODS = [[1, "1 day"], [7, "1 week"], [14, "2 weeks"], [30, "1 month"], [90, "3 months"], [182, "6 months"]];
 const periodWords = (days) => PERIODS.find(([n]) => n === days)?.[1] ?? `${days} days`;
 
@@ -86,38 +80,21 @@ function drawHome() {
   $("leave-home").textContent = unread ? `Messages · ${unread} new` : "Messages";
   const focused = document.activeElement?.dataset?.focus;
   const recent = mine && Date.now() / 1000 + clockGap - mine.created_at < 7 * DAY;
-  const parts = [target?.can_send ? checkInButtons(target) : chooseFirst(target)];
+  drawTell();
   const latest = recent ? [myLast(mine)] : [];
   const everyone = target ? [peopleBlock(target, people)] : [];
   everyone[0]?.classList.toggle("dot-help", helping);
-  parts.push(...(helping ? [...latest, ...everyone, servicesBlock()] : [servicesBlock(), ...latest, ...everyone]));
-  // The first card goes across. The others sit in pairs, and whatever has no partner, or
-  // needs the room, goes across too, so that there are no gaps.
+  const parts = helping ? [...latest, ...everyone, servicesBlock()] : [servicesBlock(), ...latest, ...everyone];
+  // They sit in pairs, and whatever has no partner, or needs the room, goes across, so that
+  // there are no gaps.
   const many = everyone[0] && people.length > 2 ? everyone[0] : null;
-  const pairs = parts.slice(1).filter((part) => part !== many);
-  for (const part of [parts[0], many, pairs.length % 2 ? pairs.at(-1) : null]) part?.classList.add("across");
+  const pairs = parts.filter((part) => part !== many);
+  for (const part of [many, pairs.length % 2 ? pairs.at(-1) : null]) part?.classList.add("across");
   $("home-body").replaceChildren(...parts);
   if (focused) $("home-body").querySelector(`[data-focus="${CSS.escape(focused)}"]`)?.focus();
 }
 
 const block = (title, ...content) => make("section", {}, ...(title ? [make("h3", { textContent: title })] : []), ...content);
-
-function chooseFirst(target) {
-  return block(
-    "Who should know?",
-    make("p", { textContent: target ? `You can no longer write to ${target.title}. Choose someone else.` : "Choose once who gets your check-ins: a group you share with your people, or one person." }),
-    make("button", { type: "button", className: "primary", textContent: "Choose", data: { focus: "choose" }, onclick: showTargets }),
-  );
-}
-
-function checkInButtons(target) {
-  const button = (kind) => make("button", { type: "button", className: `check-in ${kind}`, textContent: CHECK_INS[kind].button, data: { focus: kind }, onclick: () => showCheckIn(kind) });
-  return block(
-    "",
-    make("div", { className: "check-in-pair" }, button("ok"), button("heads"), button("help")),
-    make("p", { className: "goes-to" }, "Goes to ", make("b", { textContent: target.title }), " ", make("button", { type: "button", className: "plain", textContent: "Change", ariaLabel: `Goes to ${target.title}. Change`, data: { focus: "choose" }, onclick: () => showSetting("checkins") })),
-  );
-}
 
 /** What became of a check-in, in words that do not promise too much. */
 function outcomeWords({ status, answer, to }) {
@@ -221,43 +198,6 @@ function showTargets() {
     ...rows("One person", state.people.contacts.map((p) => choice(p.name, heardWords(p), pick(`dm-${p.public_key}`)))),
     ...rows("Open channels: anyone can read these", open.map((c) => choice(c.title, "Strangers can read and answer", pick(c.id)))),
   );
-}
-
-function showCheckIn(kind) {
-  const { target, words } = emergency;
-  const about = CHECK_INS[kind];
-  const clientId = uuid(); // pressing the button twice must not send it twice
-  const name = field("Your own name", { value: localStorage.getItem("my name") ?? "", required: true, maxLength: 30, autocapitalize: "words" });
-  const note = field(kind === "test" ? "Message" : "Message (short)", { value: kind === "test" ? "Practice, please answer" : "", placeholder: about.hint, autocapitalize: "sentences" });
-  const preview = make("p", { className: "said" });
-  const left = make("p", { className: "quiet" });
-  const draw = () => {
-    const text = `${words[kind]} - ${name.input.value.trim() || "…"}${note.input.value.trim() ? `: ${note.input.value.trim()}` : ""}`;
-    const room = target.limit - new TextEncoder().encode(text).length;
-    preview.textContent = text;
-    left.textContent = room < 0 ? `${-room} characters too long` : room < 30 ? `${room} left` : "";
-    left.classList.toggle("error", room < 0);
-  };
-  name.input.oninput = note.input.oninput = draw;
-  draw();
-  const everyone = target.kind === "dm" ? "" : target.channel_kind === "private" ? "" : " Anyone can read it.";
-  const form = sheetForm(
-    `Send to ${target.title}`,
-    [name.row, note.row, make("div", {}, quiet("They will see:"), preview, left)],
-    () => api("POST", "/emergency/check-in", { kind, name: name.input.value, note: note.input.value, client_id: clientId }),
-    () => {
-      localStorage.setItem("my name", name.input.value.trim());
-      $("sheet").close();
-      refreshHome(0);
-    },
-  );
-  const parts = [form];
-  if (kind === "help") parts.unshift(make("p", { className: "warning", textContent: "This does not reach 911. If any phone works, call 911 first." }));
-  if (kind === "test") parts.unshift(quiet(target.kind === "dm" ? "It counts as a success when their radio confirms it." : "It counts as a success when someone writes back within a day. Agree on a time with your people first."));
-  if (everyone) parts.unshift(quiet(everyone.trim()));
-  if (state.radio.status !== "connected") parts.unshift(make("p", { className: "warning", textContent: "The radio is not connected. Your message will wait, and go out when it is." }));
-  openSheet(about.title, ...parts);
-  (name.input.value ? note : name).input.focus();
 }
 
 // An icon on the phone. Browsers only install by themselves from HTTPS sites, so this shows

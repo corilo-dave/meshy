@@ -1,10 +1,16 @@
 "use strict";
 
 // The home page of the basic screen has two jobs: finding your people, and letting them know.
-// Anything else is behind one button. Loaded before app.js, which provides the helpers.
+// Anything else is behind one button. The form to let them know is on the advanced one as well. Loaded before app.js, which provides the helpers.
 
 const LABELS = { ok: "I’m OK", heads: "Heads up", help: "I need help" };
 const LABEL_HINTS = { ok: "Where you are, who is with you", heads: "What they should know", help: "What you need, and where you are" };
+const LABEL_HELP = {
+  "": "A label makes it stand out, and is not needed.",
+  ok: "Say where you are, and who is with you.",
+  heads: "A warning. It sounds no alarm. Say what they should know.",
+  help: "It sounds an alarm in every Meshy that gets it. Say what you need, and where you are.",
+};
 let quickLabel = ""; // the quick label on the message, if any
 let tellId = null; // {text, id}: so that pressing Send twice sends one message
 let told = null; // {to, title}: what was just sent, until the next one is written
@@ -33,7 +39,7 @@ function tellText() {
 }
 
 function drawTell() {
-  if (ADVANCED || !state || !emergency) return;
+  if (!state || !emergency) return;
   const { groups, people, open, first } = tellChoices();
   const list = $("tell-to");
   const key = JSON.stringify([groups, people, open, first]);
@@ -59,8 +65,12 @@ function fitTell() {
   const text = tellText();
   const left = limit - new TextEncoder().encode(text).length;
   const open = chat?.kind === "channel" && chat.channel_kind !== "private";
-  $("tell-preview").textContent = quickLabel ? `They will see: ${text}` : "";
-  $("tell-left").textContent = left < 0 ? `${-left} characters too long` : left < 30 ? `${left} left` : "";
+  $("tell-help").textContent = open && quickLabel === "help" ? "In an open channel most people get no alarm. A group is better. Say what you need, and where you are." : LABEL_HELP[quickLabel];
+  // In a group or channel the radio puts its name in front.
+  $("tell-preview").hidden = !text;
+  $("tell-preview").querySelector("p").textContent = `${chat?.kind === "channel" ? `${state.radio.name}: ` : ""}${text}`;
+  $("tell-preview").querySelector("small").textContent = `They will see:${ADVANCED && left >= 0 ? ` (${limit - left} of ${limit} bytes)` : ""}`;
+  $("tell-left").textContent = left < 0 ? `${-left} characters too long` : left < 30 && !ADVANCED ? `${left} left` : "";
   $("tell-warning").textContent = [quickLabel === "help" ? "This does not reach 911. If any phone works, call 911 first." : "", open ? `Anyone can read ${chat.title}.` : "", state.radio.status === "connected" ? "" : "The radio is not connected. Your message waits, and goes out when it is."].filter(Boolean).join(" ");
   $("tell").classList.toggle("started", Boolean(text));
   $("tell-send").disabled = !to || left < 0 || !text;

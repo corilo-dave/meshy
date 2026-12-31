@@ -10,7 +10,7 @@ const roomForHome = matchMedia("(min-width: 48rem)"); // as in simple.css
 
 /** On a phone it is all one page. Beside the list there is room for a home page. */
 function placeButtons() {
-  if (ADVANCED) return;
+  if (ADVANCED) return $("telemetry").after($("tell-box")); // the same form on its home page
   if (roomForHome.matches) $("plain-home").firstElementChild.append($("plain-do"), $("practise"), $("plain-foot"));
   else {
     $("plain-invites").after($("plain-do"), $("practise"));

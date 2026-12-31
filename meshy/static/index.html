@@ -193,14 +193,15 @@
           <div id="plain-found"></div>
           <button id="add-another-way" type="button" class="plain">Add a person another way</button>
         </section>
-        <section aria-labelledby="tell-title">
+        <section id="tell-box" aria-labelledby="tell-title">
           <h2 id="tell-title">Let your people know</h2>
           <form id="tell">
             <label class="to">To <select id="tell-to"></select></label>
             <div id="tell-labels" role="group" aria-label="Add a quick label"></div>
             <label id="tell-name-row" hidden>Your first name <input id="tell-name" maxlength="30" autocapitalize="words" autocomplete="off"></label>
             <textarea id="tell-text" rows="1" aria-label="Message" autocapitalize="sentences"></textarea>
-            <p id="tell-preview" class="said"></p>
+            <p id="tell-help" class="quiet"></p>
+            <div id="tell-preview" hidden><small></small><p class="key"></p></div>
             <p id="tell-warning" class="warning"></p>
             <p id="tell-left" class="quiet"></p>
             <p id="tell-error" class="error" role="alert"></p>
@@ -332,7 +333,6 @@
       <h2>Overview</h2>
       <div id="telemetry"></div>
       <div id="home-body"></div>
-      <p class="no-911"><b>This does not reach 911 or emergency responders.</b> It is a community messaging platform. Always make sure that your message was acknowledged.</p>
       <button id="leave-home" type="button" class="secondary">Messages</button>
       <button id="home-settings" type="button" class="plain">Settings</button>
     </div>

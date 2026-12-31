@@ -9,7 +9,7 @@
 /* Small targets only for a mouse. Fingers keep the full size. */
 @media (pointer: fine) { [data-level=advanced] { --tap: 34px; } }
 @media (pointer: coarse) { [data-level=advanced] :is(input, textarea, select) { font-size: 16px; } }
-[data-level=advanced] :is(h3, nav button, .primary, .check-in, .day, #radio h2, #home h2, .section) {
+[data-level=advanced] :is(h3, nav button, .primary, .day, #radio h2, #home h2, .section) {
   text-transform: uppercase; letter-spacing: .07em; font-stretch: semi-condensed;
 }
 [data-level=advanced] nav button { font-size: .95rem; }
@@ -29,11 +29,9 @@
 [data-level=advanced] #leave-home { margin-top: 0; }
 [data-level=advanced] #home h2 { font-size: 1.15rem; }
 [data-level=advanced] #home h3 { font-size: 1rem; color: var(--quiet); }
-[data-level=advanced] .check-in { min-height: 4rem; font-size: 1.4rem; }
 [data-level=advanced] #home-body { gap: 1rem; }
 [data-level=advanced] #home-body > section { align-content: start; padding: .9rem; border: 1px solid var(--line); background: var(--panel); }
 [data-level=advanced] #home-body > section { display: flex; flex-direction: column; }
-.check-in-pair { display: grid; gap: .7rem; }
 /* By the room there is, which the side panels change, not by the screen */
 #home { container-type: inline-size; }
 @container (min-width: 34rem) {
@@ -41,9 +39,15 @@
   [data-level=advanced] .across { grid-column: 1 / -1; }
   [data-level=advanced] #home-body > section > button:last-child { margin-top: auto; } /* level with its neighbour's */
   [data-level=advanced] .across > ul { display: grid; grid-template-columns: 1fr 1fr; gap: 0 1.5rem; }
-  .check-in-pair { grid-template-columns: repeat(3, 1fr); }
 }
 
+/* The form of the basic screen (simple.css), wider */
+[data-level=advanced] #tell-box { display: grid; gap: .5rem; }
+[data-level=advanced] #tell { padding: .9rem; border: 1px solid var(--line); }
+@container (min-width: 34rem) {
+  [data-level=advanced] #tell { grid-template-columns: 1fr 1fr; align-items: center; }
+  [data-level=advanced] #tell > :not(.to, #tell-labels) { grid-column: 1 / -1; }
+}
 #telemetry { display: grid; gap: .5rem; }
 #telemetry dl { grid-template-columns: repeat(3, 1fr); gap: 1px; padding: 1px; } /* six figures */
 @container (min-width: 46rem) { #telemetry dl { grid-template-columns: repeat(6, 1fr); } }
