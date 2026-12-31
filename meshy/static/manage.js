@@ -28,7 +28,7 @@ function drawManaged() {
 }
 
 /** One line, with what one can do to it. Removing opens a button to hold, right below. */
-function managedRow(face, name, about, verb, consequence, action, ...tools) {
+function managedRow({ face, name, about, card }, verb, consequence, action, ...tools) {
   const row = make("li");
   const remove = make("button", { type: "button", className: "plain", textContent: verb, ariaLabel: `${verb} ${name}` });
   remove.onclick = () => {
@@ -45,18 +45,18 @@ function managedRow(face, name, about, verb, consequence, action, ...tools) {
       toast(verb === "Leave" ? `You left ${name}.` : `${name} is removed.`);
     }));
   };
-  row.append(make("div", { className: "managed-row" }, face, make("div", {}, bold(name), make("small", { textContent: about })), ...tools, remove));
+  row.append(make("div", { className: "managed-row" }, face, make("div", {}, card ? make("button", { type: "button", className: "link", textContent: name, title: "About them", onclick: card }) : bold(name), make("small", { textContent: about })), ...tools, remove));
   return row;
 }
 
 const isMine = (id) => id === emergency?.target?.id;
-const personToManage = (p) => managedRow(badgeFor("people", p.name || "?"), p.name || "No name", isMine(`dm-${p.public_key}`) ? "Your circle" : heardWords(p), "Remove",
+const personToManage = (p) => managedRow({ face: badgeFor("people", p.name || "?"), name: p.name || "No name", about: isMine(`dm-${p.public_key}`) ? "Your circle" : heardWords(p), card: () => showPerson(p) }, "Remove",
   `${isMine(`dm-${p.public_key}`) ? "This is your circle. " : ""}Your messages stay. You can’t write to each other until you add them again.`, () => api("DELETE", `/contacts/${p.public_key}`));
 
 function chatToManage(c) {
   const group = c.channel_kind === "private";
   const invite = make("button", { type: "button", className: "plain", textContent: "Invite", ariaLabel: `Invite someone to ${c.title}`, onclick: () => showInvite(c) });
-  return managedRow(badgeFor(group ? "groups" : "channels", c.title), c.title, isMine(c.id) ? "Your circle" : group ? "Only people you invite" : "Anyone can read it", "Leave",
+  return managedRow({ face: badgeFor(group ? "groups" : "channels", c.title), name: c.title, about: isMine(c.id) ? "Your circle" : group ? "Only people you invite" : "Anyone can read it" }, "Leave",
     `${isMine(c.id) ? "This is your circle. " : ""}${group ? "You need a new invitation to come back." : "You can join again at any time."}`, () => api("DELETE", `/channels/${c.id}`), ...(group ? [invite] : []));
 }
 

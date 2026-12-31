@@ -3,8 +3,6 @@
 // Letting one's circle know, on its page (basic) and on the overview (advanced).
 // Loaded before app.js, which provides the helpers.
 
-const LABELS = { ok: "I’m OK", help: "I need help", heads: "Heads up", can: "I can help", way: "On my way", meet: "Meet here", ask: "Question", news: "Update" };
-const LABEL_HINTS = { ok: "Where you are, who is with you", help: "What you need, and where you are", heads: "What they should know", can: "What you have, or can do", way: "Where to, and when you will be there", meet: "Where, and when", ask: "What would you like to know?", news: "What has changed?" };
 /** The label on the message, if any. The last one is kept, but never a call for help: the next
  *  ordinary message would sound everyone's alarm. */
 let quickLabel = localStorage.getItem("last label") ?? "";
@@ -28,9 +26,9 @@ function tellChoices() {
 /** It always goes to one's circle (the owner's decision). Others are written to in their chats. */
 const tellTo = () => (emergency?.target?.can_send ? emergency.target.id : "");
 
-let tellPlace = null; // chosen for this message: "", "hood" or "exact". Else it goes with labels only
-
-const placeChosen = () => tellPlace ?? (quickLabel && placeInWords() ? "hood" : "");
+// "" or "hood", which stays until it is changed. "exact" is only for the one message.
+let tellPlace = localStorage.getItem("tell place") ?? "";
+const placeChosen = () => (tellPlace === "hood" && !placeInWords() ? "" : tellPlace);
 
 /** With the place at the end, where it is part of the sentence for everyone. */
 function withPlace(text, room = 99) {
@@ -41,19 +39,33 @@ function withPlace(text, room = 99) {
   return words ? (text ? `${text} (${words})` : words) : text;
 }
 
-/** The words after the label and the name, and the whole of it. */
-function tellParts() {
+/** All of it: "(Dave) [OK] Home by six". The place gives way first, and then the name. */
+function tellText() {
   const text = $("tell-text").value.trim();
   const limit = chatBy(tellTo())?.limit ?? 160;
-  if (!quickLabel) return { note: signed(withPlace(text, limit - bytes(text)), limit), start: "" };
-  const start = `${emergency.words[quickLabel]} - ${signer()}`;
-  const note = text.replace(/\s+/g, " ");
-  return { start, note: withPlace(note, limit - bytes(start) - bytes(note) - 2) };
+  const label = quickLabel ? `[${signWord(quickLabel)}]` : "";
+  const room = limit - bytes(signed(`${label} ${text}`.trim()));
+  return signed(`${label} ${withPlace(text, room)}`.trim(), limit);
 }
 
-function tellText() {
-  const { start, note } = tellParts();
-  return start ? `${start}${note ? `: ${note}` : ""}` : note;
+/** The labels that this home chose, each as it will look. */
+function drawLabels() {
+  const { labels } = state.signs;
+  if (quickLabel && !labels.includes(quickLabel)) quickLabel = "";
+  const button = $("tell-label");
+  button.replaceChildren(quickLabel ? signChip(quickLabel) : "None");
+  const box = $("tell-labels");
+  button.ariaExpanded = String(!box.hidden);
+  if (box.hidden) return;
+  const pick = (key, content) => make("button", { type: "button", ariaPressed: String(key === quickLabel), onclick: () => {
+    quickLabel = key;
+    chosenLabel = true;
+    told = null;
+    box.hidden = true;
+    fitTell();
+    $("tell-text").focus();
+  } }, content);
+  box.replaceChildren(pick("", make("span", { className: "sign none", textContent: "None" })), ...labels.map((key) => pick(key, signChip(key))));
 }
 
 /** The neighbourhood, the exact place of the radio, or none. */
@@ -81,10 +93,9 @@ function drawTell() {
 function fitTell() {
   if (!state || !emergency) return;
   drawPlaces();
-  $("tell-label").value = quickLabel;
-  $("tell-label-row").dataset.label = quickLabel;
+  drawLabels();
   $("tell-label-row").querySelector("span").hidden = Boolean(quickLabel);
-  $("tell-text").placeholder = quickLabel ? LABEL_HINTS[quickLabel] : "Write a message…";
+  $("tell-text").placeholder = quickLabel ? SIGNS[quickLabel][2] : "Write a message…";
   const to = tellTo();
   const chat = chatBy(to);
   const limit = chat?.limit ?? 160;
@@ -97,7 +108,7 @@ function fitTell() {
   $("tell-preview").querySelector("p").textContent = chat?.kind === "channel" ? asRead(state.radio.name, text) : text;
   $("tell-preview").querySelector("small").textContent = "They will read:";
   $("tell-left").textContent = left < 0 ? `${-left} characters too long` : left < 30 ? `${left} left` : "";
-  $("tell-911").hidden = !["help", "heads"].includes(quickLabel); // the owner's wish: only when it matters
+  $("tell-911").hidden = !["help", "heads", "warning"].includes(quickLabel); // the owner's wish: only when it matters
   $("tell-warning").textContent = [state.looking_around ? "This is a simulation: nobody gets it." : "", quickLabel === "help" ? (open ? "In an open channel, most people get no alarm: a group is better." : "It sounds an alarm in every Meshy that gets it.") : "", open ? `Anyone can read ${chat.title}${placeChosen() === "exact" ? ", and see exactly where you are" : ""}.` : "", state.radio.status === "connected" ? "" : "The radio is not connected. Your message waits, and goes out when it is."].filter(Boolean).join(" ");
   $("tell").classList.toggle("started", written);
   $("tell-send").disabled = !to || left < 0 || !written;
@@ -116,15 +127,13 @@ async function sendTell(event) {
   if (tellId?.key !== key) tellId = { key, id: uuid() };
   $("tell-send").disabled = true;
   try {
-    if (quickLabel) {
-      await api("POST", "/emergency/check-in", { kind: quickLabel, name: signer(), note: tellParts().note, client_id: tellId.id, to });
-    } else await api("POST", `/conversations/${encodeURIComponent(to)}/messages`, { client_id: tellId.id, text });
+    await api("POST", `/conversations/${encodeURIComponent(to)}/messages`, { client_id: tellId.id, text });
     tellId = null;
     told = { to, title };
     if (quickLabel === "help") quickLabel = "";
     localStorage.setItem("last label", quickLabel);
     chosenLabel = false;
-    tellPlace = null; // the exact place is only for the one message
+    if (tellPlace === "exact") tellPlace = localStorage.getItem("tell place") ?? "";
     $("tell-text").value = "";
     refreshHome(0);
   } catch (problem) {
@@ -134,12 +143,9 @@ async function sendTell(event) {
 }
 
 function startTell() {
-  $("tell-label").replaceChildren(...Object.entries({ "": "None", ...LABELS }).map(([value, textContent]) => make("option", { value, textContent })));
-  $("tell-label").oninput = () => { // before the form hears of it, which draws it again
-    quickLabel = $("tell-label").value;
-    chosenLabel = true;
-    told = null;
-    fitTell();
+  $("tell-label").onclick = () => {
+    $("tell-labels").hidden = !$("tell-labels").hidden;
+    drawLabels();
   };
   $("tell-place").oninput = (event) => {
     event.stopPropagation();
@@ -148,6 +154,7 @@ function startTell() {
       return fitTell();
     }
     tellPlace = $("tell-place").value;
+    if (tellPlace !== "exact") localStorage.setItem("tell place", tellPlace);
     fitTell();
   };
   $("tell").onsubmit = sendTell;

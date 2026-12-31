@@ -86,8 +86,13 @@ function peopleBlock(target, people) {
   if (!people.length) return block("Your people", quiet(`Nobody has written in ${target.title} yet.`), open);
   const rows = people.map((p) => {
     const row = make("li", { className: p.help ? "needs-help" : "" }, make("b", {}, ...whoParts(p.name)), make("small", { textContent: ago(p.at) }));
-    if (p.help) row.append(make("p", { className: "said" }, make("b", { textContent: "Needs help" }), ` · ${ago(p.help.at)}`, make("br"), p.help.text));
-    if (!p.help || p.text !== p.help.text) row.append(make("p", { className: `said ${p.kind ?? ""}`, textContent: /^GOT IT - /.test(p.text) ? "Got it" : p.text }));
+    const said = (text) => {
+      const { writer, words } = writerOf(text);
+      const { label, rest } = labelOf(words);
+      return [...(writer ? [`(${writer}) `] : []), ...(label ? [signChip(label), " "] : []), rest];
+    };
+    if (p.help) row.append(make("p", { className: "said" }, make("b", { textContent: "Needs help" }), ` · ${ago(p.help.at)}`, make("br"), ...said(p.help.text)));
+    if (!p.help || p.text !== p.help.text) row.append(make("p", { className: "said" }, ...(/^GOT IT - /.test(p.text) ? ["Got it"] : said(p.text))));
     if (p.kind === "test") row.append(make("button", { type: "button", className: "secondary", textContent: "Answer their practice", data: { focus: `answer ${p.name}` }, onclick: () => openTarget(target, "Got your practice message. All good here.") }));
     return row;
   });

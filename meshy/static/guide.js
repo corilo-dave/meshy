@@ -264,6 +264,7 @@ const STEPS = {
     title: "What would you like to change?",
     draw: () => [make("div", {},
       ...(state.people.contacts.length ? [choice("What I call someone", "Only you see it", () => guideTo("rename")), choice("Remove someone", "", () => guideTo("remove"))] : []),
+      ...(ADVANCED ? [choice("Labels and bulletins", "Which ones everyone at home can choose from", showSigns)] : []),
       choice("Leave a group or channel", "", () => guideTo("leave")),
       choice("Add a radio, or use another", "This one is " + (state.radio.name || "not connected yet"), () => guideTo("radio")),
       choice("The photo of my radio", "So that anyone at home can recognize it", showRadios),
@@ -533,14 +534,14 @@ const STEPS = {
       const { target } = emergency;
       if (!target?.can_send) return [say("First we choose who hears it."), big("Choose", () => guideTo("checkins", { then: "practice" }))];
       if (practiceSent(data)) return [];
-      const seen = make("p", { className: "key", textContent: `${target.kind === "dm" ? "" : `${state.radio.name}: `}${emergency.words.test} - ${signer()}: ${PRACTICE_WORDS}` });
+      const seen = make("p", { className: "key", textContent: target.kind === "dm" ? signed(`[TEST] ${PRACTICE_WORDS}`) : asRead(state.radio.name, signed(`[TEST] ${PRACTICE_WORDS}`)) });
       const clientId = uuid();
       return [
         say(`Let’s try it. This is a check-in marked TEST, so nobody worries. It goes to your circle, ${target.title}.`),
         ...(target.kind === "dm" ? [] : [say("Tell them it’s coming, if you can, so that somebody answers.")]),
         make("div", {}, quiet(`${target.title} will read:`), seen),
         doing(big("Send the practice check-in"), async () => {
-          await api("POST", "/emergency/check-in", { kind: "test", name: signer(), note: PRACTICE_WORDS, client_id: clientId });
+          await api("POST", "/emergency/check-in", { kind: "test", name: myName(), note: PRACTICE_WORDS, client_id: clientId });
           emergency = await api("GET", "/emergency");
           data.again = false;
           drawGuide();

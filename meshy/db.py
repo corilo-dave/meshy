@@ -822,10 +822,12 @@ class Database:
             f"WHERE created_at > ? AND ({either}) ORDER BY id DESC LIMIT 500", since, *values
         )
 
-    def sent_starting_with(self, words: str) -> list[dict]:
-        """Our own messages, the newest first."""
+    def sent_labelled(self, word: str) -> list[dict]:
+        """Our own messages that may have this label, now or as before, the newest first."""
         return self._messages(
-            "WHERE direction = 'out' AND substr(text, 1, ?) = ? ORDER BY id DESC", len(words), words
+            "WHERE direction = 'out' AND (instr(text, ?) OR instr(text, ?) = 1) ORDER BY id DESC",
+            f"[{word}]",
+            f"{word} - ",
         )
 
     def sent_in(self, conversation: str, limit: int) -> list[dict]:

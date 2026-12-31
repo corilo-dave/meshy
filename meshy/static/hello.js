@@ -30,7 +30,7 @@ const WHY_PLACE = "When phones are down, neighbours are the ones who can help. N
 
 function showPlace(done = () => $("sheet").close()) {
   const { hood, city, save } = placeFields();
-  openSheet("Your neighbourhood", say(WHY_PLACE), sheetForm("Save", [hood.row, city.row, quiet("It goes with messages that have a label, and when you say hello. It is the same for everyone at home.")], save, () => {
+  openSheet("Your neighbourhood", say(WHY_PLACE), sheetForm("Save", [hood.row, city.row, quiet("It goes along when you say hello, and with a message when you choose it under Place. It is the same for everyone at home.")], save, () => {
     toast("Saved.");
     fitTell();
     done();

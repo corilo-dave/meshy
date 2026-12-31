@@ -31,7 +31,7 @@ function drawSettings() {
     ...(ADVANCED ? [] : [card("Your radio", none
       ? choice("Connect your radio", radioWords, () => showGuide("radio"))
       : choice(radioWords, "Its name, region and place, or add or remove one", showRadios))]),
-    card("Check-ins", gets, practicePeriod()),
+    card("Check-ins", gets, practicePeriod(), ...(ADVANCED ? [choice("Labels and bulletins", `The ${SET_TITLES[state.signs.set].toLowerCase()} set: ${countWords(state.signs.labels.length, "label", "labels")}, ${countWords(state.signs.pins.length, "pin", "pins")}`, showSigns)] : [])),
     ...(ADVANCED ? [] : [card("People", avatarChoice())]),
     card("Alerts", ...alarmSettings(), ...(ADVANCED ? [gotIt] : [])),
     card("At home",

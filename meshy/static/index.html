@@ -21,6 +21,7 @@
 <script src="/static/home.js" defer></script>
 <script src="/static/devices.js" defer></script>
 <script src="/static/services.js" defer></script>
+<script src="/static/signs.js" defer></script>
 <script src="/static/bulletin.js" defer></script>
 <script src="/static/pinned.js" defer></script>
 <script src="/static/receipts.js" defer></script>
@@ -160,9 +161,8 @@
         <div id="automatic-list"></div>
         <ul id="bulletins-list"></ul>
         <p id="bulletins-note" class="note"></p>
-        <div class="fold-foot"><button id="report-something" type="button" class="plain">Add a bulletin</button><button id="bulletins-help" type="button" class="plain">How they work</button></div>
-        <button id="change-topic" type="button" class="choice"></button>
-      </details>
+        <div class="fold-foot"><button id="report-something" type="button" class="plain">Add a bulletin</button><button id="choose-signs" type="button" class="plain">Pins to choose from</button><button id="bulletins-help" type="button" class="plain">How they work</button></div>
+              </details>
       <details id="groups-fold" class="fold">
         <summary><h2>Groups</h2> <span class="count"></span></summary>
         <ul id="groups-list"></ul>
@@ -226,8 +226,9 @@
               <textarea id="tell-text" rows="4" aria-labelledby="tell-title" autocapitalize="sentences"></textarea>
               <div id="tell-extras">
                 <label id="tell-place-row"><span>Place</span> <select id="tell-place"></select></label>
-                <label id="tell-label-row"><span>Label</span> <select id="tell-label"></select></label>
+                <div id="tell-label-row"><span>Label</span> <button id="tell-label" type="button" aria-controls="tell-labels"></button></div>
               </div>
+              <div id="tell-labels" role="group" aria-label="Label" hidden></div>
             </div>
             <div id="tell-preview" hidden><small></small><p class="key"></p></div>
             <p id="tell-911" class="warning" hidden><b>This does not reach 911 or emergency responders.</b> If any phone works, call 911 first. Always make sure that your message was acknowledged.</p>

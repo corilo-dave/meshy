@@ -176,9 +176,10 @@ function drawMessage(m, channel, room) {
   // Several people can write with one radio: the name is beside that of the radio.
   if (writer && row.firstChild) row.firstChild.append(` (${writer})`);
   else if (writer && (m.direction === "in" || writer !== signer())) row.append(make("p", { className: "sender", textContent: `${m.direction === "in" ? conversation().title : state.radio.name} (${writer})` }));
+  const { label, rest } = plain ? labelOf(words) : { label: "", rest: words };
   row.classList.toggle("picked", confirming.has(m.id));
   row.classList.toggle("spotlit", Boolean(spotlight) && isFrom(m, spotlight));
-  row.append(...(m.invite ? inviteCard(m) : m.service && !asText.has(m.id) ? [chatReport(m)] : m.receipt ? [receiptNote(m)] : readHello(m.text) ? [helloCard(m)] : sharedContact(m.text) ? [contactCard(sharedContact(m.text), m.direction === "out")] : [make("div", { className: "bubble" }, ...quoteOf(m), ...richText(asText.has(m.id) ? m.text : words))]));
+  row.append(...(m.invite ? inviteCard(m) : m.service && !asText.has(m.id) ? [chatReport(m)] : m.receipt ? [receiptNote(m)] : readHello(m.text) ? [helloCard(m)] : sharedContact(m.text) ? [contactCard(sharedContact(m.text), m.direction === "out")] : [make("div", { className: "bubble" }, ...quoteOf(m), ...(label ? [signChip(label), " "] : []), ...richText(asText.has(m.id) ? m.text : rest))]));
   const time = make("time", { textContent: clock(m.created_at) });
   const meta = make("p", { className: "meta" }, m.direction === "in" ? make("span", { className: "heard-line" }, time, ...signalDetail(m)) : time);
   if (m.direction === "out") {

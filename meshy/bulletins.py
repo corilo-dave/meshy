@@ -58,7 +58,7 @@ STATES = {
 # What a notice can show on the map. The page must offer the same ones.
 SYMBOLS = ("pin", "warning", "info", "shop", "road", "bridge", "tree", "fire", "medical", "food")
 SYMBOLS += ("people", "power", "water", "shelter", "phone", "police", "eye", "exit", "air")
-SYMBOLS += ("weather",)
+SYMBOLS += ("weather", "heads", "risk", "update", "clear")  # which are offered: signs.py
 COLOURS = ("red", "orange", "yellow", "green", "blue", "purple")
 NO_PLACE = ("Map pin", "Somewhere")  # with a position, and without one
 WINDS = ("N", "NE", "E", "SE", "S", "SW", "W", "NW")

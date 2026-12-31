@@ -72,7 +72,7 @@ function circleTable(circle) {
   const inside = circle.people.filter((p) => p.in);
   const got = inside.filter((p) => p.got).length;
   return make("div", { className: "circle-table" },
-    make("p", {}, message ? `“${writerOf(message.text).words}”` : "Nothing sent to them in the last three days."),
+    make("p", {}, message ? `“${labelInWords(writerOf(message.text).words)}”` : "Nothing sent to them in the last three days."),
     ...(message ? [make("p", { className: "quiet", textContent: `${ago(message.at)} · ${waiting ? `${got} of ${inside.length} got it` : "not sent"}` })] : []),
     ...(waiting && inside.length ? [make("div", { className: "meter", role: "img", ariaLabel: `${got} of ${inside.length} got it` }, ...inside.map((p) => make("i", { className: p.got ? "lit" : "" })))] : []),
     ...(rows.length ? [make("table", {}, make("thead", {}, make("tr", {}, ...["", "Name", "Latest message", "Heard", "Hops"].map((words) => make("th", { textContent: words })))), make("tbody", {}, ...rows))] : [quiet("Nobody was heard here yet.")]),

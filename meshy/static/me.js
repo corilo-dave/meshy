@@ -6,18 +6,24 @@
 
 const myName = () => (localStorage.getItem("my name") ?? "").trim();
 const asWriter = (name) => name.replace(/[,:()\n]/g, " ").replace(/\s+/g, " ").trim();
-/** Who a label or a hello comes from. A name is optional: without one it is the radio. */
+/** Who a hello comes from. A name is optional: without one it is the radio. */
 const signer = () => asWriter(myName() || state.radio.name || "");
 
-// A hello, a check-in or an invitation has its own form, and says itself who it is from.
+// A hello, a bulletin or an invitation has its own form, and says itself who it is from.
 const OWN_FORM = /meshcore:\/\/|^[A-Z][A-Z ]+ - /;
 // The writer in parentheses comes first, so that it stands beside the name that the radio puts in
 // front: "Oak Street: (Dave) Home by six". In a reply it comes after the "@[Name]", which other apps
 // expect at the very start.
 const WRITER = /^(@\[[^\]\n]{1,40}\]\s*)?\(([^()\n]{1,30})\) (?=\S)/;
 
-/** Who wrote it, and the words without that. */
+// How Meshy wrote a label until the end of 2026: "NEED HELP - Dave: Tree on the house"
+const OLD_LABELS = { OK: "OK", "HEADS UP": "HEADS UP", "NEED HELP": "HELP", TEST: "TEST", "CAN HELP": "CAN HELP", "ON MY WAY": "COMING", "MEET HERE": "MEET", QUESTION: "QUESTION", UPDATE: "UPDATE" };
+const OLD_FORM = new RegExp(`^(${Object.keys(OLD_LABELS).join("|")}) - ([^:\\n]+)(?:: *([\\s\\S]*))?$`);
+
+/** Who wrote it, and the words without that, with the label in front if there is one. */
 function writerOf(text) {
+  const [, before, by, rest = ""] = OLD_FORM.exec(text) ?? [];
+  if (before) return { writer: by.trim(), words: `[${OLD_LABELS[before]}] ${rest}`.trim() };
   const [all, reply = "", writer] = WRITER.exec(text) ?? [];
   return writer ? { writer, words: reply + text.slice(all.length) } : { writer: "", words: text };
 }
@@ -64,10 +70,7 @@ function showMe(tab = "me") {
 const noCodeYet = () => quiet("Once a radio is connected, you can share here how to reach you.");
 
 /** What others read, for a page where names are being changed. */
-function readBy(radioName, person, where) {
-  const label = `OK - ${asWriter(person) || asWriter(radioName)}: All well here${where ? ` (${where})` : ""}`;
-  return [asRead(radioName, signed("Home by six", 160, person)), asRead(radioName, label)].map((textContent) => make("p", { className: "key", textContent }));
-}
+const readBy = (radioName, person) => make("p", { className: "key", textContent: asRead(radioName, signed("[OK] Home by six", 160, person)) });
 
 /** What Meshy keeps and what is written to the radio are apart: other apps see the second too. */
 function aboutMe() {
@@ -77,7 +80,7 @@ function aboutMe() {
   const about = quiet("");
   const example = () => {
     const person = name.input.value.trim();
-    seen.replaceChildren(...readBy(radio.name, person, placeInWords()));
+    seen.replaceChildren(readBy(radio.name, person));
     about.textContent = person ? "Meshy adds your name beside the radio’s, on what you write on this device." : "Without a name, the radio is all that others see. That is fine if you are the only one who uses it.";
   };
   name.input.oninput = example;
@@ -86,7 +89,7 @@ function aboutMe() {
   const change = (what) => () => (online ? changeRadio(activeRadio(), what) : toast("The radio has to be connected first."));
   return [
     ...myPigeon(name.input),
-    ...(radio.public_key ? [make("div", {}, quiet("In a group, others read, without and with a label:"), seen)] : [noCodeYet()]),
+    ...(radio.public_key ? [make("div", {}, quiet("In a group, others read:"), seen)] : [noCodeYet()]),
     make("h3", { textContent: "Kept in Meshy" }),
     sheetForm("Save my name", [name.row, about], async () => localStorage.setItem("my name", name.input.value.trim()), () => {
       toast("Saved.");

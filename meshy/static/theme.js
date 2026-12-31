@@ -9,7 +9,6 @@ const LEVEL = localStorage.getItem("level") === "advanced" ? "advanced" : "simpl
 const ADVANCED = LEVEL === "advanced";
 document.documentElement.dataset.theme = THEME;
 document.documentElement.dataset.level = LEVEL;
-const topic = () => (localStorage.getItem("bulletins") === "protest" ? "protest" : "emergency");
 document.querySelector("meta[name=theme-color]").content = THEME === "dark" ? "#14171a" : "#ffffff";
 
 // The level was just changed with the mouse on the pigeon: where that was (switchLevel in simple.js).

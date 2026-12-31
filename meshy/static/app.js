@@ -82,6 +82,12 @@ const onUpdate = {
     state.place = place;
     fitTell();
   },
+  signs({ signs }) {
+    if (!state) return;
+    state.signs = signs;
+    drawSigns();
+    fitTell();
+  },
   plan({ plan }) {
     if (!state) return;
     state.plan = plan;
@@ -300,9 +306,10 @@ function preview(conversation) {
   const shared = sharedContact(last.text);
   if (shared) return last.direction === "out" ? "You shared who you are" : `${last.sender_name ? `${who(last.sender_name)}: ` : ""}Shared a contact: ${shared.name}`;
   const { writer, words } = writerOf(last.text);
-  if (last.direction === "out") return `${writer && writer !== signer() ? writer : "You"}: ${words}`;
+  const said = labelInWords(words);
+  if (last.direction === "out") return `${writer && writer !== signer() ? writer : "You"}: ${said}`;
   const beside = writer ? ` (${writer})` : "";
-  return last.sender_name ? `${who(last.sender_name)}${beside}: ${plainMentions(words)}` : writer ? `${writer}: ${plainMentions(words)}` : plainMentions(words);
+  return last.sender_name ? `${who(last.sender_name)}${beside}: ${plainMentions(said)}` : writer ? `${writer}: ${plainMentions(said)}` : plainMentions(said);
 }
 
 /** A circle for a person, a square for a group, and # for a channel. */
@@ -491,8 +498,7 @@ function openPage(name) {
 $("leave-home").onclick = leaveHome;
 $("announce").onclick = announceRadio;
 $("check-everything").onclick = () => showGuide("checkup");
-$("change-topic").append(`Topic: ${TOPICS[topic()]}`, make("small", { textContent: "Decides which pins are offered" }));
-$("change-topic").onclick = showTopic;
+$("choose-signs").onclick = showSigns;
 startTell();
 $("open-guide").onclick = () => showGuide();
 $("close-guide").onclick = closeGuide;

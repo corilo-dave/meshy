@@ -14,7 +14,7 @@ from collections.abc import Callable
 from dataclasses import asdict, replace
 from pathlib import Path
 
-from . import backup, radio
+from . import backup, radio, signs
 from .alerts import Alerts
 from .awake import Awake, Power
 from .config import RadioConfig
@@ -238,6 +238,22 @@ class Radios:
 
         self.home.set("place", json.dumps({"hood": tidy(hood), "city": tidy(city)}))
         self._tell("place", {"place": self.place()})
+
+    # Which labels and pins the forms offer, for everyone at home (signs.py)
+
+    def signs(self) -> dict:
+        saved = json.loads(self.home.get("signs") or "{}") or {"set": "emergency"}
+        chosen = signs.SETS.get(saved["set"]) or saved  # a set of ours may grow
+        lists = signs.tidy(chosen["labels"], chosen["pins"])
+        sets = {name: signs.tidy(one["labels"], one["pins"]) for name, one in signs.SETS.items()}
+        fixed = {"words": signs.LABELS, "all_pins": signs.PINS, "sets": sets}
+        return {"set": saved["set"], **lists, **fixed}
+
+    def set_signs(self, name: str, labels: list[str], pins: list[str]) -> None:
+        lists = signs.tidy(labels, pins)
+        same = (key for key, one in self.signs()["sets"].items() if one == lists)
+        self.home.set("signs", json.dumps({"set": next(same, "own"), **lists}))
+        self._tell("signs", {"signs": self.signs()})
 
     # Photos, of one's radios and of the repeaters that one logged in to (photos.py)
 

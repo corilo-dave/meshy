@@ -296,6 +296,19 @@ def test_the_plan_is_the_same_on_every_device(client_factory):
         assert client.put("/api/plan/radio", json={"marked": True}).status_code == 422
 
 
+def test_choosing_labels_and_pins(client):
+    first = client.get("/api/state").json()["signs"]
+    assert first["set"] == "emergency" and first["labels"][:2] == ["ok", "help"]
+    # Nobody can switch off how to call for help, and a bulletin needs some pin.
+    assert client.put("/api/signs", json={"set": "own", "labels": ["risk"], "pins": []}).is_success
+    own = client.get("/api/state").json()["signs"]
+    assert (own["set"], own["labels"], own["pins"]) == ("own", ["ok", "help", "risk"], ["pin"])
+    protest = {"set": "own", **first["sets"]["protest"]}  # chosen one by one, it is still that set
+    client.put("/api/signs", json=protest)
+    assert client.get("/api/state").json()["signs"]["set"] == "protest"
+    assert client.put("/api/signs", json={**protest, "labels": ["nonsense"]}).status_code == 422
+
+
 def test_the_neighbourhood_is_that_of_the_home(client_factory):
     with client_factory() as client:
         assert client.get("/api/state").json()["place"] == {"hood": "", "city": ""}

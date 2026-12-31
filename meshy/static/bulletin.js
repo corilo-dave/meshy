@@ -41,9 +41,9 @@ function bulletinForm(before, done) {
     to.row.hidden = true;
     if (to.input.value !== before.conversation_id) return [quiet("You can’t write there now.")];
   }
-  let { symbol = "pin", colour = "", position = null } = before;
-  const title = field("What is it?", { value: before.title ?? "", placeholder: topic() === "protest" ? "Way out blocked" : "Road closed", required: true, maxLength: 24, autocapitalize: "sentences", autocomplete: "off" });
-  const offeredPins = [...new Set([...PINS[topic()], symbol])];
+  let { symbol = state.signs.pins[0], colour = "", position = null } = before;
+  const title = field("What is it?", { value: before.title ?? "", placeholder: state.signs.set === "protest" ? "Way out blocked" : "Road closed", required: true, maxLength: 24, autocapitalize: "sentences", autocomplete: "off" });
+  const offeredPins = [...new Set([...state.signs.pins, symbol])];
   const pins = pickOne("Pin", "pins", offeredPins.map((key) => ({ key, words: SYMBOLS[key][0], content: reportIcon("notice", { symbol: key }) })), symbol, (key) => {
     symbol = key;
     preview();

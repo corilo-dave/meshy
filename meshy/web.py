@@ -28,13 +28,13 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, Response
 from pydantic import BaseModel, Field
 
-from . import alerts, backup, bulletins, health, radio, regions
+from . import alerts, backup, bulletins, health, radio, regions, signs
 from .alerts import pc_speaker
 from .awake import pc_power
 from .config import Config
 from .db import SESSION_SECONDS, Database
 from .devices import ADMIN, REPEATER
-from .emergency import NOTES, WORDS, Emergency
+from .emergency import Emergency
 from .fake_radio import DemoRadio
 from .fake_town import TownRadio
 from .groups import Groups
@@ -165,6 +165,14 @@ class Place(BaseModel):
     city: str = Field(max_length=100)
 
 
+class Signs(BaseModel):
+    """Which labels and pins the forms of this home offer."""
+
+    set: Literal[(*signs.SETS, "own")]
+    labels: list[Literal[tuple(signs.LABELS)]] = Field(max_length=40)
+    pins: list[Literal[signs.PINS]] = Field(max_length=40)
+
+
 class Marked(BaseModel):
     marked: bool
 
@@ -177,7 +185,7 @@ class NameMatch(BaseModel):
 
 
 class CheckIn(BaseModel):
-    kind: Literal[tuple(WORDS | NOTES)]
+    kind: Literal[(*signs.LABELS, "test")]
     name: str = Field(max_length=100)
     note: str = Field(max_length=500)
     client_id: str = Field(min_length=8, max_length=64)
@@ -507,6 +515,7 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
             "plan": app.state.radios.plan(),
             "photos": app.state.radios.photos.overview(),
             "place": app.state.radios.place(),
+            "signs": app.state.radios.signs(),
             "on_pc": _on_this_pc(request),
             "radio": chat().radio_state(),
             "radios": app.state.radios.overview(),
@@ -581,6 +590,10 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
     @api.put("/place", status_code=204)
     async def set_place(body: Place) -> None:
         app.state.radios.set_place(body.hood, body.city)
+
+    @api.put("/signs", status_code=204)
+    async def set_signs(body: Signs) -> None:
+        app.state.radios.set_signs(body.set, body.labels, body.pins)
 
     @api.put("/look-around", status_code=204)
     async def look_around(body: Marked) -> None:

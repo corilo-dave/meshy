@@ -270,9 +270,13 @@ channel, and Meshy adds the name of who wrote it in parentheses: `Oak Street: (D
 for it. Strangers can read it in an open channel.
 
 **Your neighbourhood.** You can give your neighbourhood and city during setup, or later under *Me*. They are the same for
-everyone at home. They go with messages that have a label, `NEED HELP - Dave: Tree on the road (Kitsilano, Vancouver)`, and in a
-hello. A long message drops the city first, then the neighbourhood. *Place* below the message box changes that for one message:
-none, the neighbourhood, or *Exact, from my radio*, which adds the radio's position if it has one.
+everyone at home. They go in a hello, and with a message if you choose them under *Place*, below the message box: `(Dave) [HELP] Tree on the road (Kitsilano, Vancouver)`.
+That choice stays. A long message drops the city first, then the neighbourhood. *Exact, from my radio* adds the radio's position, for one message only.
+
+**Labels.** A message can have a label: `Oak Street: (Dave) [OK] Home by six`. Meshy shows it with its colour and picture. *HELP* sounds an alarm in
+every Meshy that gets it. In *Advanced*, *Settings*, *Labels and bulletins*, you choose which labels and which pins for bulletins everyone at home
+is offered: the *Emergency* set, the *Protest* set, or your own. *OK* and *HELP* are always there, and you always see every label that others send.
+**A Meshy from before 2027 does not know this form:** it shows the message as plain text and sounds no alarm, so update everyone's.
 
 **Coordinates.** Pressing two numbers shows how far away that is and in which direction. On a phone, *Open in this phone's map app*
 opens it there. *Advanced* can also show it on Meshy's map.
@@ -376,9 +380,8 @@ card, the map or the buttons, and earlier messages stay in their chat.
 Anyone can also type one by hand. The shape is described in `meshy/bulletins.py`. Nothing
 proves who sent a report, so Meshy always shows the name.
 
-**The topic** says which pins are at hand on a device: *Emergency*, which it starts with, or *Protest*.
-It is changed only at the bottom of *Bulletins* in *Advanced*, which asks first, and it holds for
-*Basic* too. Radios can be located while they send, and anyone can read an open channel.
+**The pins** come from the same list as the labels of messages. *Labels and bulletins* (*Advanced*, *Settings*) says which are offered: the *Emergency*
+set, the *Protest* set, which first says what to look out for, or your own. It holds for everyone at home.
 
 In any chat, *Bulletin* (*Advanced*) beside the message box sends one there. **It is pinned at the top of that chat**, so it
 does not scroll away, and always shows how things are now. Press it for the details, *I got this* or *Update*,

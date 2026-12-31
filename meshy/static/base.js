@@ -132,6 +132,7 @@ function sheetBack() {
   $("sheet").scrollTop = last.scroll;
   sheetButtons();
   history.pushState({ ...history.state, sheet: true, spare: false }, "");
+  drawManaged(); // what it lists may have changed meanwhile
   return true;
 }
 

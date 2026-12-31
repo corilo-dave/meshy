@@ -44,12 +44,12 @@ async def test_a_call_for_help_sounds_until_someone_saw_it(chat):
 async def test_ok_from_the_same_person_ends_it(chat):
     async with chat.running():
         alarm, played = listen(chat)
-        chat.radio.deliver(dm("NEED HELP - Ann", now()), dm("NEED HELP - Ben", now() + 1))
+        chat.radio.deliver(dm("NEED HELP - Ann", now()), dm("(Ben) [HELP]", now() + 1))
         await until(lambda: len(names(alarm)) == 2)
         chat.radio.deliver(dm("OK - Ann: found my way", now() + 2))
         await until(lambda: names(alarm) == ["Ben"])
         assert played[-1] is True
-        chat.radio.deliver(dm("OK - Ben", now() + 3))
+        chat.radio.deliver(dm("(Ben) [OK]", now() + 3))
         await until(lambda: not names(alarm))
         assert played[-1] is False
 
@@ -58,7 +58,7 @@ async def test_ok_from_the_same_person_ends_it(chat):
 async def test_a_heads_up_is_silent_and_ends_nothing(chat):
     async with chat.running():
         alarm, played = listen(chat)
-        chat.radio.deliver(dm("HEADS UP - Ann: smoke", now()), dm("NEED HELP - Ben", now() + 1))
+        chat.radio.deliver(dm("HEADS UP - Ann: smoke", now()), dm("(Ben) [HELP]", now() + 1))
         await until(lambda: names(alarm) == ["Ben"])
         chat.radio.deliver(dm("HEADS UP - Ben: fire", now() + 2), dm("later", now() + 3))
         await until(lambda: "later" in chat.texts(DM))

@@ -95,6 +95,9 @@ class Alerts:
                 self._loud.add(key)
                 if not self.calls.pop(old, None):
                     return  # someone here has seen it
+        if facts["kind"] == "help" and not facts["from"]:  # a private message without a name
+            facts = {**facts, "from": conversation["title"]}
+            facts["title"] = f"{facts['from']} needs help"
         new = key not in self._loud
         self._loud.add(key)
         self.calls[key] = {
@@ -131,6 +134,7 @@ class Alerts:
         if not check_in or check_in[0] in ("test", "heads"):
             return None
         kind, name = check_in
+        name = name or message["sender_name"] or ""
         words = {"kind": "help", "title": f"{name} needs help", "text": message["text"]}
         return ("help", name), kind == "ok", {**words, "from": name}
 

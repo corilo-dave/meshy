@@ -96,19 +96,21 @@ function pigeonFace(name, id = pigeonId(name)) {
   return make("span", { className: "face bird", ariaHidden: "true", data: { initial: initialsOf(name).slice(0, 1) } }, pigeonHead(id));
 }
 
-/** Beside the field with one's own name: under the mouse it has the letter that is being typed. */
-function myPigeon(input) {
+/** A pigeon with a button for another one: on the page about oneself, and on the card of a person.
+ *  With a field for the name, its initial is the one that is being typed. */
+function pigeonCard(id, name, title, about, input) {
   if (!pigeonsOn()) return [];
   const box = make("div", { className: "my-pigeon" });
   const fill = () => {
     const another = make("button", { type: "button", className: "plain", textContent: "Another pigeon", onclick: () => {
-      turnOf("me", true);
+      turnOf(id, true);
       fill();
       drawPlain();
     } });
-    box.replaceChildren(pigeonFace(input.value.trim() || "Me", "me"), make("div", {}, bold("This is your pigeon"), quiet("Only for fun, and only you see it."), another));
+    box.replaceChildren(pigeonFace(input?.value.trim() || name || "Me", id), make("div", {}, bold(title), quiet(about), another));
   };
   fill();
-  input.addEventListener("input", fill);
+  input?.addEventListener("input", fill);
   return [box];
 }
+const myPigeon = (input) => pigeonCard("me", myName(), "This is your pigeon", "Only for fun, and only you see it.", input);
