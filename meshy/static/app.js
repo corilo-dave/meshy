@@ -1186,6 +1186,7 @@ function showShareMeshy() {
     make("p", { textContent: "Meshy is free. Each household needs its own computer with Windows and its own two-way radio. This page has the download, and the steps:" }),
     qrPicture(DOWNLOAD, "QR code of the download page"),
     ...linkRows(DOWNLOAD),
+    make("p", {}, make("b", { textContent: "Before extracting the ZIP: " }), "right-click it, choose Properties, tick Unblock and press OK. Otherwise Windows can refuse to start Meshy."),
     quiet("Do it while there is internet. For later, keep the downloaded ZIP file on a USB stick: it works without internet."),
     make("p", { className: "warning", textContent: "Don’t give anyone your own Meshy folder. It holds your messages and your access code." }));
 }
