@@ -1133,9 +1133,8 @@ function drawSettings() {
     ),
     card("Alerts", ...alarmSettings()),
     ...(state.awake.can ? [card("The computer that runs Meshy", settingSwitch("Keep it awake", awakeWords(), state.awake.wanted, (on) => api("PUT", "/awake", { marked: on }).catch((error) => toast(error.message))))] : []),
-    card("Bulletins",
-      ...(ADVANCED ? [] : [settingSwitch("Use bulletins on this screen", "Report power, water, roads and more. Advanced always has them, with a map", BULLETINS, (on) => changeView("basic bulletins", on ? "on" : "off"))]),
-      ...(BULLETINS ? [settingSwitch("For a protest", "Offers gatherings, police and medics, instead of power and water", reportSet() === "protest", (on) => chooseSet(on ? "protest" : "emergency"))] : [])),
+    ...(ADVANCED ? [card("Topic", choice(TOPICS[topic()], "What this device is for. It decides which bulletins are offered, on both screens", showTopic))]
+      : [card("Bulletins", settingSwitch("Use bulletins on this screen", "Report what is happening around you. Advanced always has them, with a map", BULLETINS, (on) => changeView("basic bulletins", on ? "on" : "off")))]),
     card("Got it",
       settingSwitch("Also in open channels", "Private messages and groups always have it. In a channel, every answer takes airtime from everyone nearby", localStorage.getItem("got in channels") === "on", (on) => {
         localStorage.setItem("got in channels", on ? "on" : "off");

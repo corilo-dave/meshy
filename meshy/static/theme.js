@@ -11,5 +11,7 @@ const ADVANCED = LEVEL === "advanced";
 const BULLETINS = ADVANCED || localStorage.getItem("basic bulletins") === "on";
 document.documentElement.dataset.theme = THEME;
 document.documentElement.dataset.level = LEVEL;
-document.documentElement.dataset.bulletins = !BULLETINS ? "off" : localStorage.getItem("bulletins") === "protest" ? "protest" : "emergency"; // for the pigeon
+const topic = () => (localStorage.getItem("bulletins") === "protest" ? "protest" : "emergency");
+document.documentElement.dataset.bulletins = BULLETINS ? "on" : "off";
+document.documentElement.dataset.topic = topic(); // the pigeons dress for it
 document.querySelector("meta[name=theme-color]").content = THEME === "dark" ? "#14171a" : "#ffffff";

@@ -73,8 +73,7 @@ const SETS = {
   emergency: ["alert", "power", "water", "food", "shelter", "phones", "road", "weather", "notice"],
   protest: ["alert", "gathering", "police", "surveillance", "exit", "medic", "air", "road", "notice"],
 };
-const reportSet = () => (localStorage.getItem("bulletins") === "protest" ? "protest" : "emergency");
-const offered = () => SETS[reportSet()].map((kind) => [kind, REPORTS[kind]]);
+const offered = () => SETS[topic()].map((kind) => [kind, REPORTS[kind]]);
 /** Some things change within the hour. As FAST in bulletins.py. */
 const FAST = ["gathering", "police", "surveillance", "exit", "medic", "air"];
 const openEnd = (kind) => (FAST.includes(kind) ? 2 : OPEN_END); // hours
@@ -579,30 +578,37 @@ const reportKinds = (then) => [
   make("div", { className: "kinds" }, ...offered().map(([kind, about]) => make("button", { type: "button", className: kind, onclick: () => then(kind) }, reportIcon(kind), make("b", { textContent: about.menu ?? about.title }), make("small", { textContent: about.ask })))),
 ];
 
-/** Which bulletins are at hand on this device. For a protest, say what a radio gives away. */
-function chooseSet(set) {
-  closeMenu();
-  localStorage.setItem("bulletins", set);
-  document.documentElement.dataset.bulletins = set; // the pigeon dresses for it
-  if (set !== "protest") return toast("Your menu now has the emergency bulletins.");
+/** What this device is for. It decides which bulletins are offered, and how the pigeon looks, at
+ *  both levels. It is changed only from the advanced settings, and asks first: nobody should end up
+ *  in the other one by accident. */
+const TOPICS = { emergency: "Emergency", protest: "Protest" };
+
+function showTopic() {
+  const now_ = topic();
+  const next = now_ === "protest" ? "emergency" : "protest";
+  const change = make("button", { type: "button", className: "primary", textContent: `Change to ${TOPICS[next]}`, onclick: () => changeView("bulletins", next) });
   const shares = state.radio.status === "connected" && state.radio.shares_position;
-  openSheet("Bulletins for a protest",
-    make("p", { textContent: "Your menu now has gatherings, police, surveillance, ways out, medics and the air. You still see every bulletin that others send, of either kind." }),
-    make("h3", { textContent: "Before you rely on it" }),
-    make("ul", { className: "steps" },
-      make("li", { textContent: "In an open channel, everyone can read what you write, police too. Use a private group, and only invite people you trust. Anyone in it can pass its key on." }),
-      make("li", { textContent: "While a radio sends, it can be located, whatever it says. Send little, and not from where you must not be found." }),
-      make("li", { textContent: "Your radio’s name goes with all you send. Give it one that does not point to you, and never write who somebody is." }),
-      make("li", { textContent: "Report what you see yourself. These reports count as old after two hours." })),
-    ...(shares ? [make("p", { className: "warning", textContent: "Your radio tells its position when it announces itself." }), other("Turn that off", () => changeRadio(activeRadio(), "position"))] : []));
+  openSheet(`Change the topic to ${TOPICS[next]}?`,
+    make("p", {}, "It is ", make("b", { textContent: TOPICS[now_] }), " now. The topic holds on this device, also on the basic screen, which cannot change it."),
+    ...(next === "emergency" ? [quiet("It offers power, water, food, shelter, phones, roads and the weather.")] : [
+      quiet("It offers gatherings, police, surveillance, ways out, medics and the air. You still see every bulletin that others send, of either kind."),
+      make("h3", { textContent: "Before you rely on it" }),
+      make("ul", { className: "steps" },
+        make("li", { textContent: "In an open channel, everyone can read what you write, police too. Use a private group, and only invite people you trust. Anyone in it can pass its key on." }),
+        make("li", { textContent: "While a radio sends, it can be located, whatever it says. Send little, and not from where you must not be found." }),
+        make("li", { textContent: "Your radio’s name goes with all you send. Give it one that does not point to you, and never write who somebody is." }),
+        make("li", { textContent: "Report what you see yourself. These reports count as old after two hours." })),
+      ...(shares ? [make("p", { className: "warning", textContent: "Your radio tells its position when it announces itself." }), other("Turn that off", () => changeRadio(activeRadio(), "position"))] : [])]),
+    change,
+    make("button", { type: "button", className: "secondary", textContent: `Stay with ${TOPICS[now_]}`, onclick: () => $("sheet").close() }));
 }
 
 /** The kinds of report, below the button that asks for them. */
-function reportMenu(button, before = {}) {
+function reportMenu(button, before = {}, then = showReportSheet) {
   if (menu) return closeMenu();
   showMenu(button, make("div", { className: "menu report-menu" }, ...offered().map(([kind, about]) => make("button", { type: "button", className: kind, onclick: () => {
     closeMenu();
-    showReportSheet({ ...before, kind });
+    then({ ...before, kind });
   } }, reportIcon(kind), make("span", {}, make("b", { textContent: about.menu ?? about.title }), make("small", { textContent: about.ask }))))));
 }
 
@@ -776,7 +782,7 @@ function reportForm(before, done) {
 const mappable = () => services.filter((s) => s.position && !s.ended).map((s) => ({ ...s, lat: s.position[0], lon: s.position[1] }));
 let signs = []; // where each report's sign was drawn
 /** Alerts are a layer of their own, so that hiding a chat hides none. */
-const layerOf = (s) => (s.kind === "alert" ? "alerts" : s.kind === "telemetry" ? "telemetry" : s.conversation_id);
+const layerOf = (s) => (s.kind === "telemetry" ? "telemetry" : s.conversation_id);
 const onMap = () => mappable().filter((s) => !hiddenChats.has(layerOf(s)));
 
 function pickOnMap(done, cancel) {
@@ -897,9 +903,10 @@ function drawSign(c, font, { s, left, top, width, x, y, words, color }) {
     c.lineTo(x + 6, top + 30);
   }
   const alert = s.kind === "alert"; // a filled sign, so that it stands out from the others
-  c.fillStyle = alert ? getComputedStyle(document.documentElement).getPropertyValue("--alert") : COLOR.halo;
+  c.fillStyle = alert ? COLOR.alert : COLOR.halo;
   c.fill();
-  c.strokeStyle = alert ? "#fff" : s.late ? COLOR.quiet : color;
+  const onAlert = COLOR.onAlert;
+  c.strokeStyle = alert ? onAlert : s.late ? COLOR.quiet : color;
   c.lineWidth = 1.5;
   c.setLineDash(s.late ? [4, 3] : []);
   c.stroke();
@@ -911,7 +918,7 @@ function drawSign(c, font, { s, left, top, width, x, y, words, color }) {
   c.lineCap = c.lineJoin = "round";
   c.stroke(new Path2D(reportPath(s.kind, s.values)));
   c.restore();
-  c.fillStyle = alert ? "#fff" : COLOR.ink;
+  c.fillStyle = alert ? onAlert : COLOR.ink;
   c.textBaseline = "middle";
   if (words) c.fillText(words, left + 29, top + 16);
   c.globalAlpha = 1;

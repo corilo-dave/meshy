@@ -69,7 +69,12 @@
     <path fill="none" stroke="#8b9bab" stroke-width="4" stroke-linejoin="round" d="M56 80v7l-4 6M70 80v7l4 6"/>
     <path fill="none" stroke="#4d5c69" stroke-width="4.5" stroke-linecap="round" d="M45 96h13M68 96h14"/>
     <circle cx="56" cy="87" r="2.6" fill="#3c4954"/><circle cx="70" cy="87" r="2.6" fill="#3c4954"/>
-    <path fill="#36d6f2" stroke="#0f7f97" stroke-width="1.6" stroke-linejoin="round" d="M70 28 55 17l14-1L60 0l15 7-4-18 13 13 5-16 6 17 11-10-4 20z"/>
+    <g class="calm">
+      <path class="awake" fill="none" stroke="#ff9138" stroke-width="2.6" stroke-linecap="round" d="M87-17v-6M73-11l-5-4M101-11l5-4"/>
+      <path fill="#ff9138" stroke="#b4500b" stroke-width="1.6" d="M79 4c0-17 16-17 16 0z"/><path class="awake" fill="none" stroke="#ffe59a" stroke-width="2.2" stroke-linecap="round" d="M83.5 0c.3-4 1.6-6 3.5-6.5"/>
+      <rect x="76" y="3" width="22" height="7" rx="2.5" fill="#4d5c69"/>
+    </g>
+    <path class="punk" fill="#36d6f2" stroke="#0f7f97" stroke-width="1.6" stroke-linejoin="round" d="M70 28 55 17l14-1L60 0l15 7-4-18 13 13 5-16 6 17 11-10-4 20z"/>
     <path fill="#b4c2ce" stroke="#66788a" stroke-width="2" d="M27 60c0-20 18-29 38-28 2-19 12-26 23-24 11 2 15 12 13 24-1 9-5 17-7 27-4 19-20 28-37 28-18 0-30-11-30-27z"/>
     <path fill="#8b9bab" d="M66 34c8 8 22 9 34 3-1 8-4 14-6 22-10 3-23-2-30-13z"/>
     <path fill="none" stroke="#4d5c69" stroke-width="2" d="M66 33c9 8 23 9 34 3M65 39c9 8 22 9 33 4"/>
@@ -79,6 +84,10 @@
     <g fill="#4d5c69"><circle cx="38" cy="50" r="1.5"/><circle cx="48" cy="81" r="1.5"/><circle cx="60" cy="83" r="1.5"/><circle cx="72" cy="80" r="1.5"/><circle cx="83" cy="70" r="1.5"/></g>
     <circle cx="74" cy="21" r="4.2" fill="#8b9bab" stroke="#4d5c69" stroke-width="1.6"/>
     <path fill="#e0a043" stroke="#8f6518" stroke-width="1.2" stroke-linejoin="round" d="M101 18h6l7 7-7 4h-6zM101 24h12"/>
+    <g class="punk">
+      <path fill="none" stroke="#1c252c" stroke-width="5.5" stroke-linecap="round" d="M66 35c9 8 22 9 34 4"/>
+      <path fill="#36d6f2" d="m67 39 1-6 4 4.5zM75 43.5l2-6 3.5 5zM84.5 45l2.5-6 3 5.5zM94 43.5l2-6 3.5 4.5z"/>
+    </g>
     <rect x="80" y="13" width="22" height="12" rx="6" fill="#26323b"/>
     <g class="awake">
       <circle cx="92" cy="19" r="4" fill="#36d6f2"/><circle cx="93.4" cy="17.6" r="1.3" fill="#fff"/>
@@ -351,7 +360,7 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
       </button>
     </header>
-    <div id="map-tools"><select id="map-find" aria-label="Find a radio"></select><button id="place-alert" type="button" class="secondary">Place an alert</button></div>
+    <div id="map-tools"><select id="map-find" aria-label="Find a radio"></select><button id="map-bulletin" type="button" class="secondary" aria-haspopup="true">Add a bulletin</button></div>
     <div id="map-area">
       <div id="map-streets" aria-hidden="true"></div>
       <canvas id="map-canvas" role="img" aria-label="Map of the radios that share their position. Use Find a radio to choose one."></canvas>
@@ -443,7 +452,7 @@
 
 <template id="about-bulletins">
   <div class="primer">
-    <p>A bulletin tells others what is happening: power, water, food, shelters, phones, roads or the weather. In the settings you choose which are at hand: for an emergency, or for a protest. You see all that others send, whichever you chose. <b>Bulletins are a feature of Meshy, not of MeshCore.</b> But each one travels as an ordinary message, so nobody is left out.</p>
+    <p>A bulletin tells others what is happening: power, water, food, shelters, phones, roads or the weather. The topic decides which are at hand: for an emergency, or for a protest. It is in the settings of the advanced screen. You see all that others send, whichever you chose. <b>Bulletins are a feature of Meshy, not of MeshCore.</b> But each one travels as an ordinary message, so nobody is left out.</p>
     <h3>With Meshy</h3>
     <p>They see a card, a place on the map, how far it reaches, and how many people say the same.</p>
     <h3>With the MeshCore app, or anything else</h3>

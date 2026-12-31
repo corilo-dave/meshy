@@ -5,8 +5,8 @@
 
 const NIGHT = THEME === "dark";
 const COLOR = NIGHT
-  ? { person: "#f0a3b8", repeater: "#5f9fe0", room: "#e6e5dc", sensor: "#86c98f", water: "#0c1824", land: "#191c1e", shore: "#4a555d", grid: "rgb(160 165 163 / .1)", ring: "rgb(240 163 184 / .3)", pulse: "240 163 184", quiet: "#a0a5a3", ink: "#e6e5dc", halo: "#0c0e10", route: "#dba23f" }
-  : { person: "#a8345f", repeater: "#2f6f9f", room: "#25332c", sensor: "#2f7d4f", water: "#c7dde2", land: "#f6f5f0", shore: "#8fa9a6", grid: "rgb(37 51 44 / .07)", ring: "rgb(168 52 95 / .35)", pulse: "168 52 95", quiet: "#4f6057", ink: "#25332c", halo: "#ffffff", route: "#5b3f8c" };
+  ? { person: "#f0a3b8", repeater: "#5f9fe0", room: "#e6e5dc", sensor: "#86c98f", water: "#0c1824", land: "#191c1e", shore: "#4a555d", grid: "rgb(160 165 163 / .1)", ring: "rgb(240 163 184 / .3)", pulse: "240 163 184", quiet: "#a0a5a3", ink: "#e6e5dc", halo: "#0c0e10", route: "#dba23f", alert: "#ff9a45", onAlert: "#17130a" }
+  : { person: "#a8345f", repeater: "#2f6f9f", room: "#25332c", sensor: "#2f7d4f", water: "#c7dde2", land: "#f6f5f0", shore: "#8fa9a6", grid: "rgb(37 51 44 / .07)", ring: "rgb(168 52 95 / .35)", pulse: "168 52 95", quiet: "#4f6057", ink: "#25332c", halo: "#ffffff", route: "#5b3f8c", alert: "#c2500a", onAlert: "#ffffff" };
 const KINDS = {
   1: { name: "Person", plural: "People", color: COLOR.person },
   2: { name: "Repeater", plural: "Repeaters", color: COLOR.repeater },
@@ -823,14 +823,12 @@ function drawLayers() {
     return row(`radios ${type}`, kind.plural, count, !hiddenKinds.has(Number(type)), flip(hiddenKinds, Number(type)), icon);
   }).filter(Boolean);
   const reports = mappable();
-  const alerts = reports.filter((s) => s.kind === "alert").length;
   const telemetry = reports.filter((s) => s.kind === "telemetry").length;
   const chats = [...new Set(reports.filter((s) => layerOf(s) === s.conversation_id).map((s) => s.conversation_id))].map((id) => {
     const title = state.conversations.find((c) => c.id === id)?.title ?? "A chat you left";
     return row(`chat ${id}`, title, reports.filter((s) => layerOf(s) === id).length, !hiddenChats.has(id), flip(hiddenChats, id));
   });
   if (telemetry) chats.push(row("chat telemetry", "Telemetry", telemetry, !hiddenChats.has("telemetry"), flip(hiddenChats, "telemetry")));
-  if (alerts) chats.unshift(row("chat alerts", "Alerts", alerts, !hiddenChats.has("alerts"), flip(hiddenChats, "alerts")));
   const reaches = reports.some((s) => s.values.within) ? [row("reaches", "How far they reach", null, showReaches, (on) => (showReaches = on))] : [];
   const part = (title, rows) => (rows.length ? [make("h3", { textContent: title }), ...rows] : []);
   const off = [...radios, ...chats, ...reaches].filter((label) => !label.querySelector("input").checked).length;
@@ -919,7 +917,8 @@ function startMap() {
   $("map-in").onclick = () => zoom(1.6);
   $("map-out").onclick = () => zoom(1 / 1.6);
   $("map-fit").onclick = fitMap;
-  $("place-alert").onclick = () => pickOnMap((p) => showReportSheet({ kind: "alert", position: [p.lat, p.lon] }), () => {});
+  // First what it is, and then where.
+  $("map-bulletin").onclick = () => reportMenu($("map-bulletin"), {}, ({ kind }) => pickOnMap((p) => showReportSheet({ kind, position: [p.lat, p.lon] }), () => {}));
   $("map-find").onchange = (event) => {
     const p = state.people.places.find((place) => place.public_key === event.target.value);
     if (p) hiddenKinds.delete(p.type);

@@ -182,8 +182,9 @@ more in the app. Private groups have random keys, so they cannot be found.
 ## Alerts
 
 An **alert** is the most serious bulletin: a flood, a fire, a gas leak. Choose *Alert* under *Report
-something* or *Bulletin*, or press *Place an alert* on the map. Say what it is, choose its symbol and
-how far it reaches. It is a red sign on the map, and its sender can update or remove it like any
+something* or *Bulletin*, or press *Add a bulletin* on the map, which places any
+kind. Say what it is, choose its symbol and
+how far it reaches. It is an orange sign on the map, and its sender can update or remove it like any
 bulletin. An alert sounds an alarm, and so does *I need help*. The computer that runs Meshy
 sounds it for up to five minutes, even with no page open, and every open page shows it. It stops when
 someone at home presses *I've seen it* or *I got this*, or when its sender takes it back or sends OK. Private messages, your groups, and
@@ -293,10 +294,11 @@ card, the map, the sums or the buttons, and earlier messages stay in their chat.
 Anyone can also type one by hand. The shape is described in `meshy/bulletins.py`. Nothing
 proves who sent a report, so Meshy always shows the name.
 
-**Two sets.** *Settings* says which bulletins are at hand on a device: *Emergency*, or
+**The topic** says which bulletins are at hand on a device: *Emergency*, which it starts with, or
 *Protest* with gatherings, police, surveillance, ways out, medics and the air. Every Meshy shows all
 of them, whichever it offers. The protest ones count as old after two hours without an update,
-instead of a day. Radios can be located while they send, and anyone can read an open channel.
+instead of a day. It is changed only in the settings of *Advanced*, which asks first, and it holds for
+*Basic* too. The pigeons dress for it. Radios can be located while they send, and anyone can read an open channel.
 
 In any chat, *Bulletin* beside the message box sends one there. In the chat it is a card. *View as text* below it
 shows the sentence that was sent, and *View as card* goes back. The card comes with

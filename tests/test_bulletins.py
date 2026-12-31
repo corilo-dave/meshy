@@ -323,7 +323,7 @@ async def test_our_report_stays_listed_when_it_fails(chat):
 
 def test_the_two_sets_offer_what_exists():
     script = (Path(bulletins.__file__).parent / "static" / "services.js").read_text("utf-8")
-    sets = script[script.index("const SETS") : script.index("const reportSet")]
+    sets = script[script.index("const SETS") : script.index("const offered")]
     offered = set(re.findall(r'"(\w+)"', sets))
     # Telemetry is about one message, so it starts from there.
     assert offered == {kind.lower() for kind in bulletins.KINDS} - {"telemetry"}
