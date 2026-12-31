@@ -123,15 +123,17 @@ function plainNews() {
 }
 
 /** On the advanced screen it is a robot. */
-const PIGEON = ADVANCED ? "#robot-pigeon" : "#pigeon";
+const [PIGEON, ITS_DOUBLE] = ADVANCED ? ["#robot-pigeon", "#pigeon"] : ["#pigeon", "#robot-pigeon"];
 for (const drawn of document.querySelectorAll(".pigeon use")) drawn.setAttribute("href", PIGEON);
-const pigeon = (asleep) => draw("svg", { viewBox: "0 0 132 100", class: asleep ? "pigeon asleep" : "pigeon", "aria-hidden": "true" }, draw("use", { href: PIGEON }));
+const pigeon = (asleep, which = PIGEON) => draw("svg", { viewBox: "0 0 132 100", class: asleep ? "pigeon asleep" : "pigeon", "aria-hidden": "true" }, draw("use", { href: which }));
 
-/** The pigeon, with the sun or the moon above it. Pressing the pigeon leads to the other screen, where its double lives. Under the mouse it
- *  has the hair of the other one: a mohawk, or none. */
+/** The pigeon, with the sun or the moon above it. Pressing the pigeon leads to the other screen, where its double lives. Under the mouse
+ *  that one is shown. */
 function pigeonButton(asleep) {
   const words = ADVANCED ? "Back to the basic screen" : "Show the advanced screen";
-  const bird = make("button", { type: "button", className: "pigeon-button", title: words, ariaLabel: words, onclick: () => changeView("level", ADVANCED ? "simple" : "advanced") }, pigeon(asleep));
+  const double = pigeon(asleep, ITS_DOUBLE);
+  double.classList.add("double");
+  const bird = make("button", { type: "button", className: "pigeon-button", title: words, ariaLabel: words, onclick: () => changeView("level", ADVANCED ? "simple" : "advanced") }, pigeon(asleep), double);
   return make("div", { className: "scene" }, bird, skyButton());
 }
 

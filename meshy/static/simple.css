@@ -14,14 +14,18 @@
 #plain-status .words span { display: block; font-size: .9375rem; overflow-wrap: anywhere; }
 #plain-status b { font: 700 1.5rem/1.1 var(--label); }
 #plain-status > .secondary { flex: 1 0 100%; margin-bottom: .3rem; }
-/* The pigeon itself is what one presses. Its hair is a hint of where that leads. */
+/* The pigeon itself is what one presses. Its double shows where that leads. */
 .scene { position: relative; flex: none; align-self: end; padding: 1.1rem 1.5rem 0 0; }
 .pigeon-button { display: grid; min-height: 0; padding: 0; border-radius: var(--round); }
 .sky-button { position: absolute; top: 0; right: 0; display: grid; place-items: start end; width: var(--tap); height: var(--tap); min-height: 0; padding: .2rem .2rem 0 0; }
 .pigeon-button .pigeon { width: 5.2rem; }
-@media (hover: hover) { .pigeon-button:hover { --mohawk: 1; } [data-level=advanced] .pigeon-button:hover { --mohawk: 0; } }
-.pigeon-button:is(:active, :focus-visible) { --mohawk: 1; }
-[data-level=advanced] .pigeon-button:is(:active, :focus-visible) { --mohawk: 0; }
+.pigeon-button .pigeon { grid-area: 1 / 1; }
+.pigeon-button .double, .pigeon-button:is(:active, :focus-visible) .pigeon:not(.double) { visibility: hidden; }
+.pigeon-button:is(:active, :focus-visible) .double { visibility: visible; }
+@media (hover: hover) {
+  .pigeon-button:hover .pigeon:not(.double) { visibility: hidden; }
+  .pigeon-button:hover .double { visibility: visible; }
+}
 .sky-button svg { width: 1.7rem; height: 1.7rem; stroke: var(--due); fill: var(--due); fill-opacity: .35; }
 [data-theme=dark] .sky-button svg { stroke: #dfe3ec; fill: #dfe3ec; }
 #plain-list .home { position: relative; display: flex; align-items: center; gap: .7rem; padding: .3rem 1rem; border: 1px solid var(--line); border-radius: var(--round-large); background: var(--panel); font: 700 1.0625rem/1.2 var(--label); }
