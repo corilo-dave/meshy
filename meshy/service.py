@@ -215,8 +215,9 @@ class ChatService:
     def with_receipts(self, id: str, messages: list[dict]) -> list[dict]:
         return receipts.annotate(self.db, id, messages, self._is_room(self.conversation(id)))
 
-    def confirm(self, id: str, message_ids: list[int], client_id: str) -> dict:
-        """Say in one message that a person here has seen all of these."""
+    def confirm(self, id: str, message_ids: list[int], client_id: str | None) -> dict:
+        """Say in one message that a person here has seen all of these. Without a client_id it
+        only shows the text."""
         conversation = self.conversation(id)
         messages = [self.db.message(one) for one in sorted(set(message_ids))]
         if not messages or not all(
@@ -235,7 +236,7 @@ class ChatService:
         text = receipts.write(messages, room)
         if len(text.encode()) > conversation["limit"]:
             text = receipts.write(messages, room, names=False)
-        return self.send(id, client_id, text)
+        return self.send(id, client_id, text) if client_id else {"text": text}
 
     def _on_group_packet(self, packet: GroupPacket) -> None:
         if self.nearby.hear(packet.data, packet.joined):
@@ -764,14 +765,17 @@ class ChatService:
         text = bulletins.write_end(report)
         return self.send(message["conversation_id"], client_id, text)
 
-    def confirm_report(self, id: int, client_id: str) -> dict:
-        """Tell the sender of a report that a person here has seen it."""
+    def confirm_report(self, id: int, client_id: str | None) -> dict:
+        """Tell the sender of a report that a person here has seen it. Without a client_id it
+        only shows the text."""
         message = self.db.message(id)
         report = message["service"] if message else None
         if not bulletins.is_report(report) or message["direction"] != "in":
             raise Refused("not_found", "That is not someone's report.", 404)
         # A private message has one reader. Anywhere else, say whose report it was.
         text = bulletins.write_got(report, self.db.signed_as(message))
+        if not client_id:
+            return {"text": text}
         return self.send(message["conversation_id"], client_id, text)
 
     def hide_report(self, id: int) -> None:

@@ -293,7 +293,9 @@ async def test_saying_that_we_got_one(chat):
         chat.radio.deliver(said("POWER - Hope: out | for now", 2, "Bob"))
         await until(lambda: len(bulletins.overview(chat.db)) == 2)
         alice = next(s["id"] for s in bulletins.overview(chat.db) if s["from"] == "Alice")
+        shown = chat.service.confirm_report(alice, None)
         sent = chat.service.confirm_report(alice, "client-got")["id"]
+        assert shown == {"text": chat.db.message(sent)["text"]}
         await until(lambda: chat.status(sent) == "sent")
         words = chat.radio.calls("send_channel")[-1][2]
         assert words == "GOT IT - POWER - Hope: thanks, Alice"

@@ -65,7 +65,10 @@ async def test_confirming_several_at_once(chat):
             chat.service.confirm(PUBLIC, [first, bulletin], "client-wrong")
         with pytest.raises(Refused):
             chat.service.confirm(DM, [first], "client-other-chat")
+        shown_first = chat.service.confirm(PUBLIC, [second, first], None)
+        assert not chat.radio.calls("send_channel")  # that was only a look
         sent = chat.service.confirm(PUBLIC, [second, first], "client-got")
+        assert shown_first == {"text": sent["text"]}
         assert sent["text"].startswith("GOT IT - 2 messages from Alice, Bob [")
         await until(lambda: chat.status(sent["id"]) == "sent")
         assert [m["i_got"] for m in shown(chat)[:2]] == ["sent", "sent"]

@@ -196,7 +196,7 @@ addresses, email addresses, phone numbers and MeshCore links do what they say. W
 internet.
 
 **Got it** below a message chooses it. Choose several, or *Add all new*, and send one short answer
-for all of them. Its sender sees *Got by Bob*. Others read `GOT IT - 3 messages from Alice [k3f9a2bq07xw]`,
+for all of them. You see the exact message first, and nothing goes out until you press *Send*. Its sender sees *Got by Bob*. Others read `GOT IT - 3 messages from Alice [k3f9a2bq07xw]`,
 where every four characters stand for one message. Tick *Ask them to confirm* when it matters.
 It is never sent by itself, only once for each message, and not in an open channel after three
 answers, because everyone shares the airtime.

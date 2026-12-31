@@ -261,8 +261,21 @@ function gotButton(s, className) {
   const chat = chatOf(s);
   const open = chat?.kind === "channel" && chat.channel_kind !== "private";
   if (s.mine || s.ended || s.every || s.kind === "telemetry" || !chat?.can_send || (s.confirmed && s.confirmed !== "failed") || (open && s.got.length >= 3)) return [];
+  return [make("button", { type: "button", className, textContent: "I got this", data: { focus: `I got this ${s.id}` }, onclick: () => showGot(s, chat) })];
+}
+
+/** The answer, before it goes. */
+async function showGot(s, chat) {
   const clientId = uuid();
-  return [reportButton(s, "I got this", className, () => api("POST", `/services/${s.id}/got`, { client_id: clientId }), "Your answer is on its way.")];
+  try {
+    const { text } = (await api("POST", `/services/${s.id}/got`, {})).message;
+    openSheet("Tell them you got this?", gotPreview(text, chat, "their bulletin", `${state.radio.name} got this`), reportButton(s, "Send", "primary", async () => {
+      await api("POST", `/services/${s.id}/got`, { client_id: clientId });
+      $("sheet").close();
+    }, "Your answer is on its way."));
+  } catch (error) {
+    toast(error.message);
+  }
 }
 
 // The sidebar of the advanced level

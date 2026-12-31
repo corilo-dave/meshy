@@ -68,11 +68,40 @@ function drawPicked() {
   if (keep) $("messages").querySelector(`[data-focus="${CSS.escape(keep)}"]`)?.focus();
 }
 
+/** What a "Got it" looks like to others, before it goes. `about` is what theirs shows it below. */
+function gotPreview(text, chat, about, words) {
+  const readers = chat.kind === "dm" ? `Only ${chat.title} gets it.` : `Everyone in ${chat.title} can read it.`;
+  return make("div", { className: "got-preview" },
+    make("div", {}, `In Meshy, ${about} shows: `, make("span", { className: "got" }, tick(), words)),
+    make("div", { textContent: "Other apps show this message:" }),
+    make("p", { className: "key", textContent: text }),
+    make("small", { className: "quiet", textContent: `${readers} Nothing is sent until you press Send.` }));
+}
+
+let previewOf = ""; // the choice that the bar shows the message of
+
+async function previewPicked() {
+  const chat = conversation();
+  const ids = [...confirming].sort((a, b) => a - b);
+  const now_ = `${chat.id} ${ids.join(" ")}`;
+  if (now_ === previewOf) return;
+  previewOf = now_;
+  const answer = await api("POST", `/conversations/${encodeURIComponent(chat.id)}/got`, { message_ids: ids }).catch((error) => ({ error }));
+  if (now_ !== previewOf) return; // chosen differently since
+  if (answer.error) previewOf = ""; // to try again
+  $("picked-preview").replaceChildren(answer.error ? make("p", { className: "error", textContent: answer.error.message }) : gotPreview(answer.text, chat, ids.length === 1 ? "their message" : "each of their messages", `Got by ${state.radio.name}`));
+}
+
 function drawPickedBar() {
   const all = [...shown.values()].filter(canConfirm);
   for (const id of confirming) if (!all.some((m) => m.id === id)) confirming.delete(id);
   $("picked").hidden = !confirming.size;
-  if (!confirming.size) return;
+  if (!confirming.size) {
+    previewOf = "";
+    $("picked-preview").replaceChildren();
+    return;
+  }
+  previewPicked();
   const fresh = typeof newAfter === "number" ? all.filter((m) => m.id > newAfter && !confirming.has(m.id)) : [];
   $("picked-count").textContent = confirming.size === 1 ? "1 message" : `${confirming.size} messages, one answer`;
   $("pick-new").hidden = !fresh.length;
@@ -85,7 +114,7 @@ function drawPickedBar() {
 
 function clearPicked() {
   confirming.clear();
-  $("picked").hidden = true;
+  drawPickedBar();
 }
 
 async function sendPicked() {

@@ -216,7 +216,7 @@ class Pairing(BaseModel):
 
 class GotIt(BaseModel):
     message_ids: list[int] = Field(min_length=1, max_length=50)
-    client_id: str = Field(min_length=8, max_length=64)
+    client_id: str | None = Field(default=None, min_length=8, max_length=64)
 
 
 class OwnPosition(BaseModel):
@@ -248,9 +248,13 @@ class RepeaterJob(BaseModel):
 
 
 class EndReport(BaseModel):
-    """Also for saying that you got one."""
-
     client_id: str = Field(min_length=8, max_length=64)
+
+
+class GotReport(BaseModel):
+    """Without a client_id, nothing is sent: it asks what would be."""
+
+    client_id: str | None = Field(default=None, min_length=8, max_length=64)
 
 
 def database_path(config: Config) -> Path:
@@ -672,7 +676,7 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
         return {"message": chat().end_report(id, body.client_id)}
 
     @api.post("/services/{id}/got")
-    async def confirm_report(id: int, body: EndReport) -> dict:
+    async def confirm_report(id: int, body: GotReport) -> dict:
         return {"message": chat().confirm_report(id, body.client_id)}
 
     @api.post("/services/{id}/hide", status_code=204)
