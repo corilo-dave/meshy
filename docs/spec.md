@@ -137,7 +137,7 @@ Push events to subscribe to: `MESSAGES_WAITING`, `ACK`, `ADVERTISEMENT`, `NEW_CO
 4. **Reading a message deletes it from the radio.** Commit each message to SQLite before asking for the next one.
 5. **Retries arrive as duplicates.** The firmware passes up each attempt with the same sender timestamp and text. The server must remove duplicates.
 6. **Text limits are in UTF-8 bytes.** A direct message holds 160 bytes. A channel message holds 160 bytes *including* the `"<node name>: "` prefix the firmware adds, and longer text is cut without an error. This library version does not check either limit, so the server must.
-7. **Channel senders are only text.** Received channel text looks like `Alice: hello`. Split on the first `": "`. The name is not verified, so never link it to a contact. The one exception is a match the owner makes by hand in [Private groups](#private-groups).
+7. **Channel senders are only text.** Received channel text looks like `Alice: hello`. Split on the first `": "`. The name is not verified, so never link it to a contact. The one exception is a match the owner makes by hand in [Private groups](#private-groups). **Only on screen** does the owner’s own name stand in for a radio’s name that exactly one contact has (`who` in `replies.js`, the owner’s choice, 30 December 2026), and at the head of a message the radio’s name stays beside it, because it is all that is known. Nothing else follows from it: no key, no place on the map, no *last heard*.
 8. **Direct messages identify the sender by a 6-byte key prefix** (`pubkey_prefix`, 12 hex characters). Match it to a contact’s `public_key`.
 9. **The clock only moves forward.** `set_time` returns `ERROR` if the radio is already ahead of the PC. Log it and carry on.
 10. **On Windows, the radio must be paired before connecting.** The firmware requires PIN-authenticated pairing, but the Bluetooth library’s Windows pairing only confirms and cannot supply a PIN. So `radio_setup.py` asks Windows itself, and the Windows settings are the fallback. Leave out the `pin` argument. The FAQ gives `123456` as the default PIN; a radio with a screen may show its own.
@@ -260,7 +260,7 @@ Open it with the button above the chat, which counts the people, at both levels;
 - Tapping a contact opens the existing *About them* page. It shows the first 8 and last 4 characters of their key, so two people with the same name can be told apart.
 - **Mark as in the group** is a switch the owner sets, for example after seeing them join. Show it as “You marked them as in the group”.
 - **Match a name.** The owner can say that a heard name is a certain contact. Show it on both rows as “Matched by you”. When the name equals the radio name of exactly one contact, offer “Is this Ann?”, but never match by itself.
-- A match is only a label in this view. It must not change *last heard*, contacts, nicknames in the chat, or who a message is shown as coming from.
+- A match is only a label in this view. It must not change *last heard*, contacts, or who a message is stored as coming from.
 - If a heard name equals the owner’s own radio name, show “Someone else is using your name”.
 - Someone can be taken off the list, with the words “This only removes your note. They can still read the group.”
 - For a group the owner joined through someone else’s invite, the list starts with only *You* and the names heard.

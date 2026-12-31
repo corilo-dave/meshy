@@ -24,12 +24,12 @@ const latestFirst = (a, b) => (b.at ?? 0) - (a.at ?? 0) || a.name.localeCompare(
 
 /** Everyone and everything to write to, each with its latest news. */
 function whoAndWhere() {
-  const row = (c) => ({ id: c.id, name: c.title, at: c.last_message?.created_at ?? null, text: c.last_message ? preview(c) : "", unread: c.unread });
+  const row = (c) => ({ id: c.id, name: c.title, radio: c.kind === "dm" ? c.radio_name : null, at: c.last_message?.created_at ?? null, text: c.last_message ? preview(c) : "", unread: c.unread });
   const chats = state.conversations.filter((c) => c.kind === "dm" && !c.device && (c.last_message || c.can_send)).map(row);
   const known = new Set(chats.map((c) => c.id));
   const others = state.people.contacts
     .filter((p) => !known.has(`dm-${p.public_key}`))
-    .map((p) => ({ id: `dm-${p.public_key}`, name: p.name, at: null, text: "", unread: 0, person: p }));
+    .map((p) => ({ id: `dm-${p.public_key}`, name: p.name, radio: p.radio_name, at: null, text: "", unread: 0, person: p }));
   const channels = state.conversations.filter((c) => c.kind === "channel" && c.active);
   return {
     people: [...chats.sort(latestFirst), ...others],
@@ -37,6 +37,9 @@ function whoAndWhere() {
     channels: channels.filter((c) => c.channel_kind !== "private").map(row).sort(latestFirst),
   };
 }
+
+/** Where there can be no small print, as in a list to choose from. */
+const nameAndRadio = (p) => (p.name && p.radio_name && p.name !== p.radio_name ? `${p.name} (${p.radio_name})` : p.name || "No name");
 
 const initialsOf = (name) => (name.match(/[\p{L}\p{N}]+/gu) ?? []).map((word) => [...word][0]).slice(0, 2).join("").toUpperCase() || "?";
 
@@ -52,7 +55,7 @@ function plainRow(kind, item) {
     "button",
     { type: "button", className: `who${item.unread ? " unread" : ""}${item.id === current ? " current" : ""}`, data: { focus: item.id }, onclick: () => (item.person ? startDirect(item.person) : openChat(item.id)) },
     badgeFor(kind, item.name),
-    make("b", { textContent: kind === "channels" ? item.name.replace(/^#/, "") : item.name }),
+    make("b", {}, ...withRadio(kind === "channels" ? item.name.replace(/^#/, "") : item.name, item.radio)),
     make("small", { textContent: item.at ? (today ? clock(item.at) : dayName(item.at)) : "" }),
     make("span", { className: "news", textContent: item.text || "Say hello" }),
   );

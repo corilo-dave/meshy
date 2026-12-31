@@ -22,7 +22,7 @@ function tellChoices() {
   const groups = channels.filter((c) => c.channel_kind === "private");
   return {
     groups: groups.map((c) => [c.id, c.title]),
-    people: state.people.contacts.map((p) => [`dm-${p.public_key}`, p.name || "No name"]),
+    people: state.people.contacts.map((p) => [`dm-${p.public_key}`, nameAndRadio(p), p.name]),
     open: channels.filter((c) => c.channel_kind !== "private").map((c) => [c.id, c.title]),
     first: usual ?? groups[0]?.id ?? "",
   };
@@ -46,7 +46,7 @@ function drawTell() {
   if (list.dataset.key !== key) {
     const before = list.dataset.touched ? list.value : "";
     list.dataset.key = key;
-    const part = (title, rows) => (rows.length ? [make("optgroup", { label: title }, ...rows.map(([value, name]) => make("option", { value, textContent: name, data: { name } })))] : []);
+    const part = (title, rows) => (rows.length ? [make("optgroup", { label: title }, ...rows.map(([value, words, name = words]) => make("option", { value, textContent: words, data: { name } })))] : []);
     list.replaceChildren(...(first ? [] : [make("option", { value: "", textContent: groups.length + people.length + open.length ? "Choose who…" : "Nobody yet" })]),
       ...part("Groups", groups), ...part("One person", people), ...part("Channels, which strangers can read", open));
     list.value = [before, first].find((id) => id && [...list.options].some((o) => o.value === id)) ?? "";

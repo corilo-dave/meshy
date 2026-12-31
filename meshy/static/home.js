@@ -98,7 +98,7 @@ const block = (title, ...content) => make("section", {}, ...(title ? [make("h3",
 
 /** What became of a check-in, in words that do not promise too much. */
 function outcomeWords({ status, answer, to }) {
-  if (answer) return answer.how === "delivered" ? `Delivered to ${answer.by}’s radio ${ago(answer.at)}.` : `${answer.by} has written since, ${ago(answer.at)}. Open the chat to read it.`;
+  if (answer) return answer.how === "delivered" ? `Delivered to ${answer.by}’s radio ${ago(answer.at)}.` : `${who(answer.by)} has written since, ${ago(answer.at)}. Open the chat to read it.`;
   return {
     queued: "Not sent yet. It goes out by itself as soon as the radio is connected.",
     sending: "Sending…",
@@ -131,7 +131,7 @@ function peopleBlock(target, people) {
   const open = make("button", { type: "button", className: "secondary", textContent: "Open the chat", data: { focus: "chat" }, onclick: () => openTarget(target) });
   if (!people.length) return block("Your people", quiet(`Nobody has written in ${target.title} yet.`), open);
   const rows = people.map((p) => {
-    const row = make("li", { className: p.help ? "needs-help" : "" }, make("b", { textContent: p.name }), make("small", { textContent: ago(p.at) }));
+    const row = make("li", { className: p.help ? "needs-help" : "" }, make("b", {}, ...whoParts(p.name)), make("small", { textContent: ago(p.at) }));
     if (p.help) row.append(make("p", { className: "said" }, make("b", { textContent: "Needs help" }), ` · ${ago(p.help.at)}`, make("br"), p.help.text));
     if (!p.help || p.text !== p.help.text) row.append(make("p", { className: `said ${p.kind ?? ""}`, textContent: p.text }));
     if (p.kind === "test") row.append(make("button", { type: "button", className: "secondary", textContent: "Answer their practice", data: { focus: `answer ${p.name}` }, onclick: () => openTarget(target, "Got your practice message. All good here.") }));

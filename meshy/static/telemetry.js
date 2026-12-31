@@ -14,10 +14,10 @@ function telemetryStops({ values, position, from, mine }) {
   const at = own ? me() : contact.length === 1 && contact[0].lat !== null ? contact[0] : null;
   const between = via ? readPath(via.join(" ")) : Array.from({ length: hops ?? 0 }, () => ({ name: "Repeater not known", lat: null, lon: null }));
   const end = position ? { lat: position[0], lon: position[1] } : mine ? me() : null;
-  return [{ name: own ? "You" : about, lat: at?.lat ?? null, lon: at?.lon ?? null }, ...between, { name: mine ? "You" : from || "Whoever heard it", lat: end?.lat ?? null, lon: end?.lon ?? null }];
+  return [{ name: own ? "You" : who(about), lat: at?.lat ?? null, lon: at?.lon ?? null }, ...between, { name: mine ? "You" : who(from) || "Whoever heard it", lat: end?.lat ?? null, lon: end?.lon ?? null }];
 }
 
-const telemetryTitle = ({ values }) => (values.about === state?.radio.name ? "Heard you" : `Heard ${values.about}`);
+const telemetryTitle = ({ values }) => (values.about === state?.radio.name ? "Heard you" : `Heard ${who(values.about)}`);
 
 /** Straight from sender to receiver if both places are known, or else what the receiver wrote. */
 function telemetryKm(report) {
@@ -47,7 +47,7 @@ function telemetryBody(report) {
 }
 
 /** On the map: who heard it, and how well. */
-const telemetryLabel = (s, you = "You") => [s.mine ? you : s.from || chatOf(s)?.title || "Someone", s.values.hops === undefined ? "" : s.values.hops ? `${s.values.hops} ${s.values.hops === 1 ? "hop" : "hops"}` : "direct", s.values.snr === undefined ? "" : decibels(s.values.snr)].filter(Boolean).join(" · ");
+const telemetryLabel = (s, you = "You") => [s.mine ? you : who(s.from) || chatOf(s)?.title || "Someone", s.values.hops === undefined ? "" : s.values.hops ? `${s.values.hops} ${s.values.hops === 1 ? "hop" : "hops"}` : "direct", s.values.snr === undefined ? "" : decibels(s.values.snr)].filter(Boolean).join(" · ");
 
 const telemetryAbout = (m) => (m.code ? services.filter((s) => s.kind === "telemetry" && s.values.code === m.code && s.conversation_id === m.conversation_id) : []);
 
@@ -104,6 +104,6 @@ function showTelemetry(m) {
       toast("Your telemetry is on its way.");
     });
   form.oninput = preview;
-  openSheet(`How ${m.sender_name || conversation()?.title || "their"}${m.sender_name || conversation() ? "’s" : ""} message arrived`, form);
+  openSheet(`How ${who(m.sender_name) || conversation()?.title || "their"}${m.sender_name || conversation() ? "’s" : ""} message arrived`, form);
   preview();
 }

@@ -854,7 +854,7 @@ function drawMapCard() {
       facts.push(`${kilometres(distance(home, p))} ${compass(degrees)} (${degrees}°)`);
     }
     if (p.last_advert) facts.push(`last announced ${dayName(p.last_advert)}`);
-    card.push(make("b", { textContent: p.name || "No name" }), make("p", { textContent: facts.join(" · ") }), make("p", {}, ...route(p.hops)));
+    card.push(make("b", {}, ...withRadio(p.name || "No name", p.type === 1 ? p.radio_name : null)), make("p", { textContent: facts.join(" · ") }), make("p", {}, ...route(p.hops)));
     if (p.type === 1) card.push(make("button", { type: "button", className: "primary", textContent: "Message", onclick: () => startDirect(p) }));
     if (p.type === 2 && !deviceBy(p.public_key) && state.people.manageable.some((r) => r.public_key === p.public_key)) card.push(make("button", { type: "button", className: "secondary", textContent: "Manage it", onclick: () => showDevice(p.public_key) }));
     if (deviceBy(p.public_key)) card.push(make("button", { type: "button", className: "primary", textContent: "Open", onclick: () => showDevice(p.public_key) }));
@@ -928,7 +928,7 @@ function updateMap() {
   const all = state.people.places.filter((p) => KINDS[p.type]);
   $("map-find").replaceChildren(
     make("option", { value: "", textContent: "Find a radio…" }),
-    ...all.map((p) => make("option", { value: p.public_key, textContent: `${p.name || "No name"} (${KINDS[p.type].name.toLowerCase()})` })),
+    ...all.map((p) => make("option", { value: p.public_key, textContent: p.type === 1 ? nameAndRadio(p) : `${p.name || "No name"} (${KINDS[p.type].name.toLowerCase()})` })),
   );
   relateMap();
   drawLayers();

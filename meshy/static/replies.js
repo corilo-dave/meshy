@@ -4,18 +4,32 @@
 // earlier message is a guess (replies.py), and the words here must not promise more.
 // Loaded before app.js, which provides the helpers used here.
 
+// Your name for somebody goes first everywhere, and the radio's stays beside it, small. In a channel
+// a name is all there is, and anyone can use any, so the radio's name must never disappear there.
+
+/** Your own name for whoever has a radio of this name, if it is just one contact. */
+function aliasOf(radioName) {
+  const fits = radioName === state?.radio.name ? [] : (state?.people.contacts ?? []).filter((p) => p.radio_name === radioName);
+  return fits.length === 1 && fits[0].name && fits[0].name !== radioName ? fits[0].name : null;
+}
+/** For the middle of a sentence. */
+const who = (radioName) => aliasOf(radioName) ?? radioName;
+/** For a line of its own: the name, and beside it the radio's if that is another one. */
+const withRadio = (name, radioName) => [name, ...(radioName && radioName !== name ? [" ", make("small", { className: "radio-name", textContent: radioName, title: "The name of their radio. In a channel, anyone can use any name" })] : [])];
+const whoParts = (radioName) => withRadio(who(radioName), radioName);
+
 let spotlight = null; // the name whose messages are highlighted
 
 const sameName = (a, b) => Boolean(a && b) && a.trim().toLowerCase() === b.trim().toLowerCase();
 const isFrom = (m, name) => (m.direction === "out" ? sameName(name, state.radio.name) : sameName(m.signed || m.sender_name, name));
-const plainMentions = (text) => text.replace(/@\[([^\]\n]{1,40})\]/g, "@$1").replace(/\s+/g, " ").trim();
+const plainMentions = (text) => text.replace(/@\[([^\]\n]{1,40})\]/g, (_, name) => `@${who(name)}`).replace(/\s+/g, " ").trim();
 const dayAndTime = (at) => (dayName(at) === dayName(now()) ? clock(at) : `${dayName(at)}, ${clock(at)}`);
 
 /** Above a reply: the message that it is probably about. */
 function quoteOf(m) {
   const { answers } = m;
   if (!answers) return [];
-  const name = sameName(answers.name, state.radio.name) ? "You" : answers.name;
+  const name = sameName(answers.name, state.radio.name) ? "You" : who(answers.name);
   return [make("button", { type: "button", className: "quote", title: "Probably about this: their latest message before the reply. Press to go there", onclick: () => goToMessage(answers.id) },
     make("small", {}, "Probably to ", make("b", { textContent: name === "You" ? "you" : name }), ` ${dayAndTime(answers.created_at)}`), make("span", { textContent: plainMentions(answers.text) }))];
 }
@@ -53,7 +67,7 @@ function highlight(name) {
 
 function drawSpotlight() {
   $("spotlight").hidden = !spotlight;
-  if (spotlight) $("spotlight-name").textContent = `Messages from ${spotlight} are highlighted`;
+  if (spotlight) $("spotlight-name").textContent = `Messages from ${who(spotlight)} are highlighted`;
 }
 
 /** In the sheet about a name: what they wrote here. */

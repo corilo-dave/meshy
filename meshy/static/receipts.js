@@ -36,7 +36,7 @@ function receiptNote(m) {
 /** Below a message: who got it, and the way to say that you did. */
 function receiptParts(m) {
   const parts = [];
-  const names = (m.got ?? []).map((name) => name || conversation()?.title || "someone");
+  const names = (m.got ?? []).map((name) => who(name) || conversation()?.title || "someone");
   if (m.i_got && m.i_got !== "failed") names.unshift("you");
   if (names.length) parts.push(make("span", { className: "got" }, tick(), `Got by ${listed.format(names.length > 4 ? [...names.slice(0, 3), `${names.length - 3} more`] : names)}`));
   if (m.i_got === "failed") parts.push(make("span", { className: "got late", textContent: "Your “Got it” was not confirmed" }));

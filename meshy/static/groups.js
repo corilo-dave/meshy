@@ -104,10 +104,10 @@ const on = (seconds) => (now() - seconds < DAY ? ago(seconds) : `${dayName(secon
 /** One entry for each person: whoever you invited, with the names that you matched to them, and
  *  then every other name. The latest to write comes first. */
 function groupEntries({ invited, heard }) {
-  const entries = new Map(invited.map((p) => [p.public_key, { id: p.public_key, name: p.name, invited: p, heard: [] }]));
+  const entries = new Map(invited.map((p) => [p.public_key, { id: p.public_key, name: p.name, radio: p.radio_name, invited: p, heard: [] }]));
   for (const n of heard) {
     const id = n.match?.public_key ?? `name ${n.name}`;
-    if (!entries.has(id)) entries.set(id, { id, name: n.match?.name ?? n.name, invited: null, heard: [] });
+    if (!entries.has(id)) entries.set(id, { id, name: n.match?.name ?? who(n.name), radio: n.name, invited: null, heard: [] });
     entries.get(id).heard.push(n);
   }
   const last = (entry) => Math.max(0, ...entry.heard.map((n) => n.last_at));
@@ -127,7 +127,7 @@ const isWaiting = (entry) => Boolean(entry.invited) && !entry.invited.seen && !e
 function waitingRow(c, { id, name, invited }) {
   const contact = state.people.contacts.some((p) => p.public_key === id);
   const how = invited.how === "qr" ? "You showed them the code" : `Invitation ${INVITE_STATUS[invited.status] ?? "sent"}`;
-  const about = make("button", { type: "button", className: "who-waits", data: { focus: `waits ${id}` }, onclick: () => showGroupPerson(c, { id, name, heard: [] }) }, make("b", { textContent: name || "No name" }), make("small", { textContent: `${how}, ${on(invited.invited_at)}` }));
+  const about = make("button", { type: "button", className: "who-waits", data: { focus: `waits ${id}` }, onclick: () => showGroupPerson(c, { id, name, heard: [] }) }, make("b", {}, ...withRadio(name || "No name", invited.radio_name)), make("small", { textContent: `${how}, ${on(invited.invited_at)}` }));
   const row = make("li", { className: "found" }, about);
   if (contact && c.invite_fits) row.append(doing(make("button", { type: "button", className: "secondary", textContent: "Invite again" }), async () => {
     await api("POST", `/channels/${c.id}/invites`, { public_key: id, how: "message", client_id: uuid() });
@@ -148,7 +148,7 @@ function drawGroup(box, people) {
   else {
     box.replaceChildren(
       make("div", { className: "group-list" },
-        ...entries.filter((entry) => !waiting.includes(entry)).map((entry) => choice(entry.name || "No name", entryWords(entry), () => showGroupPerson(c, entry))),
+        ...entries.filter((entry) => !waiting.includes(entry)).map((entry) => choice(withRadio(entry.name || "No name", entry.radio), entryWords(entry), () => showGroupPerson(c, entry))),
         choice(`${people.you} (you)`, "Your radio", () => openSheet(people.you, writtenBy(people.you), backToGroup(c)))),
       ...(waiting.length ? [make("h3", { textContent: `Invited, not seen here yet (${waiting.length})` }), make("ul", {}, ...waiting.map((entry) => waitingRow(c, entry))), quiet("Nobody is told when somebody joins. Whoever only reads stays here too, until they write or you mark them as in the group.")] : []),
       make("button", { type: "button", className: "primary", textContent: "Invite someone", onclick: () => showInvite(c) }),

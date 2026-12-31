@@ -312,6 +312,7 @@ nav button:focus-visible { outline-offset: -3px; }
 .day { align-self: center; font-size: .8125rem; color: var(--quiet); padding-top: .5rem; }
 .message { max-width: min(85%, 34rem); align-self: flex-start; }
 .message.out { align-self: flex-end; display: flex; flex-direction: column; align-items: flex-end; }
+.radio-name { margin-left: .2rem; color: var(--quiet); font-size: .8em; font-weight: 400; opacity: .8; }
 .message .sender { font-size: .875rem; font-weight: 600; margin: 0 0 .15rem; overflow-wrap: anywhere; }
 .bubble { width: fit-content; background: var(--panel); border: 1px solid var(--line); border-radius: var(--round-bubble); padding: .55rem .95rem; white-space: pre-wrap; overflow-wrap: anywhere; }
 .out .bubble { background: var(--mine); border-color: var(--mine-edge); border-radius: var(--round-mine); }

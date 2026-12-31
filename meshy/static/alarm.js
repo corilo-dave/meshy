@@ -61,7 +61,7 @@ function drawAlarm() {
   $("alarm-calls").replaceChildren(...calls.map((call) => make("li", {},
     ...(calls.length > 1 ? [make("b", { textContent: call.title })] : []),
     make("p", { textContent: call.text }),
-    make("small", { textContent: `${call.from && call.from !== call.chat ? `${call.from} in ` : ""}${call.chat} · ${ago(call.at)}` }),
+    make("small", { textContent: `${call.from && call.from !== call.chat ? `${who(call.from)} in ` : ""}${call.chat} · ${ago(call.at)}` }),
     make("div", { className: "report-actions" },
       ...(call.kind === "alert" ? [make("button", { type: "button", className: "primary", textContent: "I got this", onclick: () => answerAlert(call) })] : []),
       make("button", { type: "button", className: call.kind === "alert" ? "secondary" : "primary", textContent: "Open the chat", onclick: () => openCall(call) })))));

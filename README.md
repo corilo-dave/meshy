@@ -160,8 +160,10 @@ contact before direct messages work. People's radios announce themselves only wh
 
 Click a person's name to give them your own. Undo appears for ten seconds, and the
 history of names is under *About this person*. Your name is kept in Meshy, tied to their
-key, because the radio replaces stored names with each announcement. In channels,
-the sender's name is only text that they chose, so your names are not used there.
+key, because the radio replaces stored names with each announcement. Your name
+is shown everywhere, with the radio's small beside it. In a channel, the sender's name is only text that
+they chose: whoever writes under the name of a contact's radio is shown under your name for that contact,
+so look at the small name too when it matters.
 
 ## Display
 

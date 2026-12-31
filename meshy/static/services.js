@@ -234,7 +234,7 @@ const askAgain = (s) => s.mine && s.kind !== "telemetry" && !unsent(s) && (s.end
 function reportNews(s) {
   const chat = chatOf(s);
   if (s.removed) return [s.removed === "here" ? "Hidden on your screens" : s.mine ? { queued: "Removed here. Others hear of it once the radio is back", sending: "Removed here. Telling the others", failed: "Removed here, but not confirmed, so others may still see it" }[s.removal] ?? "You removed it" : "Its sender removed it", s.removal ? "late" : ""];
-  const got = s.got.map((name) => name || chat?.title || "someone");
+  const got = s.got.map((name) => who(name) || chat?.title || "someone");
   const confirmed = got.length ? `${listed.format(got.length > 4 ? [...got.slice(0, 3), `${got.length - 3} more`] : got)} got this` : "";
   if (!s.mine) return s.confirmed === "failed" ? ["Your “got this” was not confirmed", "late"] : s.confirmed ? ["You said you got this", ""] : [confirmed, ""];
   if (s.status === "queued") return ["Waiting for the radio. Nobody has it yet", "late"];
@@ -249,7 +249,7 @@ function reportNews(s) {
 function reportRoute(s) {
   const title = chatOf(s)?.title;
   if (s.mine) return `You to ${title ?? "a chat you left"}`;
-  return s.from && s.from !== title ? `${s.from}${title ? ` in ${title}` : ""}` : title ?? "An unknown sender";
+  return s.from && s.from !== title ? `${who(s.from)}${title ? ` in ${title}` : ""}` : title ?? "An unknown sender";
 }
 
 /** A button that asks the PC for something, and then draws the reports again. */
@@ -461,7 +461,7 @@ function showRemoveReport(s, chat) {
     );
   }
   openSheet(
-    s.mine ? "Hide this report?" : `Hide ${s.from || "this"}${s.from ? "’s report" : " report"}?`,
+    s.mine ? "Hide this report?" : `Hide ${who(s.from) || "this"}${s.from ? "’s report" : " report"}?`,
     make("p", { textContent: reportWords(s) }),
     quiet(s.mine ? "It has ended. This takes it off your screens." : "Only its sender can remove it for everyone. This takes it off the screens in your home, and nobody is told. If they send a newer one, you see that."),
     sheetForm("Hide it here", [], () => api("POST", `/services/${s.id}/hide`), done),
@@ -631,7 +631,7 @@ function whereToSend(before) {
   const open = chats.filter((c) => c.kind === "channel" && c.channel_kind !== "private");
   const options = [
     ...groups.map((c) => [c.id, c.title]),
-    ...state.people.contacts.map((p) => [`dm-${p.public_key}`, p.name]),
+    ...state.people.contacts.map((p) => [`dm-${p.public_key}`, nameAndRadio(p)]),
     ...open.map((c) => [c.id, `${c.title}, which anyone can read`]),
   ];
   return options.length ? select("Who should know?", options, before.conversation_id ?? (emergency?.target?.can_send ? emergency.target.id : null) ?? localStorage.getItem("report to")) : null;

@@ -346,12 +346,12 @@ function preview(conversation) {
   const last = conversation.last_message;
   if (!last) return conversation.active ? "No messages yet" : `You left this ${groupWord(conversation)}`;
   if (last.invite) return `Invited you to ${last.invite.name}`;
-  if (last.receipt) return `${last.direction === "out" ? "You" : last.sender_name || conversation.title}: ${receiptWords(last)}`;
-  if (last.service) return `${last.direction === "out" ? "You" : last.sender_name || ""}${last.direction === "out" || last.sender_name ? ": " : ""}${reportWords(last.service)}`;
+  if (last.receipt) return `${last.direction === "out" ? "You" : who(last.sender_name) || conversation.title}: ${receiptWords(last)}`;
+  if (last.service) return `${last.direction === "out" ? "You" : who(last.sender_name) || ""}${last.direction === "out" || last.sender_name ? ": " : ""}${reportWords(last.service)}`;
   const shared = sharedContact(last.text);
-  if (shared) return last.direction === "out" ? "You shared who you are" : `${last.sender_name ? `${last.sender_name}: ` : ""}Shared a contact: ${shared.name}`;
+  if (shared) return last.direction === "out" ? "You shared who you are" : `${last.sender_name ? `${who(last.sender_name)}: ` : ""}Shared a contact: ${shared.name}`;
   if (last.direction === "out") return `You: ${last.text}`;
-  return last.sender_name ? `${last.sender_name}: ${last.text}` : last.text;
+  return last.sender_name ? `${who(last.sender_name)}: ${plainMentions(last.text)}` : plainMentions(last.text);
 }
 
 /** A circle for a person, a square for a group, and # for a channel. */
@@ -375,7 +375,7 @@ function drawList() {
       "button",
       { className: "conversation with-face", data: { id: c.id }, onclick: () => openChat(c.id) },
       faceOf(c),
-      make("span", { className: "name", textContent: c.title }),
+      make("span", { className: "name" }, ...withRadio(c.title, c.kind === "dm" ? c.radio_name : null)),
       make("span", { className: "when", textContent: when }),
       make("span", { className: "last", textContent: preview(c) }),
     );
@@ -762,7 +762,7 @@ function drawMessage(m, channel, room) {
   const row = make("li", { className: `message ${m.direction}`, data: { id: String(m.id) } });
   if (m.direction === "in" && (channel || room)) {
     const name = m.sender_name;
-    row.append(make("p", { className: "sender" }, name && channel ? linkButton(name, "Who is this?", () => showMention(name)) : name || "Unknown"));
+    row.append(make("p", { className: "sender" }, ...(name && channel ? [linkButton(who(name), "Who is this?", () => showMention(name)), ...whoParts(name).slice(1)] : withRadio(name || "Unknown", m.signed))));
   }
   row.classList.toggle("picked", confirming.has(m.id));
   row.classList.toggle("spotlit", Boolean(spotlight) && isFrom(m, spotlight));
@@ -973,7 +973,7 @@ $("sheet").onclick = (event) => {
 const quiet = (textContent) => make("p", { className: "quiet", textContent });
 
 function choice(title, about, onclick) {
-  const button = make("button", { type: "button", className: "choice", onclick }, title);
+  const button = make("button", { type: "button", className: "choice", onclick }, ...[title].flat());
   if (about) button.append(make("small", { textContent: about }));
   return button;
 }
@@ -1232,7 +1232,7 @@ const legsOf = (stops) => stops.slice(1).map((stop, i) => (stop.lat === null || 
 function stopsOf(m) {
   const repeaters = m.path ? readPath(m.path) : Array.from({ length: m.hops }, () => ({ name: "Repeater not known", lat: null, lon: null }));
   const contact = state.people.contacts.find((p) => m.conversation_id === `dm-${p.public_key}`);
-  const sender = { name: contact?.name || m.sender_name || "Sender", lat: contact?.lat ?? null, lon: contact?.lon ?? null };
+  const sender = { name: contact?.name || who(m.sender_name) || "Sender", lat: contact?.lat ?? null, lon: contact?.lon ?? null };
   return [sender, ...repeaters, { name: "You", ...(me() ?? { lat: null, lon: null }) }];
 }
 
@@ -1644,9 +1644,9 @@ function personRow(p) {
   const row = make(
     "button",
     { className: "conversation", onclick: () => startDirect(p) },
-    make("span", { className: "name", textContent: p.name || "No name" }),
+    make("span", { className: "name" }, ...withRadio(p.name || "No name", p.radio_name)),
     make("span", { className: "when" }, ...(p.hops === null || !ADVANCED ? [] : route(p.hops))),
-    make("span", { className: `last${recent ? " recent" : ""}`, textContent: heardWords(p) + (p.name === p.radio_name ? "" : ` · ${p.radio_name}`) }),
+    make("span", { className: `last${recent ? " recent" : ""}`, textContent: heardWords(p) }),
   );
   const about = make("button", { type: "button", className: "icon", ariaLabel: `About ${p.name}`, onclick: () => showPerson(p) });
   about.append(draw("svg", { viewBox: "0 0 24 24", "aria-hidden": "true" }, draw("path", { d: "M12 11v6M12 7.5h.01M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z" })));
@@ -1797,7 +1797,7 @@ function choiceRow(c) {
     "button",
     { className: "conversation with-face", onclick: () => openChat(c.id) },
     faceOf(c),
-    make("span", { className: "name", textContent: c.title }),
+    make("span", { className: "name" }, ...withRadio(c.title, c.kind === "dm" ? c.radio_name : null)),
     make("span"),
     make("span", { className: "last", textContent: preview(c) }),
   );
