@@ -36,7 +36,7 @@ from .emergency import Emergency
 from .fake_radio import DemoRadio
 from .groups import Groups
 from .radio_setup import RadioSetup, open_windows_settings
-from .radios import Radios
+from .radios import COLOURS, Radios
 from .service import ChatService, Refused
 from .version import version
 
@@ -130,6 +130,10 @@ class DeviceLogin(BaseModel):
 
 class Nickname(BaseModel):
     name: str = Field(max_length=200)
+
+
+class RadioColour(BaseModel):
+    colour: Literal["", *COLOURS]
 
 
 class NewChannel(BaseModel):
@@ -768,6 +772,10 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
     @api.put("/radios/{id}/name", status_code=204)
     async def set_radio_name(id: int, body: Nickname) -> None:
         await app.state.radios.configure(id, "name", name=body.name)
+
+    @api.put("/radios/{id}/colour", status_code=204)
+    async def set_radio_colour(id: int, body: RadioColour) -> None:
+        app.state.radios.paint(id, body.colour)
 
     @api.put("/radios/{id}/position", status_code=204)
     async def set_radio_position(id: int, body: OwnPosition) -> None:

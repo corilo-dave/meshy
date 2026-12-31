@@ -8,7 +8,7 @@ internet.
 
 - **Check in:** *I'm OK* and *I need help* reach your people at once.
 - **Practise:** Meshy checks that it works, and reminds you to try again.
-- **Report** power, water, food, shelters, phones, roads and the weather, on a map.
+- **Report** power, water, food, shelters, phones, roads and the weather, on a map (*Advanced*).
 - **Two screens:** *Basic*, with a guide for everything, and *Advanced*, with radio figures.
 
 **It does not reach 911 or any emergency service.** Messages can get lost, and depend on
@@ -71,7 +71,8 @@ pairs it with the number on its screen. If that fails, it opens the Bluetooth se
 Windows.
 
 **More than one radio.** *Settings*, *Add a radio*, or the same button in *My equipment*. One is in
-active at a time, and is marked so. *Activate* changes over, and every open page follows. Each
+active at a time, and is marked so: a bar on top of every page has its name and its colour. Press it
+to see your radios. *Colour* changes it, also for a single radio. *Activate* changes over, and every open page follows. Each
 radio keeps its own messages, people and groups, in a file of its own in `data`. For a radio that is
 not active, new messages wait on the radio, as many as it can hold. *Set up* changes the name,
 region and place of any of them: Meshy visits it for a moment, and the active one stays connected.
@@ -258,8 +259,9 @@ switching it off. Do those with a cable. This has only been tried with the simul
 ## Bulletins
 
 People can report the power, water, food, shelters, phones, roads and the weather. Open
-*Bulletins*, on the main screen (*Basic*) or beside *Chats* and *People* (*Advanced*), and press *Report
-something*. For anything else, such as "Store closed", choose *Other*: say what it is, and pick a
+*Bulletins*, beside *Chats* and *People* (*Advanced*), and press *Report something*. *Basic* leaves them
+out, because they need the map: turn them on for a device under *All settings*, and they are on its
+main screen. Without that, received ones can still be read in the chats, and an alert still sounds. For anything else, such as "Store closed", choose *Other*: say what it is, and pick a
 symbol for the map. Others with Meshy see a card, and a sign on the map until the report ends. In
 the MeshCore app it is a normal sentence:
 

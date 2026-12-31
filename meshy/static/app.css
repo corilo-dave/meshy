@@ -141,9 +141,27 @@ svg { display: block; fill: none; stroke: currentColor; stroke-width: 2; stroke-
 
 /* Frame. The script sets --height so the text box stays above the phone's keyboard. */
 #app {
-  position: fixed; inset: 0 0 auto; height: var(--height, 100dvh);
+  position: fixed; inset: var(--bar, 0px) 0 auto; height: calc(var(--height, 100dvh) - var(--bar, 0px));
   display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
 }
+/* Which radio is active: a bar above everything, and an edge on its card */
+[data-colour=blue] { --radio: #2563b0; --on-radio: #fff; }
+[data-colour=orange] { --radio: #b4500b; --on-radio: #fff; }
+[data-colour=purple] { --radio: #7a3fb4; --on-radio: #fff; }
+[data-colour=teal] { --radio: #0d6f68; --on-radio: #fff; }
+[data-colour=yellow] { --radio: #e6b52e; --on-radio: #1c1a12; }
+[data-colour=grey] { --radio: #56616b; --on-radio: #fff; }
+[data-colour=""] { --radio: transparent; }
+:root:not([data-radio=""])[data-radio] { --bar: calc(2rem + env(safe-area-inset-top)); }
+:root:not([data-radio=""])[data-radio] #app { --top: 0px; }
+#radio-bar { position: fixed; z-index: 2; inset: 0 0 auto; display: flex; align-items: center; justify-content: center; gap: .5rem; height: var(--bar); min-height: 0; padding: env(safe-area-inset-top) 1rem 0; border-radius: 0; background: var(--radio); color: var(--on-radio); font-size: .9375rem; line-height: 1; }
+#radio-bar b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#radio-bar i { flex: none; width: .6rem; height: .6rem; border: 2px solid currentcolor; border-radius: 50%; background: currentcolor; }
+#radio-bar:has(span:not(:empty)) i { background: none; }
+.colours { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; }
+.colours button { display: flex; align-items: center; gap: .7rem; padding: .5rem .8rem; border: 1.5px solid var(--edge); border-radius: var(--round); font-weight: 600; }
+.colours button[aria-pressed=true] { border: 3px solid var(--ink); }
+.colours i { width: 1.8rem; height: 1.8rem; border: 1.5px solid var(--edge); border-radius: 50%; background: var(--radio); }
 #banner {
   grid-column: 1 / -1; text-align: center; font-size: .875rem; font-weight: 600;
   padding: calc(.45rem + env(safe-area-inset-top)) 1rem .45rem; background: var(--alert); color: #fff;
@@ -266,6 +284,7 @@ nav button:focus-visible { outline-offset: -3px; }
 #scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: .75rem max(.75rem, env(safe-area-inset-right)) .75rem max(.75rem, env(safe-area-inset-left)); }
 .quote { display: grid; justify-items: start; gap: .1rem; width: 100%; min-height: 0; margin: .1rem 0 .4rem; padding: .3rem .6rem; border-left: 3px solid var(--data); border-radius: .25rem; background: var(--raised); text-align: left; font-size: .9375rem; white-space: normal; }
 .version { margin: 0; color: var(--quiet); font-size: .875rem; user-select: all; }
+.report:has(> .report-icons) { position: relative; }
 .highlight-all { margin: .6rem 0; }
 .quote small { color: var(--quiet); }
 .quote span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; color: var(--quiet); }
@@ -444,6 +463,7 @@ nav button:focus-visible { outline-offset: -3px; }
 #radio-list { display: grid; gap: .6rem; padding: .9rem 1rem; }
 .radio-cards { display: grid; gap: .6rem; }
 .radio-card { display: grid; gap: .6rem; padding: .8rem 1rem; border: 1.5px solid var(--line); border-radius: var(--round-large); background: var(--panel); }
+.radio-card:not([data-colour=""]) { box-shadow: inset .5rem 0 0 var(--radio); padding-left: 1.5rem; }
 .radio-card.active { border: 2px solid var(--good); background: var(--sky); }
 .radio-card b { display: block; font: 700 1.1rem/1.25 var(--label); overflow-wrap: anywhere; }
 .radio-card small { display: inline-flex; align-items: center; gap: .4rem; color: var(--quiet); font-size: .875rem; }

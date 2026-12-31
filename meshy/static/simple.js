@@ -101,14 +101,14 @@ const plainLine = (title, detail, className, onclick) => make("button", { type: 
 
 /** What matters now, above everything else: calls for help, your check-in, practice. */
 function plainNews() {
-  const open = services.filter((s) => !s.ended && s.kind !== "telemetry");
+  const open = services.filter((s) => !s.ended && (BULLETINS ? s.kind !== "telemetry" : s.kind === "alert"));
   const rest = open.length > 1 ? ` and ${open.length - 1} more` : "";
-  // Always there, so that everyone knows where to look and where to report.
+  // Always there with bulletins on, so that everyone knows where to look and where to report.
   const lost = services.find((s) => s.status === "failed");
   const doubt = services.find((s) => askAgain(s) && !s.ended);
   const latest = lost ? `Your report was not confirmed: ${reportWords(lost)}` : doubt ? `Is this still true? ${reportWords(doubt)}` : open.length ? `${reportWords(open[0])}${rest}` : "Nothing reported. Power out? Road closed? Tell others";
   const alert = !lost && open[0]?.kind === "alert"; // they come first
-  const reports = [plainLine(alert ? "Alert" : "Bulletins", latest, lost ? "due" : alert ? "needs-help" : "", () => showGuide("reports"))];
+  const reports = !BULLETINS ? (alert ? [plainLine("Alert", latest, "needs-help", () => openChat(open[0].conversation_id))] : []) : [plainLine(alert ? "Alert" : "Bulletins", latest, lost ? "due" : alert ? "needs-help" : "", () => showGuide("reports"))];
   if (!emergency?.target) return reports;
   const { target, mine, people, practice, active } = emergency;
   const line = plainLine;

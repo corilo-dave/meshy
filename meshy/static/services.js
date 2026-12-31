@@ -157,8 +157,9 @@ function chatReport(m) {
     const [news, tone] = reportNews(now);
     if (news) more.push(make("small", { className: `reached ${tone}`, textContent: news }));
     const button = (words, onclick) => make("button", { type: "button", className: "secondary", textContent: words, onclick });
-    const buttons = now.removed ? [] : [...gotButton(now, "secondary"), ...(mine && service.kind !== "telemetry" ? [button("Update", () => showReportSheet({ ...fromService(now), fixed: true }))] : [])];
-    more.push(make("div", { className: "report-actions" }, ...buttons, button("More", () => showBulletin(now))));
+    const buttons = now.removed || (!BULLETINS && now.kind !== "alert") ? [] : [...gotButton(now, "secondary"), ...(mine && service.kind !== "telemetry" ? [button("Update", () => showReportSheet({ ...fromService(now), fixed: true }))] : [])];
+    if (BULLETINS) buttons.push(button("More", () => showBulletin(now)));
+    if (buttons.length) more.push(make("div", { className: "report-actions" }, ...buttons));
   }
   const card = reportCard(service, m.created_at, ...more);
   const onIt = () => {
@@ -166,8 +167,8 @@ function chatReport(m) {
     return ADVANCED && report?.position && !report.ended && !report.removed ? { report } : null;
   };
   tieToMap(card, onIt).dataset.message = m.id;
-  card.classList.add("live");
-  card.onclick = (event) => {
+  card.classList.toggle("live", BULLETINS);
+  if (BULLETINS) card.onclick = (event) => {
     if (event.target.closest("button") || !getSelection().isCollapsed) return; // its own button, or copying
     const s = find();
     if (!s) return toast("This bulletin is no longer current.");

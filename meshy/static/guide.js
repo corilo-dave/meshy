@@ -158,7 +158,7 @@ const STEPS = {
         parts.push(quiet("Or tell me what you need:"));
       }
       parts.push(make("div", {},
-        choice("I want to report what’s happening", "Power, water, roads, weather and more", () => guideTo("report")),
+        ...(BULLETINS ? [choice("I want to report what’s happening", "Power, water, roads, weather and more", () => guideTo("report"))] : []),
         choice("I want to reach someone", "Add a person, start a group, or find a local channel", () => guideTo("reach")),
         choice("I want to be ready for an emergency", "Practise, choose who hears from you, print the instructions", () => guideTo("prepare")),
         choice("I want to change or remove something", "Names, people, groups, and how Meshy looks", () => guideTo("change")),
@@ -808,8 +808,8 @@ const STEPS = {
         make("li", { textContent: "Keep the radio on. It needs very little: a power bank lasts it a long time." }),
         make("li", { textContent: "The computer needs far more. When its battery runs low, turn it off and use the radio with a phone." }),
         make("li", { textContent: "Your Wi-Fi box is probably off, so phones can’t open Meshy. The computer itself still can." }),
-        make("li", { textContent: "Report the power cut, so that others know how far it reaches." })),
-      big("Report it", () => guideTo("reportOne", { kind: "power", state: "out" })),
+        ...(BULLETINS ? [make("li", { textContent: "Report the power cut, so that others know how far it reaches." })] : [])),
+      ...(BULLETINS ? [big("Report it", () => guideTo("reportOne", { kind: "power", state: "out" }))] : []),
       other("Use the radio with a phone", () => guideTo("withoutPC")),
       other("I hear nobody", () => guideTo("repeaters")),
     ],

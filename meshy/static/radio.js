@@ -115,14 +115,48 @@ async function visitRadio(r) {
   }
 }
 
+// A colour for each radio, the same on every device. The bar on top of every page has the one
+// of the active radio, with its name: a colour alone would not do for everyone.
+
+const RADIO_COLOURS = { blue: "Blue", orange: "Orange", purple: "Purple", teal: "Teal", yellow: "Yellow", grey: "Grey", "": "No colour" };
+
+function drawRadioBar() {
+  const active = state.radios.find((r) => r.now);
+  const colour = noRadio() ? "" : active.colour;
+  const { status } = state.radio;
+  document.documentElement.dataset.radio = colour;
+  $("radio-bar").hidden = !colour;
+  $("radio-bar").dataset.colour = colour;
+  $("radio-bar").querySelector("b").textContent = radioName(active);
+  $("radio-bar").querySelector("span").textContent = status === "connected" ? "" : RADIO[status];
+  document.querySelector("meta[name=theme-color]").content = colour ? getComputedStyle($("radio-bar")).backgroundColor : THEME === "dark" ? "#14171a" : "#ffffff";
+}
+
+function showRadios() {
+  openSheet(state.radios.length > 1 ? "Your radios" : "Your radio", make("div", { className: "radio-cards" }, ...radioCards()),
+    ...(state.radios.length > 1 ? [quiet("You see the messages, people and groups of the active one.")] : []),
+    make("button", { type: "button", className: "secondary", textContent: "Add a radio", onclick: () => {
+      $("sheet").close();
+      showGuide("find");
+    } }));
+}
+
+function chooseColour(r) {
+  const now_ = state.radios.find((one) => one.id === r.id)?.colour ?? "";
+  openSheet(`Colour of ${radioName(r)}`,
+    quiet("While this radio is active, a bar with its name has this colour, on every page and every device."),
+    make("div", { className: "colours" }, ...Object.entries(RADIO_COLOURS).map(([colour, words]) => make("button", { type: "button", ariaPressed: String(colour === now_), data: { colour }, onclick: () => api("PUT", `/radios/${r.id}/colour`, { colour }).then(() => $("sheet").close(), (error) => toast(error.message)) }, make("i"), words))));
+}
+
 /** One card for each radio: which is active, and what one can do with it. */
 function radioCard(r) {
   const status = r.now ? (state.radio.status === "connected" ? "Active" : `Active · ${RADIO[state.radio.status].toLowerCase()}`) : "Not active";
-  return make("section", { className: `radio-card${r.now ? " active" : ""}` },
+  return make("section", { className: `radio-card${r.now ? " active" : ""}`, data: { colour: r.colour } },
     make("div", {}, make("b", { textContent: radioName(r) }), make("small", { textContent: status })),
     make("div", { className: "report-actions" },
       ...(r.now ? [] : [activateButton(r)]),
       make("button", { type: "button", className: "secondary", textContent: "Set up", onclick: () => (r.now ? showRadioSettings() : visitRadio(r)) }),
+      make("button", { type: "button", className: "secondary", textContent: "Colour", onclick: () => chooseColour(r) }),
       ...(r.now || r.id === 1 ? [] : [make("button", { type: "button", className: "plain", textContent: "Remove", onclick: () => removeRadio(r) })])));
 }
 

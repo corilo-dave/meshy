@@ -23,6 +23,8 @@ from .service import ChatService, radio_change
 log = logging.getLogger("meshy")
 
 FIRST = 1
+# To tell radios apart at a glance. The page has the shades. No red: that is for help.
+COLOURS = ("blue", "orange", "purple", "teal", "yellow", "grey")
 REACH_SECONDS = 60  # Bluetooth can take a while
 VISIT_SECONDS = 60  # without a request, before Meshy lets go of a radio that is not in use
 
@@ -87,7 +89,27 @@ class Radios:
         self.home.close()
 
     def overview(self) -> list[dict]:
-        return [{**entry, "now": entry["id"] == self.now} for entry in self.known.values()]
+        return [self._entry(id) for id in self.known]
+
+    def _colour(self, id: int) -> str:
+        """The one that was chosen, or with several radios, the first that is free. One radio
+        alone has none until somebody wants it."""
+        chosen = {i: entry["colour"] for i, entry in self.known.items() if "colour" in entry}
+        if id in chosen or len(self.known) == 1:
+            return chosen.get(id, "")
+        free = [colour for colour in COLOURS if colour not in chosen.values()] or COLOURS
+        waiting = [i for i in self.known if i not in chosen]
+        return free[waiting.index(id) % len(free)]
+
+    def paint(self, id: int, colour: str) -> None:
+        """An empty colour means none."""
+        self._must_know(id)
+        for other in self.known:  # so that the others keep the one that they have now
+            if len(self.known) > 1:
+                self.known[other] = {**self.known[other], "colour": self._colour(other)}
+        self.known[id] = {**self.known[id], "colour": colour}
+        self._save()
+        self._tell("radios", {"radios": self.overview()})
 
     def _save(self) -> None:
         self.home.set("radios", json.dumps(list(self.known.values())))
@@ -166,7 +188,7 @@ class Radios:
             self._tell("radios", {"radios": self.overview()})
 
     def _entry(self, id: int) -> dict:
-        return {**self.known[id], "now": id == self.now}
+        return {**self.known[id], "now": id == self.now, "colour": self._colour(id)}
 
     def _must_know(self, id: int) -> None:
         if id not in self.known:

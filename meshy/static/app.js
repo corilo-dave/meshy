@@ -125,6 +125,7 @@ const onUpdate = {
   radios({ radios }) {
     if (!state) return;
     state.radios = radios;
+    drawRadioBar();
     drawFacts();
     drawSettings();
   },
@@ -313,6 +314,7 @@ function drawRadio() {
   $("radio-name").textContent = name || "Meshy";
   $("radio-status").replaceChildren(line);
   $("radio-status").dataset.status = status;
+  drawRadioBar();
   drawListening();
   drawFacts();
   drawHomeStatus();
@@ -1095,8 +1097,10 @@ function toggleMenu(cog) {
   menu = make("div", { className: "menu" },
     pair("Colours", "theme", THEME, [["light", "Light"], ["dark", "Dark"]]),
     pair("Screen", "level", LEVEL, [["simple", "Basic"], ["advanced", "Advanced"]]),
-    pair("Bulletins", "bulletins", reportSet(), [["emergency", "Emergency"], ["protest", "Protest"]], chooseSet),
-    pair("Bulletins in chats", "bulletin look", bulletinLook(), [["cards", "Cards"], ["text", "Text"]], chooseLook),
+    ...(BULLETINS ? [
+      pair("Bulletins", "bulletins", reportSet(), [["emergency", "Emergency"], ["protest", "Protest"]], chooseSet),
+      pair("Bulletins in chats", "bulletin look", bulletinLook(), [["cards", "Cards"], ["text", "Text"]], chooseLook),
+    ] : []),
     make("button", { type: "button", className: "menu-page", textContent: "All settings", onclick: () => {
       closeMenu();
       openPage("settings");
@@ -1166,6 +1170,7 @@ function drawSettings() {
       ...(none ? [] : [make("p", { className: "settings-state", textContent: RADIO[radio.status] })]),
       ...(none || working ? [] : [make("button", { type: "button", className: "primary", textContent: "Help me fix it", onclick: () => showGuide("fix") })]),
       ...(working ? [make("button", { type: "button", className: "secondary", textContent: "Name, region and place", onclick: () => showRadioSettings() })] : []),
+      ...(none ? [] : [make("button", { type: "button", className: "secondary", textContent: "Colour", onclick: () => chooseColour(activeRadio()) })]),
       make("button", { type: "button", className: none ? "primary" : "plain", textContent: none ? "Connect your radio" : "Add a radio", onclick: () => showGuide(none ? "radio" : "find") }),
     ),
     ...(state.radios.length > 1 ? [make("section", { className: "radio-cards" }, make("h3", { textContent: "Other radios" }), ...radioCards(false))] : []),
@@ -1179,6 +1184,7 @@ function drawSettings() {
       choice("Share Meshy", "A link to download it, for a neighbour’s computer", showShareMeshy),
     ),
     card("Alerts", ...alarmSettings()),
+    ...(ADVANCED ? [] : [card("Bulletins", settingSwitch("Use bulletins on this screen", "Report power, water, roads and more. Advanced always has them, with a map", BULLETINS, (on) => changeView("basic bulletins", on ? "on" : "off")))]),
     card("Got it",
       settingSwitch("Also in open channels", "Private messages and groups always have it. In a channel, every answer takes airtime from everyone nearby", localStorage.getItem("got in channels") === "on", (on) => {
         localStorage.setItem("got in channels", on ? "on" : "off");
@@ -1189,7 +1195,7 @@ function drawSettings() {
       choice("Get help", "Works without internet", () => showGuide("trouble")),
       choice("How MeshCore works", "Two-way radios and messages, in plain words", showPrimer),
     ),
-    quiet("The colours, the basic or advanced screen, which bulletins are offered and whether chats show them as cards or as text are in the menu under the cog. They only change on this device, and so does “Got it”."),
+    quiet(`The colours${BULLETINS ? ", the basic or advanced screen, which bulletins are offered and whether chats show them as cards or as text" : " and the basic or advanced screen"} are in the menu under the cog. They only change on this device${ADVANCED ? "" : ", and so do bulletins"}, and so does “Got it”.`),
     make("p", { className: "version", textContent: /^\d/.test(state.version) ? `Meshy ${state.version}` : `Meshy · ${state.version}` }),
   ));
 }
@@ -1521,6 +1527,7 @@ $("filter").onkeydown = (event) => {
 };
 $("add-repeater").onclick = chooseRepeater;
 $("send-picked").onclick = sendPicked;
+$("radio-bar").onclick = showRadios;
 $("clear-spotlight").onclick = () => highlight(null);
 $("clear-picked").onclick = () => {
   clearPicked();
