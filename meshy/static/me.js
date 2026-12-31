@@ -5,19 +5,36 @@
 // message, with the link that MeshCore apps use for a contact. Loaded before app.js.
 
 const myName = () => (localStorage.getItem("my name") ?? "").trim();
+const asWriter = (name) => name.replace(/[,:()\n]/g, " ").replace(/\s+/g, " ").trim();
 /** Who a label or a hello comes from. A name is optional: without one it is the radio. */
-const signer = () => (myName() || state.radio.name || "").replace(/[,:\n]/g, " ").trim();
+const signer = () => asWriter(myName() || state.radio.name || "");
 
 // A hello, a check-in or an invitation has its own form, and says itself who it is from.
 const OWN_FORM = /meshcore:\/\/|^[A-Z][A-Z ]+ - /;
+// The writer in parentheses comes first, so that it stands beside the name that the radio puts in
+// front: "Oak Street: (Dave) Home by six". In a reply it comes after the "@[Name]", which other apps
+// expect at the very start.
+const WRITER = /^(@\[[^\]\n]{1,40}\]\s*)?\(([^()\n]{1,30})\) (?=\S)/;
 
-/** The message with my name below it, as in a letter: "Home by six - Dave". The radio puts its own
- *  name in front, for all who share it. Left out if there is no room for it. */
-function signed(text, limit = 160) {
-  const name = signer();
-  const [words, end] = [text.trim(), ` - ${name}`];
-  if (!words || !myName() || name === state.radio.name || OWN_FORM.test(words) || words.endsWith(end)) return text;
-  return bytes(words + end) > limit ? text : words + end;
+/** Who wrote it, and the words without that. */
+function writerOf(text) {
+  const [all, reply = "", writer] = WRITER.exec(text) ?? [];
+  return writer ? { writer, words: reply + text.slice(all.length) } : { writer: "", words: text };
+}
+
+/** The message with the name of who writes it. Left out if there is no room for it. */
+function signed(text, limit = 160, person = myName()) {
+  const [name, words] = [asWriter(person), text.trim()];
+  if (!words || !name || name === state.radio.name || OWN_FORM.test(words) || WRITER.test(words)) return text;
+  const reply = /^@\[[^\]\n]{1,40}\]\s*/.exec(words)?.[0] ?? "";
+  const whole = `${reply}(${name}) ${words.slice(reply.length)}`;
+  return bytes(whole) > limit ? text : whole;
+}
+
+/** As it is read in a group: "Oak Street (Dave): Home by six". */
+function asRead(radioName, text) {
+  const { writer, words } = writerOf(text);
+  return `${radioName}${writer ? ` (${writer})` : ""}: ${words}`;
 }
 const meWords = () => (noRadio() ? "No radio yet" : `Radio ${state.radio.name || "not reached yet"}`);
 
@@ -54,26 +71,43 @@ function showMe(tab = "me") {
 
 const noCodeYet = () => quiet("Once a radio is connected, you can share here how to reach you.");
 
+/** What others read, for a page where names are being changed. */
+function readBy(radioName, person, where) {
+  const label = `OK - ${asWriter(person) || asWriter(radioName)}: All well here${where ? ` (${where})` : ""}`;
+  return [asRead(radioName, signed("Home by six", 160, person)), asRead(radioName, label)].map((textContent) => make("p", { className: "key", textContent }));
+}
+
+/** What Meshy keeps and what is written to the radio are apart: other apps see the second too. */
 function aboutMe() {
   const { radio } = state;
   const name = field("My name (optional)", { value: myName(), maxLength: 30, autocapitalize: "words", placeholder: "Your first name is enough" });
-  const example = () => [...(radio.public_key ? [make("div", {}, quiet("In a group, they read:"), make("p", { className: "key", textContent: `${radio.name}: ${signed("Home by six")}` }))] : [])];
+  const seen = make("div", { className: "read-by" });
+  const about = quiet("");
+  const example = () => {
+    const person = name.input.value.trim();
+    seen.replaceChildren(...readBy(radio.name, person, placeInWords()));
+    about.textContent = person ? "Meshy adds your name beside the radio’s, on what you write on this device." : "Without a name, the radio is all that others see. That is fine if you are the only one who uses it.";
+  };
+  name.input.oninput = example;
+  example();
   const online = radio.status === "connected";
   const change = (what) => () => (online ? changeRadio(activeRadio(), what) : toast("The radio has to be connected first."));
   return [
-    say("Everyone at home can write through the same radio. Others see the radio’s name, and then the name of whoever wrote."),
-    ...example(),
-    sheetForm("Save", [name.row, quiet("You, on this device. Meshy adds it to what you write. Leave it empty, and your messages only carry the radio’s name.")], async () => localStorage.setItem("my name", name.input.value.trim()), () => {
+    ...(radio.public_key ? [make("div", {}, quiet("In a group, others read, without and with a label:"), seen)] : [noCodeYet()]),
+    make("h3", { textContent: "Kept in Meshy" }),
+    sheetForm("Save my name", [name.row, about], async () => localStorage.setItem("my name", name.input.value.trim()), () => {
       toast("Saved.");
       drawMe();
       fitTell();
       fitText();
       showMe();
     }),
-    ...(radio.public_key ? [make("div", {},
-      choice("My radio’s name", `${radio.name}. In front of all that is sent from it, whoever writes`, change("name")),
-      choice("My neighbourhood", placeInWords() || "Not set", () => showPlace(() => showMe())),
-      choice("The exact place of my radio", radio.position ? (radio.shares_position ? "Shared when the radio announces itself" : "Only you see it") : "Not set", change("position")))] : [noCodeYet()]),
+    make("div", {}, choice("My neighbourhood", `${placeInWords() || "Not set"}. The same for everyone at home`, () => showPlace(() => showMe()))),
+    ...(radio.public_key ? [make("h3", { textContent: "Written to the radio" }),
+      quiet("The radio keeps these itself, so they are the same for everyone who uses it, and in every app."),
+      make("div", {},
+        choice("The radio’s name", `${radio.name}. In front of all that is sent from it`, change("name")),
+        choice("The exact place of the radio", radio.position ? (radio.shares_position ? "Shared when the radio announces itself" : "Only you see it") : "Not set", change("position")))] : []),
   ];
 }
 

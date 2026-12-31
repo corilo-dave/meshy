@@ -94,7 +94,7 @@ function fitTell() {
   const open = isOpenChannel(chat);
   // A label, a place or a name changes what they read. In a group or channel the radio puts its name in front.
   $("tell-preview").hidden = !written || text === $("tell-text").value.trim();
-  $("tell-preview").querySelector("p").textContent = `${chat?.kind === "channel" ? `${state.radio.name}: ` : ""}${text}`;
+  $("tell-preview").querySelector("p").textContent = chat?.kind === "channel" ? asRead(state.radio.name, text) : text;
   $("tell-preview").querySelector("small").textContent = "They will read:";
   $("tell-left").textContent = left < 0 ? `${-left} characters too long` : left < 30 ? `${left} left` : "";
   $("tell-911").hidden = !["help", "heads"].includes(quickLabel); // the owner's wish: only when it matters

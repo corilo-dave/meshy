@@ -49,8 +49,10 @@ async function showRadioSettings(radio = activeRadio()) {
 
 async function changeRadio(radio, what, before = {}) {
   await loadRegions();
+  const fromMe = sheetsBelow.some((page) => page.title === ME_TABS.me) || $("sheet-title").textContent === ME_TABS.me;
   const done = (words) => () => {
     toast(words);
+    if (fromMe) return reload().then(() => showMe());
     if (isActive(radio)) $("sheet").close();
     else visitRadio(radio); // there may be more to set
   };

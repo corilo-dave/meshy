@@ -299,8 +299,10 @@ function preview(conversation) {
   if (last.service) return `${last.direction === "out" ? "You" : who(last.sender_name) || ""}${last.direction === "out" || last.sender_name ? ": " : ""}${last.service.withdrawn || last.service.receipt || isBlip(last.service) ? reportWords(last.service) : changeLine(last)}`;
   const shared = sharedContact(last.text);
   if (shared) return last.direction === "out" ? "You shared who you are" : `${last.sender_name ? `${who(last.sender_name)}: ` : ""}Shared a contact: ${shared.name}`;
-  if (last.direction === "out") return `You: ${last.text}`;
-  return last.sender_name ? `${who(last.sender_name)}: ${plainMentions(last.text)}` : plainMentions(last.text);
+  const { writer, words } = writerOf(last.text);
+  if (last.direction === "out") return `${writer && writer !== signer() ? writer : "You"}: ${words}`;
+  const beside = writer ? ` (${writer})` : "";
+  return last.sender_name ? `${who(last.sender_name)}${beside}: ${plainMentions(words)}` : writer ? `${writer}: ${plainMentions(words)}` : plainMentions(words);
 }
 
 /** A circle for a person, a square for a group, and # for a channel. */

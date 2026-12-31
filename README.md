@@ -261,8 +261,8 @@ In Meshy it is a card with *Add to my people*. People in a group need that befor
 alone. Someone who does not have you as a contact cannot read a private message, so show them your code.
 
 **Names.** Several people can write through one radio. The radio puts its own name in front of what it sends to a group or
-channel, and Meshy adds the name of who wrote it, as in a letter: `Oak Street: Home by six - Dave`. Your name is optional and kept on
-each device. Without one, everything only carries the radio's name. Meshy also leaves it out of an ordinary message that has no room
+channel, and Meshy adds the name of who wrote it in parentheses: `Oak Street: (Dave) Home by six`. Meshy shows that as
+**Oak Street (Dave)**. Your name is optional and kept on each device: *Me* shows what others read while you type it. Without one, everything only carries the radio's name. Meshy also leaves it out of an ordinary message that has no room
 for it. Strangers can read it in an open channel.
 
 **Your neighbourhood.** You can give your neighbourhood and city during setup, or later under *Me*. They are the same for

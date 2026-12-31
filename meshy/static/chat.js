@@ -171,9 +171,14 @@ function drawMessage(m, channel, room) {
     const name = m.sender_name;
     row.append(make("p", { className: "sender" }, ...(name && channel ? [linkButton(who(name), "Who is this?", () => showMention(name)), ...whoParts(name).slice(1)] : withRadio(name || "Unknown", m.signed))));
   }
+  const plain = !m.invite && !m.service && !m.receipt;
+  const { writer, words } = plain ? writerOf(m.text) : { writer: "", words: m.text };
+  // Several people can write with one radio: the name is beside that of the radio.
+  if (writer && row.firstChild) row.firstChild.append(` (${writer})`);
+  else if (writer && (m.direction === "in" || writer !== signer())) row.append(make("p", { className: "sender", textContent: `${m.direction === "in" ? conversation().title : state.radio.name} (${writer})` }));
   row.classList.toggle("picked", confirming.has(m.id));
   row.classList.toggle("spotlit", Boolean(spotlight) && isFrom(m, spotlight));
-  row.append(...(m.invite ? inviteCard(m) : m.service && !asText.has(m.id) ? [chatReport(m)] : m.receipt ? [receiptNote(m)] : readHello(m.text) ? [helloCard(m)] : sharedContact(m.text) ? [contactCard(sharedContact(m.text), m.direction === "out")] : [make("div", { className: "bubble" }, ...quoteOf(m), ...richText(m.text))]));
+  row.append(...(m.invite ? inviteCard(m) : m.service && !asText.has(m.id) ? [chatReport(m)] : m.receipt ? [receiptNote(m)] : readHello(m.text) ? [helloCard(m)] : sharedContact(m.text) ? [contactCard(sharedContact(m.text), m.direction === "out")] : [make("div", { className: "bubble" }, ...quoteOf(m), ...richText(asText.has(m.id) ? m.text : words))]));
   const time = make("time", { textContent: clock(m.created_at) });
   const meta = make("p", { className: "meta" }, m.direction === "in" ? make("span", { className: "heard-line" }, time, ...signalDetail(m)) : time);
   if (m.direction === "out") {
@@ -293,7 +298,7 @@ function fitText() {
   const follow = atBottom();
   box.style.height = "auto";
   box.style.height = `${box.scrollHeight + 2}px`;
-  box.placeholder = myName() && myName() !== state?.radio.name && conversation()?.device !== "sensor" ? `Message, signed ${myName()}` : "Message";
+  box.placeholder = myName() && myName() !== state?.radio.name && conversation()?.device !== "sensor" ? `Message from ${myName()}` : "Message";
   const limit = conversation()?.limit ?? 0;
   const left = limit - new TextEncoder().encode(withRequest(box.value)).length;
   $("ask-confirm").hidden = !answersIn(conversation()) || !box.value.trim() || PLEASE.test(box.value.trim());

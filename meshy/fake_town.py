@@ -49,17 +49,17 @@ GROUPS = {  # who has written there. Our name is not in it.
 SLOW = {"Grandma June", "Walter", "Tomas"}  # they do not press "Got it"
 OPEN = ("#weather", "#meshy", "#northshore", "#hiking")
 TALK = (  # where, who, what. {me} is our radio.
-    (FAMILY, "Ann", "Home by six, picking up bread - Ann"),
+    (FAMILY, "Ann", "Home by six, picking up bread"),
     (FAMILY, "Grandma June", "All well here. Kettle is on."),
     (FAMILY, "Chloe", "Practice went fine on my side"),
     (FAMILY, "Ben", "OK - Ben: at work, all good (Kitsilano, Vancouver)"),
-    ("Oak Street", "Oak Street 14", "We have a generator if anyone needs to charge a phone"),
+    ("Oak Street", "Oak Street 14", "(Omar) We have a generator if anyone needs to charge a phone"),
     ("Oak Street", "Sam", "Is the tap water brown for anyone else?"),
     ("Oak Street", "Priya", "QUESTION - Priya: who has the key to the shed?"),
     ("Oak Street", "Walter", "I have it. Come by any time."),
     ("Oak Street", "Ines", "Thanks Walter"),
-    ("Oak Street", "Oak Street 9", "Street meeting on Thursday at 7, at our place"),
-    ("Oak Street", "Ann", "We will be there - Ann"),
+    ("Oak Street", "Oak Street 9", "(Ruth) Street meeting on Thursday at 7, at our place"),
+    ("Oak Street", "Ann", "(Leo) We will be there"),
     ("Oak Street", "Marco", "@[{me}] can you bring the folding table on Thursday?"),
     ("Search team", "Hiro", "MEET HERE - Hiro: trailhead at 8:30 at 49.35120,-123.02180"),
     ("Search team", "Dana", "ON MY WAY - Dana: 20 minutes"),
@@ -79,7 +79,7 @@ TALK = (  # where, who, what. {me} is our radio.
     ("School parents", "Noah", "Pick-up is at the north gate this week"),
     ("School parents", "Priya", "Thank you!"),
     ("School parents", "Liam", "Can someone take Mia on Friday?"),
-    ("School parents", "Ann", "I can - Ann"),
+    ("School parents", "Ann", "I can take her"),
     ("School parents", "Ines", "UPDATE - Ines: school closes at 14:00 on Friday"),
     ("Public", "Zoe", "Good morning, mesh 👋"),
     ("Public", "Walter", "POWER - Kitsilano: out, within 2 km, since noon | 12h @49.268,-123.160"),
@@ -91,7 +91,7 @@ TALK = (  # where, who, what. {me} is our radio.
     ("#hiking", "Liam", "Snow above 900 m, bring spikes"),
 )  # fmt: skip
 SMALL_TALK = (
-    (FAMILY, "Ann", "Still at the shop - Ann"),
+    (FAMILY, "Ann", "(Leo) Still at the shop"),
     ("Oak Street", "Sam", "Water is clear again"),
     ("Search team", "Liam", "Battery at 60%"),
     ("Book club", "Zoe", "Tea at mine this time"),

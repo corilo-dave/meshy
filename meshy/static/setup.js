@@ -349,18 +349,18 @@ const RADIO_STEPS = {
         const region = select("Region", [...(current_ ? [] : [["", data.fresh ? "Choose your region" : regionWords(now_)]]), ...regionList.map((r) => [r.title, r.title])], current_?.title ?? "");
         region.input.required = Boolean(data.fresh);
         const near = placeFields();
-        const seen = make("p", { className: "key" });
+        const seen = make("div", { className: "read-by" });
         const example = () => {
           const where = [near.hood.input.value.trim(), near.city.input.value.trim()].filter(Boolean).join(", ");
           const home = name.input.value.trim() || "Oak Street 12";
-          seen.textContent = `${home}: OK - ${person.input.value.trim() || home}: All well here${where ? ` (${where})` : ""}`;
+          seen.replaceChildren(...readBy(home, person.input.value.trim(), where));
         };
         const part = (title, words, ...rows) => make("section", { className: "who-part" }, make("h3", { textContent: title }), quiet(words), ...rows);
         const all = sheetForm("Continue", [
           part("The radio", "This is who you are to everyone else. The whole home shares it, whoever is writing. Some use a street, others a nickname. Strangers see it too.", name.row),
-          part("The person using it", "Several people can write through one radio. With your name here, Meshy adds it to what you write on this device, so that others know which of you it is. Without one, they only see the radio’s name.", person.row),
+          part("The person using it", "Several people can write through one radio. With your name here, Meshy adds it beside the radio’s on what you write on this device, so that others know which of you it is. Without one, they only see the radio’s name.", person.row),
           part("Where you live", `${WHY_PLACE} It goes with your check-ins. Leave it empty if you like.`, make("div", { className: "two" }, near.hood.row, near.city.row)),
-          make("div", {}, quiet("In a group, they read:"), seen),
+          make("div", {}, quiet("In a group, others read, without and with a label:"), seen),
           part("The region of the radio", "Radios only hear each other with the same region setting. If your neighbours use another one, choose theirs. The law sets which frequencies are allowed where you are.", region.row),
         ], async () => {
           if (name.input.value.trim() !== now_.name) await api("PUT", `/radios/${now_.id}/name`, { name: name.input.value });
