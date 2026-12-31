@@ -9,7 +9,6 @@ let guide = null; // {step, data, walk, trail}
 // Few parts, because a household does this once and wants to be done. Phones and paper are
 // offered at the end.
 const SETUP = ["radio", "people", "group", "practice"];
-const NEXT = { radio: "Connect your radio…", people: "Find your people…", group: "Make a group…", practice: "Try it out…" };
 const did = (step) => localStorage.getItem(`guide ${step}`) === "done";
 const privateGroups = () => state.conversations.filter((c) => c.active && c.channel_kind === "private");
 const isDone = {
@@ -149,7 +148,7 @@ const STEPS = {
   // Where to begin
 
   start: {
-    title: "How can I help?",
+    title: "What would you like to do?",
     draw() {
       const left = setupLeft();
       const parts = [];

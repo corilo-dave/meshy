@@ -9,9 +9,9 @@ import time
 
 from .service import ChatService, Refused
 
-WORDS = {"ok": "OK", "help": "NEED HELP", "test": "TEST"}
+WORDS = {"ok": "OK", "heads": "HEADS UP", "help": "NEED HELP", "test": "TEST"}
 KINDS = {word: kind for kind, word in WORDS.items()}
-CHECK_IN = re.compile(r"(OK|NEED HELP|TEST) - ([^:]+)(?:: *(.*))?", re.DOTALL)
+CHECK_IN = re.compile(r"(OK|HEADS UP|NEED HELP|TEST) - ([^:]+)(?:: *(.*))?", re.DOTALL)
 DAY = 24 * 3600
 PRACTISE_EVERY = 30  # days, until the owner chooses something else
 ANSWER_WITHIN = DAY  # a later message is probably about something else
@@ -32,9 +32,10 @@ class Emergency:
 
     # Settings
 
-    def _target(self) -> dict | None:
-        """Who the check-ins go to: a group, a channel or one person."""
-        id = self.db.get("emergency_target") or ""
+    def _target(self, id: str | None = None) -> dict | None:
+        """Who the check-ins go to: a group, a channel or one person. Or another one, for
+        just one message."""
+        id = id or self.db.get("emergency_target") or ""
         saved = self.db.conversation(id)
         if saved:
             found = self.chat.describe(saved)
@@ -60,8 +61,10 @@ class Emergency:
 
     # Checking in
 
-    def check_in(self, kind: str, name: str, note: str, client_id: str) -> dict:
-        target = self._target()
+    def check_in(
+        self, kind: str, name: str, note: str, client_id: str, to: str | None = None
+    ) -> dict:
+        target = self._target(to)
         if not target:
             raise Refused("no_target", "First choose who your check-ins go to.", 409)
         name = " ".join(name.replace(":", " ").split())
@@ -144,8 +147,8 @@ class Emergency:
                     "kind": checked[0] if checked else None,
                     "help": None,
                 }
-            if not checked or checked[0] == "test":
-                continue
+            if not checked or checked[0] in ("test", "heads"):
+                continue  # a warning does not say that they are fine now
             # One radio can serve a household, so only the same person can say they are OK now.
             person = (writer, checked[1].casefold())
             recent = time.time() - message["created_at"] < HELP_FOR
@@ -168,7 +171,7 @@ class Emergency:
                     mine = self._outcome(message)
                     break
         latest = [mine["created_at"]] if mine else []
-        latest += [p["at"] for p in people if p["kind"] in ("ok", "help") or p["help"]]
+        latest += [p["at"] for p in people if p["kind"] in ("ok", "heads", "help") or p["help"]]
         return {
             "target": target,
             "words": WORDS,

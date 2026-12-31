@@ -1,18 +1,21 @@
 "use strict";
 
-// The simple level: one screen with the people, groups and channels, the two check-in
-// buttons, and one button for everything else, which opens the guide. No menus. Loaded
+// The simple level: one screen with the people, groups and channels, what one comes for
+// (tell.js), and one button for everything else, which opens the guide. No menus. Loaded
 // before app.js, which provides the helpers used here.
 
 const FEW = 6; // more people than this wait behind "Show everyone"
 let everyoneShown = false;
 const roomForHome = matchMedia("(min-width: 48rem)"); // as in simple.css
 
-/** The buttons are at the foot of the list on a phone, and on the home page beside it. */
+/** On a phone it is all one page. Beside the list there is room for a home page. */
 function placeButtons() {
   if (ADVANCED) return;
-  if (roomForHome.matches) $("plain-news").after($("plain-foot"));
-  else $("plain").append($("plain-foot"));
+  if (roomForHome.matches) $("plain-home").firstElementChild.append($("plain-do"), $("plain-foot"));
+  else {
+    $("plain-urgent").after($("plain-do"));
+    $("plain").append($("plain-foot"));
+  }
   drawPlain();
 }
 roomForHome.addEventListener("change", placeButtons);
@@ -67,14 +70,15 @@ function drawPlain() {
   drawPlainStatus();
   const focused = document.activeElement?.dataset?.focus;
   const { people, groups, channels } = whoAndWhere();
-  // Beside the list there is room for a home page. Calls for help stay in the list, where
-  // they are seen from any chat.
+  // Calls for help stay above the list, where they are seen from any chat.
   const news = plainNews();
-  const parts = roomForHome.matches ? news.filter((line) => line.classList.contains("needs-help")) : news;
-  if (parts.length) parts.splice(0, parts.length, make("div", { className: "lines" }, ...parts));
-  $("plain-news").replaceChildren(...(roomForHome.matches ? news.filter((line) => !line.classList.contains("needs-help")) : []));
-  // On a phone this list is the home page itself.
-  if (roomForHome.matches) parts.unshift(make("button", { type: "button", className: "home go-home", onclick: goHome, data: { focus: "home" } }, draw("svg", { viewBox: "0 0 24 24", "aria-hidden": "true" }, draw("path", { d: HOME_PATH })), "Home"));
+  const urgent = news.filter((line) => line.classList.contains("needs-help"));
+  // On a phone the list starts low, so say at the top who wrote. Channels can wait.
+  const wrote = roomForHome.matches ? [] : [...people, ...groups].filter((item) => item.unread);
+  if (wrote.length) urgent.push(plainLine(`New from ${listed.format(wrote.length > 3 ? [...wrote.slice(0, 2).map((item) => item.name), `${wrote.length - 2} more`] : wrote.map((item) => item.name))}`, wrote[0].text, "", () => openChat(wrote[0].id)));
+  $("plain-urgent").replaceChildren(...urgent);
+  $("plain-news").replaceChildren(...news.filter((line) => !urgent.includes(line)));
+  const parts = [];
   const section = (title, kind, items, ...more) => {
     if (items.length) parts.push(make("section", {}, make("h2", { textContent: title }), make("ul", {}, ...items.map((item) => plainRow(kind, item))), ...more));
   };
@@ -87,15 +91,10 @@ function drawPlain() {
   section("People", "people", few, ...(few.length < people.length ? [more] : []));
   section("Groups", "groups", groups);
   section("Channels", "channels", channels);
-  if (!people.length && !groups.length) parts.push(make("div", { className: "empty" }, pigeon(), make("p", { textContent: "Nobody here yet. Let’s add your people." })));
-  $("plain-list").replaceChildren(...parts);
-  lightIcons($("plain"));
-  $("plain-goes").hidden = !emergency?.target?.can_send;
-  $("plain-to").textContent = emergency?.target ? `Goes to ${emergency.target.title}` : "";
-  const left = emergency ? setupLeft() : [];
-  $("next-step").hidden = !left.length;
-  $("next-step").textContent = NEXT[left[0]] ?? "";
-  $("next-step").onclick = () => showGuide(left[0], {}, true);
+  if (!people.length && !groups.length) parts.push(make("div", { className: "empty" }, pigeon(), make("p", { textContent: "Nobody here yet. Find your people first." })));
+  $("plain-rows").replaceChildren(...parts);
+  drawTell();
+  drawFindPeople();
   if (focused) $("plain").querySelector(`[data-focus="${CSS.escape(focused)}"]`)?.focus();
   refreshGuide();
 }
@@ -117,8 +116,8 @@ function plainNews() {
   const line = plainLine;
   const helping = people.filter((p) => p.help);
   const news = helping.map((p) => line(`${p.name} needs help`, `${p.help.text} · ${ago(p.help.at)}`, "needs-help", () => openTarget(target)));
-  if (mine && now() - mine.created_at < 2 * DAY) news.push(line("Your check-in", outcomeWords(mine), "", () => openTarget(target)));
-  if (practice.due && !helping.length && !active && !setupLeft().length) news.push(line("Time to practise", practice.last_success ? `Last worked ${daysAgo(practice.last_success.at)}` : "Try it once, so that you know it works", "due dot-due", () => showGuide("practice")));
+  if (mine && !told && now() - mine.created_at < 2 * DAY) news.push(line("Your check-in", outcomeWords(mine), "", () => openTarget(target)));
+  if (practice.due && !helping.length && !active && !setupLeft().length) news.push(line("Time to practise", practice.last_success ? `Last worked ${daysAgo(practice.last_success.at)}` : "Try it once, so that you know it works", "due", () => showGuide("practice")));
   return [...news, ...reports];
 }
 
@@ -175,12 +174,8 @@ function drawPlainStatus() {
   if (box.dataset.key === key) return;
   box.dataset.key = key;
   box.className = ready && !low ? "ready" : "not-ready";
-  const words = make("div", { className: "words", role: "status" }, make("b", { textContent: word }), make("span", { textContent: detail }));
+  // The way home from anywhere: beside the list, no other button is needed for it.
+  const words = make("button", { type: "button", className: "words", title: "Home", onclick: goHome }, make("span", { role: "status" }, make("b", { textContent: word }), make("small", { textContent: detail })));
   const fix = make("button", { type: "button", className: "secondary", textContent: missing ? "Connect my radio" : "Help me fix it", onclick: () => (missing ? showGuide("radio", {}, true) : showGuide(reachable ? "fix" : "unreachable")) });
   box.replaceChildren(words, pigeonButton(!ready), ...(missing || !reachable || (!ready && status !== "connecting") ? [fix] : []));
-}
-
-function plainCheckIn(kind) {
-  if (emergency?.target?.can_send) return showCheckIn(kind);
-  showGuide("checkins", { then: () => showCheckIn(kind) });
 }

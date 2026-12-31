@@ -6,7 +6,8 @@ sends and receives short text messages with no network. Meshy runs on a PC besid
 radio, and phones at home open it in their browser over Wi-Fi. Once installed, it needs no
 internet.
 
-- **Check in:** *I'm OK* and *I need help* reach your people at once.
+- **Let your people know:** write to them from the home page, with a quick *I'm OK*, *Heads up* or
+  *I need help*.
 - **Practise:** Meshy checks that it works, and reminds you to try again.
 - **Report** power, water, food, shelters, phones, roads and the weather, on a map (*Advanced*).
 - **Two screens:** *Basic*, with a guide for everything, and *Advanced*, with radio figures.
@@ -40,7 +41,7 @@ Meshy needs from the internet. After that it starts Meshy and opens the page, wi
 internet needed. For an icon on the desktop, right-click `start.bat`, choose *Show more
 options*, *Send to*, *Desktop (create shortcut)*, and name it Meshy.
 
-**For the rest of the household,** open *Settings* (*Advanced*: under the cog; *Basic*: the help button, *change something*) and choose
+**For the rest of the household,** open *Settings* (*Advanced*: under the cog; *Basic*: *Everything else*) and choose
 *Print emergency instructions*. That is one sheet, filled in with your own radio, address
 and access code, for someone who has never used it. You can add a photo of your radio to it.
 The photo stays in `data` on your PC.

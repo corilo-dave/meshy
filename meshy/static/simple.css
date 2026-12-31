@@ -10,8 +10,10 @@
 .chatting #plain { display: none; }
 #plain-status { flex: none; position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: .3rem 1rem; padding: calc(var(--top, env(safe-area-inset-top)) + .55rem) 1.1rem .55rem; background: var(--honey); }
 #plain-status.ready { background: var(--sky); }
-#plain-status .words { flex: 1; min-width: 0; }
-#plain-status .words span { display: block; font-size: .9375rem; overflow-wrap: anywhere; }
+#plain-status .words { flex: 1; min-width: 0; min-height: 0; padding: 0; border-radius: .5rem; text-align: left; }
+#plain-status .words :is(span, small) { display: block; }
+#plain-status .words small { font-size: .9375rem; overflow-wrap: anywhere; }
+@media (hover: hover) and (min-width: 48rem) { .words:hover b { text-decoration: underline; text-decoration-color: var(--accent); text-underline-offset: .2em; } }
 #plain-status b { font: 700 1.5rem/1.1 var(--label); }
 #plain-status > .secondary { flex: 1 0 100%; margin-bottom: .3rem; }
 /* The pigeon itself is what one presses. Its double shows where that leads. */
@@ -28,9 +30,6 @@
 }
 .sky-button svg { width: 1.7rem; height: 1.7rem; stroke: var(--due); fill: var(--due); fill-opacity: .35; }
 [data-theme=dark] .sky-button svg { stroke: #dfe3ec; fill: #dfe3ec; }
-#plain-list .home { position: relative; display: flex; align-items: center; gap: .7rem; padding: .3rem 1rem; border: 1px solid var(--line); border-radius: var(--round-large); background: var(--panel); font: 700 1.0625rem/1.2 var(--label); }
-#plain-list .home svg { width: 1.4rem; height: 1.4rem; stroke-width: 1.8; }
-#plain-list .home[aria-current] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 #plain-home { display: none; }
 #plain-list { flex: 1; min-height: 0; overflow-y: auto; display: grid; align-content: start; gap: 1.1rem; padding: 1rem max(1rem, env(safe-area-inset-right)) 1rem max(1rem, env(safe-area-inset-left)); }
 #plain-list h2 { margin-bottom: .4rem; font-size: 1.15rem; }
@@ -52,11 +51,54 @@
 .face.tint1 { background: var(--blush); }
 .face.tint2 { background: var(--honey); }
 .face.tint3 { background: var(--tint); }
-#plain-foot { flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; padding: .7rem 1rem calc(.7rem + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: var(--panel); }
-#plain-foot .check-in { min-height: 4rem; font-size: 1.4rem; }
-#plain-foot p { grid-column: 1 / -1; font-size: .8125rem; color: var(--quiet); text-align: center; }
-#next-step, #open-guide { grid-column: 1 / -1; }
-#open-guide { font-weight: 600; }
+#plain-foot { flex: none; padding: .6rem 1rem calc(.6rem + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: var(--panel); }
+#open-guide { display: flex; align-items: center; gap: .9rem; text-align: left; width: 100%; padding: .55rem 1rem; border: 1.5px solid var(--edge); border-radius: var(--round-large); }
+#open-guide span { flex: 1; min-width: 0; }
+#open-guide svg { flex: none; width: 1.6rem; height: 1.6rem; stroke: var(--accent); }
+#open-guide .on { width: 1.2rem; height: 1.2rem; }
+#open-guide :is(b, small) { display: block; }
+#open-guide small { color: var(--quiet); }
+#open-guide b { font: 700 1.0625rem/1.25 var(--label); }
+#plain-rows { display: contents; }
+#plain-urgent, #plain-news { display: grid; gap: .6rem; }
+:is(#plain-urgent, #plain-news):empty { display: none; }
+
+/* Finding people, and letting them know */
+#plain-do, #plain-do section { display: grid; gap: .7rem; }
+#plain-do { gap: 1.3rem; }
+#plain-do h2 { margin: 0; font: 700 1.3rem/1.15 var(--label); }
+#plain-found { display: grid; gap: .6rem; }
+#plain-found:empty { display: none; }
+#plain-found .rows { overflow: hidden; border: 1px solid var(--line); border-radius: var(--round-large); background: var(--panel); }
+#plain-list #plain-found ul:not(.rows) { border: 0; background: none; }
+#tell { display: grid; gap: .6rem; padding: .9rem; border: 1.5px solid var(--edge); border-radius: var(--round-large); background: var(--panel); }
+#tell :is(input, textarea, select) { width: 100%; }
+#tell textarea { resize: vertical; }
+#tell label { font-weight: 600; }
+#tell .to { display: flex; align-items: center; gap: .6rem; }
+#tell .to select { flex: 1; min-width: 0; min-height: var(--tap); padding: 0 .7rem; border: 1px solid var(--edge); border-radius: var(--round); background: var(--panel); color: var(--ink); font: 600 1rem/1.2 system-ui, sans-serif; }
+#add-another-way { justify-self: start; min-height: 2.2rem; margin-top: -.3rem; padding: 0 .3rem; font-weight: 600; text-decoration: underline; text-underline-offset: .2em; }
+#tell p:empty { display: none; }
+#tell-labels { display: grid; grid-template-columns: repeat(3, 1fr); gap: .4rem; }
+.label { display: flex; align-items: center; justify-content: center; gap: .4rem; padding: 0 .3rem; border: 1.5px solid var(--edge); font-size: .9375rem; font-weight: 600; white-space: nowrap; }
+.label::before { content: ""; flex: none; width: .7rem; height: .7rem; background: currentcolor; }
+.label.ok { color: var(--good); }
+.label.ok::before { border-radius: 50%; }
+.label.heads { color: var(--warn); }
+.label.heads::before { clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+.label.help { color: var(--bad); }
+.label[aria-pressed=true] { border-color: currentcolor; box-shadow: inset 0 0 0 1.5px currentcolor; background: var(--raised); }
+#tell-preview, #tell-left { font-size: .875rem; color: var(--quiet); }
+#tell-sent { color: var(--good); font-weight: 600; }
+#tell-sent .plain { min-height: 0; padding: 0; text-decoration: underline; }
+@media (max-width: 47.99rem) {
+  .label { gap: .3rem; font-size: .875rem; }
+  #plain-do { gap: 1rem; }
+  #plain-do section { gap: .5rem; }
+  #tell { padding: .7rem; }
+  #tell:not(.started) #tell-send { display: none; } /* so that the list below is in sight */
+}
+#plain-do .no-911 { font-size: .8125rem; color: var(--quiet); }
 .pick-people { display: grid; gap: .5rem; max-height: 16rem; overflow-y: auto; }
 #guide-body .pick-people .switch { display: flex; }
 .far-away[open] { display: grid; gap: .9rem; }
@@ -101,8 +143,6 @@
 #settings-body > div { display: grid; gap: 1.5rem; max-width: 34rem; margin: 0 auto; }
 /* The setting that a link elsewhere led to */
 #settings-body .pointed { outline: 3px solid var(--rose); outline-offset: -3px; background: var(--blush); }
-#plain-goes { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; }
-#plain-goes .plain { margin: -.5rem 0; padding: 0 .6rem; font-weight: 600; }
 #settings-body h3 { margin: 0 0 .5rem; font-size: .9375rem; color: var(--quiet); }
 /* The radio comes first and is the largest thing here: all else depends on it. */
 .settings-radio { display: grid; justify-items: start; padding: 1.1rem; border-radius: var(--round-large); background: var(--honey); }
@@ -163,13 +203,11 @@
   /* The main area holds the home page, a chat or the guide. */
   [data-level=simple] #app:not(.chatting) #chat { display: none; }
   [data-level=simple] #app:not(.chatting, .guiding, .setting) #plain-home { display: grid; grid-row: 2; grid-column: 2; min-height: 0; overflow-y: auto; padding: 2rem; }
-  #plain-home > div { display: grid; gap: 1.1rem; width: 100%; max-width: 34rem; margin: auto; }
-  #plain-home h2 { font-size: 2rem; line-height: 1.1; text-align: center; }
-  #plain-news { display: grid; gap: .6rem; }
-  #plain-news:empty { display: none; }
-  #plain-home #plain-foot { gap: .8rem; padding: 0; border: 0; background: none; }
-  #plain-home #plain-foot .check-in { min-height: 6.5rem; font-size: 1.9rem; }
-  #plain-home #plain-foot p { font-size: .9375rem; }
+  #plain-home > div { display: grid; gap: 1.3rem; width: 100%; max-width: 34rem; margin: auto; }
+  #plain-home #plain-do { gap: 1.8rem; }
+  #plain-home h2 { font-size: 1.7rem; }
+  #plain-home #plain-foot { padding: 0; border: 0; background: none; }
+  #plain-home #open-guide { padding: .8rem 1.1rem; background: var(--panel); }
   #guide-body { padding-top: 1.8rem; }
   #plain { border-right: 1px solid var(--line); }
 }

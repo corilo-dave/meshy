@@ -16,6 +16,7 @@ from meshy.service import Refused
         ("OK - Sam: all 3 fine", ("ok", "Sam")),
         ("NEED HELP - Ann", ("help", "Ann")),
         ("TEST - Bob Lee: practice", ("test", "Bob Lee")),
+        ("HEADS UP - Kit: smoke", ("heads", "Kit")),
         ("OK", None),
         ("ok then - see you", None),
         ("We NEED HELP - Ann", None),
@@ -201,3 +202,27 @@ def test_nobody_else_is_told_who_was_chosen(chat):
             assert chat.radio.calls("send_direct") == []
 
     asyncio.run(run())
+
+
+@scenario
+async def test_a_heads_up_is_a_warning_and_not_a_call_for_help(chat):
+    async with chat.running():
+        id, emergency = await ready(chat)
+        sent = emergency.check_in("heads", "Sam", "smoke", "client-1")
+        assert sent["text"] == "HEADS UP - Sam: smoke"
+        assert emergency.overview()["mine"]["text"].startswith("HEADS UP")
+        await hear(chat, said("Bob", "NEED HELP - Bob", 1), said("Bob", "HEADS UP - Bob: fire", 2))
+        (bob,) = emergency.overview()["people"]
+        assert bob["kind"] == "heads"
+        assert bob["help"]["text"] == "NEED HELP - Bob"  # it still stands
+
+
+@scenario
+async def test_telling_somebody_else_just_once(chat):
+    async with chat.running():
+        id, emergency = await ready(chat)
+        emergency.check_in("ok", "Sam", "", "client-1", DM)
+        assert chat.texts(DM) == ["OK - Sam"] and chat.texts(id) == []
+        assert emergency.overview()["target"]["id"] == id
+        with pytest.raises(Refused):
+            emergency.check_in("ok", "Sam", "", "client-2", "ch-none")

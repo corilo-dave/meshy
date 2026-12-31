@@ -1,0 +1,151 @@
+"use strict";
+
+// The home page of the basic screen has two jobs: finding your people, and letting them know.
+// Anything else is behind one button. Loaded before app.js, which provides the helpers.
+
+const LABELS = { ok: "I’m OK", heads: "Heads up", help: "I need help" };
+const LABEL_HINTS = { ok: "Where you are, who is with you", heads: "What they should know", help: "What you need, and where you are" };
+let quickLabel = ""; // the quick label on the message, if any
+let tellId = null; // {text, id}: so that pressing Send twice sends one message
+let told = null; // {to, title}: what was just sent, until the next one is written
+
+/** Everyone one can write to, the ones who usually hear from you first. */
+function tellChoices() {
+  const usual = emergency?.target?.can_send ? emergency.target.id : null;
+  const channels = state.conversations.filter((c) => c.kind === "channel" && c.active && c.can_send);
+  const groups = channels.filter((c) => c.channel_kind === "private");
+  return {
+    groups: groups.map((c) => [c.id, c.title]),
+    people: state.people.contacts.map((p) => [`dm-${p.public_key}`, p.name || "No name"]),
+    open: channels.filter((c) => c.channel_kind !== "private").map((c) => [c.id, c.title]),
+    first: usual ?? groups[0]?.id ?? "",
+  };
+}
+
+const tellTo = () => $("tell-to").value;
+const tellTitle = () => $("tell-to").selectedOptions[0]?.dataset.name ?? "";
+const tellName = () => $("tell-name").value.trim();
+
+function tellText() {
+  const text = $("tell-text").value.trim();
+  if (!quickLabel) return text;
+  return `${emergency.words[quickLabel]} - ${tellName() || "…"}${text ? `: ${text.replace(/\s+/g, " ")}` : ""}`;
+}
+
+function drawTell() {
+  if (ADVANCED || !state || !emergency) return;
+  const { groups, people, open, first } = tellChoices();
+  const list = $("tell-to");
+  const key = JSON.stringify([groups, people, open, first]);
+  if (list.dataset.key !== key) {
+    const before = list.dataset.touched ? list.value : "";
+    list.dataset.key = key;
+    const part = (title, rows) => (rows.length ? [make("optgroup", { label: title }, ...rows.map(([value, name]) => make("option", { value, textContent: name, data: { name } })))] : []);
+    list.replaceChildren(...(first ? [] : [make("option", { value: "", textContent: groups.length + people.length + open.length ? "Choose who…" : "Nobody yet" })]),
+      ...part("Groups", groups), ...part("One person", people), ...part("Channels, which strangers can read", open));
+    list.value = [before, first].find((id) => id && [...list.options].some((o) => o.value === id)) ?? "";
+  }
+  fitTell();
+}
+
+/** What depends on what is written and chosen. */
+function fitTell() {
+  for (const button of $("tell-labels").children) button.ariaPressed = String(button.dataset.label === quickLabel);
+  $("tell-name-row").hidden = !quickLabel || Boolean(localStorage.getItem("my name"));
+  $("tell-text").placeholder = quickLabel ? LABEL_HINTS[quickLabel] : "Write a message";
+  const to = tellTo();
+  const chat = state.conversations.find((c) => c.id === to);
+  const limit = chat?.limit ?? 160;
+  const text = tellText();
+  const left = limit - new TextEncoder().encode(text).length;
+  const open = chat?.kind === "channel" && chat.channel_kind !== "private";
+  $("tell-preview").textContent = quickLabel ? `They will see: ${text}` : "";
+  $("tell-left").textContent = left < 0 ? `${-left} characters too long` : left < 30 ? `${left} left` : "";
+  $("tell-warning").textContent = [quickLabel === "help" ? "This does not reach 911. If any phone works, call 911 first." : "", open ? `Anyone can read ${chat.title}.` : "", state.radio.status === "connected" ? "" : "The radio is not connected. Your message waits, and goes out when it is."].filter(Boolean).join(" ");
+  $("tell").classList.toggle("started", Boolean(text));
+  $("tell-send").disabled = !to || left < 0 || !text;
+  $("tell-send").textContent = to ? `Send to ${tellTitle()}` : "Send";
+  $("tell-sent").hidden = !told;
+  if (told) $("tell-sent").replaceChildren(`Sent to ${told.title}. `, make("button", { type: "button", className: "plain", textContent: "Open the chat", onclick: () => openChat(told.to) }));
+}
+
+async function sendTell(event) {
+  event.preventDefault();
+  if ($("tell-send").disabled) return;
+  const error = $("tell-error");
+  error.textContent = "";
+  if (quickLabel && !tellName()) {
+    error.textContent = "Write your first name, so that they know who it is.";
+    return $("tell-name").focus();
+  }
+  const [to, title, text] = [tellTo(), tellTitle(), tellText()];
+  const key = `${to} ${text}`;
+  if (tellId?.key !== key) tellId = { key, id: uuid() };
+  $("tell-send").disabled = true;
+  try {
+    if (quickLabel) {
+      localStorage.setItem("my name", tellName());
+      await api("POST", "/emergency/check-in", { kind: quickLabel, name: tellName(), note: $("tell-text").value, client_id: tellId.id, to });
+    } else await api("POST", `/conversations/${encodeURIComponent(to)}/messages`, { client_id: tellId.id, text });
+    // Whoever is told first is suggested from then on.
+    if (!emergency.target?.can_send) emergency = await api("PUT", "/emergency", { target: to }).catch(() => emergency);
+    tellId = null;
+    told = { to, title };
+    quickLabel = "";
+    $("tell-text").value = "";
+    refreshHome(0);
+  } catch (problem) {
+    error.textContent = problem.message;
+  }
+  drawTell();
+}
+
+/** Finding people: those you have, those your radio heard, or a link. */
+function drawFindPeople() {
+  if (ADVANCED || !state) return;
+  const text = $("plain-find").value.trim();
+  const box = $("plain-found");
+  if (box.contains(document.activeElement) && document.activeElement.matches("input")) return; // a link being added
+  if (!text) return box.replaceChildren();
+  if (looksLikeLink(text)) return box.replaceChildren(quiet("That is a MeshCore link."), linkForm(text));
+  const wanted = text.toLowerCase();
+  const matches = (...names) => names.some((name) => name?.toLowerCase().includes(wanted));
+  const { people, groups, channels } = whoAndWhere();
+  const known = [...people.map((p) => ["people", p]), ...groups.map((g) => ["groups", g]), ...channels.map((c) => ["channels", c])]
+    .filter(([, item]) => matches(item.name, state.people.contacts.find((p) => item.id === `dm-${p.public_key}`)?.radio_name)).slice(0, 8);
+  const heard = state.people.found.filter((p) => p.type === 1 && matches(p.name, p.radio_name)).slice(0, 8);
+  box.replaceChildren(
+    ...(known.length ? [make("ul", { className: "rows" }, ...known.map(([kind, item]) => plainRow(kind, item)))] : []),
+    ...(heard.length ? [quiet("Heard by your radio:"), make("ul", {}, ...heard.map(foundRow))] : []),
+    ...(known.length || heard.length ? [] : [
+      make("p", { className: "looking", role: "status", textContent: `Listening for “${text}”…` }),
+      quiet("Ask them to press Announce in Meshy, or Advert in the MeshCore app. They appear here as soon as your radio hears them."),
+    ]));
+}
+
+function startTell() {
+  $("tell-name").value = localStorage.getItem("my name") ?? "";
+  $("tell-labels").replaceChildren(...Object.entries(LABELS).map(([key, words]) => make("button", { type: "button", className: `label ${key}`, textContent: words, ariaPressed: "false", data: { label: key }, onclick: () => {
+    quickLabel = quickLabel === key ? "" : key;
+    told = null;
+    fitTell();
+    $("tell-text").focus();
+  } })));
+  $("tell").onsubmit = sendTell;
+  $("tell").oninput = () => {
+    if ($("tell-text").value) told = null;
+    $("tell-error").textContent = "";
+    fitTell();
+  };
+  $("tell-to").onchange = () => {
+    $("tell-to").dataset.touched = "yes";
+    fitTell();
+  };
+  $("plain-find").oninput = drawFindPeople;
+  $("plain-find").onkeydown = (event) => {
+    if (event.key !== "Escape") return;
+    $("plain-find").value = "";
+    drawFindPeople();
+  };
+  $("add-another-way").onclick = () => showGuide("people");
+}

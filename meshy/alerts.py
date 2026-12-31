@@ -116,7 +116,7 @@ class Alerts:
             title = f"Alert: {values['title']}"
             return key, False, {"kind": "alert", "title": title, "text": words, "from": sender}
         check_in = read_check_in(message["text"])
-        if not check_in or check_in[0] == "test":
+        if not check_in or check_in[0] in ("test", "heads"):
             return None
         kind, name = check_in
         words = {"kind": "help", "title": f"{name} needs help", "text": message["text"]}

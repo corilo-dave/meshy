@@ -22,6 +22,7 @@
 <script src="/static/services.js" defer></script>
 <script src="/static/receipts.js" defer></script>
 <script src="/static/replies.js" defer></script>
+<script src="/static/tell.js" defer></script>
 <script src="/static/links.js" defer></script>
 <script src="/static/radio.js" defer></script>
 <script src="/static/alarm.js" defer></script>
@@ -182,22 +183,42 @@
 
   <section id="plain" aria-label="Your people, groups and channels">
     <div id="plain-status"></div>
-    <div id="plain-list"></div>
+    <div id="plain-list">
+      <div id="plain-urgent"></div>
+      <div id="plain-do">
+        <section aria-labelledby="find-title">
+          <h2 id="find-title">Find your people</h2>
+          <input id="plain-find" type="search" aria-label="A name, a radio, or a link they sent you" placeholder="A name, a radio, or their link" autocomplete="off" autocapitalize="off" spellcheck="false">
+          <div id="plain-found"></div>
+          <button id="add-another-way" type="button" class="plain">Add a person another way</button>
+        </section>
+        <section aria-labelledby="tell-title">
+          <h2 id="tell-title">Let your people know</h2>
+          <form id="tell">
+            <label class="to">To <select id="tell-to"></select></label>
+            <div id="tell-labels" role="group" aria-label="Add a quick label"></div>
+            <label id="tell-name-row" hidden>Your first name <input id="tell-name" maxlength="30" autocapitalize="words" autocomplete="off"></label>
+            <textarea id="tell-text" rows="1" aria-label="Message" autocapitalize="sentences"></textarea>
+            <p id="tell-preview" class="said"></p>
+            <p id="tell-warning" class="warning"></p>
+            <p id="tell-left" class="quiet"></p>
+            <p id="tell-error" class="error" role="alert"></p>
+            <button id="tell-send" class="primary">Send</button>
+            <p id="tell-sent" role="status" hidden></p>
+          </form>
+          <p class="no-911"><b>This does not reach 911 or emergency responders.</b> It is a community messaging platform. Always make sure that your message was acknowledged.</p>
+        </section>
+        <div id="plain-news"></div>
+      </div>
+      <div id="plain-rows"></div>
+    </div>
     <div id="plain-foot">
-      <button id="plain-ok" type="button" class="check-in ok">I’m OK</button>
-      <button id="plain-help" type="button" class="check-in help">I need help</button>
-      <p id="plain-goes"><span id="plain-to"></span> <button id="plain-change" type="button" class="plain" aria-label="Change who your check-ins go to">Change</button></p>
-      <p class="no-911"><b>This does not reach 911 or emergency responders.</b> It is a community messaging platform. Always make sure that your message was acknowledged.</p>
-      <button id="next-step" type="button" class="primary" hidden></button>
-      <button id="open-guide" type="button" class="plain">Help and settings</button>
+      <button id="open-guide" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8zM10.3 3h3.4l.5 2.6 1.7.9 2.5-.9 1.7 2.9-2 1.8v1.9l2 1.8-1.7 2.9-2.5-.9-1.7.9-.5 2.6h-3.4l-.5-2.6-1.7-.9-2.5.9-1.7-2.9 2-1.8v-1.9l-2-1.8 1.7-2.9 2.5.9 1.7-.9z"/></svg><span><b>Everything else</b><small>Set up, groups, names, phones, settings and help</small></span><svg class="on" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
     </div>
   </section>
 
   <section id="plain-home" aria-label="Home">
-    <div>
-      <h2>Let your people know</h2>
-      <div id="plain-news"></div>
-    </div>
+    <div></div>
   </section>
 
   <section id="chat" aria-label="Chat">

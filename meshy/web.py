@@ -160,10 +160,11 @@ class NameMatch(BaseModel):
 
 
 class CheckIn(BaseModel):
-    kind: Literal["ok", "help", "test"]
+    kind: Literal["ok", "heads", "help", "test"]
     name: str = Field(max_length=100)
     note: str = Field(max_length=500)
     client_id: str = Field(min_length=8, max_length=64)
+    to: str | None = Field(default=None, max_length=100)  # or else who usually gets them
 
 
 class EmergencySettings(BaseModel):
@@ -537,7 +538,7 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
 
     @api.post("/emergency/check-in", status_code=202)
     async def check_in(body: CheckIn) -> dict:
-        return emergency().check_in(body.kind, body.name, body.note, body.client_id)
+        return emergency().check_in(**body.model_dump())
 
     @api.get("/card")
     async def card() -> dict:

@@ -1057,7 +1057,7 @@ function lightIcons(place = document) {
   const page = $("app").classList;
   const home = ADVANCED ? page.contains("homing") : !["chatting", "guiding", "setting"].some((name) => page.contains(name));
   for (const [name, open] of [["home", home], ["cog", page.contains("setting")]]) {
-    for (const button of place.querySelectorAll(`:is(.header-icons, #plain-list) .${name}`)) {
+    for (const button of place.querySelectorAll(`.header-icons .${name}`)) {
       if (open) button.setAttribute("aria-current", "page");
       else button.removeAttribute("aria-current");
     }
@@ -1065,7 +1065,7 @@ function lightIcons(place = document) {
   // A dot on the way home: red when someone needs help, amber when it is time to practise.
   // The same dot marks the section that it is about.
   const { helping, due } = homeDot();
-  for (const button of place.querySelectorAll(":is(.header-icons, #plain-list) .home")) {
+  for (const button of place.querySelectorAll(".header-icons .home")) {
     button.classList.toggle("alarm", helping);
     button.classList.toggle("due", due);
     button.ariaLabel = button.title = helping ? "Home, someone needs help" : due ? "Home, time to practise" : "Home";
@@ -1498,12 +1498,10 @@ function showList(name) {
   }
 }
 $("leave-home").onclick = leaveHome;
-$("plain-ok").onclick = () => plainCheckIn("ok");
-$("plain-help").onclick = () => plainCheckIn("help");
+startTell();
 $("go-home").onclick = goHome;
 for (const place of document.querySelectorAll("[data-view-switch]")) place.replaceWith(headerIcons());
 $("open-guide").onclick = () => showGuide();
-$("plain-change").onclick = () => showSetting("checkins");
 $("close-guide").onclick = closeGuide;
 $("close-settings").onclick = goHome;
 placeButtons();
@@ -1852,8 +1850,9 @@ $("find").onkeydown = (event) => {
 // Adding people, and your own card
 
 function clearFind() {
-  $("find").value = "";
+  $("find").value = $("plain-find").value = "";
   drawResults();
+  drawFindPeople();
 }
 
 function added(person) {
