@@ -42,7 +42,7 @@ function keepAsking(data, path, seconds) {
 const steps = (...lines) => make("ol", { className: "steps" }, ...lines.map((line) => make("li", {}, ...[line].flat())));
 const bold = (textContent) => make("b", { textContent });
 const looking = (textContent) => make("p", { className: "looking", role: "status", textContent });
-const good = (title, words) => make("div", { className: "worked" }, pigeon(), make("div", {}, bold(title), say(words)));
+const good = (title, words) => make("div", { className: "worked" }, emu(), make("div", {}, bold(title), say(words)));
 
 /** Puts a file in the browser's folder for downloads. */
 function saveFile(name, text) {

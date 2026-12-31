@@ -41,7 +41,7 @@ function drawSettings() {
     ...(ADVANCED ? [card("Help",
       choice("Fix something", "Works without internet", () => showGuide("trouble")),
       choice("How MeshCore works", "Two-way radios and messages, in plain words", showPrimer))] : []),
-    quiet(ADVANCED ? "The sun or moon changes the colours, and the pigeon with the headset leads back to the basic screen. Both only on this device." : "The sun or moon changes the colours, and the pigeon leads to the advanced screen. Both only on this device."),
+    quiet(ADVANCED ? "The sun or moon changes the colours, and the emu with the goggles leads back to the basic screen. Both only on this device." : "The sun or moon changes the colours, and the emu leads to the advanced screen. Both only on this device."),
     ...(state.update.can ? [card("New versions",
       ...(state.update.new ? [choice("A new version is ready", `${state.update.new}. Press to install it`, showUpdate)] : []),
       checkRow(),

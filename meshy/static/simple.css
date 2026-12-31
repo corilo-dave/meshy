@@ -20,15 +20,16 @@
 .status-panel.alarm b { color: var(--bad); }
 .status-panel > .secondary { flex: 1 0 100%; margin-bottom: 5px; }
 @media (hover: hover) and (min-width: 48rem) { .words:hover b { text-decoration: underline; text-decoration-color: var(--accent); text-underline-offset: .2em; } }
-/* The pigeon itself is what one presses. Its double shows where that leads. */
-.scene { position: relative; flex: none; align-self: end; padding: 18px 24px 0 0; }
-.pigeon-button { display: grid; min-height: 0; padding: 0; border-radius: 8px; }
-.pigeon-button .pigeon { grid-area: 1 / 1; width: 83px; }
-.pigeon-button .double, .pigeon-button:is(:active, :focus-visible) .pigeon:not(.double) { visibility: hidden; }
-.pigeon-button:is(:active, :focus-visible) .double { visibility: visible; }
+/* The emu itself is what one presses. Its double shows where that leads. */
+.scene { position: relative; flex: none; align-self: end; padding: 16px 28px 0 0; }
+.status-panel:not(:has(> .secondary)) .scene { margin-bottom: -9px; } /* it looks up from behind the edge */
+.emu-button { display: grid; min-height: 0; padding: 0; border-radius: 8px; }
+.emu-button .emu { grid-area: 1 / 1; width: 56px; }
+.emu-button .double, .emu-button:is(:active, :focus-visible) .emu:not(.double) { visibility: hidden; }
+.emu-button:is(:active, :focus-visible) .double { visibility: visible; }
 @media (hover: hover) {
-  html:not([data-switched]) .pigeon-button:hover .pigeon:not(.double) { visibility: hidden; }
-  html:not([data-switched]) .pigeon-button:hover .double { visibility: visible; }
+  html:not([data-switched]) .emu-button:hover .emu:not(.double) { visibility: hidden; }
+  html:not([data-switched]) .emu-button:hover .double { visibility: visible; }
 }
 .sky-button { position: absolute; top: 0; right: 0; display: grid; place-items: start end; width: 40px; height: 40px; min-height: 0; padding: 3px 3px 0 0; }
 .sky-button svg { width: 27px; height: 27px; stroke: var(--due); fill: var(--due); fill-opacity: .35; }
@@ -169,7 +170,7 @@
 @media (prefers-reduced-motion: reduce) { .looking::before { animation: none; } }
 .worked { display: flex; align-items: center; gap: 1rem; padding: .8rem 1rem; border-radius: var(--round-large); background: var(--sky); }
 .worked b { font: 700 1.35rem/1.2 var(--label); }
-.worked .pigeon { flex: none; width: 5rem; }
+.worked .emu { flex: none; align-self: end; width: 3.6rem; margin-bottom: -.8rem; }
 
 .checks li { display: flex; align-items: center; gap: .8rem; padding: .6rem 0; border-bottom: 1px solid var(--line); }
 .checks div { flex: 1; min-width: 0; }
