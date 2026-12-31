@@ -197,17 +197,23 @@ def test_printed_instructions(client, site):
     assert client.get("/card").text == (STATIC / "card.html").read_text(encoding="utf-8")
 
 
-def test_slideshow(client, site):
+@pytest.mark.parametrize(
+    ("address", "file", "count"), [("/slides", "slides.html", 13), ("/meshy", "meshy.html", 12)]
+)
+def test_slideshow(client, site, address, file, count):
     """It holds nothing of this household, so anyone at home can open it without the code."""
     client.cookies.clear()
-    page = client.get("/slides").text
-    assert page == (STATIC / "slides.html").read_text(encoding="utf-8")
-    for file in re.findall(r'(?:src|href)="(/static/[^"]+)"', page):
-        assert client.get(file).status_code == 200, file
+    page = client.get(address).text
+    assert page == (STATIC / file).read_text(encoding="utf-8")
+    for part in re.findall(r'(?:src|href)="(/static/[^"]+)"', page):
+        assert client.get(part).status_code == 200, part
     # The content security policy would drop a style in the page without a word.
     assert not re.search(r"\sstyle=|<style", page)
     slides = re.findall(r"<section .*?</section>", page, re.S)
-    assert len(slides) == 13 and all('<div class="words">' in slide for slide in slides)
+    assert len(slides) == count and all('<div class="words">' in slide for slide in slides)
+    # For many people, a radio only plays music (the owner's wish).
+    words = re.sub(r"<[^>]*>", "", page.split("</header>")[1])
+    assert not re.findall(r"(?i)(?<!two-way )\bradios?\b", words)
     drawn = set(re.findall(r'<symbol id="([\w-]+)"', page))
     assert drawn == set(re.findall(r'<use href="#([\w-]+)"', page))
 

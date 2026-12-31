@@ -80,7 +80,7 @@ const RADIO_STEPS = {
     title: "Welcome to Meshy",
     draw: () => [
       make("div", { className: "worked" }, pigeon(), make("div", {}, bold("When the pigeons fly"), say("How messages get through when phones and the internet are down."))),
-      say("New to this? A short slideshow explains it with pigeons. It takes a few minutes, and then we set up your radio."),
+      say("New to this? A short slideshow explains it with pigeons, and a second one shows what Meshy does for you and your people. Then we set up your two-way radio."),
       big("Watch the slideshow", () => {
         welcomed();
         watchSlides("radio");
@@ -93,14 +93,14 @@ const RADIO_STEPS = {
     ],
   },
   radio: {
-    title: () => (noRadio() ? "Let’s set up your radio" : "Let’s set up a radio"),
+    title: () => (noRadio() ? "Let’s set up your two-way radio" : "Let’s set up a two-way radio"),
     draw: (data) => [
       say("A two-way radio (a transceiver) sends and receives your messages, without any phone network or internet. MeshCore is the software inside it."),
       make("h3", { textContent: "Which is true for you?" }),
       make("div", {},
-        choice("My radio has MeshCore on it", "It worked before, or was sold with it", () => guideTo("plugged", trip(data))),
-        choice("My radio is new, or ran something else", "Meshy leads you through it. This part needs the internet", () => guideTo("flash", { ...trip(data), fresh: true })),
-        choice("I have no radio yet", "What to look for", () => guideTo("buy", trip(data))),
+        choice("My two-way radio has MeshCore on it", "It worked before, or was sold with it", () => guideTo("plugged", trip(data))),
+        choice("My two-way radio is new, or ran something else", "Meshy leads you through it. This part needs the internet", () => guideTo("flash", { ...trip(data), fresh: true })),
+        choice("I have no two-way radio yet", "What to look for", () => guideTo("buy", trip(data))),
         ...(data.restore ? [] : [choice("My radio broke, or is lost", "A new one can take its place", () => guideTo("broken", trip(data)))]),
         ...(state.looking_around ? [] : state.radios.some((r) => r.key) ? [choice("A simulated radio", "A pretend neighbourhood with groups, people and channels, to try things", () => guideTo("pretend"))] : [lookChoice()])),
     ],
@@ -121,12 +121,12 @@ const RADIO_STEPS = {
     title: "What you need",
     draw: (data) => [
       steps(
-        [bold("A radio that MeshCore supports, with Bluetooth."), " MeshCore’s own page lists them all: ", outsideLink(FLASHER), ". Meshy was made with a Heltec V3, which is small and has a screen."],
+        [bold("A two-way radio that MeshCore supports, with Bluetooth."), " MeshCore’s own page lists them all: ", outsideLink(FLASHER), ". Meshy was made with a Heltec V3, which is small and has a screen."],
         [bold("The kind for where you live."), " Shops call it 868 MHz in Europe, and 915 MHz in the Americas, Australia and New Zealand. The wrong kind reaches almost nobody."],
         [bold("An antenna for the same frequency."), " Most radios come with one."],
         [bold("A USB cable that also carries data."), " Many only charge."],
         [bold("Something to run it on"), " when the power is out: a battery that fits it, or a power bank."]),
-      quiet("Everyone you want to reach needs a radio of their own. So get two, and give one to somebody."),
+      quiet("Everyone you want to reach needs a two-way radio of their own. So get two, and give one to somebody."),
       big("I have it here", () => guideTo("flash", { ...trip(data), fresh: true })),
       other("How does this work?", showPrimer),
     ],

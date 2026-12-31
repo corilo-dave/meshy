@@ -8,7 +8,7 @@
 <link rel="stylesheet" href="/static/slides.css">
 <script src="/static/slides.js" defer></script>
 </head>
-<body>
+<body data-onward="/meshy" data-onward-words="What Meshy adds">
 <!-- The slideshow: how a message travels, with pigeons. Each slide is drawn on 1920 by 1080 and
      made to fit by slides.js, which also moves its "words" below it. data-at is left, top and
      width. The drawings here are used again and again below. -->
@@ -48,8 +48,8 @@
     <svg aria-hidden="true" class="scene" viewBox="0 0 1920 1080"><g class="glide"><use href="#pigeon" transform="translate(1140 185) scale(3.065) translate(4 32)"/></g></svg>
     <div class="covertext"><h1>When the pigeons fly</h1><p class="sub">How messages get through when phones and the internet are down</p><p class="tag">A MeshCore primer for new Meshy users</p></div>
     <div class="words">
-      <p>Long before phones, people sent messages by pigeon. Today we’ll see how a small radio can do much the same job when the phones and the internet are down.</p>
-      <details><summary>If someone asks</summary><p>MeshCore is the system the radios use to pass messages along. Meshy is the app where you read and write them.</p></details>
+      <p>Long before phones, people sent messages by pigeon. Today we’ll see how a small two-way radio can do much the same job when the phones and the internet are down.</p>
+      <details><summary>If someone asks</summary><p>MeshCore is the system the two-way radios use to pass messages along. Meshy is the app where you read and write them.</p></details>
     </div>
   </section>
   <section id="slide-magic" class="sage" hidden>
@@ -89,14 +89,14 @@
   </section>
   <section id="slide-pigeon" class="honey" hidden>
     <svg aria-hidden="true" class="scene" viewBox="0 0 1920 1080"><path d="M0 850H1920V1080H0Z" fill="#d9b98a"/><path d="M0 850H1920V866H0Z" fill="#c9a56a"/><path d="M150 822H1010L1050 858H110Z" fill="#8c9a92"/><path d="M500 822h160l10 14H490z" fill="#75837b"/><path d="M1034 844C1110 844 1090 806 1160 806H1206" fill="none" stroke="#25332c" stroke-width="9" stroke-linecap="round"/><rect x="1196" y="794" width="30" height="24" rx="5" fill="#50636f"/><g transform="translate(1132 505)"><rect x="262" y="40" width="22" height="150" rx="11" fill="#25332c"/><rect x="254" y="150" width="38" height="34" rx="6" fill="#a9803f"/><rect x="90" y="176" width="220" height="176" rx="26" fill="#4f7a66" stroke="#33614a" stroke-width="8"/><rect x="114" y="204" width="138" height="78" rx="8" fill="#17211c"/><path d="M130 226h70M130 244h98M130 262h50" stroke="#dfeadd" stroke-width="7" stroke-linecap="round"/><circle cx="281" cy="222" r="10" fill="#33614a"/><circle cx="281" cy="258" r="10" fill="#33614a"/><circle cx="130" cy="318" r="7" fill="#f0c25a"/><rect x="172" y="340" width="56" height="20" rx="5" fill="#9aa8a0"/><path d="M228 298l6 13 14 2-10 10 2 14-12-7-12 7 2-14-10-10 14-2z" fill="#f0c25a"/></g><path d="M1430 560Q1500 470 1560 480" fill="none" stroke="#a8345f" stroke-width="9" stroke-linecap="round" stroke-dasharray="2 22"/></svg>
-    <div class="head"><h2>Meet the pigeon</h2><p class="sub">Meshy is where you write the note. The radio is where the pigeon takes off.</p></div>
-    <div class="screen"><p class="bar">Meshy</p><div class="ready"><p class="r1">Ready</p><p class="r2">Ana’s radio</p></div><div class="msg"><p class="to">To <b>Ben</b></p><p class="txt">(Ana) [OK] At home. The power is out, but we’re fine.</p><p class="send">Send</p></div></div>
+    <div class="head"><h2>Meet the pigeon</h2><p class="sub">Meshy is where you write the note. The two-way radio is where the pigeon takes off.</p></div>
+    <div class="screen"><p class="bar">Meshy</p><div class="ready"><p class="r1">Ready</p><p class="r2">Ana’s two-way radio</p></div><div class="msg"><p class="to">To <b>Ben</b></p><p class="txt">(Ana) [OK] At home. The power is out, but we’re fine.</p><p class="send">Send</p></div></div>
     <svg aria-hidden="true" class="scene" viewBox="0 0 1920 1080"><g class="fly"><use href="#pigeon" transform="translate(1535 317) scale(2.016) translate(4 32)"/></g></svg>
     <p class="lab" data-at="220 884 720">Meshy, in the browser on Ana’s laptop</p>
     <p class="lab" data-at="1082 884 520">A two-way radio (a transceiver)</p>
     <div class="words">
-      <p>MeshCore sends short texts by radio. No towers, no internet, no monthly bill. Ana writes her note in Meshy, in the browser on her laptop. The radio is plugged into the laptop, and that’s where the pigeon takes off.</p>
-      <details><summary>If someone asks</summary><p>The laptop’s battery powers the radio through the USB cable, so both keep going in a power cut until the battery runs down. Meshy itself needs no internet once it’s installed. The screen here is a simplified drawing, not a screenshot.</p></details>
+      <p>MeshCore sends short texts between two-way radios. No towers, no internet, no monthly bill. Ana writes her note in Meshy, in the browser on her laptop. A two-way radio, also called a transceiver, is plugged into the laptop, and that’s where the pigeon takes off. It isn’t the kind that plays music: it sends as well as it listens.</p>
+      <details><summary>If someone asks</summary><p>The laptop’s battery powers the two-way radio through the USB cable, so both keep going in a power cut until the battery runs down. Meshy itself needs no internet once it’s installed. The screen here is a simplified drawing, not a screenshot.</p></details>
     </div>
   </section>
   <section id="slide-stops" class="honey" hidden>
@@ -104,16 +104,16 @@
     <div class="head"><h2>Pigeons need short stops</h2><p class="sub">One flight only goes so far. Lofts, called repeaters, pass the message along.</p></div>
     <p class="lab" data-at="100 892 260">Ana</p>
     <p class="lab" data-at="1560 900 260">Ben</p>
-    <div class="pola" data-at="362 694"><svg aria-hidden="true" viewBox="0 0 400 400"><use href="#photo-ana"/></svg><p>Ana’s radio</p></div>
-    <div class="pola" data-at="1400 700"><svg aria-hidden="true" viewBox="0 0 400 400"><use href="#photo-ben"/></svg><p>Ben’s radio</p></div>
+    <div class="pola" data-at="362 694"><svg aria-hidden="true" viewBox="0 0 400 400"><use href="#photo-ana"/></svg><p>Ana’s<br>two-way radio</p></div>
+    <div class="pola" data-at="1400 700"><svg aria-hidden="true" viewBox="0 0 400 400"><use href="#photo-ben"/></svg><p>Ben’s<br>two-way radio</p></div>
     <p class="lab" data-at="570 898 260">Repeater</p>
     <p class="lab" data-at="1000 886 260">Repeater</p>
     <svg aria-hidden="true" class="scene" viewBox="0 0 1920 1080"><g class="fly"><use href="#pigeon" transform="translate(432 545) scale(0.968) translate(4 32)"/></g></svg>
     <svg aria-hidden="true" class="scene" viewBox="0 0 1920 1080"><g class="fly second"><use href="#pigeon" transform="translate(855 533) scale(0.968) translate(4 32)"/></g></svg>
     <svg aria-hidden="true" class="scene" viewBox="0 0 1920 1080"><g class="fly third"><use href="#pigeon" transform="translate(1378 536) scale(0.968) translate(4 32)"/></g></svg>
     <div class="words">
-      <p>One flight only goes so far. So the pigeon stops at lofts along the way. In MeshCore a loft is called a repeater: a radio on a roof or a hill that passes messages along.</p>
-      <details><summary>If someone asks</summary><p>Your own radio doesn’t pass on other people’s messages. Only repeaters do that job. Two radios that can hear each other directly don’t need a repeater at all. How far one flight goes depends mostly on height and on what’s in the way.</p></details>
+      <p>One flight only goes so far. So the pigeon stops at lofts along the way. In MeshCore a loft is called a repeater: another two-way radio, on a roof or a hill, that passes messages along.</p>
+      <details><summary>If someone asks</summary><p>Your own two-way radio doesn’t pass on other people’s messages. Only repeaters do that job. If two people’s two-way radios hear each other directly, they need no repeater at all. How far one flight goes depends mostly on height and on what’s in the way.</p></details>
     </div>
   </section>
   <section id="slide-finding" class="honey" hidden>
@@ -121,8 +121,8 @@
     <div class="head"><h2>Finding the way</h2><p class="sub">The first time, nobody knows the way, so copies go everywhere.</p></div>
     <p class="lab" data-at="100 892 260">Ana</p>
     <p class="lab" data-at="1560 900 260">Ben</p>
-    <div class="pola" data-at="362 694"><svg aria-hidden="true" viewBox="0 0 400 400"><use href="#photo-ana"/></svg><p>Ana’s radio</p></div>
-    <div class="pola" data-at="1400 700"><svg aria-hidden="true" viewBox="0 0 400 400"><use href="#photo-ben"/></svg><p>Ben’s radio</p></div>
+    <div class="pola" data-at="362 694"><svg aria-hidden="true" viewBox="0 0 400 400"><use href="#photo-ana"/></svg><p>Ana’s<br>two-way radio</p></div>
+    <div class="pola" data-at="1400 700"><svg aria-hidden="true" viewBox="0 0 400 400"><use href="#photo-ben"/></svg><p>Ben’s<br>two-way radio</p></div>
     <svg aria-hidden="true" class="scene" viewBox="0 0 1920 1080"><g class="fly"><use href="#pigeon" transform="translate(390 396) scale(0.774) translate(4 32)"/></g></svg>
     <svg aria-hidden="true" class="scene" viewBox="0 0 1920 1080"><g class="fly"><use href="#pigeon" transform="translate(444 563) scale(0.774) translate(4 32)"/></g></svg>
     <svg aria-hidden="true" class="scene" viewBox="0 0 1920 1080"><g class="fly second"><use href="#pigeon" transform="translate(747 301) scale(0.774) translate(4 32)"/></g></svg>
@@ -139,14 +139,14 @@
     <div class="head"><h2>Remembering the way</h2><p class="sub">A receipt comes back. The next note flies straight down the known route.</p></div>
     <p class="lab" data-at="100 892 260">Ana</p>
     <p class="lab" data-at="1560 900 260">Ben</p>
-    <div class="pola" data-at="362 694"><svg aria-hidden="true" viewBox="0 0 400 400"><use href="#photo-ana"/></svg><p>Ana’s radio</p></div>
-    <div class="pola" data-at="1400 700"><svg aria-hidden="true" viewBox="0 0 400 400"><use href="#photo-ben"/></svg><p>Ben’s radio</p></div>
+    <div class="pola" data-at="362 694"><svg aria-hidden="true" viewBox="0 0 400 400"><use href="#photo-ana"/></svg><p>Ana’s<br>two-way radio</p></div>
+    <div class="pola" data-at="1400 700"><svg aria-hidden="true" viewBox="0 0 400 400"><use href="#photo-ben"/></svg><p>Ben’s<br>two-way radio</p></div>
     <svg aria-hidden="true" class="scene" viewBox="0 0 1920 1080"><g class="flyback"><use href="#pigeon" transform="translate(980 523) scale(-1.048 1.048) translate(4 32)"/></g></svg>
     <p class="lab" data-at="815 664 200">Receipt</p>
     <div class="receipt" data-at="128 400"><p class="to">To <b>Ben</b></p><p class="ok">Delivered</p></div>
     <div class="words">
-      <p>Ben’s radio sends a receipt back. Now Ana sees “Delivered”, and she knows Ben’s radio got it. The route is known too, so the next note flies straight there.</p>
-      <details><summary>If someone asks</summary><p>“Delivered” means the note reached Ben’s radio. It doesn’t mean that Ben has read it. Notes to a group always go everywhere, and only show “Sent”, because a group has no single route and sends no receipt.</p></details>
+      <p>Ben’s two-way radio sends a receipt back. Now Ana sees “Delivered”, and she knows that it got there. The route is known too, so the next note flies straight there.</p>
+      <details><summary>If someone asks</summary><p>“Delivered” means the note reached Ben’s two-way radio. It doesn’t mean that Ben has read it. Notes to a group always go everywhere, and only show “Sent”, because a group has no single route and sends no receipt.</p></details>
     </div>
   </section>
   <section id="slide-gap" class="honey" hidden>
@@ -154,8 +154,8 @@
     <div class="head"><h2>No route, no message</h2><p class="sub">One loft goes dark, and the pigeon turns back.</p></div>
     <p class="lab" data-at="100 892 260">Ana</p>
     <p class="lab" data-at="1560 900 260">Ben</p>
-    <div class="pola" data-at="362 694"><svg aria-hidden="true" viewBox="0 0 400 400"><use href="#photo-ana"/></svg><p>Ana’s radio</p></div>
-    <div class="pola" data-at="1400 700"><svg aria-hidden="true" viewBox="0 0 400 400"><use href="#photo-ben"/></svg><p>Ben’s radio</p></div>
+    <div class="pola" data-at="362 694"><svg aria-hidden="true" viewBox="0 0 400 400"><use href="#photo-ana"/></svg><p>Ana’s<br>two-way radio</p></div>
+    <div class="pola" data-at="1400 700"><svg aria-hidden="true" viewBox="0 0 400 400"><use href="#photo-ben"/></svg><p>Ben’s<br>two-way radio</p></div>
     <p class="lab" data-at="1000 886 260">No power</p>
     <svg aria-hidden="true" class="scene" viewBox="0 0 1920 1080"><g class="flyback"><use href="#pigeon" transform="translate(970 529) scale(-1.048 1.048) translate(4 32)"/></g></svg>
     <p class="pill bad2" data-at="1172 552">Can’t reach Ben</p>
@@ -169,8 +169,8 @@
     <div class="head"><h2>Close the gap</h2><p class="sub">Each well-placed repeater can open new routes.</p></div>
     <p class="lab" data-at="100 892 260">Ana</p>
     <p class="lab" data-at="1560 900 260">Ben</p>
-    <div class="pola" data-at="362 694"><svg aria-hidden="true" viewBox="0 0 400 400"><use href="#photo-ana"/></svg><p>Ana’s radio</p></div>
-    <div class="pola" data-at="1400 700"><svg aria-hidden="true" viewBox="0 0 400 400"><use href="#photo-ben"/></svg><p>Ben’s radio</p></div>
+    <div class="pola" data-at="362 694"><svg aria-hidden="true" viewBox="0 0 400 400"><use href="#photo-ana"/></svg><p>Ana’s<br>two-way radio</p></div>
+    <div class="pola" data-at="1400 700"><svg aria-hidden="true" viewBox="0 0 400 400"><use href="#photo-ben"/></svg><p>Ben’s<br>two-way radio</p></div>
     <p class="lab" data-at="1150 628 360">A neighbour’s new repeater</p>
     <svg aria-hidden="true" class="scene" viewBox="0 0 1920 1080"><g class="fly"><use href="#pigeon" transform="translate(382 389) scale(0.887) translate(4 32)"/></g></svg>
     <svg aria-hidden="true" class="scene" viewBox="0 0 1920 1080"><g class="fly second"><use href="#pigeon" transform="translate(740 298) scale(0.887) translate(4 32)"/></g></svg>
@@ -181,39 +181,39 @@
     </div>
   </section>
   <section id="slide-photos" class="sage" hidden>
-    <div class="head"><h2>Give every radio its own photo</h2><p class="sub">Then anyone at home can find the right one, even in a hurry.</p></div>
+    <div class="head"><h2>Give every two-way radio a photo</h2><p class="sub">Then anyone at home can find the right one, even in a hurry.</p></div>
     <div class="photorow"><div class="eq"><p class="over">My equipment, in Meshy</p>
     <div class="cards">
-    <div class="card"><svg aria-hidden="true" viewBox="0 0 400 400"><use href="#photo-ana"/></svg><h3>Ana’s radio</h3><p>Beside the laptop</p></div>
-    <div class="card"><svg aria-hidden="true" viewBox="0 0 400 400"><use href="#photo-spare"/></svg><h3>Spare radio</h3><p>Hall drawer</p></div>
+    <div class="card"><svg aria-hidden="true" viewBox="0 0 400 400"><use href="#photo-ana"/></svg><h3>Ana’s two-way radio</h3><p>Beside the laptop</p></div>
+    <div class="card"><svg aria-hidden="true" viewBox="0 0 400 400"><use href="#photo-spare"/></svg><h3>Spare two-way radio</h3><p>Hall drawer</p></div>
     <div class="card"><svg aria-hidden="true" viewBox="0 0 400 400"><use href="#photo-hill"/></svg><h3>Hill repeater</h3><p>On the shed roof</p></div></div></div><div class="pr"><p class="over">The printed emergency sheet</p><div class="sheet"><h3>When phones and the internet are down</h3><div class="ph"><svg aria-hidden="true" viewBox="0 0 400 400"><use href="#photo-ana"/></svg><p><b>1. Turn on the two-way radio.</b> It looks like this.</p></div><div class="ph"><svg aria-hidden="true" viewBox="0 0 400 400"><use href="#photo-hill"/></svg><p><b>Our repeater</b> is on the shed roof.</p></div><p class="no911">It does not reach 911.</p></div></div></div>
     <div class="words">
-      <p>Take a photo of each radio, and of each repeater you look after. Each one gets its own picture in Meshy, and it’s printed on the emergency sheet. So anyone at home can pick up the right one, even if they’ve never used it.</p>
-      <details><summary>If someone asks</summary><p>These are drawings. Yours are the photos that you add in Meshy. Keep the printed sheet with the radio: it also has the steps for someone who has never used Meshy.</p></details>
+      <p>Take a photo of each two-way radio, and of each repeater you look after. Each one gets its own picture in Meshy, and it’s printed on the emergency sheet. So anyone at home can pick up the right one, even if they’ve never used it.</p>
+      <details><summary>If someone asks</summary><p>These are drawings. Yours are the photos that you add in Meshy. Keep the printed sheet with the two-way radio: it also has the steps for someone who has never used Meshy.</p></details>
     </div>
   </section>
   <section id="slide-phones" class="sage" hidden>
     <div class="head"><h2>Nice to have: your phone</h2><p class="sub">The laptop does it all. Phones at home can join in over Wi-Fi.</p></div>
     <svg aria-hidden="true" class="scene" viewBox="0 0 1920 1080"><g transform="translate(128 340)"><rect x="0" y="0" width="780" height="600" rx="32" fill="#c9dac5"/><path d="M0 470H780V568a32 32 0 0 1-32 32H32a32 32 0 0 1-32-32z" fill="#d9b98a"/><rect x="236" y="232" width="308" height="206" rx="14" fill="#25332c"/><rect x="250" y="246" width="280" height="178" rx="4" fill="#fbf7f7"/><rect x="250" y="246" width="280" height="44" fill="#dfeadd"/><rect x="270" y="310" width="150" height="34" rx="12" fill="#fbe4ea"/><rect x="350" y="360" width="150" height="34" rx="12" fill="#d8e8f0"/><path d="M206 438H574L598 470H182Z" fill="#8c9a92"/><g transform="translate(390 196) scale(1)" fill="none" stroke="#2f6f9f" stroke-width="12" stroke-linecap="round"><path d="M-30-26a42 42 0 0 1 60 0M-58-54a82 82 0 0 1 116 0M-86-82a122 122 0 0 1 172 0"/><circle r="8" fill="#2f6f9f" stroke="none"/></g><g transform="translate(110 350)"><rect x="-62" y="-120" width="124" height="230" rx="20" fill="#25332c"/><rect x="-51" y="-104" width="102" height="196" rx="8" fill="#fbf7f7"/><rect x="-51" y="-104" width="102" height="44" rx="8" fill="#dfeadd"/><rect x="-40" y="-44" width="66" height="26" rx="10" fill="#fbe4ea"/><rect x="-26" y="-6" width="66" height="26" rx="10" fill="#d8e8f0"/></g><g transform="translate(676 350)"><rect x="-62" y="-120" width="124" height="230" rx="20" fill="#25332c"/><rect x="-51" y="-104" width="102" height="196" rx="8" fill="#fbf7f7"/><rect x="-51" y="-104" width="102" height="44" rx="8" fill="#dfeadd"/><rect x="-40" y="-44" width="66" height="26" rx="10" fill="#fdf1d6"/><rect x="-26" y="-6" width="66" height="26" rx="10" fill="#d8e8f0"/></g></g></svg>
-    <div class="rows"><p><b>Everyone at home</b> can read and send through the one radio.</p><p><b>Another room</b> is near enough, as far as your Wi-Fi reaches.</p><p><b>Easy invites:</b> show a group’s code on your phone at a neighbour’s door.</p><p class="note">In a power cut, the Wi-Fi router needs backup power too.</p></div>
+    <div class="rows"><p><b>Everyone at home</b> can read and send through the same two-way radio.</p><p><b>Another room</b> is near enough, as far as your Wi-Fi reaches.</p><p><b>Easy invites:</b> show a group’s code on your phone at a neighbour’s door.</p><p class="note">In a power cut, the Wi-Fi router needs backup power too.</p></div>
     <div class="words">
-      <p>The laptop does everything on its own. But if your Wi-Fi is up, phones at home can open Meshy too. Then everyone in the house can read and write through the one radio.</p>
-      <details><summary>If someone asks</summary><p>Away from home, a phone needs its own radio and the MeshCore app. It can’t reach your laptop from there.</p></details>
+      <p>The laptop does everything on its own. But if your Wi-Fi is up, phones at home can open Meshy too. Then everyone in the house can read and write through the same two-way radio.</p>
+      <details><summary>If someone asks</summary><p>Away from home, a phone needs its own two-way radio and the MeshCore app. It can’t reach your laptop from there.</p></details>
     </div>
   </section>
   <section id="slide-ready" class="night" hidden>
     <svg aria-hidden="true" class="scene" viewBox="0 0 1920 1080"><path d="M900 1080C980 800 1150 700 1330 660C1560 610 1700 560 1920 580V1080Z" fill="#33443b"/><path d="M700 1080C900 900 1200 900 1450 880C1650 865 1800 880 1920 850V1080Z" fill="#26342c"/><circle cx="1100" cy="150" r="4" fill="#fdf1d6" opacity=".8"/><circle cx="1240" cy="300" r="3" fill="#fdf1d6" opacity=".8"/><circle cx="1380" cy="120" r="4" fill="#fdf1d6" opacity=".8"/><circle cx="1520" cy="250" r="3" fill="#fdf1d6" opacity=".8"/><circle cx="1660" cy="140" r="4" fill="#fdf1d6" opacity=".8"/><circle cx="1790" cy="300" r="3" fill="#fdf1d6" opacity=".8"/><circle cx="1850" cy="110" r="4" fill="#fdf1d6" opacity=".8"/><circle cx="1180" cy="470" r="3" fill="#fdf1d6" opacity=".8"/><use href="#tower-off" transform="translate(1190 890)"/><use href="#loft-night" transform="translate(1400 652)"/><use href="#loft-night" transform="translate(1770 590)"/><path d="M1400 446Q1585 324 1770 384" fill="none" stroke="#f0c25a" stroke-width="8" stroke-linecap="round" stroke-dasharray="2 20" opacity="1"/><use href="#house-7" transform="translate(1420 905)"/><use href="#house-8" transform="translate(1740 890)"/></svg>
     <div class="head"><h2>Be ready before the storm</h2><p class="sub">Set it up, and say hello to a friend.</p></div>
     <div class="list">
-    <div class="it"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m7.5 12.5 3 3 6-6.5"/></svg><p>A radio for you, and one for a friend</p></div>
+    <div class="it"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m7.5 12.5 3 3 6-6.5"/></svg><p>A two-way radio for you, and one for a friend</p></div>
     <div class="it"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m7.5 12.5 3 3 6-6.5"/></svg><p>Meshy on your laptop</p></div>
     <div class="it"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m7.5 12.5 3 3 6-6.5"/></svg><p>A charged battery: laptop and power bank</p></div>
-    <div class="it"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m7.5 12.5 3 3 6-6.5"/></svg><p>A photo of each radio, and the printed sheet</p></div>
+    <div class="it"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m7.5 12.5 3 3 6-6.5"/></svg><p>A photo of each two-way radio, and the printed sheet</p></div>
     <div class="it"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m7.5 12.5 3 3 6-6.5"/></svg><p>A practice message that got an answer</p></div></div>
     <p class="n911">It does not reach 911. If any phone works, call 911 first.</p>
     <div class="words">
-      <p>Get a radio, and get a friend to get one. Put Meshy on your laptop. Keep the batteries charged. Take a photo of each radio and print the sheet. Then say hello, and wait for an answer, before you need it. And remember that it does not reach 911. If any phone works, call 911 first.</p>
-      <details><summary>If someone asks</summary><p>Everyone who wants to talk needs the same region setting on their radio. Meshy helps you choose it when you add the radio.</p></details>
+      <p>Get a two-way radio, and get a friend to get one. Put Meshy on your laptop. Keep the batteries charged. Take a photo of each two-way radio and print the sheet. Then say hello, and wait for an answer, before you need it. And remember that it does not reach 911. If any phone works, call 911 first.</p>
+      <details><summary>If someone asks</summary><p>Everyone who wants to talk needs the same region setting on their two-way radio. Meshy helps you choose it when you add yours.</p></details>
     </div>
   </section>
 </div></div>

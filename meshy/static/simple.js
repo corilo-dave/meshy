@@ -33,9 +33,9 @@ function drawStart() {
   const box = $("plain-start");
   box.hidden = !noRadio();
   if (box.hidden || box.children.length) return;
-  box.append(make("h2", { textContent: "Start with your radio" }),
-    say("Meshy sends your messages from radio to radio, without phone network or internet. So first it needs a two-way radio (a transceiver)."),
-    big("Set up my radio", beginSetup),
+  box.append(make("h2", { textContent: "Start with your two-way radio" }),
+    say("Meshy sends your messages from radio to radio, without phone network or internet. So first it needs a two-way radio (a transceiver): one that sends as well as it listens."),
+    big("Set up my two-way radio", beginSetup),
     make("div", {}, lookChoice()));
 }
 

@@ -50,7 +50,7 @@ body > nav { position: sticky; bottom: 0; justify-content: center; padding-botto
 #canvas .night .lab { color: #eef3ea; }
 #canvas .pola { position: absolute; width: 172px; padding: 12px 12px 8px; background: #fbfbf8; border-radius: 6px; box-shadow: 0 6px 18px rgb(37 51 44 / .25); }
 #canvas .pola svg { display: block; width: 148px; height: 148px; border-radius: 50%; }
-#canvas .pola p { font-size: 24px; font-weight: 700; text-align: center; line-height: 1.3; margin-top: 6px; white-space: nowrap; }
+#canvas .pola p { font-size: 24px; font-weight: 700; text-align: center; line-height: 1.2; margin: 6px -12px 0; white-space: nowrap; }
 #canvas .pill { position: absolute; font-size: 28px; font-weight: 700; line-height: 1.3; padding: 10px 24px; border-radius: 30px; white-space: nowrap; }
 #canvas .bad { background: #fbe4ea; color: #8f1d17; }
 #canvas .bad2 { background: #fbfbf8; color: #8f1d17; }
@@ -96,6 +96,42 @@ body > nav { position: sticky; bottom: 0; justify-content: center; padding-botto
 #canvas .it svg { flex: none; width: 44px; height: 44px; fill: none; stroke: #f0c25a; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 #canvas .it p { font-size: 40px; line-height: 1.3; }
 #canvas .n911 { position: absolute; left: 128px; top: 866px; font-size: 32px; font-weight: 700; background: #fbe4ea; color: #8f1d17; padding: 14px 28px; border-radius: 20px; white-space: nowrap; }
+
+/* What only the second slideshow has (meshy.html) */
+#canvas .node span { display: inline-block; padding: 4px 18px; border-radius: 18px; background: #fbfbf8; color: #25332c; }
+#canvas .lab small { display: block; font-size: 25px; font-weight: 400; color: #3d4f45; }
+#canvas .ask { position: absolute; padding: 20px 34px; border-radius: 34px 34px 34px 6px; background: #fbfbf8; color: #25332c; font-size: 38px; font-weight: 700; line-height: 1.25; }
+#canvas .ask.have { background: #dfeadd; border: 4px solid #2f6b47; }
+#canvas .ask.need { background: #fbe4ea; border: 4px solid #a8345f; }
+#canvas .aside { position: absolute; left: 128px; top: 350px; width: 730px; display: grid; gap: 34px; font-size: 40px; line-height: 1.35; }
+#canvas .aside .note { padding: 24px 30px; border-radius: 20px; background: #fbfbf8; font-size: 34px; }
+#canvas .aside.dark .note { background: #fbe4ea; color: #8f1d17; font-weight: 700; }
+#canvas .ways { display: grid; grid-template-columns: repeat(4, 1fr); gap: 28px; margin-top: 70px; }
+#canvas .ways.three { grid-template-columns: repeat(3, 1fr); margin-top: 160px; }
+#canvas .way { min-height: 330px; padding: 34px; border-radius: 28px; background: #fbfbf8; }
+#canvas .way b { display: grid; place-items: center; width: 72px; height: 72px; margin-bottom: 24px; border-radius: 50%; background: #33614a; color: #fbfbf8; font: 700 40px/1 var(--label); }
+#canvas .way h3 { font-size: 46px; }
+#canvas .way p { margin-top: 14px; color: #3d4f45; font-size: 34px; line-height: 1.35; }
+#canvas .later { background: none; border: 5px dashed #a5794f; }
+#canvas .soon { background: #7f4728; color: #fbfbf8; }
+#canvas .band { margin-top: 44px; padding: 26px 34px; border-radius: 24px; background: #c9dac5; font-size: 36px; line-height: 1.35; }
+#canvas .note-card { position: absolute; left: 128px; top: 380px; width: 780px; padding: 34px 38px; border-radius: 32px; background: #fbfbf8; box-shadow: 0 8px 24px rgb(37 51 44 / .18); }
+#canvas .note-card .to { font-size: 34px; }
+#canvas .chips { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 22px; }
+#canvas .chips span { padding: 6px 24px; border: 3px solid #a9bcae; border-radius: 30px; font-size: 30px; font-weight: 700; }
+#canvas .chips .ok2 { border-color: #2f6b47; background: #2f6b47; color: #fbfbf8; }
+#canvas .bulls { position: absolute; left: 1190px; top: 330px; width: 602px; display: grid; gap: 20px; }
+#canvas .bull { padding: 18px 28px; border-left: 18px solid; border-radius: 14px; background: #fbfbf8; }
+#canvas .bull h3 { color: #25332c; font-size: 38px; }
+#canvas .bull p { margin-top: 4px; color: #3d4f45; font-size: 30px; }
+#canvas .p1 { border-color: #c99a00; }
+#canvas .p2 { border-color: #2487b8; }
+#canvas .p3 { border-color: #7a5aa0; }
+#canvas .p4 { border-color: #66727b; }
+#canvas .sage .it svg { stroke: #33614a; }
+#canvas .last { top: 210px; width: 800px; }
+#canvas .last h2 { margin-bottom: 30px; }
+#canvas .gold { color: #f0c25a; }
 
 /* The pigeons arrive one after the other. */
 @media (prefers-reduced-motion: no-preference) {
