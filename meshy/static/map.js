@@ -999,8 +999,7 @@ function startMap() {
   $("map-in").onclick = () => zoom(1.6);
   $("map-out").onclick = () => zoom(1 / 1.6);
   $("map-fit").onclick = fitMap;
-  // First what it is, and then where.
-  $("map-bulletin").onclick = () => reportMenu($("map-bulletin"), {}, ({ kind }) => pickOnMap((p) => showReportSheet({ kind, position: [p.lat, p.lon] }), () => {}));
+  $("map-bulletin").onclick = () => addBulletin();
   $("map-find").onchange = (event) => {
     const p = state.people.places.find((place) => place.public_key === event.target.value);
     if (p) hiddenKinds.delete(p.type);

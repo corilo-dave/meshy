@@ -9,7 +9,7 @@ internet.
 - **Let your people know:** write to them from the home page, with a quick *I'm OK*, *Heads up* or
   *I need help*.
 - **Practise:** Meshy checks that it works, and reminds you to try again.
-- **Report** power, water, food, shelters, phones, roads and the weather, on a map (*Advanced*).
+- **Bulletins:** put a name on a pin, for everyone to see on the map (*Advanced*).
 - **Two screens:** *Basic*, with a guide for everything, and *Advanced*, with radio figures.
 
 **It does not reach 911 or any emergency service.** Messages can get lost, and depend on
@@ -183,11 +183,8 @@ more in the app. Private groups have random keys, so they cannot be found.
 
 ## Alerts
 
-An **alert** is the most serious bulletin: a flood, a fire, a gas leak. Choose *Alert* under *Report
-something* or *Bulletin*, or press *Add a bulletin* on the map, which places any
-kind. Say what it is, choose its symbol and
-how far it reaches. It is an orange sign on the map, and its sender can update or remove it like any
-bulletin. An alert sounds an alarm, and so does *I need help*. The computer that runs Meshy
+An **alert** is a bulletin with *Sound an alarm* turned on, for what cannot wait: a flood, a fire, a gas leak.
+It is orange, unless you choose another colour. An alert sounds an alarm, and so does *I need help*. The computer that runs Meshy
 sounds it for up to five minutes, even with no page open, and every open page shows it. It stops when
 someone at home presses *I've seen it* or *I got this*, or when its sender takes it back or sends OK. Private messages, your groups, and
 whoever gets your check-ins can set it off. Other open channels cannot, because strangers write there.
@@ -280,29 +277,27 @@ switching it off. Do those with a cable. This has only been tried with the simul
 
 ## Bulletins
 
-People can report the power, water, food, shelters, phones, roads and the weather. Open
-*Bulletins*, beside *Chats* and *People* (*Advanced*), and press *Report something*. *Basic* leaves them
-out, because they need the map: turn them on for a device under *All settings*, and they are on its
-main screen. Without that, received ones can still be read in the chats, and an alert still sounds. For anything else, such as "Store closed", choose *Other*: say what it is, and pick a
-symbol for the map. Others with Meshy see a card, and a sign on the map until the report ends. In
-the MeshCore app it is a normal sentence:
+A bulletin is a name on a pin: *Road closed*, *Free soup*, *Power is out*. Press *Add a bulletin* on the
+map or under *Bulletins* (*Advanced*), tap the place, type the name, and send it. You can choose another
+pin. *Sound an alarm* is off until you turn it on. *More options* has a colour, how far it reaches, how
+long it holds (a day, unless you change it), details and the place in words. *Basic* leaves bulletins out:
+turn them on for a device under *Settings*. Without that, received ones can still be read in the chats,
+and an alert still sounds. In the MeshCore app it is a normal sentence:
 
-    POWER - Lynn Valley: out, since noon | for now
-    WEATHER - Deep Cove: 8C, rain, wind SW 20 | 6h, every 3h @49.328,-122.953
+    NOTICE - Map pin: Road closed | 24h @49.281,-123.120
+    ALERT - Main St: Flooding (warning), red, within 1 km, move uphill | 24h
 
 **Bulletins are Meshy's own feature, not MeshCore's**, but each one is an ordinary message.
 Someone with only the MeshCore app misses nothing that was said. They see that sentence, a new
-sentence when it changes, `POWER - Lynn Valley: no longer applies | ended` when it is removed,
-and `GOT IT - POWER - Lynn Valley: thanks, Ann` when someone confirms it. They do not get the
-card, the map, the sums or the buttons, and earlier messages stay in their chat.
+sentence when it changes, `NOTICE - Map pin, Road closed: no longer applies | ended` when it is removed,
+and `GOT IT - NOTICE - Map pin, Road closed: thanks, Ann` when someone confirms it. They do not get the
+card, the map or the buttons, and earlier messages stay in their chat.
 
 Anyone can also type one by hand. The shape is described in `meshy/bulletins.py`. Nothing
 proves who sent a report, so Meshy always shows the name.
 
-**The topic** says which bulletins are at hand on a device: *Emergency*, which it starts with, or
-*Protest* with gatherings, police, surveillance, ways out, medics and the air. Every Meshy shows all
-of them, whichever it offers. The protest ones count as old after two hours without an update,
-instead of a day. It is changed only in the settings of *Advanced*, which asks first, and it holds for
+**The topic** says which pins are at hand on a device: *Emergency*, which it starts with, or *Protest*.
+It is changed only in the settings of *Advanced*, which asks first, and it holds for
 *Basic* too. The pigeons dress for it. Radios can be located while they send, and anyone can read an open channel.
 
 In any chat, *Bulletin* beside the message box sends one there. In the chat it is a card. *View as text* below it
@@ -321,8 +316,8 @@ and drawn as a see-through circle if the report has a place on the map.
 someone else's on your own screens, but only they can remove it for everyone. *Show removed*
 lists both kinds for a day or so, and brings back what you hid.
 
-When several people report the same place, Meshy adds them up. *Same here* agrees with
-someone's report in a few seconds.
+Before 31 December 2026 there were kinds, such as `POWER - Lynn Valley: out | 12h`. Meshy still draws those
+when they come in, and adds up what several people say about one place.
 
 A sensor can share its temperature and humidity by itself. Log in to it, press *Share its
 weather by itself*, and choose how often: once an hour at most, because everyone shares the

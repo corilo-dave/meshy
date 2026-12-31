@@ -5,7 +5,8 @@
     POWER - Lynn Valley: out | for now
     POWER - Lynn Valley: out, within 2 km, since noon | 12h
     POWER - Lynn Valley: no longer applies | ended
-    NOTICE - Main St: Store closed (shop), back on Monday | for now
+    NOTICE - Map pin: Road closed | 24h @49.281,-123.120
+    NOTICE - Main St: Store closed (shop), blue, back on Monday | for now
     NOTICE - Main St, Store closed: no longer applies | ended
     ALERT - Main St: Flooding (warning), within 1 km, move uphill | for now
     TELEMETRY - Stanley Park: heard @[Alice] at 15:26 (k3f9), 5 hops, SNR -5 dB,
@@ -16,9 +17,11 @@ The first word says what it is, and so how to draw it. After the bar come how lo
 when to expect the next one, and where it is about. "Within 2 km" is how far it reaches, as
 its sender estimates. All but the place, one value and the time can be left out. A new kind
 of service is a new entry in KINDS and a way to draw it.
-A NOTICE is for everything else, in the sender's own words, with a symbol for the map. There
-can be several at one place, so what it says is a part of its name. An ALERT is the same, but
-more serious: it sounds an alarm at the homes that get it (alerts.py).
+A NOTICE is what Meshy's own form writes: a name on a pin, in the sender's own words. A symbol, a
+colour, how far it reaches and more words can follow. There can be several at one place, so what it
+says is a part of its name. Without a place in words it says "Map pin". An ALERT is the same, but
+sounds an alarm at the homes that get it (alerts.py). The other kinds came before it. Meshy still
+draws them, and sensors send WEATHER, but the form no longer offers them.
 TELEMETRY tells someone how their message arrived. The four characters name that message, as in
 receipts.py, and "via" has the repeaters on its way, by the start of their keys.
 Like every message, it proves nothing about who sent it.
@@ -52,8 +55,11 @@ STATES = {
     "AIR": {"tear gas": "bad", "smoke": "poor", "clear": "good"},
 }
 # What a notice can show on the map. The page must offer the same ones.
-SYMBOLS = ("warning", "info", "shop", "road", "bridge", "tree", "fire", "medical", "food")
-SYMBOLS += ("people",)
+SYMBOLS = ("pin", "warning", "info", "shop", "road", "bridge", "tree", "fire", "medical", "food")
+SYMBOLS += ("people", "power", "water", "shelter", "phone", "police", "eye", "exit", "air")
+SYMBOLS += ("weather",)
+COLOURS = ("red", "orange", "yellow", "green", "blue", "purple")
+NO_PLACE = ("Map pin", "Somewhere")  # with a position, and without one
 WINDS = ("N", "NE", "E", "SE", "S", "SW", "W", "NW")
 OPEN_END = 24  # hours: "for now" is old news after this long without an update
 SOON_OLD = 2  # the same, for what changes within the hour
@@ -177,10 +183,15 @@ def read_notice(body: str) -> dict | None:
     title, *parts = (part.strip() for part in body.split(","))
     within, notes = _reach(parts)
     found = re.fullmatch(rf"(.+) \(({'|'.join(SYMBOLS)})\)", title)
-    title, symbol = found.groups() if found else (title, "info")
+    title, symbol = found.groups() if found else (title, "pin")
     if not 1 <= len(title) <= 30:
         return None
+    colour = next((part for part in notes if part in COLOURS), None)
+    if colour:
+        notes.remove(colour)
     values = {"title": title, "symbol": symbol, "note": ", ".join(notes)}
+    if colour:
+        values["colour"] = colour
     return {**values, "within": within} if within else values
 
 
@@ -193,10 +204,10 @@ def write_notice(values: dict) -> str:
     title = _clean(re.sub(r"[,()]", " ", values.get("title") or ""))
     if not title:
         return ""
-    title += f" ({values.get('symbol') or 'info'})"
-    return ", ".join(
-        filter(None, (title, _reach_words(values), _clean(values.get("note") or "")))
-    )
+    if (values.get("symbol") or "pin") != "pin":
+        title += f" ({values['symbol']})"
+    note = _clean(values.get("note") or "")
+    return ", ".join(filter(None, (title, values.get("colour"), _reach_words(values), note)))
 
 
 HEARD = re.compile(r"heard @\[([^\]]{1,40})\](?: at (\d{1,2}:\d{2}))?(?: \(([0-9a-z]{4})\))?")
@@ -306,6 +317,8 @@ def write(
     position: tuple[float, float] | None,
 ) -> str:
     place = _clean(place.replace(":", " "))
+    if not place and kind.upper() in ("NOTICE", "ALERT"):
+        place = NO_PLACE[0] if position else NO_PLACE[1]
     text = f"{kind.upper()} - {place}: {KINDS[kind.upper()].write(values)} | "
     text += f"{valid}h" if valid else "for now"
     if every:

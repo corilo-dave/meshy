@@ -181,6 +181,7 @@ class ReportValues(BaseModel):
     state: str | None = Field(default=None, max_length=20)
     title: str | None = Field(default=None, max_length=30)  # what a notice says
     symbol: Literal[bulletins.SYMBOLS] | None = None
+    colour: Literal[bulletins.COLOURS] | None = None
     temperature: float | None = Field(default=None, ge=-60, le=60)
     sky: Literal[bulletins.SKIES] | None = None
     wind: int | None = Field(default=None, ge=0, le=400)

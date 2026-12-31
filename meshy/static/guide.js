@@ -158,7 +158,7 @@ const STEPS = {
         parts.push(quiet("Or tell me what you need:"));
       }
       parts.push(make("div", {},
-        ...(BULLETINS ? [choice("I want to report what’s happening", "Power, water, roads, weather and more", () => guideTo("report"))] : []),
+        ...(BULLETINS ? [choice("I want to report what’s happening", "A name on a pin, for everyone to see", () => guideTo("report"))] : []),
         choice("I want to reach someone", "Add a person, start a group, or find a local channel", () => guideTo("reach")),
         choice("I want to be ready for an emergency", "Practise, choose who hears from you, print the instructions", () => guideTo("prepare")),
         choice("I want to change or remove something", "Names, people, groups, and how Meshy looks", () => guideTo("change")),
@@ -665,18 +665,14 @@ const STEPS = {
   // Reports
 
   report: {
-    title: "What’s happening?",
-    draw: () => [say("Tell others what you see, so that everyone knows more."), ...reportKinds((kind) => guideTo("reportOne", { kind }))],
-  },
-  reportOne: {
-    title: ({ kind }) => REPORTS[kind].question,
-    draw: (data) => reportForm(data, () => (services.length ? guideTo("reports") : closeGuide())),
+    title: "Add a bulletin",
+    draw: (data) => bulletinForm(data, () => (services.length ? guideTo("reports") : closeGuide())),
   },
   reports: {
     title: "Bulletins",
-    draw: () => [big("Report something", () => guideTo("report")), make("button", { type: "button", className: "plain", textContent: "How bulletins work", onclick: showAboutBulletins })],
+    draw: () => [big("Add a bulletin", () => guideTo("report")), make("button", { type: "button", className: "plain", textContent: "How bulletins work", onclick: showAboutBulletins })],
     live() {
-      const open = (before) => guideTo("reportOne", before);
+      const open = (before) => guideTo("report", before);
       const rows = [...reportRows(open), ...removedPart((s) => reportRow(s, open))];
       return [...(services.length ? [] : [quiet("Nothing is reported now.")]), ...(rows.length ? [make("ul", { className: "services" }, ...rows)] : [])];
     },
@@ -834,7 +830,7 @@ const STEPS = {
         make("li", { textContent: "The computer needs far more. When its battery runs low, turn it off and use the radio with a phone." }),
         make("li", { textContent: "Your Wi-Fi box is probably off, so phones can’t open Meshy. The computer itself still can." }),
         ...(BULLETINS ? [make("li", { textContent: "Report the power cut, so that others know how far it reaches." })] : [])),
-      ...(BULLETINS ? [big("Report it", () => guideTo("reportOne", { kind: "power", state: "out" }))] : []),
+      ...(BULLETINS ? [big("Report it", () => guideTo("report", { title: "Power is out", symbol: "power" }))] : []),
       other("Use the radio with a phone", () => guideTo("withoutPC")),
       other("I hear nobody", () => guideTo("repeaters")),
     ],

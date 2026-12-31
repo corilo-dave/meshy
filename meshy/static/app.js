@@ -527,6 +527,8 @@ $("back").onclick = () => {
 addEventListener("popstate", followAddress);
 addEventListener("hashchange", followAddress);
 
+let chatGroupsOf = null; // the chat that the groups are shown for
+
 function drawChatFrame() {
   const c = conversation();
   $("open-chat").hidden = !c;
@@ -538,6 +540,11 @@ function drawChatFrame() {
   $("chat-title").classList.toggle("only-heard", Boolean(person || group)); // a button shows it
   $("open-group").hidden = !group;
   if ($("show-group").hidden && group) countGroup();
+  if (chatGroupsOf !== c.id) {
+    chatGroupsOf = c.id;
+    $("chat-groups").hidden = true; // those of somebody else
+    drawChatGroups();
+  }
   $("show-group").hidden = !group;
   $("open-group").firstElementChild.textContent = c.title;
   $("open-group").ariaLabel = `${c.title}. People in this group`;
@@ -1133,7 +1140,7 @@ function drawSettings() {
     ),
     card("Alerts", ...alarmSettings()),
     ...(state.awake.can ? [card("The computer that runs Meshy", settingSwitch("Keep it awake", awakeWords(), state.awake.wanted, (on) => api("PUT", "/awake", { marked: on }).catch((error) => toast(error.message))))] : []),
-    ...(ADVANCED ? [card("Topic", choice(TOPICS[topic()], "What this device is for. It decides which bulletins are offered, on both screens", showTopic))]
+    ...(ADVANCED ? [card("Topic", choice(TOPICS[topic()], "What this device is for. It decides which pins are offered, on both screens", showTopic))]
       : [card("Bulletins", settingSwitch("Use bulletins on this screen", "Report what is happening around you. Advanced always has them, with a map", BULLETINS, (on) => changeView("basic bulletins", on ? "on" : "off")))]),
     card("Got it",
       settingSwitch("Also in open channels", "Private messages and groups always have it. In a channel, every answer takes airtime from everyone nearby", localStorage.getItem("got in channels") === "on", (on) => {
@@ -1490,8 +1497,8 @@ $("clear-picked").onclick = () => {
   drawPicked();
 };
 $("ask-confirm").onchange = fitText;
-$("add-bulletin").onclick = () => reportMenu($("add-bulletin"), { conversation_id: current, fixed: true });
-$("report-something").onclick = () => reportMenu($("report-something"));
+$("add-bulletin").onclick = () => addBulletin({ conversation_id: current, fixed: true });
+$("report-something").onclick = () => addBulletin();
 $("alarm-stop").onclick = stopAlarm;
 $("alarm").oncancel = (event) => {
   event.preventDefault(); // Escape stops it like the button

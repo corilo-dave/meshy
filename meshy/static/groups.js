@@ -84,6 +84,7 @@ function refreshGroup(id) {
   if (!id || id === current) {
     relateGroup();
     countGroup();
+    drawChatGroups();
   }
   const box = $("sheet-body").querySelector(".group-people");
   if ($("sheet").open && box && (!id || id === box.dataset.id)) loadGroup(box);
@@ -345,6 +346,22 @@ function groupsOfPerson(person) {
       make("button", { type: "button", className: "plain", textContent: "Make a new group", onclick: () => showPrivate(false) }));
   }, (error) => box.replaceChildren(quiet(error.message)));
   return box;
+}
+
+/** Under the name of whoever the open chat is with: the groups you share, and more about them. */
+async function drawChatGroups() {
+  const c = conversation();
+  const person = c?.kind === "dm" && !c.device && state.people.contacts.find((p) => p.public_key === c.public_key);
+  const box = $("chat-groups");
+  if (!person) return (box.hidden = true);
+  const answer = await api("GET", `/contacts/${person.public_key}/groups`).catch(() => null);
+  if (!answer || current !== c.id) return;
+  const theirs = answer.groups.filter((g) => g.state);
+  const words = { in: "", name: "probably", invited: "invited" };
+  box.replaceChildren(make("span", { textContent: theirs.length ? "Groups:" : "No groups together yet" }),
+    ...theirs.map((g) => make("button", { type: "button", className: "group-chip", title: IN_GROUP[g.state], onclick: () => openChat(g.id) }, g.title, ...(words[g.state] ? [make("small", { textContent: words[g.state] })] : []))),
+    make("button", { type: "button", className: "plain", textContent: `About ${person.name}`, onclick: () => showPerson(person) }));
+  box.hidden = false;
 }
 
 // Invitations that others sent. Without this they are only a message among others.

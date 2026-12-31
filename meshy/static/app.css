@@ -294,6 +294,21 @@ nav button:focus-visible { outline-offset: -3px; }
 .quote { display: grid; justify-items: start; gap: .1rem; width: 100%; min-height: 0; margin: .1rem 0 .4rem; padding: .3rem .6rem; border-left: 3px solid var(--data); border-radius: .25rem; background: var(--raised); text-align: left; font-size: .9375rem; white-space: normal; }
 .version { margin: 0; color: var(--quiet); font-size: .875rem; user-select: all; }
 .report:has(> .report-icons) { position: relative; }
+.pins { display: grid; grid-template-columns: repeat(8, 1fr); gap: .3rem; margin-top: .3rem; }
+.pins button { display: grid; place-items: center; min-height: 0; aspect-ratio: 1; padding: 0; border: 1.5px solid var(--line); border-radius: var(--round); }
+.pins .sky { width: 60%; height: 60%; stroke-width: 1.8; }
+.pins [aria-pressed=true], .pin-colours [aria-pressed=true] { border: 3px solid var(--accent); background: var(--raised); }
+.pin-colours { display: flex; gap: .4rem; margin-top: .3rem; }
+.pin-colours button { flex: 1; display: grid; place-items: center; min-width: 0; padding: 0; border: 1.5px solid var(--line); border-radius: var(--round); }
+.pin-colours i { width: 1.3rem; height: 1.3rem; border-radius: 50%; background: var(--ink); }
+.more-options[open] { display: grid; gap: .8rem; }
+.more-options summary { font-weight: 600; }
+#sheet-body .switch, #guide-body .switch { display: flex; }
+#chat-groups { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: .2rem .5rem; padding: .35rem 1.25rem; border-bottom: 1px solid var(--line); background: var(--panel); color: var(--quiet); font-size: .875rem; }
+#chat-groups[hidden] { display: none; }
+.group-chip { min-height: 1.9rem; padding: 0 .7rem; border: 1px solid var(--edge); border-radius: var(--round-pill); background: var(--raised); color: var(--ink); font-weight: 600; }
+.group-chip small { margin-left: .35rem; color: var(--quiet); font-weight: 400; }
+#chat-groups .plain { min-height: 1.9rem; margin-left: auto; padding: 0 .3rem; font-weight: 600; }
 .highlight-all { margin: .6rem 0; }
 .quote small { color: var(--quiet); }
 .quote span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; color: var(--quiet); }

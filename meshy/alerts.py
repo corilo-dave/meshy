@@ -112,7 +112,8 @@ class Alerts:
             if report["withdrawn"]:
                 return key, True, {}
             values = report["values"]
-            words = ", ".join(filter(None, (report["place"], values["note"])))
+            place = report["place"] if report["place"] not in bulletins.NO_PLACE else ""
+            words = ", ".join(filter(None, (place, values["note"])))
             title = f"Alert: {values['title']}"
             return key, False, {"kind": "alert", "title": title, "text": words, "from": sender}
         check_in = read_check_in(message["text"])
