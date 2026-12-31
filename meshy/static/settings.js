@@ -52,8 +52,41 @@ function drawSettings() {
       choice("How MeshCore works", "Two-way radios and messages, in plain words", showPrimer),
     ),
     quiet(ADVANCED ? "The sun or moon changes the colours, and the pigeon with the headset leads back to the basic screen. Both only on this device." : "The sun or moon changes the colours, and the pigeon leads to the advanced screen. Both only on this device."),
+    ...(state.update.can ? [make("div", { className: "settings-card" },
+      ...(state.update.new ? [choice("A new version is ready", state.update.new, showUpdate)] : []),
+      settingSwitch("Look for new versions", "Asks GitHub once a day, when there is internet. Nothing is installed by itself", state.update.wanted, (on) => api("PUT", "/update", { marked: on }).catch((error) => toast(error.message))))] : []),
     make("p", { className: "version", textContent: /^\d/.test(state.version) ? `Meshy ${state.version}` : `Meshy · ${state.version}` }),
   ));
+}
+
+// A new version. Nothing is installed unless somebody presses the button (updates.py).
+
+/** A line about it where one starts, but never while someone needs help. */
+function updateNews() {
+  const { update } = state;
+  const wanted = update.new && !emergency?.people.some((p) => p.help);
+  return wanted ? [plainLine("A new Meshy is ready", update.doing ? UPDATE_WORDS[update.doing] : "See what it takes to install it", "", showUpdate)] : [];
+}
+
+const UPDATE_WORDS = { downloading: "Downloading it…", checking: "Checking it, and copying your messages…", restarting: "Meshy starts again. This page comes back by itself, in a minute or two…" };
+
+function showUpdate() {
+  openSheet("Update Meshy", make("div", { className: "update-now" }));
+  drawUpdate();
+}
+
+function drawUpdate() {
+  const box = $("sheet").open && $("sheet-body").querySelector(".update-now");
+  if (!box) return;
+  const { new: version, doing: now_, problem } = state.update;
+  if (now_) return box.replaceChildren(make("p", { className: "looking", role: "status", textContent: UPDATE_WORDS[now_] }), quiet("Leave the computer on."));
+  if (!version) return box.replaceChildren(quiet("This is the latest version."));
+  box.replaceChildren(
+    make("p", {}, "Version ", make("b", { textContent: version }), ` is ready. You have ${state.version}.`),
+    quiet("It downloads about 20 MB, so do it while there is internet. Meshy is away for a minute or two. Messages wait on the radio meanwhile. Your messages and settings stay, and if the new version does not start, the old one comes back."),
+    ...(problem ? [make("p", { className: "warning", textContent: problem })] : []),
+    doing(make("button", { type: "button", className: "primary", textContent: "Update now" }), () => api("POST", "/update")),
+  );
 }
 
 /** Say only what is so: on battery, Windows does as it likes. */
@@ -71,14 +104,17 @@ const outsideLink = (href) => make("a", { href, target: "_blank", rel: "noopener
 
 const shareMeshyRow = () => choice("Share Meshy", "A link to download it, for a neighbour’s computer", showShareMeshy);
 
-function showShareMeshy() {
-  openSheet("Share Meshy",
+const showShareMeshy = () => showMe("meshy");
+
+function shareMeshyParts() {
+  return [
     make("p", { textContent: "Meshy is free. Each household needs its own computer with Windows and its own two-way radio. This page has the download, and the steps:" }),
     qrPicture(DOWNLOAD, "QR code of the download page"),
     ...linkRows(DOWNLOAD),
     make("p", {}, make("b", { textContent: "Before extracting the ZIP: " }), "right-click it, choose Properties, tick Unblock and press OK. Otherwise Windows can refuse to start Meshy."),
     quiet("Do it while there is internet. For later, keep the downloaded ZIP file on a USB stick: it works without internet."),
-    make("p", { className: "warning", textContent: "Don’t give anyone your own Meshy folder. It holds your messages and your access code." }));
+    make("p", { className: "warning", textContent: "Don’t give anyone your own Meshy folder. It holds your messages and your access code." }),
+  ];
 }
 
 async function showConnectPhone() {

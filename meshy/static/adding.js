@@ -50,7 +50,7 @@ function qrPicture(text, name) {
 }
 
 function linkRows(link) {
-  const box = make("textarea", { value: link, readOnly: true, rows: link.length > 70 ? 3 : 1, ariaLabel: "Link", className: "key" });
+  const box = make("textarea", { value: link, readOnly: true, rows: Math.min(4, Math.ceil(link.length / 34)), ariaLabel: "Link", className: "key" });
   const button = make("button", { type: "button", className: "secondary", textContent: "Copy link" });
   button.onclick = () => {
     // The newer way to copy needs HTTPS.
@@ -69,7 +69,7 @@ function nameForm(key, name, radioName, label, done) {
 
 /** Your contact card. After adding someone, it explains why they need it too. */
 function showCard(person) {
-  if (!person || !state.radio.public_key) return showMe(true);
+  if (!person || !state.radio.public_key) return showMe("code");
   const link = myCardLink();
   const parts = [quiet("They can scan this in the MeshCore app, or you can send them the link. It holds only your radio’s name and public key.")];
   parts.unshift(nameForm(person.public_key, person.name, person.radio_name, "Save name", showCard), make("p", { textContent: `One more step: ${person.name} also needs you as a contact, or their radio can’t read your messages. Skip this if they already have you.` }));

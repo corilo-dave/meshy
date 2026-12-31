@@ -121,13 +121,13 @@ function plainNews() {
   const latest = lost ? `Your report was not confirmed: ${reportWords(lost)}` : doubt ? `Is this still true? ${reportWords(doubt)}` : open.length ? `${reportWords(open[0])}${rest}` : "Nothing reported. Power out? Road closed? Tell others";
   const alert = !lost && open[0]?.kind === "alert"; // they come first
   const reports = !BULLETINS ? (alert ? [plainLine("Alert", latest, "needs-help is-alert", () => openChat(open[0].conversation_id))] : []) : [plainLine(alert ? "Alert" : "Bulletins", latest, lost ? "due" : alert ? "needs-help is-alert" : "", () => showGuide("reports"))];
-  if (!emergency?.target) return reports;
+  if (!emergency?.target) return [...reports, ...updateNews()];
   const { target, mine, people } = emergency;
   const line = plainLine;
   const helping = people.filter((p) => p.help);
   const news = helping.map((p) => line(`${p.name} needs help`, `${p.help.text} · ${ago(p.help.at)}`, "needs-help", () => openTarget(target)));
   if (mine && !told && now() - mine.created_at < 2 * DAY) news.push(line("Your check-in", outcomeWords(mine), "", () => openTarget(target)));
-  return [...news, ...reports];
+  return [...news, ...reports, ...updateNews()];
 }
 
 /** On the advanced screen it is on duty in the control room. */

@@ -63,6 +63,13 @@ const onUpdate = {
     state.invites = invites;
     drawInvites();
   },
+  update(update) {
+    if (!state) return;
+    state.update = update;
+    drawSettings();
+    drawHome();
+    drawUpdate();
+  },
   awake(awake) {
     if (!state) return;
     state.awake = awake;

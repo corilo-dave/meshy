@@ -155,6 +155,7 @@ svg { display: block; fill: none; stroke: currentColor; stroke-width: 2; stroke-
 /* Which radio is active: a bar above everything, and an edge on its card */
 /* One shade for light and dark. Bright ones, with dark words on them */
 [data-colour] { --on-radio: #17130a; }
+[data-colour=rose] { --radio: #f4a9c0; }
 [data-colour=cyan] { --radio: #4cc9f0; }
 [data-colour=orange] { --radio: #ff9f45; }
 [data-colour=purple] { --radio: #b99cff; }
@@ -569,6 +570,9 @@ th { color: var(--quiet); }
 #hops-most::before { content: "tallest: "; }
 #hops-tip { position: absolute; top: 0; left: 0; right: 0; font-size: .8125rem; line-height: 1.5rem; text-align: center; background: var(--raised); }
 
+.update-now { display: grid; gap: .8rem; }
+.sheet-tabs { margin: -.2rem -1.1rem .2rem; }
+.sheet-tabs button { padding: 0 .4rem; }
 /* Sheet: from the bottom on a phone, in the middle on a wide screen */
 dialog {
   width: 100%; max-width: 32rem; max-height: 94dvh; margin: auto auto 0; padding: 0;
@@ -685,7 +689,6 @@ dd { margin: 0; overflow-wrap: anywhere; }
 #me .who { padding: .6rem 1rem; }
 .contact-card { min-width: 13rem; }
 .contact-card b { font-size: 1.1rem; }
-.my-code[open] { display: grid; gap: .7rem; }
 .their-groups { display: grid; gap: .5rem; }
 .their-groups .plain { justify-self: start; }
 .who-waits { flex: 1; min-width: 0; padding: 0; border-radius: 0; text-align: left; }

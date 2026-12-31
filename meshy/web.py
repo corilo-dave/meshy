@@ -39,6 +39,7 @@ from .groups import Groups
 from .radio_setup import RadioSetup, open_windows_settings
 from .radios import COLOURS, Radios
 from .service import ChatService, Refused
+from .updates import Updates
 from .version import version
 
 log = logging.getLogger("meshy")
@@ -370,7 +371,13 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
             print_welcome(app.state.code, *welcome)
         radios.start()
         radios.awake.start()
+        port = welcome[1] if welcome else config.web.port
+        path = database_path(config)
+        updates = {} if not pretend else {"root": None}
+        app.state.updates = Updates(radios.home, hub.publish, path, port, **updates)
+        app.state.updates.start()
         yield
+        app.state.updates.close()
         await radios.close()
 
     # The docs pages load files from a CDN, and this app must work offline.
@@ -464,6 +471,7 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
         return {
             "alert": app.state.radios.alerts.overview(),
             "awake": app.state.radios.awake.overview(),
+            "update": app.state.updates.overview(),
             "on_pc": _on_this_pc(request),
             "radio": chat().radio_state(),
             "radios": app.state.radios.overview(),
@@ -497,6 +505,15 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
     @api.put("/awake", status_code=204)
     async def set_awake(body: Marked) -> None:
         app.state.radios.awake.set_wanted(body.marked)
+
+    @api.put("/update", status_code=204)
+    async def look_for_updates(body: Marked) -> None:
+        app.state.updates.set_wanted(body.marked)
+
+    @api.post("/update", status_code=202)
+    async def install_update() -> dict:
+        app.state.updates.install()
+        return app.state.updates.overview()
 
     @api.get("/health")
     async def check() -> dict:

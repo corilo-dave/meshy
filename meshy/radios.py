@@ -25,7 +25,7 @@ log = logging.getLogger("meshy")
 
 FIRST = 1
 # To tell radios apart at a glance. The page has the shades. No red: that is for help.
-BRIGHT = ("cyan", "orange", "purple", "yellow", "green", "magenta")  # given in this order
+BRIGHT = ("rose", "cyan", "orange", "purple", "yellow", "green", "magenta")  # in this order
 COLOURS = (*BRIGHT, "blue", "teal", "violet", "rust", "grey")
 REACH_SECONDS = 60  # Bluetooth can take a while
 VISIT_SECONDS = 60  # without a request, before Meshy lets go of a radio that is not in use
@@ -97,11 +97,10 @@ class Radios:
         return [self._entry(id) for id in self.known]
 
     def _colour(self, id: int) -> str:
-        """The one that was chosen, or with several radios, the first that is free. One radio
-        alone has none until somebody wants it."""
+        """The one that was chosen, or else the first that is free."""
         chosen = {i: entry["colour"] for i, entry in self.known.items() if "colour" in entry}
-        if id in chosen or len(self.known) == 1:
-            return chosen.get(id, "")
+        if id in chosen:
+            return chosen[id]
         free = [colour for colour in COLOURS if colour not in chosen.values()] or COLOURS
         waiting = [i for i in self.known if i not in chosen]
         return free[waiting.index(id) % len(free)]
@@ -110,8 +109,7 @@ class Radios:
         """An empty colour means none."""
         self._must_know(id)
         for other in self.known:  # so that the others keep the one that they have now
-            if len(self.known) > 1:
-                self.known[other] = {**self.known[other], "colour": self._colour(other)}
+            self.known[other] = {**self.known[other], "colour": self._colour(other)}
         self.known[id] = {**self.known[id], "colour": colour}
         self._save()
         self._tell("radios", {"radios": self.overview()})

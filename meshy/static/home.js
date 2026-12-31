@@ -35,7 +35,7 @@ function drawHome() {
   const { target, mine, people } = emergency;
   const helping = people.some((p) => p.help);
   // On the page of the radio, only what cannot wait: an alert, or a bulletin that did not get out.
-  $("home-news").replaceChildren(...(services.some((s) => (s.kind === "alert" && !s.ended) || unsent(s)) ? [servicesBlock()] : []));
+  $("home-news").replaceChildren(...updateNews(), ...(services.some((s) => (s.kind === "alert" && !s.ended) || unsent(s)) ? [servicesBlock()] : []));
   const focused = focusedIn($("home-body"));
   const recent = mine && Date.now() / 1000 + clockGap - mine.created_at < 7 * DAY;
   drawTell();

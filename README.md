@@ -24,13 +24,18 @@ radio, and the other tests by hand in [docs/spec.md](docs/spec.md), are still to
 get *Meshy-Windows.zip*, extract all of it, and double-click `start.bat`. It has everything
 inside. [The steps, and the warning Windows may show](docs/download.md).
 
-**Share it:** *Share Meshy* (on *My equipment* in *Advanced*, in *Settings* in *Basic*, and under *Me*) shows that page as a code to scan. Never give anyone
+**Share it:** *Share Meshy* (on *My equipment* in *Advanced*, in *Settings* in *Basic*, and under *Me*, at the top of *People*) shows that page as a code to scan. Never give anyone
 your own Meshy folder: it holds your messages and your access code.
 
 **New versions.** GitHub builds the ZIP from the files in the repository, runs all tests, and
 tries it. A merge to `main` then puts it on the download page. A push to `staging` replaces the
 [preview](https://github.com/corilo-dave/meshy/releases/tag/preview), which is for testing and
-may be half finished. Nothing updates by itself: extract the new ZIP over the old folder.
+may be half finished. A download asks
+GitHub once a day whether there is a newer release, tells it nothing about you, and says nothing if there is no
+internet. *Settings*, *Look for new versions* turns that off. Nothing updates by itself: press *Update now*. Meshy
+checks the download, copies your messages into `data/before-update`, replaces itself and starts again. If the new
+version does not start, the old one comes back. A copy of the repository uses `git pull` instead. By hand: extract
+the new ZIP over the old folder.
 The bottom of *Settings* says which version you have.
 
 ## Run it from the repository

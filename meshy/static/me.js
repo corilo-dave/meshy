@@ -14,27 +14,41 @@ function meRow() {
     badgeFor("people", name || "Me"), make("b", { textContent: name ? `Me: ${name}` : "Me" }), make("small"), make("span", { className: "news", textContent: name ? meWords() : `${meWords()} · add your name` }));
 }
 
-function showMe(withCode = false) {
+const ME_TABS = { me: "Me", code: "My code", meshy: "Share Meshy" };
+
+/** Three things to give away: who I am, how to reach me, and Meshy itself. */
+function showMe(tab = "me") {
+  const button = (key) => make("button", { type: "button", textContent: ME_TABS[key], ariaPressed: String(key === tab), onclick: () => showMe(key) });
+  const parts = { me: aboutMe, code: myCode, meshy: shareMeshyParts }[tab]();
+  openSheet(ME_TABS[tab], make("nav", { className: "sheet-tabs", ariaLabel: "About me" }, ...Object.keys(ME_TABS).map(button)), ...parts);
+}
+
+const noCodeYet = () => quiet("Once a radio is connected, you can share here how to reach you.");
+
+function aboutMe() {
   const { radio } = state;
   const name = field("My name", { value: myName(), required: true, maxLength: 30, autocapitalize: "words", placeholder: "Your first name is enough" });
-  const known = Boolean(radio.public_key);
   const online = radio.status === "connected";
   const change = (what) => () => (online ? changeRadio(activeRadio(), what) : toast("The radio has to be connected first."));
-  openSheet("Me",
+  return [
     sheetForm("Save", [name.row, quiet("It signs your check-ins. It is kept on this device, because everyone at home shares the radio.")], async () => localStorage.setItem("my name", name.input.value.trim()), () => {
       toast("Saved.");
       drawMe();
       showMe();
     }),
-    ...(known ? [
-      make("div", {},
-        choice("My radio’s name", `${radio.name}. Others see it in front of all you write`, change("name")),
-        choice("My place", radio.position ? (radio.shares_position ? "Shared when the radio announces itself" : "Only you see it") : "Not set", change("position"))),
-      make("button", { type: "button", className: "primary", textContent: "Share who I am", onclick: () => showShareMe() }),
-      make("details", { className: "my-code", open: withCode }, make("summary", { textContent: "Show my code" }),
-        quiet("They scan it in the MeshCore app, or you send them the link. It holds only your radio’s name and public key."), qrPicture(myCardLink(), "QR code of your contact card"), ...linkRows(myCardLink())),
-    ] : [quiet("Once a radio is connected, you can share here how to reach you.")]),
-    make("div", {}, shareMeshyRow()));
+    ...(radio.public_key ? [make("div", {},
+      choice("My radio’s name", `${radio.name}. Others see it in front of all you write`, change("name")),
+      choice("My place", radio.position ? (radio.shares_position ? "Shared when the radio announces itself" : "Only you see it") : "Not set", change("position")))] : [noCodeYet()]),
+  ];
+}
+
+function myCode() {
+  if (!state.radio.public_key) return [noCodeYet()];
+  return [
+    quiet("They scan it in the MeshCore app, or you send them the link. It holds only your radio’s name and public key."),
+    qrPicture(myCardLink(), "QR code of your contact card"), ...linkRows(myCardLink()),
+    make("button", { type: "button", className: "primary", textContent: "Send it in a message", onclick: () => showShareMe() }),
+  ];
 }
 
 /** "I'm Dave: meshcore://…", as short as it can be, because a message holds 160 bytes. Without
@@ -49,7 +63,7 @@ function showShareMe() {
   const { groups, people, open, first } = tellChoices();
   const part = (title, rows) => (rows.length ? [make("optgroup", { label: title }, ...rows.map(([value, words]) => make("option", { value, textContent: words })))] : []);
   const to = make("select", { ariaLabel: "With whom" }, ...part("Groups", groups), ...part("One person", people), ...part("Channels, which strangers can read", open));
-  if (!to.options.length) return openSheet("Share who I am", quiet("There is nobody to send it to yet. Someone beside you can scan your code."), make("button", { type: "button", className: "secondary", textContent: "Show my code", onclick: () => showMe(true) }));
+  if (!to.options.length) return openSheet("Share who I am", quiet("There is nobody to send it to yet. Someone beside you can scan your code."), make("button", { type: "button", className: "secondary", textContent: "Show my code", onclick: () => showMe("code") }));
   if (first) to.value = first;
   const text = make("p", { className: "key" });
   const note = make("p", { className: "quiet" });

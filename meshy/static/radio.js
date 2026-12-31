@@ -112,7 +112,7 @@ async function visitRadio(r) {
 // A colour for each radio, the same on every device. The bar on top of every page has the one
 // of the active radio, with its name: a colour alone would not do for everyone.
 
-const RADIO_COLOURS = { cyan: "Sky blue", blue: "Blue", teal: "Teal", green: "Green", yellow: "Yellow", orange: "Orange", rust: "Rust", magenta: "Pink", purple: "Lilac", violet: "Purple", grey: "Grey", "": "No colour" };
+const RADIO_COLOURS = { rose: "Pale pink", cyan: "Sky blue", blue: "Blue", teal: "Teal", green: "Green", yellow: "Yellow", orange: "Orange", rust: "Rust", magenta: "Pink", purple: "Lilac", violet: "Purple", grey: "Grey", "": "No colour" };
 
 function drawRadioBar() {
   const active = state.radios.find((r) => r.now);

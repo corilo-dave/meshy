@@ -156,11 +156,11 @@ def test_each_radio_has_its_colour(tmp_path):
 
     async def script(started, found, events):
         async with started() as radios:
-            assert colours(radios) == [""]  # one alone needs none
+            assert colours(radios) == ["rose"]
             two = (await radios.add("ble", TWO))["id"]
-            assert colours(radios) == ["cyan", "orange"]
+            assert colours(radios) == ["rose", "cyan"]
             radios.paint(1, "green")
-            assert colours(radios) == ["green", "orange"]  # the other keeps its own
+            assert colours(radios) == ["green", "cyan"]  # the other keeps its own
             radios.paint(two, "")
             assert events[-1][0] == "radios"
             await radios.use(two)
