@@ -56,7 +56,8 @@ async function fill() {
     $("radio").textContent = state.radio.name || "Meshy";
     $("bluetooth").textContent = state.radio.name ? `MeshCore-${state.radio.name}` : "the radio";
     for (const part of document.querySelectorAll("[data-for]")) part.hidden = part.dataset.for !== (card.usb ? "serial" : "ble");
-    await showPhoto();
+    await showPhoto(state.radio.public_key, state.photos[state.radio.public_key]);
+    await showRepeaters(card.repeaters, state);
     names = state.people.contacts.map((p) => p.name);
     $("group").value = emergency.target?.title ?? "";
     const tested = emergency.practice.last_success;
@@ -66,56 +67,46 @@ async function fill() {
     $("problem").hidden = false;
     $("print").disabled = true;
   }
-  $("people").replaceChildren(...Array.from({ length: PEOPLE }, (_, i) => personRow(i, names[i] ?? "")));
+  $("people").replaceChildren(...Array.from({ length: $("repeaters").hidden ? PEOPLE : PEOPLE - 2 }, (_, i) => personRow(i, names[i] ?? "")));
   document.querySelectorAll("[data-save]").forEach(remember);
   $("printed").textContent = `Printed ${new Date().toLocaleDateString([], { day: "numeric", month: "long", year: "numeric" })}. Print it again if the computer, the radio or the access code changes.`;
 }
 
-async function showPhoto() {
-  const { photo } = await get("/api/card");
-  $("photo").hidden = $("remove-photo").hidden = !photo;
-  document.querySelector("label.button").textContent = photo ? "Change the photo" : "Add a photo of the radio";
-  if (!photo) return;
-  $("photo-image").src = `/api/card/photo?${Date.now()}`;
+/** Photos are added and framed in Meshy, on the card of each radio. */
+async function showPhoto(key, stamp) {
+  $("photo").hidden = !stamp;
+  if (!stamp) return;
+  $("photo-image").src = photoAddress(key, stamp);
   await $("photo-image").decode().catch(() => {});
 }
 
-/** Smaller, and always a JPEG. Drawing it again leaves out the place a phone adds to photos. */
-async function smaller(file) {
-  const picture = await createImageBitmap(file);
-  const scale = Math.min(1, 1200 / Math.max(picture.width, picture.height));
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.round(picture.width * scale);
-  canvas.height = Math.round(picture.height * scale);
-  const c = canvas.getContext("2d");
-  c.fillStyle = "#fff";
-  c.fillRect(0, 0, canvas.width, canvas.height);
-  c.drawImage(picture, 0, 0, canvas.width, canvas.height);
-  return new Promise((done) => canvas.toBlob(done, "image/jpeg", 0.85));
+/** Roughly, for someone who has to find it. The owner can write something better. */
+function whereabouts({ lat, lon }, home) {
+  if (lat === null || !home) return "";
+  const [north, east] = [(lat - home[0]) * 111.2, (lon - home[1]) * 111.2 * Math.cos((lat * Math.PI) / 180)];
+  const km = Math.hypot(north, east);
+  const way = ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"][Math.round((Math.atan2(east, north) * 4) / Math.PI + 8) % 8];
+  return km < 0.05 ? "here" : `${km < 1 ? `${Math.round(km * 100) * 10} m` : `${km.toFixed(km < 10 ? 1 : 0)} km`} ${way} of here`;
 }
 
-async function changePhoto(method, body) {
-  const response = await fetch("/api/card/photo", { method, body }).catch(() => null);
-  if (response?.ok) return showPhoto();
-  const problem = await response?.json().catch(() => null);
-  throw new Error(problem?.error?.message ?? "The photo was not saved. Try again.");
+/** Only those that the owner looks after: somebody at home may have to go there. */
+async function showRepeaters(repeaters, { photos, radio }) {
+  $("repeaters").hidden = !repeaters.length;
+  $("repeaters").closest(".sheet").classList.toggle("with-repeaters", repeaters.length > 0);
+  const parts = repeaters.map((repeater) => {
+    const item = document.createElement("li");
+    const stamp = photos[repeater.public_key];
+    if (stamp) item.append(Object.assign(document.createElement("img"), { src: photoAddress(repeater.public_key, stamp), alt: `Photo of ${repeater.name}` }));
+    const words = document.createElement("div");
+    const where = Object.assign(document.createElement("input"), { value: whereabouts(repeater, radio.position), placeholder: "where?", ariaLabel: `Where ${repeater.name} is` });
+    where.dataset.save = `where ${repeater.public_key}`;
+    words.append(Object.assign(document.createElement("b"), { textContent: repeater.name || "No name" }), where);
+    item.append(words);
+    return item;
+  });
+  $("repeater-list").replaceChildren(...parts);
+  await Promise.all([...$("repeater-list").querySelectorAll("img")].map((one) => one.decode().catch(() => {})));
 }
-
-function say(problem) {
-  $("problem").textContent = problem;
-  $("problem").hidden = !problem;
-}
-
-$("photo-file").onchange = async () => {
-  const [file] = $("photo-file").files;
-  $("photo-file").value = "";
-  if (!file) return;
-  say("");
-  const small = await smaller(file).catch(() => null);
-  if (!small) return say("That picture can’t be opened here. Try a JPEG or PNG.");
-  changePhoto("PUT", small).catch((error) => say(error.message));
-};
-$("remove-photo").onclick = () => changePhoto("DELETE").catch((error) => say(error.message));
 
 $("print").onclick = () => print();
 fill();

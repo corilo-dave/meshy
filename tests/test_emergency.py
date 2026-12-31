@@ -14,6 +14,14 @@ from meshy.service import Refused
 @pytest.mark.parametrize(
     ("text", "expected"),
     [
+        ("(Sam) [OK] all 3 fine", ("ok", "Sam")),
+        ("[HELP]", ("help", "")),
+        ("(Kit) [HEADS UP] smoke", ("heads", "Kit")),
+        ("@[Ann] (Sam) [OK] fine", ("ok", "Sam")),
+        ("(Sam) [WARNING] ice", None),  # a label, but not about how somebody is
+        ("(Sam) [NONSENSE] ice", None),
+        ("Is (Sam) [OK]?", None),
+        # As Meshy wrote them until the end of 2026
         ("OK - Sam: all 3 fine", ("ok", "Sam")),
         ("NEED HELP - Ann", ("help", "Ann")),
         ("TEST - Bob Lee: practice", ("test", "Bob Lee")),
@@ -79,14 +87,20 @@ async def test_choosing_who_to_tell(chat):
 async def test_a_check_in_is_a_plain_signed_message(chat):
     async with chat.running():
         id, emergency = await ready(chat)
-        with pytest.raises(Refused, match="your name"):
-            emergency.check_in("ok", "  ", "", "client-1")
         await check(chat, emergency, "help", "Sam: Lee", "  no water\n at home ")
-        assert chat.texts(id) == ["NEED HELP - Sam Lee: no water at home"]
+        assert chat.texts(id) == ["(Sam Lee) [HELP] no water at home"]
         view = emergency.overview()
         assert (view["mine"]["status"], view["active"]) == ("waiting", True)
         with pytest.raises(Refused, match="too long"):
             emergency.check_in("ok", "Sam", "x" * 160, "client-2")
+
+
+@scenario
+async def test_without_a_name_a_check_in_comes_from_the_radio(chat):
+    async with chat.running():
+        id, emergency = await ready(chat)
+        await check(chat, emergency, "ok", "  ", "")
+        assert chat.texts(id) == ["[OK]"]
 
 
 @scenario
@@ -194,7 +208,7 @@ async def test_calls_for_help_stay_until_that_person_is_ok(chat):
         assert first["name"] == "Oak St" and first["help"]["text"].endswith("hurt leg")
         assert first["kind"] == "ok"  # their latest, from someone else in the house
         assert second["name"] == "Zed" and second["help"] is None
-        await hear(chat, said("Oak St", "OK - ann: better now", 5))
+        await hear(chat, said("Oak St", "(ann) [OK] better now", 5))
         assert all(person["help"] is None for person in emergency.overview()["people"])
 
 
@@ -212,8 +226,8 @@ async def test_a_heads_up_is_a_warning_and_not_a_call_for_help(chat):
     async with chat.running():
         id, emergency = await ready(chat)
         sent = emergency.check_in("heads", "Sam", "smoke", "client-1")
-        assert sent["text"] == "HEADS UP - Sam: smoke"
-        assert emergency.overview()["mine"]["text"].startswith("HEADS UP")
+        assert sent["text"] == "(Sam) [HEADS UP] smoke"
+        assert emergency.overview()["mine"]["text"].startswith("(Sam) [HEADS UP]")
         await hear(chat, said("Bob", "NEED HELP - Bob", 1), said("Bob", "HEADS UP - Bob: fire", 2))
         (bob,) = emergency.overview()["people"]
         assert bob["kind"] == "heads"
@@ -225,7 +239,7 @@ async def test_telling_somebody_else_just_once(chat):
     async with chat.running():
         id, emergency = await ready(chat)
         emergency.check_in("ok", "Sam", "", "client-1", DM)
-        assert chat.texts(DM) == ["OK - Sam"] and chat.texts(id) == []
+        assert chat.texts(DM) == ["(Sam) [OK]"] and chat.texts(id) == []
         assert emergency.overview()["target"]["id"] == id
         with pytest.raises(Refused):
             emergency.check_in("ok", "Sam", "", "client-2", "ch-none")

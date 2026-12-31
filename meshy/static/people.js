@@ -113,13 +113,14 @@ const aboutButton = (name, onclick) => make("button", { type: "button", classNam
 
 function personRow(p) {
   const recent = p.last_heard && now() - p.last_heard < DAY;
+  const chat = chatBy(`dm-${p.public_key}`);
   const row = make(
     "button",
-    { className: "conversation with-face", onclick: () => startDirect(p) },
+    { className: `conversation with-face${chat?.unread ? " unread" : ""}${chat && chat.id === current ? " current" : ""}`, data: { focus: `person ${p.public_key}` }, onclick: () => startDirect(p) },
     badgeFor("people", p.name || "?"),
-    make("span", { className: "name" }, ...withRadio(p.name || "No name", p.radio_name)),
+    make("span", { className: "name" }, ...withRadio(p.name || "No name", p.radio_name), ...circleTag(inMyCircle(p.public_key))),
     make("span", { className: "when" }, ...(p.hops === null || !ADVANCED ? [] : route(p.hops))),
-    make("span", { className: `last${recent ? " recent" : ""}`, textContent: heardWords(p) }),
+    make("span", { className: `last${recent ? " recent" : ""}`, textContent: heardWords(p) }), ...unreadBadge(chat),
   );
   const about = aboutButton(p.name, () => showPerson(p));
   const edit = make("button", { type: "button", className: "icon edit", ariaLabel: `Change the name of ${p.name}`, title: "Change name" }, pencil());
@@ -157,6 +158,7 @@ function showPerson(p) {
   showNames(p, history);
   openSheet(
     "About this person",
+    ...pigeonCard(p.public_key.slice(0, 16), p.name, `${p.name}’s pigeon`, "Only for fun, and only on this device."),
     name,
     make("h3", { textContent: "Why are they here?" }),
     quiet(why),
@@ -168,7 +170,7 @@ function showPerson(p) {
     make("button", { type: "button", className: "primary", textContent: "Message", onclick: () => startDirect(p) }),
     make("h3", { textContent: "Groups with them" }),
     groupsOfPerson(p),
-    make("div", {}, ...(ADVANCED && way && p.path ? [choice("Show the route", hopWords(p.hops), () => showRoute(`Route to ${p.name}`, way, `to ${p.public_key}`))] : []), choice("Remove from contacts", "You can add them again later", () => showRemove(chat))),
+    make("div", {}, ...(ADVANCED && way && p.path ? [choice("Show the route", hopWords(p.hops), () => showRoute(`Route to ${p.name}`, way, `to ${p.public_key}`))] : []), removeContact(chat)),
     make("details", { className: "history" }, make("summary", { textContent: "Name history" }), history),
   );
 }
@@ -201,24 +203,19 @@ function countFold(name, count, always = false) {
 
 function drawPeople() {
   // News from the mesh must not throw away a name that is being typed.
-  if ($("people").querySelector(".name-editor")) return;
+  if ($("people-list").querySelector(".name-editor")) return;
   drawMe();
   const { contacts, found, others } = state.people;
-  $("show-people").textContent = contacts.length ? `People (${contacts.length})` : "People";
   // Anyone silent for over a month goes under a heading of their own.
   const silent = contacts.filter((p) => now() - p.last_heard > 30 * DAY);
   $("people-list").replaceChildren(...contacts.filter((p) => !silent.includes(p)).map(personRow));
   $("silent-list").replaceChildren(...silent.map(personRow));
-  countFold("people", contacts.length - silent.length, true);
+  countFold("people", contacts.length, true);
   countFold("silent", silent.length);
-  countFold("found", found.length, true);
+  $("manage-people").textContent = found.length ? `Manage people · ${found.length} heard, not added` : "Manage people";
   const count = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
   $("people-note").textContent =
     (!contacts.length ? "Nobody yet. " : silent.length === contacts.length ? "Nobody heard in the past month. " : "") + (others.repeaters ? `Your radio also knows ${count(others.repeaters, "repeater")}, shown on the map.` : "");
-  $("found-list").replaceChildren(...found.map(foundRow));
-  $("found-note").textContent = found.length
-    ? "Anyone can use any name. If it matters, check the key with them."
-    : "People appear here when their radio announces itself. Ask them to announce, or to send you their link.";
 }
 
 // Finding: one box for chats, people and links
@@ -229,7 +226,6 @@ function drawResults() {
   const text = $("find").value.trim();
   const searching = Boolean(text);
   $("results").hidden = !searching;
-  $("tabs").hidden = searching;
   $("list").classList.toggle("searching", searching);
   if (!searching || !state) return;
   if (looksLikeLink(text)) {
@@ -278,7 +274,7 @@ $("find").onkeydown = (event) => {
 };
 
 function clearFind() {
-  $("find").value = $("plain-find").value = "";
+  $("find").value = "";
   drawResults();
-  drawFindPeople();
+  drawManaged();
 }

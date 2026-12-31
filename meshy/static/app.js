@@ -70,6 +70,24 @@ const onUpdate = {
     drawHome();
     drawUpdate();
   },
+  photos({ photos }) {
+    if (!state) return;
+    state.photos = photos;
+    drawFacts();
+    drawDevices();
+    redrawCards();
+  },
+  place({ place }) {
+    if (!state) return;
+    state.place = place;
+    fitTell();
+  },
+  signs({ signs }) {
+    if (!state) return;
+    state.signs = signs;
+    drawSigns();
+    fitTell();
+  },
   plan({ plan }) {
     if (!state) return;
     state.plan = plan;
@@ -85,6 +103,7 @@ const onUpdate = {
     if (!state) return;
     state.radios = radios;
     drawRadioBar();
+    redrawCards();
     drawFacts();
     drawSettings();
   },
@@ -116,6 +135,7 @@ const onUpdate = {
     if (!state) return;
     const others = state.conversations.filter((c) => c.id !== conversation.id);
     state.conversations = [conversation, ...others];
+    if (conversation.channel_kind === "private") refreshCircles();
     drawList();
     if (conversation.id === current) {
       drawChatFrame();
@@ -129,6 +149,7 @@ const onUpdate = {
     else drawList();
   },
   message(message) {
+    refreshCircles();
     refreshHome();
     if (message.conversation_id !== current) return;
     if (message.receipt) return loadChat().catch(() => {}); // it changes other messages
@@ -138,6 +159,7 @@ const onUpdate = {
     addMessages([message]);
   },
   message_status(message) {
+    refreshCircles();
     refreshHome();
     if (message.conversation_id !== current || !shown.has(message.id)) return;
     if (message.status === "cancelled") shown.delete(message.id);
@@ -163,6 +185,7 @@ const onUpdate = {
   },
   // Someone was invited to a group, or a name was heard there.
   group({ id }) {
+    refreshCircles();
     refreshGroup(id);
     if (guide?.data.id === id) api("GET", `/channels/${id}/people`).then((people) => {
       guide.data.people = people;
@@ -205,6 +228,7 @@ async function reload() {
   refreshGroup();
   refreshHome(0);
   refreshServices(0);
+  refreshCircles(0);
   if (current) await loadChat();
 }
 
@@ -281,8 +305,11 @@ function preview(conversation) {
   if (last.service) return `${last.direction === "out" ? "You" : who(last.sender_name) || ""}${last.direction === "out" || last.sender_name ? ": " : ""}${last.service.withdrawn || last.service.receipt || isBlip(last.service) ? reportWords(last.service) : changeLine(last)}`;
   const shared = sharedContact(last.text);
   if (shared) return last.direction === "out" ? "You shared who you are" : `${last.sender_name ? `${who(last.sender_name)}: ` : ""}Shared a contact: ${shared.name}`;
-  if (last.direction === "out") return `You: ${last.text}`;
-  return last.sender_name ? `${who(last.sender_name)}: ${plainMentions(last.text)}` : plainMentions(last.text);
+  const { writer, words } = writerOf(last.text);
+  const said = labelInWords(words);
+  if (last.direction === "out") return `${writer && writer !== signer() ? writer : "You"}: ${said}`;
+  const beside = writer ? ` (${writer})` : "";
+  return last.sender_name ? `${who(last.sender_name)}${beside}: ${plainMentions(said)}` : writer ? `${writer}: ${plainMentions(said)}` : plainMentions(said);
 }
 
 /** A circle for a person, a square for a group, and # for a channel. */
@@ -297,37 +324,10 @@ function faceOf(c) {
 function drawList() {
   const order = (c) => c.last_message?.id ?? 0;
   state.conversations.sort((a, b) => order(b) - order(a) || a.title.localeCompare(b.title));
-  const focused = document.activeElement?.dataset?.id;
-  const draw = (c) => {
-    const last = c.last_message;
-    const today = last && dayName(last.created_at) === "Today";
-    const when = last ? (today ? clock(last.created_at) : dayName(last.created_at)) : "";
-    const row = make(
-      "button",
-      { className: "conversation with-face", data: { id: c.id }, onclick: () => openChat(c.id) },
-      faceOf(c),
-      make("span", { className: "name" }, ...withRadio(c.title, c.kind === "dm" ? c.radio_name : null)),
-      make("span", { className: "when", textContent: when }),
-      make("span", { className: "last", textContent: preview(c) }),
-    );
-    if (c.unread) {
-      const count = c.unread > 99 ? "99+" : String(c.unread);
-      row.append(make("span", { className: "badge", textContent: count, ariaLabel: `${count} unread` }));
-    }
-    row.classList.toggle("unread", c.unread > 0);
-    row.classList.toggle("current", c.id === current);
-    row.classList.toggle("left", !c.active);
-    return make("li", {}, row);
-  };
-  // A channel that was left only stays for its messages, in a list of its own.
-  const left = state.conversations.filter((c) => !c.active && c.last_message);
-  $("conversations").replaceChildren(...state.conversations.filter((c) => c.active).map(draw));
-  $("left-list").replaceChildren(...left.map(draw));
+  if (ADVANCED) drawSide();
   drawInvites();
-  countFold("left", left.length);
   drawResults();
   drawPlain();
-  if (focused) document.querySelector(`[data-id="${CSS.escape(focused)}"]`)?.focus();
   drawListening();
   // Rooms and sensors are not shown at the simple level, so do not count them there.
   const unread = state.conversations.reduce((sum, c) => sum + (c.device && !ADVANCED ? 0 : c.unread), 0);
@@ -399,20 +399,20 @@ function followAddress() {
     id = ADVANCED ? "home" : null;
     history.replaceState(history.state, "", id ? "#home" : "/");
   }
-  if (!ADVANCED && id === "home") id = null; // the simple level has one screen
+  if (!ADVANCED && id === "home") id = null; // the equipment is for the advanced level
+  if (id === "people") id = null; // it was a page once
   uncover();
   const homing = id === "home";
+  const circling = id === "circle";
   const guiding = id === "guide";
   const setting = id === "settings";
-  const peopling = ADVANCED && id === "people";
   reading = ADVANCED && id?.startsWith("bulletin-") ? { id: Number(id.slice(9)) } : null;
-  if (homing || peopling || setting || guiding || id?.startsWith("bulletin-")) id = null;
-  for (const [name, open] of [["setting", setting], ["homing", homing], ["peopling", peopling], ["reading", Boolean(reading)], ["chatting", Boolean(id)]]) $("app").classList.toggle(name, open);
+  if (homing || circling || setting || guiding || id?.startsWith("bulletin-")) id = null;
+  for (const [name, open] of [["setting", setting], ["homing", homing], ["circling", circling], ["reading", Boolean(reading)], ["chatting", Boolean(id)]]) $("app").classList.toggle(name, open);
   showGuidePane(guiding);
-  if (peopling) showList("people");
   drawPanels();
   drawSettings();
-  if (homing || peopling) {
+  if (homing || circling || !id) {
     drawHome();
     refreshHome(0);
   }
@@ -449,6 +449,7 @@ $("back").onclick = () => {
   backToList();
 };
 addEventListener("popstate", () => {
+  if ($("sheet").open && !history.state?.sheet && sheetBack()) return;
   if (location.hash === "#guide" && !$("sheet").open) {
     if (!guide) return history.back(); // left behind by a guide that something else took the place of
     if (!history.state?.step && goneBack()) return;
@@ -461,7 +462,14 @@ addEventListener("hashchange", followAddress);
 
 const showAboutBulletins = () => openSheet("How bulletins work", $("about-bulletins").content.cloneNode(true));
 
-const primerParts = () => [$("primer").content.cloneNode(true), make("h3", { textContent: "Bulletins, which are Meshy’s own" }), $("about-bulletins").content.cloneNode(true)];
+function primerParts() {
+  const primer = $("primer").content.cloneNode(true);
+  primer.querySelector(".watch").onclick = (event) => {
+    event.preventDefault();
+    watchSlides(guide?.walk ? "radio" : "primer");
+  };
+  return [primer, make("h3", { textContent: "Bulletins, which are Meshy’s own" }), $("about-bulletins").content.cloneNode(true)];
+}
 /** In the guide it is one more step, so the arrow leads back to where one was. */
 const showPrimer = () => (guide ? guideTo("primer") : openSheet("How MeshCore works", ...primerParts()));
 
@@ -472,7 +480,6 @@ function backToList() {
 
 function goHome() {
   $("sheet").close();
-  if (ADVANCED && roomForHome.matches) return openPage("home");
   if (!location.hash) return;
   backToList();
 }
@@ -488,26 +495,16 @@ function openPage(name) {
 
 // The lists, and what the buttons do
 
-function showList(name) {
-  clearFind();
-  for (const list of ["chats", "people", "bulletins"]) {
-    $(list).hidden = list !== name;
-    $(`show-${list}`).ariaPressed = String(list === name);
-  }
-}
 $("leave-home").onclick = leaveHome;
-$("open-settings").onclick = () => openPage("settings");
-$("open-plan").onclick = () => showGuide("plan");
+$("announce").onclick = announceRadio;
 $("check-everything").onclick = () => showGuide("checkup");
-$("change-topic").append(`Topic: ${TOPICS[topic()]}`, make("small", { textContent: "Decides which pins are offered" }));
-$("change-topic").onclick = showTopic;
+$("choose-signs").onclick = showSigns;
 startTell();
 $("open-guide").onclick = () => showGuide();
 $("close-guide").onclick = closeGuide;
 $("guide-back").onclick = guideBack;
-$("close-settings").onclick = () => (ADVANCED ? openPage("home") : goHome()); // where its button is
+$("close-settings").onclick = goHome;
 placeButtons();
-$("more-primer").onclick = showPrimer;
 $("add-device").onclick = chooseKind;
 $("send-picked").onclick = sendPicked;
 $("radio-bar").onclick = showRadios;
@@ -525,15 +522,7 @@ $("alarm").oncancel = (event) => {
 };
 $("report-something").setAttribute("aria-haspopup", "true");
 $("bulletins-help").onclick = showAboutBulletins;
-// People has a page of its own. The other lists go with whatever is open, or with the radio.
-$("show-people").onclick = showPeople;
-$("show-radio").onclick = () => openPage("home"); // only on a phone: elsewhere that page is where one starts
-for (const name of ["chats", "bulletins"]) {
-  $(`show-${name}`).onclick = () => {
-    if ($("app").classList.contains("peopling")) goHome();
-    showList(name);
-  };
-}
+for (const button of document.querySelectorAll("[data-manage]")) button.onclick = () => showManage(button.dataset.manage);
 $("leave-bulletin").onclick = () => $("back").onclick();
 for (const name of PANELS) {
   $(`open-${name}`).onclick = () => (isOpen(name) ? closePanel(name) : showPanel(name));
@@ -542,15 +531,14 @@ for (const name of PANELS) {
 $("chat-map").onclick = () => showPanel("map");
 $("map-grow").onclick = () => growMap(!$("app").classList.contains("map-wide"));
 
-// The parts of the People list open and close. Each device remembers which are open.
+// The parts of the list open and close. Each device remembers which are open.
 for (const fold of document.querySelectorAll(".fold")) {
-  const equipment = Boolean(fold.closest("#home")); // all of it is worth seeing at once
-  const key = equipment ? `equipment ${fold.id}` : fold.id;
-  fold.open = (localStorage.getItem(key) ?? (equipment || fold.id === "people-fold" ? "open" : "closed")) === "open";
+  const key = `part ${fold.id}`;
+  fold.open = (localStorage.getItem(key) ?? (fold.id === "left-fold" ? "closed" : "open")) === "open";
   fold.ontoggle = () => localStorage.setItem(key, fold.open ? "open" : "closed");
 }
 
-// My equipment: the page that the advanced level opens with
+// My equipment: a page of the advanced level, with its list in the side panel
 
 /** Its figures and charts change with every transmission, so they are only drawn while in sight. */
 const equipmentOpen = () => $("app").classList.contains("homing");
@@ -566,7 +554,8 @@ function drawFacts() {
   const { radio, simulated } = state;
   drawRadios();
   $("active-radio").hidden = noRadio();
-  $("active-radio").dataset.colour = state.radios.find((r) => r.now).colour;
+  $("announce").hidden = radio.status !== "connected";
+  $("active-radio").dataset.colour = state.radios.length > 1 ? state.radios.find((r) => r.now).colour : "";
   $("active-title").textContent = `${state.radios.length > 1 ? "The active radio" : "How it is doing"}: ${radio.name || RADIO[radio.status]}`;
   const { stats } = radio;
   // What tells whether it works comes first. A dash keeps the place of what is not known yet.
@@ -646,8 +635,7 @@ startMap();
 // A scanned code brings the access code along. The part after # never leaves the phone
 // by itself, and it is taken out of the address at once.
 const given = location.hash.startsWith("#code=") ? decodeURIComponent(location.hash.slice(6)) : "";
-// On a phone, the lists come first.
-if (given || !location.hash) history.replaceState(null, "", ADVANCED && roomForHome.matches ? "#home" : "/");
+if (given || !location.hash) history.replaceState(null, "", "/");
 followAddress();
 api("GET", "/state").then(connect, (error) => {
   if (!(error instanceof Unreachable)) {

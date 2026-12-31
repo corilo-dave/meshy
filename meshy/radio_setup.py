@@ -20,6 +20,7 @@ from .errors import Refused
 log = logging.getLogger("meshy")
 
 NAME = "MeshCore"
+NONE = "none"  # in place of a choice
 SCAN_SECONDS = 8
 PAIR_SECONDS = 60
 # Makers of the USB chips on radio boards. Other ports are listed after these.
@@ -36,6 +37,8 @@ class RadioSetup:
     def current(self) -> RadioConfig | None:
         """How to reach the radio, or None if nobody has said so yet."""
         saved = self.db.get("radio_choice")
+        if saved == NONE:
+            return None
         if saved and not self.fake:
             return replace(self.config, **json.loads(saved))
         return None if self.config.transport == "ask" else self.config
@@ -60,6 +63,10 @@ class RadioSetup:
         self.check(transport, where)
         field = "ble_address" if transport == "ble" else "serial_port"
         self.db.set("radio_choice", json.dumps({"transport": transport, field: where}))
+
+    def choose_none(self) -> None:
+        """Also if config.toml names one: the owner removed it."""
+        self.db.set("radio_choice", NONE)
 
     async def find(self) -> dict:
         if self.fake:  # never looks for a real one

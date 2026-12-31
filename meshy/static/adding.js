@@ -2,18 +2,6 @@
 
 // Adding people, starting and joining groups and channels, and leaving them.
 
-$("add-group").onclick = () =>
-  openSheet(
-    "Add a group or channel",
-    make(
-      "div",
-      {},
-      choice("Create a private group", "Only people you invite can read it", () => showPrivate(false)),
-      choice("Join a private group", "With a key someone gave you", () => showPrivate(true)),
-      choice("Join a channel", "By name, or one that is active near you. Strangers can read it", showJoin),
-    ),
-  );
-
 function added(person) {
   clearFind();
   if (person.type !== 1) return reload().then(() => showDevice(person.public_key), () => {});
@@ -77,17 +65,32 @@ function showCard(person) {
   openSheet(`${person.name} is added`, ...parts);
 }
 
-function showRemove(c) {
-  const form = sheetForm("Remove", [quiet(deviceBy(c.public_key) ? "Your radio and Meshy forget it, with its password. Its messages stay here, and you can add it again." : "You won’t be able to write to each other until you add them again.")],
-    () => api("DELETE", `/contacts/${c.public_key}`), () => {
-      $("sheet").close();
-      reload().catch(() => {});
-    });
-  openSheet(`Remove ${c.title}?`, form);
-}
+const removeContact = (c) => holdChoice("Remove from contacts", "Your messages stay. You can’t write to each other until you add them again.", async () => {
+  await api("DELETE", `/contacts/${c.public_key}`);
+  $("sheet").close();
+  toast(`${c.title} is removed.`);
+  reload().catch(() => {});
+});
 
-$("add-person").onclick = () => showAdd();
-$("my-card").onclick = () => (state.radio.public_key ? showShareMe() : showMe());
+/** A room or a sensor, from its own page. Afterwards one is back in the list of them. */
+const removeDevice = (d) => holdChoice(`Remove this ${d.kind}`, "Your radio and Meshy forget it, with its password. Its messages stay here, and you can add it again.", async () => {
+  const box = $("sheet-body").querySelector(".device-now");
+  box.leaving = true; // or else its page closes as soon as the radio has forgotten it
+  try {
+    await api("DELETE", `/contacts/${d.public_key}`);
+  } catch (error) {
+    box.leaving = false;
+    throw error;
+  }
+  await reload().catch(() => {});
+  state.people.devices = state.people.devices.filter((one) => one.public_key !== d.public_key);
+  toast(`${d.name} is removed.`);
+  if (!box.isConnected) return; // another page was opened meanwhile
+  chooseDevice(d.kind);
+  sheetsBelow = sheetsBelow.filter((page) => page.title !== d.name);
+  sheetButtons();
+});
+
 
 function startDirect(person) {
   const id = `dm-${person.public_key}`;

@@ -21,6 +21,7 @@
 <script src="/static/home.js" defer></script>
 <script src="/static/devices.js" defer></script>
 <script src="/static/services.js" defer></script>
+<script src="/static/signs.js" defer></script>
 <script src="/static/bulletin.js" defer></script>
 <script src="/static/pinned.js" defer></script>
 <script src="/static/receipts.js" defer></script>
@@ -28,10 +29,19 @@
 <script src="/static/tell.js" defer></script>
 <script src="/static/me.js" defer></script>
 <script src="/static/links.js" defer></script>
+<script src="/static/photo.js" defer></script>
+<script src="/static/avatar.js" defer></script>
 <script src="/static/radio.js" defer></script>
 <script src="/static/alarm.js" defer></script>
 <script src="/static/telemetry.js" defer></script>
+<script src="/static/flock.js" defer></script>
+<script src="/static/circle.js" defer></script>
+<script src="/static/overview.js" defer></script>
+<script src="/static/side.js" defer></script>
+<script src="/static/pigeons.js" defer></script>
+<script src="/static/manage.js" defer></script>
 <script src="/static/simple.js" defer></script>
+<script src="/static/hello.js" defer></script>
 <script src="/static/setup.js" defer></script>
 <script src="/static/guide.js" defer></script>
 <script src="/static/chat.js" defer></script>
@@ -45,56 +55,77 @@
 <body>
 <noscript>Meshy needs JavaScript.</noscript>
 
-<!-- The carrier emu: only a head on a long neck, a bit puzzled, with a letter in its beak. It
-     sleeps when the radio is not connected. Never put it beside a call for help. With the
-     bulletins for a protest it has a mohawk. -->
+<!-- The homing pigeon: it carried messages when nothing else worked. It has a letter in its
+     satchel. It sleeps when the radio is not connected, and then the satchel is shut. Never put it
+     beside a call for help. -->
 <svg id="drawings" width="0" height="0" aria-hidden="true">
-  <symbol id="emu" viewBox="0 0 80 100">
-    <path fill="#7fa79f" d="M32 100c-2-17 1-27-1-44h18c-1 17 3 27 1 44z"/><path fill="#6a928a" d="M31.5 60c5 5 13 5 17.3 1l-.3-5H31z"/>
-    <path fill="#7a604e" d="M17 100c1-6 6-8 10-8l2 4 5-7 6 7 6-7 5 7 2-4c4 0 9 2 10 8z"/>
-    <g transform="rotate(-8 40 42)">
-      <path class="hair" fill="none" stroke="#7a604e" stroke-width="3.4" stroke-linecap="round" d="M40 20q-2-10 1-17M35 21q-5-8-5-15M45 21q4-8 6-14M30 23q-7-5-10-11M50 23q7-4 11-9"/>
-      <path class="punk" fill="#e0457b" stroke="#a8345f" stroke-width="1.4" stroke-linejoin="round" d="M29 23 25 7l8 6 3-12 5 10 7-9 1 12 8-4-6 14z"/>
-      <ellipse cx="40" cy="37" rx="21" ry="18" fill="#7fa79f"/>
-      <g class="awake">
-        <circle cx="30.5" cy="35" r="7.5" fill="#fff"/><circle cx="50" cy="34" r="9.5" fill="#fff"/><circle cx="32" cy="36" r="3.3" fill="#25332c"/><circle cx="48.5" cy="32.5" r="3.7" fill="#25332c"/>
-        <path fill="#c67d1c" d="M32 55h16c0 6-4 10-8 10s-8-4-8-10z"/>
-        <g transform="translate(40 56) rotate(3)"><rect x="-23" y="-7" width="46" height="14" rx="3" fill="#fff6df" stroke="#a9803f" stroke-width="2"/><g fill="#ead6a8" stroke="#a9803f" stroke-width="2"><ellipse cx="-23" rx="3.4" ry="7"/><ellipse cx="23" rx="3.4" ry="7"/></g><path fill="none" stroke="#a9803f" stroke-width="1.3" d="M23-3a1.5 3 0 1 0 .1 5"/><path fill="#df5f86" d="M7-7.8h5.5V7.8H7z"/><path stroke="#df5f86" stroke-width="2.8" stroke-linecap="round" d="m9.7 7-4 8M9.7 7l4.5 7"/></g>
-        <path fill="#e59a2f" d="M29 49c4-6 18-6 22 0 .5 4-4 7.5-11 7.500S28.5 53 29 49z"/><path stroke="#c67d1c" stroke-width="1.8" stroke-linecap="round" d="M36.5 48.500v1.600M43.5 48.500v1.6"/>
-      </g>
-      <g class="shut">
-        <path fill="none" stroke="#25332c" stroke-width="2.8" stroke-linecap="round" d="M25 38q5.5 4.5 11 0M44 38q5.5 4.5 11 0"/>
-        <path fill="#e59a2f" d="M30 49c4-5 16-5 20 0 0 5-5 10-10 10s-10-5-10-10z"/><path fill="none" stroke="#c67d1c" stroke-width="1.8" stroke-linecap="round" d="M32 52q8 3 16 0"/>
-      </g>
+  <symbol id="pigeon" viewBox="0 0 132 100">
+    <path fill="#6f957c" d="M36 56 8 66c-4 2-4 9 0 11l34 3z"/>
+    <path fill="none" stroke="#d9728f" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" d="M57 82v13m-5 3 5-3 7 2M69 82v13m-5 3 5-3 7 2"/>
+    <path fill="#9dbda4" d="M27 60c0-20 18-29 38-28 2-19 12-26 23-24 11 2 15 12 13 24-1 9-5 17-7 27-4 19-20 28-37 28-18 0-30-11-30-27z"/>
+    <path fill="#e896ae" d="M66 34c8 8 22 9 34 3-1 8-4 14-6 22-10 3-23-2-30-13z"/>
+    <path fill="#f6c9d5" d="M64 46c7 9 19 13 30 11l-1 5c-12 2-24-2-31-10z"/>
+    <path fill="#6f957c" d="M33 57c8-12 30-12 43 5-9 13-29 16-42 9-4-3-4-9-1-14z"/>
+    <path fill="none" stroke="#dcebdd" stroke-width="2.4" stroke-linecap="round" d="M45 66c7 1 14-1 19-5M42 59c6 1 11 0 15-2"/>
+    <path fill="none" stroke="#7f4728" stroke-width="3.4" stroke-linecap="round" d="M99 37Q80 46 62 58"/>
+    <g transform="translate(56 66) rotate(-6) scale(1.15)" stroke="#7f4728" stroke-width="1.8" stroke-linejoin="round">
+      <g class="awake"><path fill="#fff6df" stroke="#a9803f" stroke-width="1.6" d="m-7-19 15-2 2 14-15 2z"/><path fill="none" stroke="#c9a56a" stroke-width="1.4" stroke-linecap="round" d="m-3.5-15 8-1M-3-11.5l8-1"/></g>
+      <rect x="-14" y="-9" width="28" height="20" rx="4" fill="#a5633c"/><path fill="#b97446" d="M-14-6q0-3 3-3h22q3 0 3 3v3q-6 7-14 7t-14-7z"/><rect x="-2.5" y="1" width="5" height="5.5" rx="1.2" fill="#f0c25a" stroke="none"/>
     </g>
+    <g class="awake">
+      <circle cx="89" cy="20" r="4" fill="#25332c"/><circle cx="90.4" cy="18.6" r="1.3" fill="#fff"/>
+    </g>
+    <path fill="#e0a043" d="M101 20c5 0 9 2 11 5-3 3-7 4-12 4z"/>
+    <path class="shut" fill="none" stroke="#25332c" stroke-width="2.4" stroke-linecap="round" d="M84.5 20c2.5 3 6.5 3 9 0"/>
   </symbol>
-  <!-- The same emu for the advanced screen: with goggles, which it pushes up to sleep. -->
-  <symbol id="goggles-emu" viewBox="0 0 80 100">
-    <path fill="#7fa79f" d="M32 100c-2-17 1-27-1-44h18c-1 17 3 27 1 44z"/><path fill="#6a928a" d="M31.5 60c5 5 13 5 17.3 1l-.3-5H31z"/>
-    <path fill="#7a604e" d="M17 100c1-6 6-8 10-8l2 4 5-7 6 7 6-7 5 7 2-4c4 0 9 2 10 8z"/>
-    <g transform="rotate(-8 40 42)">
-      <path class="hair" fill="none" stroke="#7a604e" stroke-width="3.4" stroke-linecap="round" d="M40 20q-2-10 1-17M35 21q-5-8-5-15M45 21q4-8 6-14M30 23q-7-5-10-11M50 23q7-4 11-9"/>
-      <path class="punk" fill="#e0457b" stroke="#a8345f" stroke-width="1.4" stroke-linejoin="round" d="M29 23 25 7l8 6 3-12 5 10 7-9 1 12 8-4-6 14z"/>
-      <ellipse cx="40" cy="37" rx="21" ry="18" fill="#7fa79f"/>
-      <g class="awake">
-        <path stroke="#4d3423" stroke-width="6" d="M19.5 34h41"/><circle cx="30.5" cy="35" r="7.5" fill="#fff"/><circle cx="50" cy="34" r="9.5" fill="#fff"/><circle cx="32" cy="36" r="3.3" fill="#25332c"/><circle cx="48.5" cy="32.5" r="3.7" fill="#25332c"/>
-        <g fill="none" stroke="#b9772f" stroke-width="3.6"><circle cx="30.5" cy="35" r="9"/><circle cx="50" cy="34" r="11"/><path stroke="#5cc7d6" stroke-width="2.2" stroke-linecap="round" d="M25.5 33a5.5 5.5 0 0 1 3-3M43.5 31a7.5 7.5 0 0 1 4-4.2"/></g>
-        <path fill="#c67d1c" d="M32 55h16c0 6-4 10-8 10s-8-4-8-10z"/>
-        <g transform="translate(40 56) rotate(3)"><rect x="-23" y="-7" width="46" height="14" rx="3" fill="#fff6df" stroke="#a9803f" stroke-width="2"/><g fill="#ead6a8" stroke="#a9803f" stroke-width="2"><ellipse cx="-23" rx="3.4" ry="7"/><ellipse cx="23" rx="3.4" ry="7"/></g><path fill="none" stroke="#a9803f" stroke-width="1.3" d="M23-3a1.5 3 0 1 0 .1 5"/><path fill="#df5f86" d="M7-7.8h5.5V7.8H7z"/><path stroke="#df5f86" stroke-width="2.8" stroke-linecap="round" d="m9.7 7-4 8M9.7 7l4.5 7"/></g>
-        <path fill="#e59a2f" d="M29 49c4-6 18-6 22 0 .5 4-4 7.5-11 7.500S28.5 53 29 49z"/><path stroke="#c67d1c" stroke-width="1.8" stroke-linecap="round" d="M36.5 48.500v1.600M43.5 48.500v1.6"/>
-      </g>
-      <g class="shut">
-        <path stroke="#4d3423" stroke-width="5" d="M22 25h36"/><g fill="#bfe6ea" stroke="#b9772f" stroke-width="3.4"><circle cx="31" cy="23" r="7.5"/><circle cx="49" cy="23" r="7.5"/></g>
-        <path fill="none" stroke="#25332c" stroke-width="2.8" stroke-linecap="round" d="M25 38q5.5 4.5 11 0M44 38q5.5 4.5 11 0"/>
-        <path fill="#e59a2f" d="M30 49c4-5 16-5 20 0 0 5-5 10-10 10s-10-5-10-10z"/><path fill="none" stroke="#c67d1c" stroke-width="1.8" stroke-linecap="round" d="M32 52q8 3 16 0"/>
-      </g>
+  <!-- The same one with a headset, for the advanced screen. -->
+  <symbol id="headset-pigeon" viewBox="0 0 132 100">
+    <path fill="#6f957c" d="M36 56 8 66c-4 2-4 9 0 11l34 3z"/>
+    <path fill="none" stroke="#d9728f" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" d="M57 82v13m-5 3 5-3 7 2M69 82v13m-5 3 5-3 7 2"/>
+    <path fill="#9dbda4" d="M27 60c0-20 18-29 38-28 2-19 12-26 23-24 11 2 15 12 13 24-1 9-5 17-7 27-4 19-20 28-37 28-18 0-30-11-30-27z"/>
+    <path fill="#e896ae" d="M66 34c8 8 22 9 34 3-1 8-4 14-6 22-10 3-23-2-30-13z"/>
+    <path fill="#f6c9d5" d="M64 46c7 9 19 13 30 11l-1 5c-12 2-24-2-31-10z"/>
+    <path fill="#6f957c" d="M33 57c8-12 30-12 43 5-9 13-29 16-42 9-4-3-4-9-1-14z"/>
+    <path fill="none" stroke="#dcebdd" stroke-width="2.4" stroke-linecap="round" d="M45 66c7 1 14-1 19-5M42 59c6 1 11 0 15-2"/>
+    <path fill="none" stroke="#7f4728" stroke-width="3.4" stroke-linecap="round" d="M99 37Q80 46 62 58"/>
+    <g transform="translate(56 66) rotate(-6) scale(1.15)" stroke="#7f4728" stroke-width="1.8" stroke-linejoin="round">
+      <g class="awake"><path fill="#fff6df" stroke="#a9803f" stroke-width="1.6" d="m-7-19 15-2 2 14-15 2z"/><path fill="none" stroke="#c9a56a" stroke-width="1.4" stroke-linecap="round" d="m-3.5-15 8-1M-3-11.5l8-1"/></g>
+      <rect x="-14" y="-9" width="28" height="20" rx="4" fill="#a5633c"/><path fill="#b97446" d="M-14-6q0-3 3-3h22q3 0 3 3v3q-6 7-14 7t-14-7z"/><rect x="-2.5" y="1" width="5" height="5.5" rx="1.2" fill="#f0c25a" stroke="none"/>
     </g>
+    <g class="awake">
+      <circle cx="89" cy="20" r="4" fill="#25332c"/><circle cx="90.4" cy="18.6" r="1.3" fill="#fff"/>
+    </g>
+    <path fill="#e0a043" d="M101 20c5 0 9 2 11 5-3 3-7 4-12 4z"/>
+    <path class="shut" fill="none" stroke="#25332c" stroke-width="2.4" stroke-linecap="round" d="M84.5 20c2.5 3 6.5 3 9 0"/>
+    <path fill="none" stroke="#50636f" stroke-width="4" stroke-linecap="round" d="M78.5 18C78 5 93 2 98.5 11.5"/>
+    <rect x="73" y="14.5" width="11" height="14" rx="5" fill="#33424c" stroke="#50636f" stroke-width="2"/>
+    <path fill="none" stroke="#50636f" stroke-width="2.2" stroke-linecap="round" d="M79 29c3 5 9 6 15 3.5"/><circle cx="95" cy="32" r="2.6" fill="#33424c" stroke="#50636f"/>
+  </symbol>
+  <!-- Two of the flock, without a satchel, in the colour that they are given (flock.js) -->
+  <symbol id="sitting" viewBox="0 0 132 100">
+    <path fill="currentColor" d="M36 56 8 66c-4 2-4 9 0 11l34 3z" opacity=".75"/>
+    <path fill="none" stroke="#d9728f" stroke-width="4" stroke-linecap="round" d="M57 82v13M69 82v13"/>
+    <path fill="currentColor" d="M27 60c0-20 18-29 38-28 2-19 12-26 23-24 11 2 15 12 13 24-1 9-5 17-7 27-4 19-20 28-37 28-18 0-30-11-30-27z"/>
+    <path fill="#e896ae" d="M66 34c8 8 22 9 34 3-1 8-4 14-6 22-10 3-23-2-30-13z" opacity=".85"/>
+    <path fill="#25332c" opacity=".18" d="M33 57c8-12 30-12 43 5-9 13-29 16-42 9-4-3-4-9-1-14z"/>
+    <path fill="#e0a043" d="M101 20c5 0 9 2 11 5-3 3-7 4-12 4z"/>
+    <circle cx="89" cy="20" r="4.5" fill="#25332c"/>
+  </symbol>
+  <symbol id="flying" viewBox="0 0 132 100">
+    <path fill="currentColor" opacity=".7" d="M58 50C52 32 58 12 74 2c2 16 4 30-2 46z"/>
+    <path fill="currentColor" d="M4 62c10-3 20-6 28-10 14-8 34-10 50-6 3-10 12-15 21-12 8 3 11 10 9 18-3 12-14 22-30 26-18 4-36 1-48-8-10 1-21 0-30-8z"/>
+    <path fill="#e896ae" opacity=".85" d="M83 46c6 6 17 8 28 5-2 8-6 13-11 17-9-3-15-12-17-22z"/>
+    <path fill="#25332c" opacity=".16" d="M44 56c10-6 28-6 36 2-8 10-26 14-38 8-3-3-2-8 2-10z"/>
+    <path fill="currentColor" d="M46 56C34 42 30 22 40 6c14 10 26 26 30 48-6 8-18 8-24 2z"/>
+    <path fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="2.4" stroke-linecap="round" d="M42 20c4 10 8 18 14 26M50 22c4 8 6 14 10 20"/>
+    <path fill="#e0a043" d="M111 42c5 0 9 2 11 5-3 2-7 3-11 3z"/>
+    <circle cx="103" cy="43" r="4" fill="#25332c"/>
   </symbol>
 </svg>
 
 <main id="login" hidden>
   <form id="login-form">
-    <svg class="emu" viewBox="0 0 80 100" aria-hidden="true"><use href="#emu"/></svg>
+    <svg class="pigeon" viewBox="0 0 132 100" aria-hidden="true"><use href="#pigeon"/></svg>
     <h1>Meshy</h1>
     <label for="code">Access code</label>
     <input id="code" inputmode="numeric" autocomplete="one-time-code" required>
@@ -111,6 +142,7 @@
   <p id="banner" role="status" hidden></p>
   <section id="list" aria-label="Conversations">
     <header class="status-panel"></header>
+    <nav id="cards" aria-label="Me, my circle and my equipment"></nav>
     <div id="finder">
       <input id="find" type="search" aria-label="Find a person or channel, or paste a link" placeholder="Find a name" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
       <button id="open-map" class="icon" title="Map" aria-label="Map" aria-pressed="false">
@@ -118,61 +150,46 @@
       </button>
     </div>
     <div id="results" hidden></div>
-    <nav id="tabs" aria-label="Lists">
-      <button id="show-chats" aria-pressed="true">Chats</button>
-      <button id="show-people" aria-pressed="false">People</button>
-      <button id="show-bulletins" aria-pressed="false">Bulletins</button>
-      <button id="show-radio" title="My equipment" aria-pressed="false">Radio</button>
-    </nav>
-    <div id="chats">
-      <div class="pair"><button id="add-group" type="button" class="secondary">Add a group or channel</button></div>
+    <div id="side-list">
       <div id="invites"></div>
-      <p id="listening" class="note" hidden></p>
-      <ul id="conversations"></ul>
+      <section id="new-part" hidden>
+        <h2 class="section">New</h2>
+        <ul id="new-list"></ul>
+      </section>
+      <details id="bulletins-fold" class="fold">
+        <summary><h2>Bulletins</h2> <span class="count"></span></summary>
+        <div id="automatic-list"></div>
+        <ul id="bulletins-list"></ul>
+        <p id="bulletins-note" class="note"></p>
+        <div class="fold-foot"><button id="report-something" type="button" class="plain">Add a bulletin</button><button id="choose-signs" type="button" class="plain">Pins to choose from</button><button id="bulletins-help" type="button" class="plain">How they work</button></div>
+              </details>
+      <details id="groups-fold" class="fold">
+        <summary><h2>Groups</h2> <span class="count"></span></summary>
+        <ul id="groups-list"></ul>
+        <div class="fold-foot"><button type="button" class="plain" data-manage="groups">Manage groups</button></div>
+      </details>
+      <details id="people-fold" class="fold">
+        <summary><h2>People</h2> <span class="count"></span></summary>
+        <ul id="people-list"></ul>
+        <details id="silent-fold">
+          <summary>Not heard for over a month <span class="count"></span></summary>
+          <ul id="silent-list"></ul>
+        </details>
+        <p id="people-note" class="note"></p>
+        <div class="fold-foot"><button id="manage-people" type="button" class="plain" data-manage="people">Manage people</button></div>
+      </details>
+      <details id="channels-fold" class="fold">
+        <summary><h2>Channels and rooms</h2> <span class="count"></span></summary>
+        <p id="listening" class="note" hidden></p>
+        <ul id="channels-list"></ul>
+        <div class="fold-foot"><button type="button" class="plain" data-manage="channels">Manage channels</button></div>
+      </details>
       <details id="left-fold" class="fold">
         <summary><h2>Left</h2> <span class="count"></span></summary>
         <ul id="left-list"></ul>
       </details>
     </div>
-    <div id="bulletins" hidden>
-      <div class="pair"><button id="report-something" type="button" class="secondary">Add a bulletin</button></div>
-      <div id="automatic-list"></div>
-      <ul id="bulletins-list"></ul>
-      <p id="bulletins-note" class="note"></p>
-      <button id="bulletins-help" type="button" class="plain">How bulletins work</button>
-      <button id="change-topic" type="button" class="choice"></button>
-    </div>
-    <div id="people" hidden>
-      <div class="pair">
-        <button id="add-person" class="secondary">Add someone</button>
-        <button id="my-card" class="secondary">Share who I am</button>
-      </div>
-      <div id="me"></div>
-      <details id="people-fold" class="fold">
-        <summary><h2>Contacts</h2> <span class="count"></span></summary>
-        <ul id="people-list"></ul>
-        <p id="people-note" class="note"></p>
-      </details>
-      <details id="silent-fold" class="fold">
-        <summary><h2>Not heard for over a month</h2> <span class="count"></span></summary>
-        <ul id="silent-list"></ul>
-      </details>
-      <details id="found-fold" class="fold">
-        <summary><h2>Heard, not added yet</h2> <span class="count"></span></summary>
-        <ul id="found-list"></ul>
-        <p id="found-note" class="note"></p>
-      </details>
-      <details id="explain">
-        <summary>How contacts work</summary>
-        <h3>What is a contact?</h3>
-        <p>Someone whose key is saved on your radio, so you can write to each other privately. It does not mean that you know them, or that they are nearby.</p>
-        <h3>What is announcing?</h3>
-        <p>Your radio calls out “I’m here” with its name and key, and its position if you share that. Others who hear it can add you. Radios that people chat from do it only when someone presses <i>Announce my radio</i>, and only radios that are on at that moment hear it.</p>
-        <h3>Who is online?</h3>
-        <p>MeshCore can’t say. Radios stay silent when idle, so Meshy shows when it last heard from each person: an announcement, a message, or a delivery confirmation. Hearing from someone in a channel does not count, because names there can’t be verified.</p>
-        <button id="more-primer" type="button" class="secondary">How MeshCore works</button>
-      </details>
-    </div>
+    <div id="side-equipment"></div>
   </section>
 
   <section id="plain" aria-label="Your people, groups and channels">
@@ -181,45 +198,57 @@
       <div id="plain-urgent"></div>
       <div id="plain-invites"></div>
       <section id="plain-start" hidden></section>
-      <div id="plain-do">
-        <section id="find-people" aria-labelledby="find-title">
-          <h2 id="find-title">Find your people</h2>
-          <input id="plain-find" type="search" aria-label="A name, a radio, or a link they sent you" placeholder="A name, a radio, or their link" autocomplete="off" autocapitalize="off" spellcheck="false">
-          <div id="plain-found"></div>
-          <button id="add-another-way" type="button" class="plain">Add a person another way</button>
-        </section>
+      <div id="plain-cards"></div>
+      <div id="plain-news"></div>
+      <section id="plain-circles" hidden></section>
+      <div id="plain-rows"></div>
+    </div>
+    <div id="plain-foot">
+      <button id="open-guide" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8zM10.3 3h3.4l.5 2.6 1.7.9 2.5-.9 1.7 2.9-2 1.8v1.9l2 1.8-1.7 2.9-2.5-.9-1.7.9-.5 2.6h-3.4l-.5-2.6-1.7-.9-2.5.9-1.7-2.9 2-1.8v-1.9l-2-1.8 1.7-2.9 2.5.9 1.7-.9z"/></svg><span><b>Everything else</b><small>Set up, settings and help</small></span><svg class="on" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+    </div>
+  </section>
+
+  <section id="plain-home" aria-labelledby="circle-title">
+    <header>
+      <button id="leave-circle" class="icon" aria-label="Back to the list"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <h2 id="circle-title">My circle</h2>
+      <button id="change-circle" type="button" class="plain">Change</button>
+    </header>
+    <div>
+      <div id="my-circle">
+        <div id="home-news"></div>
+        <section id="overview-state" aria-labelledby="overview-title" hidden></section>
+        <div id="plain-two"></div>
         <section id="tell-box" aria-labelledby="tell-title">
-          <h2 id="tell-title">Let your people know</h2>
+          <h2 id="tell-title">Let your circle know</h2>
           <form id="tell">
-            <label class="to">To <select id="tell-to"></select></label>
-            <label class="to">Label <select id="tell-label"></select></label>
-            <label id="tell-name-row" hidden>Your first name <input id="tell-name" maxlength="30" autocapitalize="words" autocomplete="off"></label>
-            <textarea id="tell-text" rows="1" aria-label="Message" autocapitalize="sentences"></textarea>
+            <div id="tell-paper">
+              <textarea id="tell-text" rows="4" aria-labelledby="tell-title" autocapitalize="sentences"></textarea>
+              <div id="tell-extras">
+                <label id="tell-place-row"><span>Place</span> <select id="tell-place"></select></label>
+                <div id="tell-label-row"><span>Label</span> <button id="tell-label" type="button" aria-controls="tell-labels"></button></div>
+              </div>
+              <div id="tell-labels" role="group" aria-label="Label" hidden></div>
+            </div>
+            <label id="tell-loud" class="switch"><input type="checkbox"><span><b>Sound an alarm</b><small>In the homes of your circle. Only for what cannot wait</small></span></label>
             <div id="tell-preview" hidden><small></small><p class="key"></p></div>
-            <p id="tell-warning" class="warning"></p>
+            <p id="tell-alarm" class="alarm-note" role="status" hidden></p>
+            <p id="tell-911" class="warning" hidden><b>This does not reach 911 or emergency responders.</b> If any phone works, call 911 first. Always make sure that your message was acknowledged.</p>
+            <p id="tell-warning" class="quiet"></p>
             <p id="tell-left" class="quiet"></p>
             <p id="tell-error" class="error" role="alert"></p>
             <button id="tell-send" class="primary">Send</button>
             <p id="tell-sent" role="status" hidden></p>
           </form>
-          <p class="no-911"><b>This does not reach 911 or emergency responders.</b> It is a community messaging platform. Always make sure that your message was acknowledged.</p>
         </section>
-        <div id="plain-news"></div>
+        <section id="main-circle" hidden></section>
+        <div id="home-body"></div>
       </div>
-      <section id="practise" aria-labelledby="practise-title" hidden></section>
-      <div id="plain-rows"></div>
     </div>
-    <div id="plain-foot">
-      <button id="open-guide" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8zM10.3 3h3.4l.5 2.6 1.7.9 2.5-.9 1.7 2.9-2 1.8v1.9l2 1.8-1.7 2.9-2.5-.9-1.7.9-.5 2.6h-3.4l-.5-2.6-1.7-.9-2.5.9-1.7-2.9 2-1.8v-1.9l-2-1.8 1.7-2.9 2.5.9 1.7-.9z"/></svg><span><b>Everything else</b><small>Set up, share, settings and help</small></span><svg class="on" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
-    </div>
-  </section>
-
-  <section id="plain-home" aria-label="Home">
-    <div></div>
   </section>
 
   <section id="chat" aria-label="Chat">
-    <div id="no-chat" class="empty"><svg class="emu" viewBox="0 0 80 100" aria-hidden="true"><use href="#emu"/></svg><p>Choose who to read or write to.</p></div>
+    <div id="no-chat" class="empty"><svg class="pigeon" viewBox="0 0 132 100" aria-hidden="true"><use href="#pigeon"/></svg><p>Choose who to read or write to.</p></div>
     <div id="open-chat" hidden>
       <header>
         <button id="back" class="icon" aria-label="Back to conversations">
@@ -274,6 +303,7 @@
         <button id="clear-picked" type="button" class="icon" aria-label="Cancel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
       </div>
       <form id="composer">
+        <p id="send-alarm" class="alarm-note" role="status" hidden></p>
         <p id="send-error" class="error" role="alert"></p>
         <div class="row">
           <button id="add-bulletin" type="button" title="Send a bulletin: a name on a pin">
@@ -330,14 +360,11 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
       </button>
       <h2>My equipment</h2>
-      <button id="open-plan" type="button" class="secondary"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5l1.8 1.8L9 5M4 15.5l1.8 1.8L9 14M12.5 7H20M12.5 16H20"/></svg>Set up and share</button>
-      <button id="open-settings" type="button" class="secondary"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8zM10.3 3h3.4l.5 2.6 1.7.9 2.5-.9 1.7 2.9-2 1.8v1.9l2 1.8-1.7 2.9-2.5-.9-1.7.9-.5 2.6h-3.4l-.5-2.6-1.7-.9-2.5.9-1.7-2.9 2-1.8v-1.9l-2-1.8 1.7-2.9 2.5.9 1.7-.9z"/></svg>Settings</button>
     </header>
     <div id="home-page">
-      <div id="home-news"></div>
       <div id="radio-list"></div>
       <section id="active-radio" aria-labelledby="active-title">
-        <header><div><h3 id="active-title"></h3><p id="facts" class="quiet"></p></div><button id="check-everything" type="button" class="secondary">Check everything</button></header>
+        <header><div><h3 id="active-title"></h3><p id="facts" class="quiet"></p></div><div class="active-do"><button id="announce" type="button" class="secondary" title="Tells radios in reach that yours is here, so that others can add you. Once in a while is enough.">Announce my radio</button><button id="check-everything" type="button" class="secondary">Check everything</button></div></header>
         <div id="tiles" class="tiles"></div>
         <div id="signal-charts">
       <figure id="signal-figure">
@@ -368,12 +395,6 @@
         <ul id="device-list"></ul>
         <div class="fold-foot"><button id="add-device" type="button" class="secondary">Add or manage one</button></div>
       </details>
-    </div>
-  </section>
-
-  <section id="people-page" aria-label="Your people">
-    <div id="people-now">
-      <div id="home-body"></div>
     </div>
   </section>
 
@@ -432,7 +453,7 @@
   <div class="primer">
     <p>A bulletin tells others what is happening, as a name on a pin: <i>Road closed</i>, <i>Free soup</i>, <i>Power is out</i>. In <i>Advanced</i>, tap the place, type the name, and send it. <i>Basic</i> lists them in words, with how far away they are. A colour, how far it reaches, how long it holds and more are there if you want them. <b>Bulletins are a feature of Meshy, not of MeshCore.</b> But each one travels as an ordinary message, so nobody is left out.</p>
     <h3>With Meshy</h3>
-    <p>They see it pinned at the top of the chat, on the map in <i>Advanced</i> and on the first screen in <i>Basic</i>, as it is now, until it ends or you remove it. When you update it, the chat says what changed, and <i>What changed</i> on the bulletin lists it all. If you turn on <b>Sound an alarm</b>, it is heard in every home that gets it, except in open channels, where strangers write.</p>
+    <p>They see it pinned at the top of the chat, on the map in <i>Advanced</i> and on the first screen in <i>Basic</i>, as it is now, until it ends or you remove it. When you update it, the chat says what changed, and <i>What changed</i> on the bulletin lists it all. If it goes to your circle, you can turn on <b>Sound an alarm</b>: then it is heard in the homes of your circle.</p>
     <h3>With the MeshCore app, or anything else</h3>
     <p>They see a normal sentence in the chat:</p>
     <p class="key">NOTICE - Map pin: Road closed | 24h @49.281,-123.120</p>
@@ -445,8 +466,18 @@
   </div>
 </template>
 
+<template id="about-contacts">
+  <h3>What is a contact?</h3>
+  <p>Someone whose key is saved on your radio, so you can write to each other privately. It does not mean that you know them, or that they are nearby.</p>
+  <h3>What is announcing?</h3>
+  <p>Your radio calls out “I’m here” with its name and key, and its position if you share that. Others who hear it can add you. Radios that people chat from do it only when someone presses <i>Announce my radio</i>, and only radios that are on at that moment hear it.</p>
+  <h3>Who is online?</h3>
+  <p>MeshCore can’t say. Radios stay silent when idle, so Meshy shows when it last heard from each person: an announcement, a message, or a delivery confirmation. Hearing from someone in a channel does not count, because names there can’t be verified.</p>
+</template>
+
 <template id="primer">
   <div class="primer">
+    <a class="watch" href="/slides"><svg viewBox="0 0 132 100" aria-hidden="true"><use href="#pigeon"/></svg><span><b>When the pigeons fly</b>A slideshow for anyone new to this, in a few minutes</span></a>
     <p>Your <b>two-way radio</b>, or transceiver, sends and receives short text messages. It isn’t for listening to stations, and it needs no phone network or internet. MeshCore is the software inside it, and Meshy is this app.</p>
     <p>MeshCore doesn’t really know about people or groups. It only knows <b>radios</b> and <b>keys</b>, and everything else is built from those. “Ann” on the mesh is really Ann’s radio.</p>
 

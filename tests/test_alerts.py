@@ -3,10 +3,11 @@
 import time
 import wave
 
-from helpers import ALICE, DM, PUBLIC, dm, scenario, until
+from helpers import ALICE, DM, PUBLIC, dm, group, scenario, until
 
 from meshy import alerts, bulletins
 from meshy.alerts import Alerts
+from meshy.groups import Groups
 from meshy.radio import Incoming
 
 
@@ -14,7 +15,10 @@ def listen(chat):
     """The alarm, with a list of what the speaker was told."""
     played = []
     alarm = Alerts(chat.db, lambda kind, body: chat.events.append((kind, body)), played.append)
-    chat.service.alarm = alarm.hear
+    circle = Groups(chat.service)
+    chat.service.alarm = lambda message, conversation: alarm.hear(
+        message, conversation, lambda: circle.in_my_circle(conversation)
+    )
     return alarm, played
 
 
@@ -44,12 +48,12 @@ async def test_a_call_for_help_sounds_until_someone_saw_it(chat):
 async def test_ok_from_the_same_person_ends_it(chat):
     async with chat.running():
         alarm, played = listen(chat)
-        chat.radio.deliver(dm("NEED HELP - Ann", now()), dm("NEED HELP - Ben", now() + 1))
+        chat.radio.deliver(dm("NEED HELP - Ann", now()), dm("(Ben) [HELP!]", now() + 1))
         await until(lambda: len(names(alarm)) == 2)
         chat.radio.deliver(dm("OK - Ann: found my way", now() + 2))
         await until(lambda: names(alarm) == ["Ben"])
         assert played[-1] is True
-        chat.radio.deliver(dm("OK - Ben", now() + 3))
+        chat.radio.deliver(dm("(Ben) [OK]", now() + 3))
         await until(lambda: not names(alarm))
         assert played[-1] is False
 
@@ -58,7 +62,7 @@ async def test_ok_from_the_same_person_ends_it(chat):
 async def test_a_heads_up_is_silent_and_ends_nothing(chat):
     async with chat.running():
         alarm, played = listen(chat)
-        chat.radio.deliver(dm("HEADS UP - Ann: smoke", now()), dm("NEED HELP - Ben", now() + 1))
+        chat.radio.deliver(dm("HEADS UP - Ann: smoke", now()), dm("(Ben) [HELP!]", now() + 1))
         await until(lambda: names(alarm) == ["Ben"])
         chat.radio.deliver(dm("HEADS UP - Ben: fire", now() + 2), dm("later", now() + 3))
         await until(lambda: "later" in chat.texts(DM))
@@ -156,3 +160,39 @@ async def test_an_alert_that_changes(chat):
         chat.radio.deliver(dm("NOTICE - Map pin: Fire | 6h", now() + 3))  # no alarm any more
         await until(lambda: not alarm.overview()["calls"])
         assert played == [True, False, True, False]
+
+
+@scenario
+async def test_the_sender_turns_the_alarm_on_and_no_label_does(chat):
+    async with chat.running():
+        alarm, played = listen(chat)
+        chat.radio.deliver(dm("(Ann) [HELP] no hurry", now()), dm("(Ann) [WARNING] ice", now() + 1))
+        await until(lambda: len(chat.texts(DM)) == 2)
+        assert not played
+        chat.radio.deliver(dm("(Ann) [WARNING!] ice on the bridge", now() + 2))
+        await until(lambda: names(alarm) == ["Ann"])
+        assert alarm.overview()["calls"][0]["title"] == "Alarm from Ann: WARNING"
+        chat.radio.deliver(dm("(Ann) [CLEAR]", now() + 3), dm("[!] come here", now() + 4))
+        await until(lambda: names(alarm) == ["Alice"])  # without a name, it is the contact
+        assert alarm.overview()["calls"][0]["title"] == "Alarm from Alice"
+
+
+@scenario
+async def test_only_ones_own_circle_sounds_it(chat):
+    async with chat.running():
+        alarm, played = listen(chat)
+        id, _ = await group(chat)
+        slot = chat.db.conversation(id)["channel_slot"]
+        chat.db.set("emergency_target", PUBLIC)  # the circle is somebody else now
+        chat.radio.deliver(Incoming("channel", "Alice: [HELP!] one", now(), slot=slot))
+        chat.radio.deliver(dm("[HELP!] two", now() + 1), dm("ALERT - Oak St: Gas | 6h", now() + 2))
+        await until(lambda: len(chat.texts(DM)) == 2)
+        assert not played
+        chat.db.set("emergency_target", id)
+        chat.radio.deliver(Incoming("channel", "Alice: [HELP!] three", now() + 3, slot=slot))
+        await until(lambda: names(alarm) == ["Alice"])
+        alarm.seen()
+        # She belongs to it, so she can also call in private.
+        Groups(chat.service).match(id, "Alice", ALICE)
+        chat.radio.deliver(dm("[HELP!] four", now() + 4))
+        await until(lambda: names(alarm) == ["Alice"])

@@ -1,7 +1,6 @@
 "use strict";
 
-// What the People tab of the advanced level opens with: the form of tell.js, and who has been
-// heard. Also what both levels need for check-ins and practice. Loaded before app.js, which
+// What the page of the circle has at the advanced level: who has been heard. Also what both levels need for check-ins and practice. Loaded before app.js, which
 // provides the helpers used here.
 
 let emergency = null;
@@ -34,25 +33,19 @@ function drawHome() {
   if (!state || !emergency) return;
   const { target, mine, people } = emergency;
   const helping = people.some((p) => p.help);
-  // On the page of the radio, only what cannot wait: an alert, or a bulletin that did not get out.
+  // On the overview, first what cannot wait: an alert, or a bulletin that did not get out.
   $("home-news").replaceChildren(...updateNews(), ...(services.some((s) => (s.kind === "alert" && !s.ended) || unsent(s)) ? [servicesBlock()] : []));
+  drawOverview();
+  drawCircles(); // and the cards
   const focused = focusedIn($("home-body"));
   const recent = mine && Date.now() / 1000 + clockGap - mine.created_at < 7 * DAY;
   drawTell();
   const latest = recent ? [myLast(mine)] : [];
-  // On a phone the list itself comes below, so it only has room for a call for help.
-  const everyone = target && (helping || roomForHome.matches) ? [peopleBlock(target, people)] : [];
+  const everyone = target ? [peopleBlock(target, people)] : [];
   const parts = helping ? [...everyone, ...latest] : [...latest, ...everyone];
   if (parts.length === 1 || people.length > 2) for (const part of parts) part.classList.add("across");
   $("home-body").replaceChildren(...parts);
   refocus($("home-body"), focused);
-}
-
-/** The People tab, with its page beside it if there is room. */
-function showPeople() {
-  if (roomForHome.matches) openPage("people");
-  else if (location.hash) backToList();
-  showList("people");
 }
 
 const block = (title, ...content) => make("section", {}, ...(title ? [make("h3", { textContent: title })] : []), ...content);
@@ -93,8 +86,13 @@ function peopleBlock(target, people) {
   if (!people.length) return block("Your people", quiet(`Nobody has written in ${target.title} yet.`), open);
   const rows = people.map((p) => {
     const row = make("li", { className: p.help ? "needs-help" : "" }, make("b", {}, ...whoParts(p.name)), make("small", { textContent: ago(p.at) }));
-    if (p.help) row.append(make("p", { className: "said" }, make("b", { textContent: "Needs help" }), ` · ${ago(p.help.at)}`, make("br"), p.help.text));
-    if (!p.help || p.text !== p.help.text) row.append(make("p", { className: `said ${p.kind ?? ""}`, textContent: p.text }));
+    const said = (text) => {
+      const { writer, words } = writerOf(text);
+      const found = labelOf(words);
+      return [...(writer ? [`(${writer}) `] : []), ...labelParts(found), found.rest];
+    };
+    if (p.help) row.append(make("p", { className: "said" }, make("b", { textContent: "Needs help" }), ` · ${ago(p.help.at)}`, make("br"), ...said(p.help.text)));
+    if (!p.help || p.text !== p.help.text) row.append(make("p", { className: "said" }, ...(/^GOT IT - /.test(p.text) ? ["Got it"] : said(p.text))));
     if (p.kind === "test") row.append(make("button", { type: "button", className: "secondary", textContent: "Answer their practice", data: { focus: `answer ${p.name}` }, onclick: () => openTarget(target, "Got your practice message. All good here.") }));
     return row;
   });
@@ -134,13 +132,19 @@ function daysAgo(seconds) {
   return `${days === 1 ? "1 day" : `${days} days`} ago, on ${date}`;
 }
 
+async function makeCircle(id) {
+  emergency = await api("PUT", "/emergency", { target: id });
+  drawHome();
+  drawCircles();
+  drawSettings();
+  toast(`${emergency.target.title} is your circle now.`);
+}
+
 function showTargets() {
   const pick = (id) => async () => {
     try {
-      emergency = await api("PUT", "/emergency", { target: id });
+      await makeCircle(id);
       $("sheet").close();
-      drawHome();
-      drawSettings();
     } catch (problem) {
       error.textContent = problem.message;
     }
@@ -152,7 +156,7 @@ function showTargets() {
   const rows = (title, list) => (list.length ? [make("h3", { textContent: title }), make("div", {}, ...list)] : []);
   openSheet(
     "Who is in your circle?",
-    quiet("The people you check in with first. A private group is easiest: everyone hears you at once, and only people you invite can read it."),
+    quiet("The people you check in with first. Any group can be your circle, and so can one person. Choose once, and practise now and then."),
     error,
     ...rows("Private groups", groups.map((c) => choice(c.title, "Everyone in the group", pick(c.id)))),
     ...(groups.length ? [] : [make("button", { type: "button", className: "secondary", textContent: "Create a private group", onclick: () => showPrivate(false) })]),

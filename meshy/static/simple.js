@@ -10,16 +10,20 @@ const roomForHome = matchMedia("(min-width: 48rem)"); // as in simple.css
 
 /** On a phone it is all one page. Beside the list there is room for a home page. */
 function placeButtons() {
-  if (ADVANCED) { // the same form, with the people
-    $("people-now").prepend($("tell-box"));
-    (roomForHome.matches ? $("people-page") : $("people")).prepend($("people-now"));
+  if (ADVANCED) {
+    // The list of the equipment is beside its page, and on a phone at the top of it.
+    const parts = [$("radio-list"), $("device-fold")];
+    if (roomForHome.matches) $("side-equipment").append(...parts);
+    else {
+      $("home-page").prepend(parts[0]);
+      $("home-page").append(parts[1]);
+    }
+    $("list").append($("plain-foot"));
     return drawHome();
   }
-  if (roomForHome.matches) $("plain-home").firstElementChild.append($("plain-start"), $("plain-do"), $("practise"), $("plain-foot"));
-  else {
-    $("plain-invites").after($("plain-start"), $("plain-do"), $("practise"));
-    $("plain").append($("plain-foot"));
-  }
+  // Without a radio there is only one thing to do, and it goes where one looks first.
+  if (roomForHome.matches) $("my-circle").before($("plain-start"));
+  else $("plain-invites").after($("plain-start"));
   drawPlain();
 }
 roomForHome.addEventListener("change", placeButtons);
@@ -31,7 +35,7 @@ function drawStart() {
   if (box.hidden || box.children.length) return;
   box.append(make("h2", { textContent: "Start with your radio" }),
     say("Meshy sends your messages from radio to radio, without phone network or internet. So first it needs a two-way radio (a transceiver)."),
-    big("Set up my radio", () => showGuide("radio", {}, true)),
+    big("Set up my radio", beginSetup),
     make("div", {}, lookChoice()));
 }
 
@@ -58,7 +62,8 @@ const nameAndRadio = (p) => (p.name && p.radio_name && p.name !== p.radio_name ?
 
 const initialsOf = (name) => (name.match(/[\p{L}\p{N}]+/gu) ?? []).map((word) => [...word][0]).slice(0, 2).join("").toUpperCase() || "?";
 
-function badgeFor(kind, name) {
+function badgeFor(kind, name, id) {
+  if (kind === "people" && pigeonsOn()) return pigeonFace(name, id);
   if (kind === "channels") return make("span", { className: "face hash", textContent: "#", ariaHidden: "true" });
   const tint = [...name].reduce((sum, letter) => sum + letter.codePointAt(0), 0) % 4;
   return make("span", { className: `face tint${tint}${kind === "groups" ? " many" : ""}`, textContent: initialsOf(name), ariaHidden: "true" });
@@ -70,7 +75,7 @@ function plainRow(kind, item) {
     "button",
     { type: "button", className: `who${item.unread ? " unread" : ""}${item.id === current ? " current" : ""}`, data: { focus: item.id }, onclick: () => (item.person ? startDirect(item.person) : openChat(item.id)) },
     badgeFor(kind, item.name),
-    make("b", {}, ...withRadio(kind === "channels" ? item.name.replace(/^#/, "") : item.name, item.radio)),
+    make("b", {}, ...withRadio(kind === "channels" ? item.name.replace(/^#/, "") : item.name, item.radio), ...circleTag(kind === "people" && inMyCircle(item.id.slice(3)))),
     make("small", { textContent: item.at ? (today ? clock(item.at) : dayName(item.at)) : "" }),
     make("span", { className: "news", textContent: item.text || "Say hello" }),
   );
@@ -84,7 +89,7 @@ function drawPlain() {
   if (ADVANCED || !state) return;
   if (noRadio() && !asked && emergency) {
     asked = true;
-    if (!location.hash) showGuide("radio", {}, true);
+    if (!location.hash) beginSetup();
   }
   drawStatusPanels();
   drawStart();
@@ -97,16 +102,11 @@ function drawPlain() {
   const wrote = roomForHome.matches ? [] : [...people, ...groups].filter((item) => item.unread);
   if (wrote.length) urgent.push(plainLine(`New from ${listed.format(wrote.length > 3 ? [...wrote.slice(0, 2).map((item) => item.name), `${wrote.length - 2} more`] : wrote.map((item) => item.name))}`, wrote[0].text, "", () => openChat(wrote[0].id)));
   urgent.push(...updateNews()); // at the top: below the form, nobody found it
-  // One next step until the household is prepared. Without a radio, the panel above has it.
-  const [next] = emergency ? planLeft() : [];
-  if (next && !noRadio() && !state.looking_around && !state.plan.includes("rest") && !emergency.active) urgent.push(plainLine(`Next: ${PLAN[next][0].replace(/^(A|The|Your) /, (word) => word.toLowerCase())}`, `Your emergency plan: ${7 - planLeft().length} of 7 done`, "next-step", () => showGuide(next, { then: "plan" }, SETUP.includes(next))));
   $("plain-urgent").replaceChildren(...urgent);
-  if (emergency) placeJobs();
   $("plain-news").replaceChildren(...news.filter((line) => !urgent.includes(line)), ...bulletinsNow());
   const parts = [];
-  const section = (title, kind, items, ...more) => {
-    const mine = kind === "people" ? [make("li", {}, meRow())] : [];
-    if (items.length || mine.length) parts.push(make("section", {}, make("h2", { textContent: title }), make("ul", {}, ...mine, ...items.map((item) => plainRow(kind, item))), ...more));
+  const section = (kind, items, ...more) => {
+    parts.push(make("section", {}, headingWithTool(kind), ...(items.length ? [make("ul", {}, ...items.map((item) => plainRow(kind, item)))] : [quiet(kind === "people" ? "Nobody yet." : "None yet.")]), ...more));
   };
   const few = everyoneShown || people.length <= FEW + 1 ? people : people.slice(0, FEW);
   const more = make("button", { type: "button", className: "plain", textContent: `Show all ${people.length} people`, data: { focus: "everyone" } });
@@ -114,26 +114,48 @@ function drawPlain() {
     everyoneShown = true;
     drawPlain();
   };
-  section("People", "people", few, ...(few.length < people.length ? [more] : []));
-  section("Groups", "groups", groups);
-  section("Channels", "channels", channels);
-  if (!people.length && !groups.length) parts.push(make("div", { className: "empty" }, emu(), make("p", { textContent: "Nobody here yet. Find your people first." })));
+  section("people", few, ...(few.length < people.length ? [more] : []));
+  section("channels", channels);
   $("plain-rows").replaceChildren(...parts);
+  drawTopCards();
   drawTell();
-  drawFindPeople();
-  if (emergency) drawPractise();
+  drawManaged();
+  if (emergency) drawTwo();
+  drawCircles();
   refocus($("plain"), focused);
   refreshGuide();
 }
 
-/** Finding people comes first until there is somebody to tell. After that, telling them does. */
-function placeJobs() {
-  const [box, find, tell] = [$("plain-do"), $("find-people"), $("tell-box")];
-  const first = emergency.target?.can_send ? tell : find;
-  if (box.firstElementChild === first || box.contains(document.activeElement)) return;
-  if (first === tell) box.append(find); // below the bulletins
-  else box.prepend(find);
+/** Me and my circle: whom one thinks of first. The advanced level also has the equipment. Each
+ *  opens its own page. */
+function drawTopCards() {
+  const { target, practice, people } = emergency ?? {};
+  const circle = circles.find((c) => c.id === target?.id);
+  const [tone, words] = circle ? middleWords(circle) : ["", ""];
+  const helping = people?.some((p) => p.help);
+  const news = helping ? "Somebody needs help" : !target ? "Choose who is in it" : circle?.message || circle?.unread ? words : practice.due ? "Time to practise" : "Ready when you need it";
+  const card = (className, picture_, title, name, detail, onclick) => make("button", { type: "button", className: `top-card ${className}`, data: { focus: `card ${title}` }, onclick }, picture_, make("b", { textContent: title }), make("span", { textContent: name }), make("small", { textContent: detail }));
+  const mine = badgeFor("groups", target?.title ?? "?");
+  const { stats, status } = state.radio;
+  const low = stats?.battery_mv < 3500;
+  const lost = state.people.devices.some((d) => d.problem);
+  const equipment = () => card(`equipment-card${status !== "connected" || low || lost ? " due" : ""}`, lineIconFace("M12 9v12M8 21h8M8.5 10.5a4.5 4.5 0 0 1 0-6M15.5 4.5a4.5 4.5 0 0 1 0 6M5.5 13a8.5 8.5 0 0 1 0-11M18.5 2a8.5 8.5 0 0 1 0 11"), "Equipment", RADIO[status], low ? "Battery low" : lost ? "One does not answer" : stats ? `${(stats.battery_mv / 1000).toFixed(2)} V` : "", () => openPage("home"));
+  const focused = focusedIn($(ADVANCED ? "cards" : "plain-cards"));
+  $(ADVANCED ? "cards" : "plain-cards").replaceChildren(
+    card("me-row", badgeFor("people", myName() || "Me", "me"), "Me", myName() || "Add your name", meWords(), chooseMe),
+    card(`circle-card${helping || ["new", "called"].includes(tone) ? " new" : practice?.due ? " due" : ""}`, make("div", { className: "ring" }, ...(circle ? [ringOf(circle)] : []), mine), "My circle", target?.title ?? "Not chosen yet", news, showCircle),
+    ...(ADVANCED ? [equipment()] : []));
+  refocus($(ADVANCED ? "cards" : "plain-cards"), focused);
 }
+const lineIconFace = (d) => make("span", { className: "face device" }, lineIcon(d));
+
+/** On a phone a page of its own. On a wide screen it is what the main area shows by itself. */
+function showCircle() {
+  if (roomForHome.matches) return goHome();
+  openPage("circle");
+}
+$("leave-circle").onclick = leaveHome;
+$("change-circle").onclick = showTargets;
 
 const plainLine = (title, detail, className, onclick) => make("button", { type: "button", className: `line ${className}`, data: { focus: `line ${title}` }, onclick }, make("b", { textContent: title }), make("span", { textContent: detail }));
 
@@ -178,28 +200,28 @@ function plainNews() {
 }
 
 /** On the advanced screen it is on duty in the control room. */
-const [EMU, ITS_DOUBLE] = ADVANCED ? ["#goggles-emu", "#emu"] : ["#emu", "#goggles-emu"];
-for (const drawn of document.querySelectorAll(".emu use")) drawn.setAttribute("href", EMU);
-const emu = (asleep, which = EMU) => draw("svg", { viewBox: "0 0 80 100", class: asleep ? "emu asleep" : "emu", "aria-hidden": "true" }, draw("use", { href: which }));
+const [PIGEON, ITS_DOUBLE] = ADVANCED ? ["#headset-pigeon", "#pigeon"] : ["#pigeon", "#headset-pigeon"];
+for (const drawn of document.querySelectorAll(".pigeon use")) drawn.setAttribute("href", PIGEON);
+const pigeon = (asleep, which = PIGEON) => draw("svg", { viewBox: "0 0 132 100", class: asleep ? "pigeon asleep" : "pigeon", "aria-hidden": "true" }, draw("use", { href: which }));
 
-/** The emu, with the sun or the moon above it. Pressing the emu leads to the other screen, where its double lives. Under the mouse
+/** The pigeon, with the sun or the moon above it. Pressing the pigeon leads to the other screen, where its double lives. Under the mouse
  *  that one is shown. */
-function emuButton(asleep) {
+function pigeonButton(asleep) {
   const words = ADVANCED ? "Back to the basic screen" : "Show the advanced screen";
-  const double = emu(asleep, ITS_DOUBLE);
+  const double = pigeon(asleep, ITS_DOUBLE);
   double.classList.add("double");
-  const bird = make("button", { type: "button", className: "emu-button", title: words, ariaLabel: words, onclick: switchLevel }, emu(asleep), double);
+  const bird = make("button", { type: "button", className: "pigeon-button", title: words, ariaLabel: words, onclick: switchLevel }, pigeon(asleep), double);
   return make("div", { className: "scene" }, bird, skyButton());
 }
 
-/** The page starts again under a mouse that is still on the emu. Showing the double at once
+/** The page starts again under a mouse that is still on the pigeon. Showing the double at once
  *  would look like a flicker, so it waits until the mouse has really left (theme.js). */
 function switchLevel(event) {
   if (event.detail) sessionStorage.setItem("switched at", `${event.screenX} ${event.screenY}`); // not from the keyboard
   changeView("level", ADVANCED ? "simple" : "advanced");
 }
 addEventListener("pointermove", (event) => {
-  if (!("switched" in document.documentElement.dataset) || event.target.closest?.(".emu-button")) return;
+  if (!("switched" in document.documentElement.dataset) || event.target.closest?.(".pigeon-button")) return;
   // Without a real move, this only comes from the page being drawn under the mouse.
   if (`${event.screenX} ${event.screenY}` !== switchedAt) delete document.documentElement.dataset.switched;
 });
@@ -239,40 +261,8 @@ function drawStatusPanels() {
     box.dataset.key = key;
     for (const [name_, on_] of [["ready", ready && !low], ["alarm", Boolean(helping)]]) box.classList.toggle(name_, on_);
     // The way home from anywhere: beside the list, no other button is needed for it.
-    const words = make("button", { type: "button", className: "words", title: helping ? "Read it" : ADVANCED ? "My equipment" : "Home", onclick: helping ? showPeople : ADVANCED ? () => openPage("home") : goHome }, make("span", { role: "status" }, make("b", { textContent: word }), make("small", { textContent: detail })));
-    const fix = make("button", { type: "button", className: "secondary", textContent: missing ? "Connect my radio" : "Help me fix it", onclick: () => (missing ? showGuide("radio", {}, true) : showGuide(reachable ? "fix" : "unreachable")) });
-    box.replaceChildren(words, emuButton(!ready), ...((missing ? ADVANCED : !reachable || (!ready && status !== "connecting")) ? [fix] : []));
+    const words = make("button", { type: "button", className: "words", title: helping ? "Read it" : "Home", onclick: helping ? showCircle : goHome }, make("span", { role: "status" }, make("b", { textContent: word }), make("small", { textContent: detail })));
+    const fix = make("button", { type: "button", className: "secondary", textContent: missing ? "Connect my radio" : "Help me fix it", onclick: () => (missing ? beginSetup() : showGuide(reachable ? "fix" : "unreachable")) });
+    box.replaceChildren(words, pigeonButton(!ready), ...((missing ? ADVANCED : !reachable || (!ready && status !== "connecting")) ? [fix] : []));
   }
-}
-
-/** Practising is for everyone, so it is here and not on the advanced screen: how long ago it
- *  was, and now or later. */
-function drawPractise() {
-  const box = $("practise");
-  const { practice, target, active, people } = emergency;
-  const { last_success: success, last_try: last, due, remind_at: next } = practice;
-  // Only when it is time, or while one has no answer yet. When the next one is, is in the settings.
-  // With nobody to write to, or while something is really going on, it would be in the way.
-  const waiting = last && !last.answer && now() - last.created_at < 2 * DAY;
-  box.hidden = !target?.can_send || active || people.some((p) => p.help) || !(waiting || (due && success));
-  if (box.hidden || box.contains(document.activeElement)) return;
-  box.classList.toggle("due", due);
-  const later = make("select", { ariaLabel: "Remind me to practise in" }, make("option", { value: "", textContent: "Remind me in…" }), ...PERIODS.map(([n, words]) => make("option", { value: n, textContent: words })));
-  later.onchange = async () => {
-    const words = later.selectedOptions[0].textContent;
-    try {
-      emergency = await api("PUT", "/emergency", { days: Number(later.value) });
-      toast(`Meshy reminds you in ${words}.`);
-    } catch (error) {
-      toast(error.message);
-    }
-    later.blur();
-    drawPlain();
-  };
-  box.replaceChildren(
-    make("h2", { id: "practise-title", textContent: due ? "Time to practise" : "Practice" }),
-    make("p", {}, ...(success ? ["Your last practice was ", make("b", { textContent: daysAgo(success.at) }), "."] : ["You have not practised yet. Try it once, so that you know it works."])),
-    ...(last && !last.answer ? [quiet(`Latest try, ${ago(last.created_at)}: ${outcomeWords(last)}`)] : []),
-    ...(!due && next ? [quiet(`Next reminder: ${new Date(next * 1000).toLocaleDateString([], { day: "numeric", month: "long" })}.`)] : []),
-    make("div", { className: "practise-now" }, make("button", { type: "button", className: due ? "primary" : "secondary", textContent: "Practise now", data: { focus: "practise" }, onclick: () => showGuide("practice") }), later));
 }

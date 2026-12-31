@@ -14,13 +14,17 @@ from collections.abc import Callable
 from dataclasses import asdict, replace
 from pathlib import Path
 
-from . import backup, radio
+from . import backup, radio, signs
 from .alerts import Alerts
 from .awake import Awake, Power
 from .config import RadioConfig
 from .db import Database
+from .devices import REPEATER
 from .errors import Refused
-from .radio_setup import RadioSetup
+from .fake_town import FAMILY, group_secret
+from .groups import Groups
+from .photos import Photos
+from .radio_setup import NONE, RadioSetup
 from .service import ChatService, channel_id, radio_change
 
 log = logging.getLogger("meshy")
@@ -31,6 +35,7 @@ PRETEND = 0  # the simulated radio of "Just look around", which is never saved i
 BRIGHT = ("rose", "cyan", "orange", "purple", "yellow", "green", "magenta")  # in this order
 COLOURS = (*BRIGHT, "blue", "teal", "violet", "rust", "grey")
 REACH_SECONDS = 60  # Bluetooth can take a while
+LOOK_SECONDS = 3600  # then a real radio takes its place back
 VISIT_SECONDS = 60  # without a request, before Meshy lets go of a radio that is not in use
 
 
@@ -57,17 +62,22 @@ class Radios:
         # A radio that is not in use, while it is being set up: its id, itself and its facts
         self._visited: tuple[int, radio.Radio, radio.RadioInfo] | None = None
         self._leaving: asyncio.Task | None = None
+        self._looking: asyncio.Task | None = None  # ends the simulation
         # Entries whose radio has become another one of the list, from a backup
         self._replaced: set[int] = set()
         self.restoring: dict | None = None  # how far it is, or how the last one ended
         known = json.loads(self.home.get("radios") or "[]")
         self.known: dict[int, dict] = {entry["id"]: entry for entry in known}
-        if FIRST not in self.known:
+        if not self.known:  # the first one can have been removed
             name, key = self.home.get("radio_name") or "", self.home.get("radio_key") or ""
             self.known[FIRST] = {"id": FIRST, "name": name, "key": key}
-        self._real = FIRST  # what comes back after looking around
+        self.photos = Photos(path.with_name(f"{path.stem}-photos"))
+        self._old_photo = path.with_name(f"{path.stem}-radio.jpg")
+        if FIRST in self.known:
+            self.photos.adopt(self._old_photo, self.known[FIRST]["key"])
         now = int(self.home.get("radio_now") or FIRST)
-        self._open(now if now in self.known else FIRST)
+        self._real = now if now in self.known else min(self.known)  # after looking around
+        self._open(self._real)
 
     def _file(self, id: int) -> Path:
         extra = "" if id == FIRST else f"-radio{id}"
@@ -81,7 +91,10 @@ class Radios:
         self.service.radio_chosen = lambda setup=self.setup: setup.current() is not None
         self.service.is_known_elsewhere = lambda key: self._is_elsewhere(id, key)
         if id != PRETEND:  # nobody may be alarmed by pretend people
-            self.service.alarm = self.alerts.hear
+            circle = Groups(self.service)
+            self.service.alarm = lambda message, chat: self.alerts.hear(
+                message, chat, lambda: circle.in_my_circle(chat)
+            )
 
     def start(self) -> None:
         work = radio.supervise(
@@ -94,7 +107,7 @@ class Radios:
         self.awake.close()
         await self._leave()
         self.service.stopping = True
-        for task in [*self._later, self._task]:
+        for task in [*self._later, self._looking, self._task]:
             if task:
                 task.cancel()
                 await asyncio.gather(task, return_exceptions=True)
@@ -138,6 +151,8 @@ class Radios:
                 self.known[id] = now
                 self._save()
                 self._tell("radios", {"radios": self.overview()})
+                if id == FIRST and self.photos.adopt(self._old_photo, now["key"]):
+                    self._photos_changed()
         self._tell(kind, body)
 
     # Setting up a radio that is not in use. Its messages are left alone: they wait on it.
@@ -212,6 +227,57 @@ class Radios:
         self.home.set("plan", json.dumps([*others, part] if done else others))
         self._tell("plan", {"plan": self.plan()})
 
+    # Where the home is, in words: a neighbourhood and its city, for everyone who writes here.
+
+    def place(self) -> dict[str, str]:
+        return json.loads(self.home.get("place") or '{"hood": "", "city": ""}')
+
+    def set_place(self, hood: str, city: str) -> None:
+        self._must_be_real()
+
+        def tidy(words: str) -> str:
+            # Commas and colons part the words of a message.
+            words = "".join(c if c.isprintable() and c not in ",:()" else " " for c in words)
+            return " ".join(words.split())[:30].strip()
+
+        self.home.set("place", json.dumps({"hood": tidy(hood), "city": tidy(city)}))
+        self._tell("place", {"place": self.place()})
+
+    # Which labels and pins the forms offer, for everyone at home (signs.py)
+
+    def signs(self) -> dict:
+        saved = json.loads(self.home.get("signs") or "{}") or {"set": "emergency"}
+        chosen = signs.SETS.get(saved["set"]) or saved  # a set of ours may grow
+        lists = signs.tidy(chosen["labels"], chosen["pins"])
+        sets = {name: signs.tidy(one["labels"], one["pins"]) for name, one in signs.SETS.items()}
+        fixed = {"words": signs.LABELS, "all_pins": signs.PINS, "sets": sets}
+        return {"set": saved["set"], **lists, **fixed}
+
+    def set_signs(self, name: str, labels: list[str], pins: list[str]) -> None:
+        lists = signs.tidy(labels, pins)
+        same = (key for key, one in self.signs()["sets"].items() if one == lists)
+        self.home.set("signs", json.dumps({"set": next(same, "own"), **lists}))
+        self._tell("signs", {"signs": self.signs()})
+
+    # Photos, of one's radios and of the repeaters that one logged in to (photos.py)
+
+    def _photos_changed(self) -> None:
+        self._tell("photos", {"photos": self.photos.overview()})
+
+    def _repeaters(self, db: Database) -> list[str]:
+        return [device["public_key"] for device in db.devices() if device["type"] == REPEATER]
+
+    def save_photo(self, key: str, data: bytes) -> None:
+        self._must_be_real()
+        if key not in [*(e["key"] for e in self.known.values()), *self._repeaters(self.db)]:
+            raise Refused("not_found", "There is no such radio.", 404)
+        self.photos.save(key, data)
+        self._photos_changed()
+
+    def remove_photo(self, key: str) -> None:
+        self.photos.remove(key)
+        self._photos_changed()
+
     # A radio in a file (backup.py)
 
     async def _use(self, id: int, command: str, *values):
@@ -258,7 +324,9 @@ class Radios:
             channels = [c for c in await self._channels_of(id, info) if c[0]]
             contacts = await self._use(id, "contacts")
             with self._database(id) as db:
-                file = backup.write(info, key, channels, contacts, db.nicknames())
+                owned = [info.public_key, *self._repeaters(db)]
+                photos = {k: photo for k in owned if (photo := self.photos.get(k))}
+                file = backup.write(info, key, channels, contacts, db.nicknames(), photos)
                 if key:
                     seen = [channel_id(secret) for _, secret in channels]
                     db.set("backup", json.dumps({"at": int(time.time()), "channels": seen}))
@@ -278,6 +346,7 @@ class Radios:
             "groups": [name for name, _ in file.channels],
             "contacts": len(file.contacts),
             "made_at": file.made_at,
+            "photos": len(file.photos),
         }
 
     def restore(self, id: int, file: backup.Backup, whole: bool) -> None:
@@ -321,6 +390,7 @@ class Radios:
                 now = (await self._use(id, "read_info")).public_key
                 if now != info.public_key:
                     new_key = now
+                    self.photos.move(info.public_key, now)  # it shows the box, not who it was
                     self._rebind(id, now)
             steps = self._settings_of(file, info, whole)
             there = await self._channels_of(id, info)
@@ -356,6 +426,11 @@ class Radios:
                     seen = [channel_id(secret) for _, secret in file.channels]
                     at = file.made_at or int(time.time())
                     db.set("backup", json.dumps({"at": at, "channels": seen}))
+            for key, photo in file.photos.items():
+                # Only a radio that takes its place looks like it. One that is here stays.
+                if (whole or key != file.public_key) and not self.photos.get(key):
+                    self.photos.save(key, photo)
+            self._photos_changed()
             left = len(channels) - groups + len(people) - added
             return {"groups": groups, "contacts": added, "left_out": left}
         finally:
@@ -532,24 +607,34 @@ class Radios:
 
     async def look_around(self, on: bool) -> None:
         """A simulated radio with pretend people, to see what Meshy does. Everyone at home sees
-        it, so it is only there while they have no radio: it must never stand in the way of a
-        real one. A restart ends it, and nothing of it is kept."""
+        it, and a real radio is not connected meanwhile. So that one comes back by itself, after
+        a while and after a restart. Nothing of the simulation is kept."""
+        if on and self.restoring and self.restoring["running"]:
+            raise Refused("busy", "A backup is being restored. Wait until it is done.", 409)
         async with self._lock:
             if on == self.looking_around:
                 return
             if on:
-                if any(entry["key"] for entry in self.known.values()):
-                    message = "You have a radio. The simulation is only for those without one."
-                    raise Refused("has_radio", message, 409)
                 self._real = self.now
                 self._delete(PRETEND)
                 self.known[PRETEND] = {"id": PRETEND, "name": "Simulated radio", "key": ""}
                 await self._switch(PRETEND)
+                # Its check-ins go to the family, as in a home that is set up.
+                self.db.set("emergency_target", channel_id(group_secret(FAMILY)))
+                if self.known[self._real]["key"]:
+                    self._looking = asyncio.create_task(self._look_no_longer())
             else:
+                if self._looking and self._looking is not asyncio.current_task():
+                    self._looking.cancel()
+                self._looking = None
                 await self._switch(self._real)
                 self.known.pop(PRETEND)
                 self._delete(PRETEND)
                 self._tell("radios", {"radios": self.overview()})
+
+    async def _look_no_longer(self) -> None:
+        await asyncio.sleep(LOOK_SECONDS)
+        await self.look_around(False)
 
     async def use(self, id: int) -> None:
         self._must_be_real()
@@ -560,16 +645,56 @@ class Radios:
                 await self._switch(id)
 
     async def forget(self, id: int) -> None:
-        """Deletes what this PC keeps for a radio. The radio itself is not touched."""
+        """Deletes what this PC keeps for a radio. The radio itself is not touched, and need
+        not be in reach. If it is the active one, another takes over, or none is left."""
+        self._is_idle()
         async with self._lock:
-            if id == FIRST or id == self.now:
-                raise Refused("in_use", "Meshy still needs that one.", 409)
+            self._must_know(id)
             await self._leave()
-            if not self.known.pop(id, None):
-                raise Refused("not_found", "Meshy does not know that radio.", 404)
-            self._save()
-            self._delete(id)
+            photos = self._photos_of(id)
+            others = [other for other in self.known if other != id]
+            for other in others:
+                photos -= self._photos_of(other)
+            if id == self.now:
+                self.alerts.seen()  # nobody could answer them any more
+                if not others and id != FIRST:
+                    self.known[FIRST] = {"id": FIRST, "name": "", "key": ""}
+                    others = [FIRST]
+                if others:
+                    await self._switch(others[0])
+            if others:
+                self.known.pop(id)
+                self._save()
+            if id == FIRST:
+                await self._empty_first(alone=not others)
+            else:
+                self._delete(id)
+            for key in photos:
+                self.photos.remove(key)
+            self._photos_changed()
             self._tell("radios", {"radios": self.overview()})
+            if not others:
+                self._tell("switched", {"simulation": False, "real": False})
+
+    def _photos_of(self, id: int) -> set[str]:
+        """Of the radio, and of the repeaters that one looks after with it."""
+        with self._database(id) as db:
+            return {key for key in (self.known[id]["key"], *self._repeaters(db)) if key}
+
+    async def _empty_first(self, alone: bool) -> None:
+        """Its database stays, because it is also the home of what is not about one radio."""
+        if alone:
+            self.service.stopping = True
+            if self._task:
+                self._task.cancel()
+                await asyncio.gather(self._task, return_exceptions=True)
+        self.home.forget_radio()
+        RadioSetup(self.config, self.home).choose_none()
+        if alone:
+            self.known = {FIRST: {"id": FIRST, "name": "", "key": ""}}
+            self._open(FIRST)
+            self._save()
+            self.start()
 
     def _delete(self, id: int) -> None:
         file = self._file(id)
@@ -586,6 +711,8 @@ class Radios:
             other = Database(self._file(id))
             saved = other.get("radio_choice")
             other.close()
+        if saved == NONE:
+            return None
         if not saved:
             # The first one can also come from config.toml.
             at = {"ble": self.config.ble_address, "serial": self.config.serial_port}

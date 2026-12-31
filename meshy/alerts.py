@@ -1,11 +1,12 @@
 """An alarm for an alert or a call for help, so that nobody has to be looking at the screen.
 
-An alert is a bulletin of the most serious kind, and can be about anything. A call for help is a
-check-in (emergency.py). Both sound the same alarm.
+An alarm is rare and serious. Its sender turns it on for one message or bulletin to their circle,
+whatever it is about: no label or kind sounds one by itself (signs.py). And a home only sounds it
+for its own circle: the group or person it chose, and whoever belongs to that group.
 
 The PC that runs Meshy sounds it by itself, with no page open: it is the one device that is
 always on. Pages that are open show it and sound it too. It stops when someone at home says
-that they saw it, when its sender takes it back or writes OK, or after a while.
+that they saw it, when its sender takes it back or writes OK or CLEAR, or after a while.
 """
 
 import asyncio
@@ -15,9 +16,8 @@ import time
 from collections.abc import Callable
 from pathlib import Path
 
-from . import bulletins
+from . import bulletins, signs
 from .db import Database
-from .emergency import read_check_in
 
 log = logging.getLogger("meshy")
 
@@ -67,9 +67,8 @@ class Alerts:
             "can_sound": self.play is not None,
         }
 
-    def hear(self, message: dict, conversation: dict, target: str | None) -> None:
-        """Every message that comes in. In an open channel strangers could set it off, so
-        that only counts if the owner's own check-ins go there."""
+    def hear(self, message: dict, conversation: dict, in_circle: Callable[[], bool]) -> None:
+        """Every message that comes in. Only one's own circle can set it off."""
         found = self._read(message)
         if not found:
             return
@@ -83,8 +82,7 @@ class Alerts:
                     self._sound(False)
                 self._changed()
             return
-        known = conversation["kind"] == "dm" or conversation["channel_kind"] == "private"
-        if not (known or id == target) or time.time() - message["sender_ts"] > TOO_OLD:
+        if time.time() - message["sender_ts"] > TOO_OLD or not in_circle():
             return
         if key in self._loud and key not in self.calls:
             return  # an update of an alert that someone here has seen
@@ -95,6 +93,9 @@ class Alerts:
                 self._loud.add(key)
                 if not self.calls.pop(old, None):
                     return  # someone here has seen it
+        if facts["kind"] != "alert":  # a private message may be without a name
+            who = facts["from"] or conversation["title"]
+            facts = {**facts, "from": who, "title": facts["title"].format(who)}
         new = key not in self._loud
         self._loud.add(key)
         self.calls[key] = {
@@ -127,12 +128,18 @@ class Alerts:
             # Its sender turned the alarm off. For any other notice there is nothing to end.
             name = bulletins.name_of(report).casefold()
             return ("alert", message["sender_name"] or "", name), True, {}
-        check_in = read_check_in(message["text"])
-        if not check_in or check_in[0] in ("test", "heads"):
+        found = signs.parse(message["text"])
+        if not found:
             return None
-        kind, name = check_in
-        words = {"kind": "help", "title": f"{name} needs help", "text": message["text"]}
-        return ("help", name), kind == "ok", {**words, "from": name}
+        kind, name, loud = found
+        over = kind in ("ok", "clear") and not loud
+        if not (over or loud):
+            return None
+        name = name or message["sender_name"] or ""
+        word = signs.LABELS.get(kind, "")
+        title = "{} needs help" if kind == "help" else "Alarm from {}" + (word and f": {word}")
+        words = {"kind": "help" if kind == "help" else "alarm", "title": title}
+        return ("help", name), over, {**words, "text": message["text"], "from": name}
 
     def seen(self) -> None:
         """Someone at home saw it. Nobody else is told."""

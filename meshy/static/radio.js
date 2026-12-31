@@ -24,10 +24,9 @@ function radioChoices(radio) {
     choice("Name", radio.name || "Not known yet", () => changeRadio(radio, "name")),
     choice("Region", regionWords(radio), () => changeRadio(radio, "region")),
     choice("Place", place, () => changeRadio(radio, "position")),
-    choice("Colour", RADIO_COLOURS[state.radios.find((r) => r.id === radio.id)?.colour ?? ""], () => chooseColour(radio)),
     choice("Backup", "Save it to a file, or restore one", () => {
       $("sheet").close();
-      showGuide("backup", { radio });
+      showGuide("backup", { radio, from: () => showRadioSettings(radio) });
     }),
     ...(ADVANCED ? [choice("Transmit power", radio.power ? `${radio.power} of at most ${radio.max_power} dBm` : "Not known yet", () => changeRadio(radio, "power"))] : []),
   ];
@@ -39,18 +38,21 @@ async function loadRegions() {
 
 async function showRadioSettings(radio = activeRadio()) {
   await loadRegions();
-  if (isActive(radio) && state.radio.status !== "connected") return openSheet("Radio settings", quiet("Your radio has to be connected first."));
+  if (isActive(radio) && state.radio.status !== "connected") return openSheet("Radio settings", quiet("Your radio has to be connected first."), ...removeChoice(state.radios.find((r) => r.now)));
   openSheet(isActive(radio) ? "Radio settings" : `Set up ${radio.name}`,
     ...(isActive(radio) ? [] : [quiet(`${state.radio.name || "The other one"} stays active. Meshy only visits this one, and leaves its messages where they are.`)]),
     make("div", {}, ...radioChoices(radio)),
     quiet("The settings are kept on the radio itself, so they also hold in the MeshCore app."),
-    ...(isActive(radio) ? [] : [activateButton(radio)]));
+    ...(isActive(radio) ? [] : [activateButton(radio)]),
+    ...removeChoice(state.radios.find((r) => r.id === radio.id)));
 }
 
 async function changeRadio(radio, what, before = {}) {
   await loadRegions();
+  const fromMe = sheetsBelow.some((page) => page.title === ME_TABS.me) || $("sheet-title").textContent === ME_TABS.me;
   const done = (words) => () => {
     toast(words);
+    if (fromMe) return reload().then(() => showMe());
     if (isActive(radio)) $("sheet").close();
     else visitRadio(radio); // there may be more to set
   };
@@ -110,18 +112,19 @@ async function visitRadio(r) {
     const radio = await api("GET", `/radios/${r.id}/settings`);
     if (close.open && waiting.isConnected) showRadioSettings(radio);
   } catch (error) {
-    if (waiting.isConnected) waiting.replaceWith(make("p", { className: "warning", textContent: error.message }), other("Try again", () => visitRadio(r)));
+    if (waiting.isConnected) waiting.replaceWith(make("p", { className: "warning", textContent: error.message }), other("Try again", () => visitRadio(r)), ...removeChoice(r));
   }
 }
 
 // A colour for each radio, the same on every device. The bar on top of every page has the one
-// of the active radio, with its name: a colour alone would not do for everyone.
+// of the active radio, with its name: a colour alone would not do for everyone. With one radio
+// there is nothing to tell apart, so there is no colour and no bar (the owner's wish).
 
-const RADIO_COLOURS = { rose: "Pale pink", cyan: "Sky blue", blue: "Blue", teal: "Teal", green: "Green", yellow: "Yellow", orange: "Orange", rust: "Rust", magenta: "Pink", purple: "Lilac", violet: "Purple", grey: "Grey", "": "No colour" };
+const RADIO_COLOURS = { rose: "Dusty pink", cyan: "Sky blue", blue: "Blue", teal: "Teal", green: "Green", yellow: "Yellow", orange: "Orange", rust: "Rust", magenta: "Pink", purple: "Lilac", violet: "Purple", grey: "Grey", "": "No colour" };
 
 function drawRadioBar() {
   const active = state.radios.find((r) => r.now);
-  const colour = noRadio() ? "" : active.colour;
+  const colour = noRadio() || state.radios.length < 2 ? "" : active.colour;
   const { status } = state.radio;
   document.documentElement.dataset.radio = colour;
   $("simulation").hidden = !state.looking_around;
@@ -134,7 +137,7 @@ function drawRadioBar() {
   document.querySelector("meta[name=theme-color]").content = colour ? getComputedStyle($("radio-bar")).backgroundColor : THEME === "dark" ? "#14171a" : "#ffffff";
 }
 
-/** Everyone at home sees the simulation, so it is only offered while they have no radio. */
+/** Everyone at home sees the simulation. With a real radio, a page asks first (setup.js). */
 const lookAround = (on) => api("PUT", "/look-around", { marked: on });
 const lookChoice = () => choice("Just look around", "A simulation with pretend people. Nothing is sent, and you can leave it at any time", () => lookAround(true).catch((error) => toast(error.message)));
 
@@ -143,26 +146,47 @@ function showRadios() {
     ...(state.radios.length > 1 ? [quiet("You see the messages, people and groups of the active one.")] : []),
     make("button", { type: "button", className: "secondary", textContent: "Add a radio", onclick: () => {
       $("sheet").close();
-      showGuide("radio");
+      showGuide("radio", { from: showRadios });
     } }));
 }
 
-function chooseColour(r) {
-  const now_ = state.radios.find((one) => one.id === r.id)?.colour ?? "";
-  openSheet(`Colour of ${radioName(r)}`,
-    quiet("While this radio is active, a bar with its name has this colour, on every page and every device."),
-    make("div", { className: "colours" }, ...Object.entries(RADIO_COLOURS).map(([colour, words]) => make("button", { type: "button", ariaPressed: String(colour === now_), data: { colour }, onclick: () => api("PUT", `/radios/${r.id}/colour`, { colour }).then(() => $("sheet").close(), (error) => toast(error.message)) }, make("i"), words))));
+let picking = null; // the radio whose colours are open in its card
+
+/** The coloured edge of a card is what one presses to change it. */
+function colourEdge(r) {
+  const words = `Colour of ${radioName(r)}: ${RADIO_COLOURS[r.colour].toLowerCase()}. Change it`;
+  return make("button", { type: "button", className: "colour-edge", title: "Change the colour", ariaLabel: words, ariaExpanded: String(picking === r.id), data: { focus: `edge ${r.id}` }, onclick: () => {
+    picking = picking === r.id ? null : r.id;
+    drawRadios();
+    redrawCards();
+  } }, make("i"));
 }
 
-/** One card for each radio: which is active, and what one can do with it. */
+function swatches(r) {
+  const pick = (colour) => async () => {
+    try {
+      await api("PUT", `/radios/${r.id}/colour`, { colour });
+      picking = null;
+      drawRadios();
+      redrawCards();
+    } catch (error) {
+      toast(error.message);
+    }
+  };
+  return make("div", { className: "swatches", role: "group", ariaLabel: `Colour of ${radioName(r)}` }, ...Object.entries(RADIO_COLOURS).map(([colour, words]) => make("button", { type: "button", title: words, ariaLabel: words, ariaPressed: String(colour === r.colour), data: { colour }, onclick: pick(colour) })));
+}
+
+/** One card for each radio: what it looks like, its name, whether it is active, and one button. */
 function radioCard(r) {
   const status = r.now ? (state.radio.status === "connected" ? "Active" : `Active · ${RADIO[state.radio.status].toLowerCase()}`) : "Not active";
-  return make("section", { className: `radio-card${r.now ? " active" : ""}`, data: { colour: r.colour } },
-    make("div", {}, make("b", { textContent: radioName(r) }), make("small", { textContent: status })),
-    make("div", { className: "report-actions" },
-      ...(r.now ? [] : [activateButton(r)]),
-      make("button", { type: "button", className: "secondary", textContent: "Set up", onclick: () => (r.now ? showRadioSettings() : visitRadio(r)) }),
-      ...(r.now || r.id === 1 ? [] : [make("button", { type: "button", className: "plain", textContent: "Remove", onclick: () => removeRadio(r) })])));
+  const several = state.radios.length > 1;
+  return make("section", { className: `radio-card${r.now ? " active" : ""}${several ? "" : " single"}`, data: { colour: several ? r.colour : "" } },
+    ...(several ? [colourEdge(r)] : []),
+    avatar(r.key, radioName(r)),
+    make("div", { className: "radio-words" }, make("b", { textContent: radioName(r) }), make("small", { textContent: status }), ...photoWanted(r.key, radioName(r))),
+    make("button", { type: "button", className: "secondary", textContent: "Set up", ariaLabel: `Set up ${radioName(r)}`, onclick: () => (r.now ? showRadioSettings() : visitRadio(r)) }),
+    ...(r.now ? [] : [make("div", { className: "radio-more" }, activateButton(r))]),
+    ...(several && picking === r.id ? [swatches(r)] : []));
 }
 
 const radioCards = () => [...state.radios].sort((a, b) => b.now - a.now || a.id - b.id).map(radioCard);
@@ -171,31 +195,68 @@ let radiosDrawn = ""; // so that the cards, and the focus on them, stay until so
 
 /** At the top of My equipment. */
 function drawRadios() {
-  const key = JSON.stringify([state.radios, state.radio.status]);
+  const key = JSON.stringify([state.radios, state.radio.status, state.photos, picking]);
   if (key === radiosDrawn) return;
   radiosDrawn = key;
   const cards = radioCards();
-  const announce = make("button", { type: "button", className: "secondary", textContent: "Announce my radio", title: "Sends your radio’s name across the mesh, so others can add you. Once in a while is enough." });
-  announce.onclick = async () => {
-    announce.disabled = true;
-    try {
-      await api("POST", "/advert");
-      toast("Your radio’s name is on its way, so others can add you.");
-      await reload();
-    } catch (error) {
-      toast(error.message);
-    }
-    announce.disabled = false;
-  };
-  if (state.radio.status === "connected") cards[0]?.querySelector(".report-actions").prepend(announce);
+  const focused = focusedIn($("radio-list"));
   $("radio-list").replaceChildren(
     make("h3", { textContent: state.radios.length > 1 ? `Your radios (${state.radios.length})` : "Your radio" }),
     make("div", { className: "radio-cards" }, ...(noRadio() ? [] : cards), make("button", { type: "button", className: "secondary add-radio", hidden: state.looking_around, textContent: noRadio() ? "Connect your radio" : "Add a radio", onclick: () => showGuide("radio") })),
     ...(state.radios.length > 1 ? [quiet("You see the messages, people and groups of the active one. For the others, new messages wait on the radio itself.")] : []));
+  refocus($("radio-list"), focused);
 }
 
+/** So that others can add you. Silent radios are unknown to everyone. */
+async function announceRadio() {
+  $("announce").disabled = true;
+  try {
+    await api("POST", "/advert");
+    toast("Your radio’s name is on its way, so others can add you.");
+    await reload();
+  } catch (error) {
+    toast(error.message);
+  }
+  $("announce").disabled = false;
+}
+
+/** At the end of its settings, also when it cannot be reached: it may be broken or gone. */
+const removeChoice = (r) => (state.looking_around || (r.now && noRadio()) ? [] : [make("div", {}, choice("Remove this radio", "Shows first what stays on it, and what is deleted here", () => removeRadio(r)))]);
+
 function removeRadio(r) {
+  const next = state.radios.find((one) => (r.now ? !one.now : one.now));
+  const list = (...items) => make("ul", { className: "points" }, ...items.map((words) => make("li", { textContent: words })));
+  const { contacts } = state.people;
+  const groups = state.conversations.filter((c) => c.kind === "channel" && c.active).length;
+  const counts = r.now ? ` Now: ${countWords(contacts.length, "contact", "contacts")}, ${countWords(groups, "group or channel", "groups and channels")}` : "";
   openSheet(`Remove ${radioName(r)}?`,
-    make("p", { className: "warning", textContent: "Its messages on this computer are deleted for everyone at home. That can’t be undone. The radio itself keeps its people and groups." }),
-    sheetForm("Remove it", [], () => api("DELETE", `/radios/${r.id}`), () => $("sheet").close()));
+    quiet("Meshy lets go of it. Nothing on the radio itself is changed, so it does not have to be on."),
+    make("h3", { textContent: "Stays on the radio" }),
+    list("Its name, and its key: others still know it as the same radio", `Its contacts, groups and channels.${counts}`, "Its region, place and other settings", "New messages that Meshy has not fetched yet"),
+    make("h3", { textContent: "Deleted from Meshy" }),
+    list("All its messages and bulletins, also those not sent yet. The radio has no copy", "The names you gave people, and whom you invited to groups", "The passwords of its repeaters, rooms and sensors, and what they measured", "Who gets your messages first, and when you last practised", "Its photo, and those of its repeaters"),
+    make("h3", { textContent: "Stays in Meshy" }),
+    list("Your own name, your neighbourhood, the access code and your settings", ...(state.radios.length > 1 ? ["Your other radios, with all that is theirs"] : [])),
+    make("p", { className: "warning", textContent: "This is for everyone at home, and can’t be undone. If you connect the radio again, its contacts and groups come back, but not the messages." }),
+    other("Save a backup first", () => {
+      $("sheet").close();
+      showGuide("backup", { radio: r, from: () => removeRadio(state.radios.find((one) => one.id === r.id)) });
+    }),
+    quiet("A backup keeps its key, contacts, groups, photos and the names you gave people, but no messages."),
+    holdChoice("Remove this radio", !r.now ? `${radioName(next)} stays active.` : next ? `${radioName(next)} becomes the active radio.` : "Then Meshy has no radio, until you connect one.", async () => {
+      sessionStorage.setItem("say", `${radioName(r)} is removed.`);
+      try {
+        await api("DELETE", `/radios/${r.id}`);
+      } catch (error) {
+        sessionStorage.removeItem("say");
+        throw error;
+      }
+      if (r.now) return; // every open page starts again
+      sessionStorage.removeItem("say");
+      toast(`${radioName(r)} is removed.`);
+      await reload();
+      showRadios();
+      sheetsBelow = [];
+      sheetButtons();
+    }));
 }

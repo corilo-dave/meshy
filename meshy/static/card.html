@@ -7,16 +7,14 @@
 <link rel="icon" href="/static/icon.png">
 <link rel="stylesheet" href="/static/card.css">
 <script src="/static/qr.js" defer></script>
+<script src="/static/photo.js" defer></script>
 <script src="/static/card.js" defer></script>
 </head>
 <body>
 <nav>
-  <p><b>Check this, fill in the boxes, then print it.</b> Keep it with the radio. It shows your access code, so don’t post it online. What you type is saved in this browser.</p>
+  <p><b>Check this, fill in the boxes, then print it.</b> Keep it with the radio. It shows your access code, so don’t post it online. What you type is saved in this browser. Photos come from the cards of your radios and repeaters in Meshy.</p>
   <p id="problem" role="alert" hidden></p>
   <a href="/">Back to Meshy</a>
-  <label class="button" for="photo-file">Add a photo of the radio</label>
-  <input id="photo-file" type="file" accept="image/jpeg,image/png,image/webp">
-  <button id="remove-photo" type="button" hidden>Remove the photo</button>
   <button id="print" type="button">Print</button>
 </nav>
 
@@ -37,10 +35,10 @@
       <p>If it asks for an access code: <b class="code" id="code"></b></p></li>
     <li><h2>Wait for “Ready”</h2>
       <p>It is at the top left, with the name of our radio: <b id="radio"></b>. It can take a minute. If it says anything else for longer, see the other side.</p></li>
-    <li><h2>Write to your people</h2>
-      <p>Under “Let your people know”, choose the label <b>I’m OK</b> or <b>I need help</b>. Type <b>your own name</b>, because everyone in the house shares this radio. Add <b>where you are</b> and what you need, then send it.</p>
+    <li><h2>Write to your circle</h2>
+      <p>Press <b>My circle</b>, and choose the label <b>I’m OK</b> or <b>I need help</b>. Add <b>your own name</b>, because everyone in the house shares this radio. Add <b>where you are</b> and what you need, then send it.</p>
       <p><label>It goes to <input data-save="group" id="group" placeholder="group or person"></label></p>
-      <p class="example">OK - Sam: 12 Oak St, all 3 of us. No power. Will check again at 6.</p></li>
+      <p class="example">(Sam) [OK] 12 Oak St, all 3 of us. No power. Will check again at 6.</p></li>
     <li><h2>Wait for an answer</h2>
       <p>The same page shows when someone writes back, and who else needs help. In a group, <b>Sent</b> only means that it left this radio. To one person, <b>Delivered</b> means that it reached their radio.</p>
       <p>No answer? Is the antenna on? Try again in a few minutes. Moving the radio higher, or beside a window, often helps most. To write more, press a name or group in the list.</p></li>
@@ -70,7 +68,7 @@
   <p>Is a black Meshy window open already? Use it. If not, restart the computer and double-click the icon again. More help is in <b>help.txt</b> in the Meshy folder. Or use a phone, as below.</p>
 
   <h2>A phone can’t open Meshy</h2>
-  <p>Is it on our Wi-Fi, and is the Wi-Fi box switched on? The address may have changed: on the computer, press <b>Help me</b> at the bottom of Meshy, then <b>Something isn’t working</b>, for a new code.</p>
+  <p>Is it on our Wi-Fi, and is the Wi-Fi box switched on? The address may have changed: on the computer, press <b>Everything else</b> at the bottom of Meshy, then <b>Fix something</b>, for a new code.</p>
 
   <h2>No computer, or no power for it: use a phone</h2>
   <ol>
@@ -89,6 +87,11 @@
     <thead><tr><th>Name in Meshy</th><th>Who and where they are</th></tr></thead>
     <tbody id="people"></tbody>
   </table>
+
+  <section id="repeaters" hidden>
+    <h2>Our repeaters, which pass messages on</h2>
+    <ul id="repeater-list"></ul>
+  </section>
 
   <h2>Ready before it’s needed</h2>
   <ul class="checks">

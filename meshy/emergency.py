@@ -1,17 +1,15 @@
 """Check-ins for an emergency, and practising them.
 
-A check-in is an ordinary message that starts with fixed words, so people using other
+A check-in is an ordinary message with a label (signs.py), so people using other
 MeshCore apps can read it, and write one by hand. Nothing here proves who wrote it.
 """
 
-import re
 import time
 
+from . import signs
 from .service import ChatService, Refused
 
-WORDS = {"ok": "OK", "heads": "HEADS UP", "help": "NEED HELP", "test": "TEST"}
-KINDS = {word: kind for kind, word in WORDS.items()}
-CHECK_IN = re.compile(r"(OK|HEADS UP|NEED HELP|TEST) - ([^:]+)(?:: *(.*))?", re.DOTALL)
+KINDS = ("ok", "heads", "help", "test")  # any other label only says what a message is about
 DAY = 24 * 3600
 PRACTISE_EVERY = 30  # days, until the owner chooses something else
 ANSWER_WITHIN = DAY  # a later message is probably about something else
@@ -20,9 +18,9 @@ ACTIVE_FOR = 2 * DAY  # a real check-in puts practice reminders aside for this l
 
 
 def read_check_in(text: str) -> tuple[str, str] | None:
-    """The kind of check-in and who signed it, if it is one."""
-    found = CHECK_IN.fullmatch(text.strip())
-    return (KINDS[found[1]], found[2].strip()) if found else None
+    """The kind of check-in and who wrote it, if it is one. "" if that is only the radio."""
+    found = signs.read(text)
+    return found if found and found[0] in KINDS else None
 
 
 class Emergency:
@@ -68,12 +66,11 @@ class Emergency:
         target = self._target(to)
         if not target:
             raise Refused("no_target", "First choose who your check-ins go to.", 409)
-        name = " ".join(name.replace(":", " ").split())
-        if not name:
-            raise Refused("no_name", "Write your name, so that they know who it is.")
+        # Several people may share the radio, and say who they are. They need not.
+        name = " ".join(name.translate(str.maketrans(":()", "   ")).split())
+        name = "" if name == self.chat.name else name
         note = " ".join(note.split())
-        text = f"{WORDS[kind]} - {name}" + (f": {note}" if note else "")
-        return self.chat.send(target["id"], client_id, text)
+        return self.chat.send(target["id"], client_id, signs.write(kind, name, note))
 
     # What is known
 
@@ -116,7 +113,10 @@ class Emergency:
         return {**kept, "to": chat, "status": status, "answer": answer}
 
     def _practice(self) -> dict:
-        tries = self.db.sent_starting_with("TEST - ")
+        # A practice with another circle says nothing about this one.
+        target = self.db.get("emergency_target")
+        tries = [m for m in self.db.sent_labelled(signs.TEST) if read_check_in(m["text"])]
+        tries = [m for m in tries if not target or m["conversation_id"] == target]
         days = int(self.db.get("emergency_days") or PRACTISE_EVERY)
         success = None
         for message in tries:
@@ -155,7 +155,7 @@ class Emergency:
             if not checked or checked[0] in ("test", "heads"):
                 continue  # a warning does not say that they are fine now
             # One radio can serve a household, so only the same person can say they are OK now.
-            person = (writer, checked[1].casefold())
+            person = (writer, (checked[1] or writer).casefold())
             recent = time.time() - message["created_at"] < HELP_FOR
             if person not in settled and checked[0] == "help" and recent:
                 people[writer]["help"] = people[writer]["help"] or {
@@ -179,7 +179,6 @@ class Emergency:
         latest += [p["at"] for p in people if p["kind"] in ("ok", "heads", "help") or p["help"]]
         return {
             "target": target,
-            "words": WORDS,
             "mine": mine,
             "people": people,
             "practice": self._practice(),

@@ -1,5 +1,5 @@
 /* The simple level: one screen, and the guide. */
-[data-level=simple] :is(#list, #home, #people-page, #map, #chat-map, #open-filter, #bulletin) { display: none !important; }
+[data-level=simple] :is(#list, #home, #map, #home-news, #overview-state, #home-body, #chat-map, #open-filter, #bulletin) { display: none !important; }
 [data-level=advanced] #plain { display: none !important; }
 /* In a chat, only the way back and the words. The guide does the rest. */
 [data-level=simple] :is(#open-channel, #edit-name, #open-group) { display: none !important; }
@@ -20,21 +20,21 @@
 .status-panel.alarm b { color: var(--bad); }
 .status-panel > .secondary { flex: 1 0 100%; margin-bottom: 5px; }
 @media (hover: hover) and (min-width: 48rem) { .words:hover b { text-decoration: underline; text-decoration-color: var(--accent); text-underline-offset: .2em; } }
-/* The emu itself is what one presses. Its double shows where that leads. */
-.scene { position: relative; flex: none; align-self: end; padding: 16px 28px 0 0; }
-.status-panel:not(:has(> .secondary)) .scene { margin-bottom: -9px; } /* it looks up from behind the edge */
-.emu-button { display: grid; min-height: 0; padding: 0; border-radius: 8px; }
-.emu-button .emu { grid-area: 1 / 1; width: 56px; }
-.emu-button .double, .emu-button:is(:active, :focus-visible) .emu:not(.double) { visibility: hidden; }
-.emu-button:is(:active, :focus-visible) .double { visibility: visible; }
+/* The pigeon itself is what one presses. Its double shows where that leads. */
+.scene { position: relative; flex: none; align-self: end; padding: 18px 24px 0 0; }
+.pigeon-button { display: grid; min-height: 0; padding: 0; border-radius: 8px; }
+.pigeon-button .pigeon { grid-area: 1 / 1; width: 83px; }
+.pigeon-button .double, .pigeon-button:is(:active, :focus-visible) .pigeon:not(.double) { visibility: hidden; }
+.pigeon-button:is(:active, :focus-visible) .double { visibility: visible; }
 @media (hover: hover) {
-  html:not([data-switched]) .emu-button:hover .emu:not(.double) { visibility: hidden; }
-  html:not([data-switched]) .emu-button:hover .double { visibility: visible; }
+  html:not([data-switched]) .pigeon-button:hover .pigeon:not(.double) { visibility: hidden; }
+  html:not([data-switched]) .pigeon-button:hover .double { visibility: visible; }
 }
 .sky-button { position: absolute; top: 0; right: 0; display: grid; place-items: start end; width: 40px; height: 40px; min-height: 0; padding: 3px 3px 0 0; }
 .sky-button svg { width: 27px; height: 27px; stroke: var(--due); fill: var(--due); fill-opacity: .35; }
 [data-theme=dark] .sky-button svg { stroke: #dfe3ec; fill: #dfe3ec; }
 #plain-home { display: none; }
+[data-level=advanced] #plain-two { display: none; }
 #plain-list { flex: 1; min-height: 0; overflow-y: auto; display: grid; align-content: start; gap: 1.1rem; padding: 1rem max(1rem, env(safe-area-inset-right)) 1rem max(1rem, env(safe-area-inset-left)); }
 #plain-list h2 { margin-bottom: .4rem; font-size: 1.15rem; }
 #plain-list section > .plain { width: 100%; }
@@ -42,7 +42,8 @@
 #plain-list li + li { border-top: 1px solid var(--line); }
 .who { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 0 .8rem; width: 100%; padding: .6rem .9rem; border-radius: 0; text-align: left; }
 .who:focus-visible { outline-offset: -3px; }
-.who.current { background: var(--raised); }
+.who.current, .on-me .me-row { background: var(--raised); }
+.on-me .who.current { background: none; }
 .who b, .who .news { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .who b { font-size: 1.0625rem; }
 .who small { color: var(--quiet); font-size: .8125rem; }
@@ -69,47 +70,65 @@
 #plain-news section span { white-space: normal; }
 :is(#plain-urgent, #plain-news):empty { display: none; }
 
-#practise { display: grid; gap: .5rem; padding: .9rem; border: 1.5px solid var(--edge); border-radius: var(--round-large); background: var(--panel); }
-#practise[hidden] { display: none; }
-#practise.due { border-color: transparent; background: var(--honey); }
-#practise h2 { margin: 0; font: 700 1.15rem/1.2 var(--label); }
-.practise-now { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; }
-.practise-now select { min-width: 0; min-height: var(--tap); padding: 0 .8rem; border: 1.5px solid var(--edge); border-radius: var(--round-pill); background: var(--panel); color: var(--ink); font: 600 1rem/1.2 system-ui, sans-serif; }
-@media (max-width: 47.99rem) { #practise:not(.due) { order: 1; } } /* below the people, unless it is time */
+/* Set up and practise: a nest and a flock (flock.js) */
+#plain-two { display: grid; grid-template-columns: 1fr 1fr; gap: .7rem; }
+#plain-two:is(:empty, [hidden]) { display: none; }
+#plain-two:has(> :only-child) { grid-template-columns: 1fr; }
+#plain-two > :only-child { grid-template-columns: 9rem minmax(0, 1fr); align-items: center; gap: 0 1.2rem; }
+#plain-two > :only-child svg { grid-row: span 2; margin: 0; }
+#plain-two > :only-child b { align-self: end; }
+#plain-two > :only-child small { align-self: start; }
 
-/* Finding people, and letting them know */
-#plain-do, #plain-do section { display: grid; gap: .7rem; }
-#plain-do { gap: 1.3rem; }
-#plain-do h2 { margin: 0; font: 700 1.3rem/1.15 var(--label); }
-#plain-found { display: grid; gap: .6rem; }
-#plain-found:empty { display: none; }
-#plain-found .rows { overflow: hidden; border: 1px solid var(--line); border-radius: var(--round-large); background: var(--panel); }
-#plain-list #plain-found ul:not(.rows) { border: 0; background: none; }
-#tell { display: grid; gap: .6rem; padding: .9rem; border: 1.5px solid var(--edge); border-radius: var(--round-large); background: var(--panel); }
-#tell :is(input, textarea, select) { width: 100%; }
-#tell textarea { resize: vertical; }
-#tell label { font-weight: 600; }
-#tell .to { display: flex; align-items: center; gap: .6rem; }
-#tell .to { white-space: nowrap; }
-#tell .to select { flex: 1; min-width: 0; min-height: var(--tap); padding: 0 .7rem; border: 1px solid var(--edge); border-radius: var(--round); background: var(--panel); color: var(--ink); font: 600 1rem/1.2 system-ui, sans-serif; }
-#add-another-way { justify-self: start; min-height: 2.2rem; margin-top: -.3rem; padding: 0 .3rem; font-weight: 600; text-decoration: underline; text-underline-offset: .2em; }
+/* Me and my circle, first of all */
+#plain-cards { display: grid; grid-template-columns: 1fr 1fr; gap: .7rem; }
+.top-card { display: grid; justify-items: center; align-content: start; gap: .15rem; min-width: 0; padding: .9rem .6rem .8rem; border: 1.5px solid var(--line); border-radius: var(--round-large); background: var(--panel); text-align: center; }
+.top-card b { font: 700 1.2rem/1.2 var(--label); }
+.top-card :is(small, span:not(.face)) { max-width: 100%; overflow: hidden; color: var(--quiet); font-size: .875rem; line-height: 1.35; text-overflow: ellipsis; }
+.top-card span:not(.face) { color: var(--ink); font-size: 1rem; font-weight: 600; white-space: nowrap; }
+.top-card .face, .top-card .ring { width: 4rem; height: 4rem; margin-bottom: .35rem; font-size: 1.5rem; }
+.ring { position: relative; display: grid; place-items: center; }
+.ring svg { position: absolute; inset: -.55rem; width: calc(100% + 1.1rem); height: calc(100% + 1.1rem); fill: none; stroke: var(--edge); stroke-width: 4; }
+.ring .lit { stroke: var(--good); stroke-width: 7; }
+.ring .faint { stroke-dasharray: 2 5; }
+.ring .face { width: 2.6rem; height: 2.6rem; margin: 0; font-size: 1.05rem; }
+.top-card.due { border-color: var(--due); }
+#app .top-card.new { border-color: var(--pink); background: var(--blush); }
+
+/* The page of my circle: a page of its own on a phone, and the main area on a wide screen */
+#plain-home > header { position: sticky; top: 0; z-index: 2; }
+#plain-home h2 { flex: 1; }
+#my-circle { display: grid; gap: 1.3rem; }
+#my-circle section { display: grid; gap: .6rem; }
+#my-circle :is([hidden], :empty:is(div)) { display: none; }
+@media (max-width: 47.99rem) {
+  .circling :is(#plain, #list) { display: none; }
+  .circling #plain-home { display: block; grid-row: 2; grid-column: 1; min-width: 0; min-height: 0; overflow-y: auto; background: var(--page); }
+  #plain-home > div { padding: 1rem 1rem calc(1.5rem + env(safe-area-inset-bottom)); }
+}
+.home-card { display: grid; justify-items: start; align-content: start; min-width: 0; padding: .7rem .85rem .85rem; border-radius: var(--round-large); background: var(--sky); text-align: left; }
+.home-card svg { width: 100%; max-width: 13rem; height: auto; margin: 0 auto .45rem; stroke: none; fill: none; overflow: visible; }
+.home-card b { font: 700 1.2rem/1.2 var(--label); }
+.home-card small { color: var(--quiet); font-size: .875rem; line-height: 1.35; }
+.home-card.due { background: var(--honey); }
+
+#my-circle h2 { margin: 0; font: 700 1.3rem/1.15 var(--label); }
+/* One large paper to write on, one button, and the rest in small */
+#tell { display: grid; gap: .6rem; }
 #tell p:empty { display: none; }
-/* One shade for light and dark, on the edge. The words stay readable in ink. */
-#tell-label[data-label=ok] { --shade: #3a9b60; }
-#tell-label[data-label=heads] { --shade: #e1ad01; }
-#tell-label[data-label=help] { --shade: #dc3b30; }
-#tell #tell-label:not([data-label=""]) { border-color: var(--shade); box-shadow: inset 5px 0 0 var(--shade); padding-left: 1rem; }
+#tell-paper { display: grid; border: 1.5px solid var(--edge); border-radius: var(--round-large); background: var(--panel); }
+#tell-paper:focus-within { outline: 3px solid var(--focus, var(--accent)); outline-offset: 1px; }
+#tell-text { width: 100%; min-height: 6.5rem; padding: .9rem 1rem .3rem; border: 0; outline: 0; background: none; font-size: 1.125rem; line-height: 1.45; resize: vertical; }
+#tell-extras { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 .5rem; min-width: 0; margin: 0 .6rem .5rem; }
+#tell-label-row { margin-left: auto; }
+:is(#tell-label-row, #tell-place-row) { display: flex; align-items: center; gap: .3rem; min-width: 0; max-width: calc(100% - 1rem); color: var(--quiet); font-size: .9375rem; }
+:is(#tell-label-row, #tell-place-row) select { field-sizing: content; min-width: 0; max-width: 100%; min-height: 2.5rem; padding: 0 .3rem; border: 0; border-radius: var(--round-pill); background: transparent; color: var(--ink); font: 600 1rem/1.2 system-ui, sans-serif; }
+#tell-send { min-height: 3.2rem; font-size: 1.125rem; }
 #tell-left, #tell-preview small { font-size: .875rem; color: var(--quiet); }
 #tell-preview .key { margin: .2rem 0 0; padding: .5rem .8rem; font-size: .9375rem; line-height: 1.45; }
 #tell-sent { color: var(--good); font-weight: 600; }
 #tell-sent .plain { min-height: 0; padding: 0; text-decoration: underline; }
 @media (max-width: 47.99rem) {
-  #plain-do { gap: 1rem; }
-  #plain-do section { gap: .5rem; }
-  #tell { padding: .7rem; }
-  #tell:not(.started) #tell-send { display: none; } /* so that the list below is in sight */
 }
-#tell-box .no-911 { font-size: .8125rem; color: var(--quiet); }
 .pick-people { display: grid; gap: .5rem; max-height: 16rem; overflow-y: auto; }
 #guide-body .pick-people .switch { display: flex; }
 .far-away[open] { display: grid; gap: .9rem; }
@@ -180,7 +199,7 @@
 @media (prefers-reduced-motion: reduce) { .looking::before { animation: none; } }
 .worked { display: flex; align-items: center; gap: 1rem; padding: .8rem 1rem; border-radius: var(--round-large); background: var(--sky); }
 .worked b { font: 700 1.35rem/1.2 var(--label); }
-.worked .emu { flex: none; align-self: end; width: 3.6rem; margin-bottom: -.8rem; }
+.worked .pigeon { flex: none; width: 5rem; }
 
 .checks li { display: flex; align-items: center; gap: .8rem; padding: .6rem 0; border-bottom: 1px solid var(--line); }
 .checks div { flex: 1; min-width: 0; }
@@ -197,13 +216,13 @@
   :is(.chatting, .guiding) #plain { display: flex; }
   #guide, #settings { grid-column: 2; }
   /* The main area holds the home page, a chat or the guide. */
-  [data-level=simple] #app:not(.chatting) #chat { display: none; }
-  [data-level=simple] #app:not(.chatting, .guiding, .setting) #plain-home { display: grid; grid-row: 2; grid-column: 2; min-height: 0; overflow-y: auto; padding: 2rem; }
-  #plain-home > div { display: grid; gap: 1.3rem; width: 100%; max-width: 34rem; margin: auto; }
-  #plain-home #plain-do { gap: 1.8rem; }
-  #plain-home #plain-do h2 { font-size: 1.7rem; }
-  #plain-home #plain-foot { padding: 0; border: 0; background: none; }
-  #plain-home #open-guide { padding: .8rem 1.1rem; background: var(--panel); }
+  #app:not(.chatting) #chat { display: none; }
+  #app:not(.chatting, .guiding, .setting, .homing, .reading, .map-wide) #plain-home { display: grid; grid-row: 2; grid-column: 2; align-content: start; min-height: 0; overflow-y: auto; }
+  #plain-home > div { display: grid; gap: 1.6rem; width: 100%; max-width: 60rem; margin: 0 auto; padding: 1.5rem 1.5rem 2rem; container-type: inline-size; }
+  #plain-home > header { padding-left: 1.25rem; }
+  #leave-circle { display: none; }
+  #app .top-card.me-row { box-shadow: none; }
+  :is(.on-me .top-card.me-row, #app:not(.chatting, .guiding, .setting, .homing, .reading, .on-page) .top-card.circle-card, .homing:not(.on-me) .top-card.equipment-card) { border-color: var(--accent); background: var(--raised); }
   #guide-body { padding-top: 1.8rem; }
   #plain { border-right: 1px solid var(--line); }
 }
@@ -232,7 +251,7 @@
 #more-figures[open] summary { margin-bottom: .7rem; }
 
 /* Without a radio there is only one thing to do */
-.no-radio :is(#plain-do, #plain-rows, #plain-urgent, #plain-invites, #people-now), .no-radio #practise { display: none !important; }
+.no-radio :is(#plain-cards, #my-circle, #plain-news, #plain-circles, #plain-home > header, #plain-rows, #plain-urgent, #plain-invites, #side-list, #finder) { display: none !important; }
 #plain-start:not([hidden]) { display: grid; gap: .9rem; }
 #plain-start h2 { font: 700 1.5rem/1.15 var(--label); }
 .who-part { display: grid; gap: .5rem; }
@@ -247,3 +266,132 @@
 @media (max-width: 47.99rem) { #simulation em { display: none; } }
 #simulation button { min-height: 0; margin-left: auto; padding: 5px 14px; border-radius: 99px; background: #17130a; color: #fff; font: 700 14px/1.1 system-ui, sans-serif; }
 @media (min-width: 48rem) { #simulation button { margin-left: 14px; } }
+
+/* Groups as circles (circle.js) */
+#plain-circles { display: grid; gap: .7rem; }
+.circles { display: grid; grid-template-columns: repeat(auto-fill, minmax(10.4rem, 1fr)); gap: .8rem .6rem; }
+.circles.one { grid-template-columns: minmax(0, 19rem); justify-content: center; }
+.circle.large { grid-column: 1 / -1; max-width: 21rem; margin: 0 auto; }
+.circles { padding: .9rem 0 1rem; }
+.circle { position: relative; width: 100%; aspect-ratio: 1; container-type: inline-size; }
+.circle > svg { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke: var(--edge); stroke-width: 1.6; }
+.circle path { stroke-linecap: round; }
+.circle .faint { stroke-dasharray: 1 3; }
+.circle .lit { stroke: var(--good); stroke-width: 3.4; }
+.circle .alone { stroke-dasharray: 2 3; }
+.point { position: absolute; display: grid; justify-items: center; width: 23cqw; min-height: 0; padding: 0; transform: translate(-50%, -50%); }
+.point .face { width: 19cqw; height: 19cqw; border: 2px solid var(--page); font-size: 7.5cqw; }
+.point small { position: absolute; top: 100%; max-width: 29cqw; overflow: hidden; padding: 0 .2rem; border-radius: .4rem; background: var(--page); font: 600 clamp(.6875rem, 5cqw, .875rem)/1.15 system-ui, sans-serif; text-overflow: ellipsis; white-space: nowrap; }
+.crowd .point { width: 16cqw; }
+.crowd .point .face { width: 14.5cqw; height: 14.5cqw; font-size: 5.6cqw; }
+.crowd .point small { max-width: 23cqw; font-size: clamp(.625rem, 4.2cqw, .8125rem); }
+.point.above small { top: auto; bottom: 100%; }
+.point.faint { opacity: .5; }
+.point.waits .face { background: var(--raised); color: var(--quiet); box-shadow: 0 0 0 1.5px var(--edge); }
+.point.got .face { box-shadow: 0 0 0 2.5px var(--good); }
+.point.got::after { content: "✓"; position: absolute; right: 0; top: -3%; display: grid; place-items: center; width: 7.5cqw; height: 7.5cqw; border-radius: 50%; background: var(--good); color: var(--page); font: 700 5.5cqw/1 system-ui, sans-serif; }
+.middle { position: absolute; left: 50%; top: 50%; display: grid; place-content: center; justify-items: center; gap: .1rem; width: 47cqw; height: 47cqw; min-height: 0; padding: 3cqw; border-radius: 50%; background: var(--sky); transform: translate(-50%, -50%); }
+.middle b { max-width: 40cqw; overflow: hidden; font: 700 clamp(.9375rem, 8cqw, 1.5rem)/1.1 var(--label); text-overflow: ellipsis; white-space: nowrap; }
+.middle span { max-width: 40cqw; color: var(--quiet); font: 400 clamp(.75rem, 5cqw, .9375rem)/1.2 system-ui, sans-serif; text-align: center; }
+.middle svg { width: 8cqw; height: 8cqw; min-width: 1rem; min-height: 1rem; stroke-width: 1.8; }
+.circle.new .middle { background: var(--blush); }
+.circle.called .middle { box-shadow: 0 0 0 3px var(--pink); background: var(--blush); }
+.circle:is(.new, .called) .middle span { color: var(--ink); font-weight: 600; }
+.circle.lost .middle span { color: var(--bad); }
+.circle.whole .middle svg { stroke: var(--good); stroke-width: 3; }
+#sheet-body .circle { max-width: 20rem; margin: 0 auto; }
+/* The other groups are small, in as many columns as fit: two on a phone (the owner's wish). */
+#plain-circles .circles { grid-template-columns: repeat(auto-fill, minmax(min(50% - .5rem, 10rem), 1fr)); justify-content: start; gap: 1.1rem .6rem; }
+#plain-circles .circle { grid-column: auto; max-width: 14rem; margin: 0 auto; }
+/* No room for that many names: the faces have them for a mouse and a screen reader, and the page of the group lists them. */
+@container (max-width: 14rem) { .crowd .point small { display: none; } }
+
+/* Somebody who says hello (hello.js) */
+.hello-card .hello-who { display: flex; align-items: center; gap: .8rem; }
+.hello-card .hello-who div { display: grid; min-width: 0; }
+.map-app { display: grid; place-items: center; min-height: var(--tap); border: 1.5px solid var(--edge); border-radius: var(--round-pill); color: var(--accent); font-weight: 600; text-decoration: none; }
+
+/* On a wide page the circle is beside the form */
+@container (min-width: 46rem) {
+  #my-circle { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: start; gap: 1.8rem 2.2rem; }
+  :is(#plain-two, #home-news, #overview-state, #home-body) { grid-column: 1 / -1; }
+  #tell-box[hidden] ~ #main-circle { grid-column: 1 / -1; }
+  #plain-two .home-card { grid-template-columns: 9rem minmax(0, 1fr); align-items: center; gap: 0 1.2rem; }
+  #plain-two .home-card svg { grid-row: span 2; margin: 0; }
+  #plain-two .home-card b { align-self: end; }
+  #plain-two .home-card small { align-self: start; }
+}
+
+/* People, groups and channels: a small tool beside the heading, and a short page (manage.js) */
+.with-tool { display: flex; align-items: center; justify-content: space-between; gap: .6rem; min-height: 2.2rem; margin-bottom: .3rem; }
+#plain-list .with-tool h2 { margin: 0; font: 700 1.15rem/1.2 var(--label); }
+.tool { min-height: 2.2rem; padding: 0 .4rem; font-size: .9375rem; font-weight: 600; text-decoration: underline; text-underline-offset: .2em; }
+@media (hover: hover) {
+  section:has(> ul, > .circles) > .with-tool .tool { opacity: 0; transition: opacity .15s; }
+  section:is(:hover, :focus-within) > .with-tool .tool { opacity: 1; }
+}
+.managed li { padding: .5rem 0; border-top: 1px solid var(--line); }
+.managed-row { display: flex; align-items: center; gap: .8rem; }
+.managed-row > div { flex: 1; min-width: 0; }
+.managed-row :is(b, small) { display: block; overflow-wrap: anywhere; }
+.managed-row small { color: var(--quiet); }
+.managed-row .link { min-height: 0; padding: 0; color: var(--ink); font-weight: 700; text-align: left; overflow-wrap: anywhere; }
+.managed-row .plain { flex: none; padding: 0 .5rem; font-weight: 600; }
+.found-people { display: grid; gap: .6rem; }
+
+/* A pigeon for each person (pigeons.js). Under the mouse, its initial glows on a pane of glass. */
+.face.bird { position: relative; overflow: hidden; background: var(--sky); }
+.face.bird svg { width: 86%; height: 86%; margin-top: 14%; stroke: none; }
+.face.bird::after { content: attr(data-initial); position: absolute; inset: 0; display: grid; place-items: center; border-radius: 50%; background: rgb(23 33 28 / .55); color: #fff; font: 800 1.25em/1 var(--label); text-shadow: 0 0 .25em #fff, 0 0 .7em #ffd98a, 0 0 1.1em #ffb84d; opacity: 0; transition: opacity .15s; }
+@media (hover: hover) { .face.bird:hover::after, :is(button, li):hover > .face.bird::after { opacity: 1; } }
+button:focus-visible > .face.bird::after { opacity: 1; }
+.point.waits .face.bird svg { opacity: .55; }
+.my-pigeon { display: flex; align-items: center; gap: 1.2rem; padding: .3rem 0; }
+.my-pigeon .face { flex: none; width: 5.5rem; height: 5.5rem; font-size: 2rem; }
+.my-pigeon .plain { min-height: 2.2rem; padding: 0; text-decoration: underline; text-underline-offset: .2em; }
+
+/* An alarm will sound: nothing else looks like this */
+.alarm-note:not([hidden]) { display: flex; align-items: center; gap: .8rem; padding: .7rem .9rem; border: 2px solid #c62f25; border-radius: var(--round); background: #fde7e4; color: #7d140e; font-size: .9375rem; line-height: 1.35; }
+.alarm-note svg { flex: none; width: 2rem; height: 2rem; stroke-width: 2; }
+.alarm-note b { display: block; font-size: 1.0625rem; }
+.alarm-note.quieter { border-color: var(--due); background: var(--honey); color: var(--warn); }
+[data-theme=dark] .alarm-note:not(.quieter) { background: #3d1512; color: #ffd5cf; }
+#composer .alarm-note { margin-bottom: .5rem; }
+#app .sounds-alarm:not(:disabled) { border-color: #a3231b; background: #c62f25; color: #fff; }
+.alarm-mark { display: inline-flex; align-items: center; gap: .25rem; margin-left: .4rem; color: var(--bad); font: 700 .8125rem/1.3 system-ui, sans-serif; }
+#tell-loud { display: flex; align-items: flex-start; }
+#tell-loud[hidden], .switch[hidden] { display: none !important; }
+.alarm-mark svg { flex: none; width: 1.05rem; height: 1.05rem; }
+
+/* On the group that is one's circle, and on who belongs to it */
+.circle-tag { display: inline-block; margin-left: .45rem; padding: .05rem .45rem; border-radius: var(--round-pill); background: var(--sky); color: var(--ok); font: 700 .75rem/1.45 system-ui, sans-serif; vertical-align: .1em; }
+[data-theme=dark] .circle-tag { color: var(--good); }
+.middle .circle-tag { max-width: none; margin: 0; padding: 0 .4rem; background: var(--panel); color: var(--ok); font-size: clamp(.625rem, 4.6cqw, .8125rem); font-weight: 700; }
+[data-theme=dark] .middle .circle-tag { color: var(--good); }
+
+/* Labels and pins (signs.js): a colour, a picture and a word */
+.sign { display: inline-flex; align-items: center; gap: .35rem; padding: .16rem .6rem .16rem .45rem; border-radius: var(--round-pill); font: 700 .875rem/1.3 system-ui, sans-serif; letter-spacing: 0; text-transform: none; white-space: nowrap; vertical-align: .05em; }
+.sign svg { flex: none; width: 1.05rem; height: 1.05rem; stroke-width: 2.4; }
+.sign.none { border: 1.5px solid var(--edge); padding: .1rem .7rem; }
+#tell-label { min-height: 2.5rem; padding: 0 .3rem; color: var(--ink); font: 600 1rem/1.2 system-ui, sans-serif; }
+#tell-label::after { content: ""; display: inline-block; width: .42rem; height: .42rem; margin: 0 .2rem .2rem .5rem; border: solid; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+#tell-labels:not([hidden]) { display: flex; flex-wrap: wrap; gap: .1rem .3rem; padding: .3rem .7rem .7rem; border-top: 1px solid var(--line); }
+#tell-labels button { min-height: 2.5rem; padding: 0 .15rem; }
+#tell-labels [aria-pressed=true] .sign { outline: 2.5px solid var(--ink); outline-offset: 1.5px; }
+#tell-labels .sign { font-size: .9375rem; }
+.sign-page { display: grid; gap: 1rem; }
+.sign-sets { display: flex; gap: .5rem; }
+.sign-sets button { flex: 1; border: 1.5px solid var(--edge); border-radius: var(--round-pill); font-weight: 600; }
+.sign-sets [aria-pressed=true] { border-color: var(--accent); background: var(--raised); color: var(--accent); }
+.sign-lists { display: grid; grid-template-columns: repeat(auto-fit, minmax(15.5rem, 1fr)); gap: 1.2rem; align-items: start; }
+.sign-lists ul { border-top: 1px solid var(--line); }
+.sign-row { display: flex; align-items: center; gap: .6rem; width: 100%; padding: .2rem .1rem; border-bottom: 1px solid var(--line); border-radius: 0; text-align: left; }
+.sign-row .sign { opacity: .38; filter: saturate(.5); }
+.sign-row small { flex: 1; color: var(--quiet); font: .8125rem/1.3 ui-monospace, Consolas, monospace; }
+.sign-row i { flex: none; width: 2.1rem; height: 1.2rem; padding: 2px; border-radius: 1rem; background: var(--off); }
+.sign-row i::before { content: ""; display: block; width: calc(1.2rem - 4px); height: 100%; border-radius: 50%; background: var(--panel); transition: transform .12s; }
+.sign-row.on .sign { opacity: 1; filter: none; }
+.sign-row.on i { background: var(--good); }
+.sign-row.on i::before { transform: translateX(.9rem); }
+.sign-row:disabled { opacity: 1; }
+.sign-row:disabled i { opacity: .45; }

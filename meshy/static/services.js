@@ -31,7 +31,7 @@ const THERMOMETER = "M12 3a2 2 0 0 0-2 2v8.5a4 4 0 1 0 4 0V5a2 2 0 0 0-2-2zM12 9
 /** What a pin can show. The names must match SYMBOLS in bulletins.py. */
 const SYMBOLS = {
   pin: ["Pin", "M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z"],
-  warning: ["Warning", "M12 4 2.5 20h19zM12 10v4.5M12 17.2v.01"], info: ["Information", "M12 11v6M12 7.5v.01M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z"],
+  warning: ["Warning", "M12 4 2.5 20h19zM12 10v4.5M12 17.2v.01"], info: ["Note", "M12 11v6M12 7.5v.01M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z"],
   shop: ["Store", "M4 10v10h16V10M3 10l2-6h14l2 6a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0zM10 20v-5h4v5"], road: ["Road", "M8 3 4 21M16 3l4 18M12 4v3M12 10.5v3M12 17v3"],
   bridge: ["Bridge", "M2 16h20M6 5v15M18 5v15M2 12c3-1 4-4 4-7 1 5 11 5 12 0 0 3 1 6 4 7"], tree: ["Tree", "M12 21v-5M12 3l5 6h-3l4 6H6l4-6H7z"],
   fire: ["Fire", "M12 3c1 4 6 6 6 11a6 6 0 0 1-12 0c0-2 1-4 3-5 0 2 1 3 2 3 1-3-1-5 1-9z"], medical: ["Medical", "M9.5 4h5v5.5H20v5h-5.5V20h-5v-5.5H4v-5h5.5z"],
@@ -41,15 +41,12 @@ const SYMBOLS = {
   police: ["Police", "M12 3l8 3v6c0 5-3.5 8-8 9.5C7.5 20 4 17 4 12V6z"], eye: ["Watching", "M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"],
   exit: ["Way out", "M10 4H5v16h5M9.5 12H20M16 8l4 4-4 4"], air: ["Air", "M4 8h10a3 3 0 1 0-3-3M4 12h14a3 3 0 1 1-3 3M4 16h6a2.5 2.5 0 1 1-2.5 2.5"],
   weather: ["Weather", "M7 15.5a3.8 3.8 0 0 1 .3-7.5 5 5 0 0 1 9.5 1.2 3.2 3.2 0 0 1 .4 6.3zM9 18l-1 3M13 18l-1 3M17 18l-1 3"],
-};
-/** Which of them the form offers. The topic only changes this and the emu. */
-const PINS = {
-  emergency: ["pin", "warning", "info", "fire", "medical", "power", "water", "food", "shelter", "phone", "road", "bridge", "tree", "shop", "people", "weather"],
-  protest: ["pin", "warning", "info", "people", "police", "eye", "exit", "medical", "air", "fire", "road", "shelter", "water", "food", "phone", "weather"],
+  heads: ["Heads up", "M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15zM10 21h4M12 5V3"], risk: ["Risk", "M12 3l9 9-9 9-9-9zM12 8v4.5M12 15.5v.01"], update: ["Update", "M4.5 12a7.5 7.5 0 0 1 13-5l2 2M19.5 4.5V9H15M19.5 12a7.5 7.5 0 0 1-13 5l-2-2M4.5 19.5V15H9"], clear: ["All clear", "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM8 12.3l2.8 2.8L16 9.5"],
 };
 /** One shade each for light and dark. The words must match COLOURS in bulletins.py. */
 const PIN_COLOURS = { red: "#e0433a", orange: "#f08a24", yellow: "#e1ad01", green: "#3a9b60", blue: "#2f80c8", purple: "#8a5cd6" };
-const pinColour = (s) => PIN_COLOURS[s.values?.colour] ?? (s.kind === "alert" ? PIN_COLOURS.orange : null);
+/** The one that was chosen, orange for an alert, or else that of what the pin shows (signs.js). */
+const pinColour = (s) => PIN_COLOURS[s.values?.colour] ?? (s.kind === "alert" ? PIN_COLOURS.orange : inWords(s.kind) && s.values?.symbol && s.values.symbol !== "pin" ? SIGNS[s.values.symbol][1] : null);
 /** What stands for a place when none was written, as NO_PLACE in bulletins.py. */
 const placeWords = (place) => (["Map pin", "Somewhere"].includes(place) ? "" : place);
 
@@ -310,13 +307,13 @@ function bulletinRow(s) {
   return tieToMap(make("li", { className: `bulletin${reading?.id === s.id ? " current" : ""}` }, reportIcon(s.kind, s.values), about, ...action), () => (s.position && !s.ended && !s.removed ? { report: s } : null));
 }
 
-/** The tab: what holds now, then what has ended. */
+/** What holds now, then what has ended. */
 function drawBulletins() {
   if (!ADVANCED || !state) return;
   drawReading();
   const listed_ = services.filter((s) => !isBlip(s));
   const current = listed_.filter((s) => !s.ended || unsent(s));
-  $("show-bulletins").textContent = current.length ? `Bulletins (${current.length})` : "Bulletins";
+  countFold("bulletins", current.length, true);
   const focused = focusedIn($("bulletins-list"));
   const ended = listed_.filter((s) => !current.includes(s));
   $("bulletins-list").replaceChildren(...current.map(bulletinRow), ...ended.map((s) => {
@@ -526,8 +523,9 @@ function servicesBlock() {
 
 /** The list is beside the page on a wide screen, and takes its place on a small one. */
 function openBulletins() {
-  if (!roomForHome.matches) leaveHome();
-  showList("bulletins");
+  if (!roomForHome.matches || equipmentOpen()) leaveHome();
+  $("bulletins-fold").open = true;
+  $("bulletins-fold").scrollIntoView({ block: "nearest" });
   $("report-something").focus();
 }
 
@@ -573,30 +571,6 @@ function historyLine({ history }) {
 }
 
 const OPEN_END = 24; // hours, as in bulletins.py
-/** What this device is for. It decides which pins are offered, and how the emu looks, at both
- *  levels. It is changed only from the advanced settings, and asks first: nobody should end up
- *  in the other one by accident. */
-const TOPICS = { emergency: "Emergency", protest: "Protest" };
-
-function showTopic() {
-  const now_ = topic();
-  const next = now_ === "protest" ? "emergency" : "protest";
-  const change = make("button", { type: "button", className: "primary", textContent: `Change to ${TOPICS[next]}`, onclick: () => changeView("bulletins", next) });
-  const shares = state.radio.status === "connected" && state.radio.shares_position;
-  openSheet(`Change the topic to ${TOPICS[next]}?`,
-    make("p", {}, "It is ", make("b", { textContent: TOPICS[now_] }), " now. The topic holds on this device, also on the basic screen, which cannot change it."),
-    ...(next === "emergency" ? [quiet("It offers pins for power, water, food, shelter, roads and more.")] : [
-      quiet("It offers pins for people, police, who is watching, ways out, medics and the air. You still see every bulletin that others send."),
-      make("h3", { textContent: "Before you rely on it" }),
-      make("ul", { className: "steps" },
-        make("li", { textContent: "In an open channel, everyone can read what you write, police too. Use a private group, and only invite people you trust. Anyone in it can pass its key on." }),
-        make("li", { textContent: "While a radio sends, it can be located, whatever it says. Send little, and not from where you must not be found." }),
-        make("li", { textContent: "Your radio’s name goes with all you send. Give it one that does not point to you, and never write who somebody is." }),
-        make("li", { textContent: "Report what you see yourself, and give it a short time under More options: things change within the hour." })),
-      ...(shares ? [make("p", { className: "warning", textContent: "Your radio tells its position when it announces itself." }), other("Turn that off", () => changeRadio(activeRadio(), "position"))] : [])]),
-    change,
-    make("button", { type: "button", className: "secondary", textContent: `Stay with ${TOPICS[now_]}`, onclick: () => $("sheet").close() }));
-}
 
 function select(label, options, value) {
   const input = make("select", {}, ...options.map(([v, words]) => make("option", { value: v, textContent: words })));
@@ -745,7 +719,7 @@ function drawNamePin(c, font, { s, top, width, x, y, words }) {
   const middle = top + 15;
   const alert = s.kind === "alert";
   const colour = pinColour(s) ?? COLOR.ink;
-  const onColour = pinColour(s) ? (["orange", "yellow"].includes(s.values.colour ?? (alert ? "orange" : "")) ? "#17130a" : "#fff") : COLOR.halo;
+  const onColour = pinColour(s) ? inkOn(colour) : COLOR.halo;
   c.globalAlpha = unrelated(s) ? FAINT : s.late ? 0.7 : 1;
   c.lineJoin = c.lineCap = "round";
   c.strokeStyle = COLOR.halo;

@@ -6,12 +6,10 @@ body { margin: 0; background: #edf3ec; color: #111; font: 1rem/1.4 "Segoe UI", s
 nav { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1.2rem; padding: 1rem; background: #fff; color: #25332c; border-bottom: 1px solid #dfe5dc; }
 nav p { flex: 1 1 20rem; margin: 0; }
 nav a { color: #33614a; min-height: 2.75rem; line-height: 2.75rem; }
-nav button, .button { min-height: 2.75rem; padding: 0 1.3rem; border: 1.5px solid #a9c2b0; border-radius: 999px; background: #fff; color: #33614a; font-family: inherit; font-size: 1rem; font-weight: 600; line-height: 2.55rem; cursor: pointer; }
+nav button { min-height: 2.75rem; padding: 0 1.3rem; border: 1.5px solid #a9c2b0; border-radius: 999px; background: #fff; color: #33614a; font-family: inherit; font-size: 1rem; font-weight: 600; line-height: 2.55rem; cursor: pointer; }
 #print { background: #33614a; color: #fff; }
-#photo-file { position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; opacity: 0; }
-#photo-file:focus-visible + button, .button:has(+ #photo-file:focus-visible) { outline: 3px solid #a8345f; outline-offset: 2px; }
-#photo { float: right; width: 11rem; margin: 0 0 .2rem 1rem; text-align: center; font-size: .8rem; }
-#photo img { display: block; width: 100%; max-height: 8rem; object-fit: contain; }
+#photo { float: right; width: 8rem; margin: 0 0 .2rem 1rem; text-align: center; font-size: .8rem; }
+#photo img { display: block; box-sizing: border-box; width: 7.5rem; height: 7.5rem; margin: 0 auto .2rem; border: 2px solid #111; border-radius: 50%; object-fit: cover; }
 #problem { flex-basis: 100%; color: #b3261e; }
 .sheet { border-radius: 1.2rem; max-width: 50rem; margin: 1.2rem auto; padding: 1.6rem; background: #fff; }
 h1, h2 { font-family: Gabarito, system-ui, sans-serif; }
@@ -42,6 +40,14 @@ td input { width: 100%; }
 .checks li::before { content: "☐ "; font-size: 1.25rem; line-height: 1; }
 .printed { color: #555; font-size: .8rem; }
 
+#repeater-list { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem 1.2rem; list-style: none; padding: 0; }
+#repeater-list li { display: flex; align-items: center; gap: .7rem; min-width: 0; margin: 0; break-inside: avoid; }
+#repeater-list img { flex: none; box-sizing: border-box; width: 4.2rem; height: 4.2rem; border: 1.5px solid #111; border-radius: 50%; object-fit: cover; }
+#repeater-list div { flex: 1; min-width: 0; }
+#repeater-list b { display: block; overflow-wrap: anywhere; }
+#repeater-list input { width: 100%; }
+@media (max-width: 34rem) { #repeater-list { grid-template-columns: 1fr; } }
+
 @media print {
   @page { margin: 11mm 13mm; }
   nav { display: none; }
@@ -54,6 +60,10 @@ td input { width: 100%; }
   input::placeholder { color: transparent; }
   h2 { margin-top: .65rem; }
   .checks li, li { margin: .1rem 0; }
-  #photo { width: 9.5rem; }
-  #photo img { max-height: 6.2rem; }
+  #photo { width: 7rem; }
+  #photo img { width: 6.2rem; height: 6.2rem; }
+  #repeater-list img { width: 3.4rem; height: 3.4rem; }
+  /* Both sides of one sheet, also with four repeaters */
+  .with-repeaters h2 { margin-top: .4rem; }
+  .with-repeaters input { height: 1.5rem; }
 }

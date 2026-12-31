@@ -111,16 +111,45 @@ function ago(seconds) {
 // address, but the phone's back gesture closes one, so each has an entry in the history.
 
 let sheetFrom = null; // what had the focus before
+let sheetsBelow = []; // those that led to this one, {title, nodes, scroll}: the arrow goes back through them
+
+/** What a new one does to those below. One that is there already takes its old place, as after a
+ *  form: so nobody goes back into what is done. Tabs are one page. */
+function stackSheet(title, content) {
+  const now_ = { title: $("sheet-title").textContent, nodes: [...$("sheet-body").childNodes], scroll: $("sheet").scrollTop };
+  const tabs = (node) => node instanceof Element && node.classList.contains("sheet-tabs");
+  const before = sheetsBelow.findIndex((one) => one.title === title);
+  if (before >= 0) sheetsBelow = sheetsBelow.slice(0, before);
+  else if (now_.title !== title && !(tabs(now_.nodes[0]) && tabs(content[0]))) sheetsBelow.push(now_);
+}
+
+/** One page back. False if there is none. */
+function sheetBack() {
+  const last = sheetsBelow.pop();
+  if (!last) return false;
+  $("sheet-title").textContent = last.title;
+  $("sheet-body").replaceChildren(...last.nodes);
+  $("sheet").scrollTop = last.scroll;
+  sheetButtons();
+  history.pushState({ ...history.state, sheet: true, spare: false }, "");
+  drawManaged(); // what it lists may have changed meanwhile
+  return true;
+}
+
+function sheetButtons() {
+  $("sheet-back").hidden = !guide && !sheetsBelow.length;
+  $("close-sheet").hidden = Boolean(guide); // the way out is back to the guide
+  markMe();
+}
 
 function openSheet(title, ...content) {
+  if ($("sheet").open) stackSheet(title, content);
   $("sheet-title").textContent = title;
   $("sheet-body").replaceChildren(...content);
   $("sheet").scrollTop = 0;
+  sheetButtons();
   if ($("sheet").open) return;
   sheetFrom = document.activeElement;
-  // From the guide, the way out is back to it.
-  $("sheet-back").hidden = !guide;
-  $("close-sheet").hidden = Boolean(guide);
   // An entry that an earlier one left behind is used again.
   if (history.state?.spare) history.replaceState({ ...history.state, spare: false, sheet: true }, "");
   else history.pushState({ ...history.state, sheet: true }, "");
@@ -134,12 +163,19 @@ function coverPage() {
   const on = $("sheet").open;
   const beside = [...(roomForHome.matches ? [$("list"), $("plain")] : []), ...(wide.matches ? [$("map")] : []), $("sheet"), $("banner")];
   for (const part of $("app").children) part.inert = on && !beside.includes(part);
+  markMe();
 }
 
 /** Closed by the person, and not because something else opens. */
-const leaveSheet = () => (history.state?.sheet ? history.back() : $("sheet").close());
-$("close-sheet").onclick = $("sheet-back").onclick = leaveSheet;
+function leaveSheet() {
+  sheetsBelow = [];
+  if (history.state?.sheet) history.back();
+  else $("sheet").close();
+}
+$("close-sheet").onclick = leaveSheet;
+$("sheet-back").onclick = () => (history.state?.sheet ? history.back() : sheetBack() || $("sheet").close());
 $("sheet").addEventListener("close", () => {
+  sheetsBelow = [];
   if (history.state?.sheet) history.replaceState({ ...history.state, sheet: false, spare: true }, "");
   coverPage();
   if (document.activeElement === document.body && sheetFrom?.isConnected) sheetFrom.focus();
@@ -151,6 +187,54 @@ const quiet = (textContent) => make("p", { className: "quiet", textContent });
 function choice(title, about, onclick) {
   const button = make("button", { type: "button", className: "choice", onclick }, ...[title].flat());
   if (about) button.append(make("small", { textContent: about }));
+  return button;
+}
+
+const HOLD_FOR = 3000; // as long as the colour takes to fill it (app.css)
+
+/** Like choice(), for what should not happen by accident: it fills with colour while it is held,
+ *  and acts once it is full. Letting go stops it, and a short press says how it works. The space
+ *  bar or Enter can be held as well. It takes the place of a page that asks "Are you sure?". */
+function holdChoice(title, about, action) {
+  const words = make("small", { textContent: about });
+  words.setAttribute("role", "status");
+  const button = make("button", { type: "button", className: "choice hold" }, title, words);
+  let timer = 0;
+  const stop = () => {
+    if (!timer) return;
+    clearTimeout(timer);
+    timer = 0;
+    button.classList.remove("holding");
+    words.textContent = "Nothing happened. Press and hold for 3 seconds, until it is full.";
+  };
+  const start = () => {
+    if (timer || button.disabled) return;
+    button.style.minHeight = `${button.offsetHeight}px`; // it must not shrink below the finger
+    button.classList.add("holding");
+    words.textContent = "Keep holding…";
+    timer = setTimeout(async () => {
+      timer = 0;
+      if (!button.isConnected) return;
+      button.disabled = true;
+      words.textContent = "One moment…";
+      try {
+        await action();
+      } catch (error) {
+        words.textContent = error.message;
+      }
+      button.disabled = false;
+      button.classList.remove("holding");
+    }, HOLD_FOR);
+  };
+  button.onpointerdown = (event) => event.button === 0 && start();
+  button.onpointerup = button.onpointerleave = button.onpointercancel = button.onblur = stop;
+  button.oncontextmenu = (event) => event.preventDefault(); // a phone's menu for a long press
+  button.onkeydown = (event) => {
+    if (event.key !== " " && event.key !== "Enter") return;
+    event.preventDefault();
+    start();
+  };
+  button.onkeyup = stop;
   return button;
 }
 

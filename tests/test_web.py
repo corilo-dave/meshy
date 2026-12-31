@@ -1,11 +1,13 @@
 """The web API, against the simulated radio."""
 
+import re
 import time
 from dataclasses import replace
 
 import pytest
 from fastapi.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
+from test_photos import jpeg
 
 from meshy.config import Config, DataConfig, RadioConfig, WebConfig
 from meshy.fake_radio import FakeRadio, fake_key
@@ -195,19 +197,42 @@ def test_printed_instructions(client, site):
     assert client.get("/card").text == (STATIC / "card.html").read_text(encoding="utf-8")
 
 
-def test_photo_of_the_radio(client, site):
-    assert client.get("/api/card/photo").status_code == 404
-    jpeg = b"\xff\xd8\xff\xe0 a picture"
-    assert client.put("/api/card/photo", content=jpeg).status_code == 204
-    assert client.get("/api/card").json()["photo"] is True
-    assert client.get("/api/card/photo").content == jpeg
-    for bad, status in ((b"<svg onload=x>", 400), (jpeg + bytes(3_000_000), 413)):
-        assert client.put("/api/card/photo", content=bad).status_code == status
-    assert client.get("/api/card/photo").content == jpeg
-    assert client.delete("/api/card/photo").status_code == 204
-    assert client.get("/api/card").json()["photo"] is False
+def test_slideshow(client, site):
+    """It holds nothing of this household, so anyone at home can open it without the code."""
     client.cookies.clear()
-    assert client.get("/api/card/photo").status_code == 401
+    page = client.get("/slides").text
+    assert page == (STATIC / "slides.html").read_text(encoding="utf-8")
+    for file in re.findall(r'(?:src|href)="(/static/[^"]+)"', page):
+        assert client.get(file).status_code == 200, file
+    # The content security policy would drop a style in the page without a word.
+    assert not re.search(r"\sstyle=|<style", page)
+    slides = re.findall(r"<section .*?</section>", page, re.S)
+    assert len(slides) == 13 and all('<div class="words">' in slide for slide in slides)
+    drawn = set(re.findall(r'<symbol id="([\w-]+)"', page))
+    assert drawn == set(re.findall(r'<use href="#([\w-]+)"', page))
+
+
+def test_photo_of_a_radio(client_factory):
+    with client_factory() as client:
+        state = client.get("/api/state").json()
+        key = state["radios"][0]["key"]
+        path = f"/api/photos/{key}"
+        assert state["photos"] == {} and client.get(path).status_code == 404
+        assert client.put(path, content=jpeg("box")).status_code == 204
+        stamp = client.get("/api/state").json()["photos"][key]
+        shown = client.get(f"{path}?{stamp}")
+        assert shown.content == jpeg("box") and shown.headers["content-type"] == "image/jpeg"
+        assert shown.headers["cache-control"].startswith("private")
+        for bad, status in ((b"<svg onload=x>", 400), (jpeg("x") + bytes(3_000_000), 413)):
+            assert client.put(path, content=bad).status_code == status
+        assert client.put(f"/api/photos/{'ab' * 32}", content=jpeg("x")).status_code == 404
+        assert client.get(path).content == jpeg("box")
+        assert client.get("/api/card").json()["repeaters"] == []
+        assert client.delete(path).status_code == 204
+        assert client.get("/api/state").json()["photos"] == {}
+        client.cookies.clear()
+        for ask in (client.get, client.delete):
+            assert ask(path).status_code == 401
 
 
 def test_inviting(client, site):
@@ -269,3 +294,27 @@ def test_the_plan_is_the_same_on_every_device(client_factory):
             assert client.put(f"/api/plan/{part}", json={"marked": marked}).status_code == 204
         assert client.get("/api/state").json()["plan"] == ["phones"]
         assert client.put("/api/plan/radio", json={"marked": True}).status_code == 422
+
+
+def test_choosing_labels_and_pins(client):
+    first = client.get("/api/state").json()["signs"]
+    assert first["set"] == "emergency" and first["labels"][:2] == ["ok", "help"]
+    # Nobody can switch off how to call for help, and a bulletin needs some pin.
+    assert client.put("/api/signs", json={"set": "own", "labels": ["risk"], "pins": []}).is_success
+    own = client.get("/api/state").json()["signs"]
+    assert (own["set"], own["labels"], own["pins"]) == ("own", ["ok", "help", "risk"], ["pin"])
+    protest = {"set": "own", **first["sets"]["protest"]}  # chosen one by one, it is still that set
+    client.put("/api/signs", json=protest)
+    assert client.get("/api/state").json()["signs"]["set"] == "protest"
+    assert client.put("/api/signs", json={**protest, "labels": ["nonsense"]}).status_code == 422
+
+
+def test_the_neighbourhood_is_that_of_the_home(client_factory):
+    with client_factory() as client:
+        assert client.get("/api/state").json()["place"] == {"hood": "", "city": ""}
+        words = {"hood": " Mount  Pleasant,: (east)\n", "city": "V" * 60}
+        assert client.put("/api/place", json=words).status_code == 204
+        # What parts the words of a message is not in it, so that a hello can be read again.
+        place = client.get("/api/state").json()["place"]
+        assert place == {"hood": "Mount Pleasant east", "city": "V" * 30}
+        assert client.put("/api/plan/hello", json={"marked": True}).status_code == 204

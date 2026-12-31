@@ -42,7 +42,7 @@ function keepAsking(data, path, seconds) {
 const steps = (...lines) => make("ol", { className: "steps" }, ...lines.map((line) => make("li", {}, ...[line].flat())));
 const bold = (textContent) => make("b", { textContent });
 const looking = (textContent) => make("p", { className: "looking", role: "status", textContent });
-const good = (title, words) => make("div", { className: "worked" }, emu(), make("div", {}, bold(title), say(words)));
+const good = (title, words) => make("div", { className: "worked" }, pigeon(), make("div", {}, bold(title), say(words)));
 
 /** Puts a file in the browser's folder for downloads. */
 function saveFile(name, text) {
@@ -62,8 +62,36 @@ const ownDevice = (role, more) => steps(
 
 const countWords = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
+/** The slideshow is a page of its own (slides.html). Afterwards the guide opens at this step. */
+function watchSlides(step) {
+  sessionStorage.setItem("open guide", step);
+  location.href = "/slides";
+}
+// If the browser kept this page as it was, it is still at the right place.
+addEventListener("pageshow", (event) => event.persisted && sessionStorage.removeItem("open guide"));
+
+/** Setting up from the beginning. Somebody new first hears what all this is, once. */
+const beginSetup = () => showGuide(localStorage.getItem("welcomed") ? "radio" : "welcome", {}, true);
+const welcomed = () => localStorage.setItem("welcomed", "yes");
+
 /** The part of the guide about the radio itself. */
 const RADIO_STEPS = {
+  welcome: {
+    title: "Welcome to Meshy",
+    draw: () => [
+      make("div", { className: "worked" }, pigeon(), make("div", {}, bold("When the pigeons fly"), say("How messages get through when phones and the internet are down."))),
+      say("New to this? A short slideshow explains it with pigeons. It takes a few minutes, and then we set up your radio."),
+      big("Watch the slideshow", () => {
+        welcomed();
+        watchSlides("radio");
+      }),
+      other("Go straight to setting up", () => {
+        welcomed();
+        guideTo("radio");
+      }),
+      quiet("You find it again under “How does this work?”."),
+    ],
+  },
   radio: {
     title: () => (noRadio() ? "Let’s set up your radio" : "Let’s set up a radio"),
     draw: (data) => [
@@ -74,7 +102,18 @@ const RADIO_STEPS = {
         choice("My radio is new, or ran something else", "Meshy leads you through it. This part needs the internet", () => guideTo("flash", { ...trip(data), fresh: true })),
         choice("I have no radio yet", "What to look for", () => guideTo("buy", trip(data))),
         ...(data.restore ? [] : [choice("My radio broke, or is lost", "A new one can take its place", () => guideTo("broken", trip(data)))]),
-        ...(state.radios.some((r) => r.key) || state.looking_around ? [] : [lookChoice()])),
+        ...(state.looking_around ? [] : state.radios.some((r) => r.key) ? [choice("A simulated radio", "A pretend neighbourhood with groups, people and channels, to try things", () => guideTo("pretend"))] : [lookChoice()])),
+    ],
+  },
+  /** With a real radio it takes that one's place for a while, for everyone. So it asks first. */
+  pretend: {
+    part: "radio",
+    title: "Try a simulated radio?",
+    draw: () => [
+      say("It has five groups with many people in them, open channels, repeaters, a room and a sensor. They answer you, and nothing is really sent."),
+      make("p", { className: "warning", textContent: `Meanwhile ${state.radio.name || "your own radio"} is not connected, for everyone at home. Its new messages wait on the radio, and a call for help sounds no alarm.` }),
+      doing(big("Start the simulation"), () => lookAround(true)),
+      quiet("Press Leave at the top to go back. It also ends by itself after an hour, or when Meshy restarts. Nothing of it is kept."),
     ],
   },
   buy: {
@@ -122,7 +161,7 @@ const RADIO_STEPS = {
       }
       return [
         steps(
-          [bold("A computer with Chrome or Edge."), " A phone can’t do this. It can be the one that runs Meshy, or another."],
+          [bold("A computer with Chrome or Edge."), " A phone can’t do this."],
           [bold("The internet,"), " only for this. MeshCore’s own page does it, for free and without an account."],
           [bold("A USB cable that also carries data.")],
           [bold("The antenna, screwed on.")]),
@@ -150,7 +189,7 @@ const RADIO_STEPS = {
         say("Connect the radio to the computer with the USB cable."),
         make("div", { className: "live" }),
         big("Next", () => guideTo("flashPage", trip(data))),
-        quiet("Meshy only sees the computer that it runs on. If you use another one for this, just go on."),
+        quiet("Is it on another computer? Then Meshy can’t see it. Just go on."),
       ];
     },
     live({ news }) {
@@ -286,9 +325,11 @@ const RADIO_STEPS = {
         ...(data.restore ? [big("Restore my backup to it", restore)] : data.fresh ? [big("Name it, and set its region", () => guideTo("names", { ...trip(data), radio }))] : [activateButton(radio), other("Set it up first", () => visitRadio(radio))]),
         ...(data.restore || data.fresh ? [activateButton(radio, "secondary")] : []),
         ...(data.restore ? [] : [other("Restore a backup to it", restore)]),
+        make("div", { className: "live" }),
         other("Later", closeGuide),
       ];
     },
+    live: ({ radio }) => (radio.now ? [] : photoPart(radio.key, radio.name)),
   },
   /** Who is on the air: the radio, and the person who uses it. On one page, because one name after
    *  the other looked like the same question twice (the owner). A new radio is set for Europe, so
@@ -304,34 +345,54 @@ const RADIO_STEPS = {
         const current_ = data.fresh ? undefined : regionList.find(inRegion(now_));
         const unnamed = data.fresh && /^[0-9A-F]{8}$/i.test(now_.name); // its first name is a part of its key
         const name = field("Your radio’s name", { value: unnamed ? "" : now_.name, required: true, maxLength: 31, autocomplete: "off", autocapitalize: "words", placeholder: "Oak Street 12" });
-        const person = field("Your first name", { value: myName(), required: true, maxLength: 30, autocapitalize: "words", placeholder: "Ann" });
-        const region = select("Where is the radio?", [...(current_ ? [] : [["", data.fresh ? "Choose your region" : regionWords(now_)]]), ...regionList.map((r) => [r.title, r.title])], current_?.title ?? "");
+        const person = field("Your first name (optional)", { value: myName(), maxLength: 30, autocapitalize: "words", placeholder: "Ann" });
+        const region = select("Region", [...(current_ ? [] : [["", data.fresh ? "Choose your region" : regionWords(now_)]]), ...regionList.map((r) => [r.title, r.title])], current_?.title ?? "");
         region.input.required = Boolean(data.fresh);
-        const seen = make("p", { className: "key" });
-        const example = () => (seen.textContent = `${name.input.value.trim() || "Oak Street 12"}: OK - ${person.input.value.trim() || "Ann"}: All well here`);
+        const near = placeFields();
+        const seen = make("div", { className: "read-by" });
+        const example = () => {
+          const home = name.input.value.trim() || "Oak Street 12";
+          seen.replaceChildren(readBy(home, person.input.value.trim()));
+        };
         const part = (title, words, ...rows) => make("section", { className: "who-part" }, make("h3", { textContent: title }), quiet(words), ...rows);
         const all = sheetForm("Continue", [
           part("The radio", "This is who you are to everyone else. The whole home shares it, whoever is writing. Some use a street, others a nickname. Strangers see it too.", name.row),
-          part("The person using it", "This is you, on this device. It signs your check-ins, the messages that say you are OK or need help, so that they know which of you is writing.", person.row),
-          make("div", {}, quiet("In a group, they read:"), seen),
-          part("Its region", "Radios only hear each other with the same region setting. If your neighbours use another one, choose theirs. The law sets which frequencies are allowed where you are.", region.row),
+          part("The person using it", "Several people can write through one radio. With your name here, Meshy adds it beside the radio’s on what you write on this device, so that others know which of you it is. Without one, they only see the radio’s name.", person.row, ...myPigeon(person.input)),
+          part("Where you live", `${WHY_PLACE} You can then add it to a message with one press. Leave it empty if you like.`, make("div", { className: "two" }, near.hood.row, near.city.row)),
+          make("div", {}, quiet("In a group, others read:"), seen),
+          part("The region of the radio", "Radios only hear each other with the same region setting. If your neighbours use another one, choose theirs. The law sets which frequencies are allowed where you are.", region.row),
         ], async () => {
           if (name.input.value.trim() !== now_.name) await api("PUT", `/radios/${now_.id}/name`, { name: name.input.value });
           const chosen_ = regionList.find((r) => r.title === region.input.value);
           if (chosen_ && !inRegion(now_)(chosen_)) await api("PUT", `/radios/${now_.id}/region`, { name: chosen_.title });
           localStorage.setItem("my name", person.input.value.trim());
+          await near.save();
         }, () => {
-          if (!radio) return guideOn();
+          if (!radio) return photoOf(state.radios.find((one) => one.now).key) ? guideOn() : guideTo("photo", { then: data.then });
           toast(`${name.input.value} is ready.`);
           guideTo("radioAdded", { radio: { ...radio, name: name.input.value.trim() } });
         });
         all.addEventListener("input", example);
         example();
-        box.replaceChildren(say("On this network there are radios, not people. Messages go from radio to radio, and a radio doesn’t know who is holding it. So there are two names:"), all);
+        box.replaceChildren(say("On this network there are radios, not people. Messages go from radio to radio, and a radio doesn’t know who is holding it. So there can be two names:"), all);
       };
       box.append(looking("Asking the radio…"));
       setTimeout(() => form().catch((error) => box.replaceChildren(make("p", { className: "warning", textContent: error.message }), other("Try again", drawGuide))));
       return [box];
+    },
+  },
+
+  photo: {
+    part: "names",
+    title: "Take a photo of it",
+    draw: () => [say("One last thing about the radio. In a hurry, not everyone at home knows what it looks like. A photo helps them find it, here and on the sheet that you can print.")],
+    live() {
+      const radio = state.radios.find((one) => one.now);
+      if (photoOf(radio.key)) return [...photoPart(radio.key, radioName(radio)), big("Continue", guideOn)];
+      return [avatar(radio.key, radioName(radio), "large"), big("Take or choose a photo", () => addPhoto(radio.key, radioName(radio))),
+        quiet("It stays on your computer. It is never sent over the radio, and what a phone hides in a photo, such as the place, is taken out."),
+        ...(state.on_pc ? [quiet("Is the radio easier to photograph with your phone? Do it later there: Meshy asks on the page of your radio.")] : []),
+        other("Later", guideOn)];
     },
   },
 
@@ -392,7 +453,7 @@ const RADIO_STEPS = {
           const day = new Date().toLocaleDateString("sv"); // as 2026-12-31
           saveFile(`meshy-radio-${file.name.replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "") || "backup"}-${day}.json`, JSON.stringify(file, null, 2));
           result.replaceChildren(...(file.private_key
-            ? [good("Saved", `It has ${countWords(file.channels.length, "group or channel", "groups and channels")} and ${countWords(file.contacts.length, "contact", "contacts")}. It’s in the Downloads folder of this device.`)]
+            ? [good("Saved", `It has ${countWords(file.channels.length, "group or channel", "groups and channels")}, ${countWords(file.contacts.length, "contact", "contacts")} and ${countWords(Object.keys(file.meshy.photos).length, "photo", "photos")}. It’s in the Downloads folder of this device.`)]
             : [make("p", { className: "warning", textContent: "Saved, but without who the radio is: it did not give that away. From this file, another radio gets your groups and people, but can’t take its place. Try once more." })]),
           big("Done", guideOn));
         } catch (error) {
@@ -402,7 +463,7 @@ const RADIO_STEPS = {
       });
       const result = make("div", { className: "guide" });
       return [
-        say("One file with all that makes the radio yours: who it is, its name and region, your groups and your people. If it ever breaks, a new one takes its place, and nobody notices."),
+        say("One file with all that makes the radio yours: who it is, its name and region, your groups, your people, and the photos of it and of your repeaters. If it ever breaks, a new one takes its place, and nobody notices."),
         make("p", { className: "warning", textContent: "Whoever has this file can write as you and read your groups. Move it to a USB stick, and keep that where you keep your papers. Don’t send it to anyone." }),
         which.row, save, result,
         quiet("Your messages are not in it: they stay on this computer. Save a new file when you have joined a group."),
@@ -422,7 +483,7 @@ const RADIO_STEPS = {
         const [file] = input.files;
         if (!file) return;
         try {
-          if (file.size > 2e6) throw new Error("That file is far too large for a backup.");
+          if (file.size > 30e6) throw new Error("That file is far too large for a backup.");
           await loadRegions();
           const text = await file.text();
           Object.assign(data, { about: await api("POST", "/backup/read", { text }), text });
@@ -432,7 +493,7 @@ const RADIO_STEPS = {
         }
       };
       const choose = make("label", {}, data.about ? "Another file" : "The file", input);
-      if (!data.about) return [say("A backup makes a new radio take the place of an old one that broke or got lost. Your people and groups are back at once, and to everyone else you are the same as before. It can also fill a second radio with your groups and people."), say("Choose the file that you saved. It is called meshy-radio, with a name and a date. A backup from the MeshCore app may work too."), choose, problem, quiet("Nothing is changed yet: you first see what is in it.")];
+      if (!data.about) return [say("A backup makes a new radio take the place of an old one that broke or got lost. Your people and groups are back at once, with the photos of your repeaters, and to everyone else you are the same as before. It can also fill a second radio with your groups and people."), say("Choose the file that you saved. It is called meshy-radio, with a name and a date. A backup from the MeshCore app may work too."), choose, problem, quiet("Nothing is changed yet: you first see what is in it.")];
       return [backupCard(data.about), restoreForm(data), choose, problem];
     },
   },
@@ -456,18 +517,27 @@ const RADIO_STEPS = {
         good("It’s done!", words.length ? `Added: ${words.join(" and ")}.` : "The groups and people were on it already."),
         ...(added.left_out ? [make("p", { className: "warning", textContent: `${added.left_out} did not fit on this radio.` })] : []),
         quiet("Leave the radio on for a minute, so that it can save everything."),
+        ...photoNow(data),
         big("Continue", guideOn),
       ];
     },
   },
 };
 
+/** Another radio looks different, also if it took the place of the old one. */
+function photoNow({ radio, about }) {
+  const now_ = state.radios.find((r) => r.key === about?.public_key) ?? state.radios.find((r) => r.id === radio?.id) ?? state.radios.find((r) => r.now);
+  if (!now_?.key) return [];
+  return [...(photoOf(now_.key) ? [say("Is this still what it looks like?")] : []), ...photoPart(now_.key, radioName(now_))];
+}
+
 /** What is in the file, before anything is changed. */
-function backupCard({ name, made_at, region, groups, contacts }) {
+function backupCard({ name, made_at, region, groups, contacts, photos }) {
   const facts = [
     region ? regionWords(region) : "",
     groups.length ? `${countWords(groups.length, "group or channel", "groups and channels")}: ${listed.format(groups.length > 5 ? [...groups.slice(0, 4), `${groups.length - 4} more`] : groups)}` : "No groups",
     countWords(contacts, "contact", "contacts"),
+    photos ? countWords(photos, "photo", "photos") : "",
   ];
   return make("div", { className: "backup-card" }, bold(name || "A radio without a name"), ...(made_at ? [make("small", { textContent: `Saved ${daysAgo(made_at)}` })] : []), ...facts.filter(Boolean).map(say));
 }

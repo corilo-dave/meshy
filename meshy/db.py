@@ -137,6 +137,12 @@ SESSION_SECONDS = 365 * 24 * 3600
 def _hash(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 
+# Settings that are about the radio, and not about the home
+OF_RADIO = (
+    *("radio_name", "radio_key", "radio_choice", "announced_at", "backup", "invites_declined"),
+    *("emergency_target", "emergency_days", "emergency_asked"),
+)
+
 
 class Database:
     def __init__(self, path: Path):
@@ -171,6 +177,23 @@ class Database:
 
     def set(self, key: str, value: str) -> None:
         self.sql.execute("INSERT OR REPLACE INTO meta VALUES (?, ?)", (key, value))
+
+    def forget_radio(self) -> None:
+        """All that is about one radio. In the first database the logins and the settings of
+        the home stay (radios.py)."""
+        tables = self._all("SELECT name FROM sqlite_master WHERE type = 'table'")
+        names = {row["name"] for row in tables if not row["name"].startswith("sqlite_")}
+        self.sql.execute("PRAGMA foreign_keys = OFF")
+        try:
+            with self._transaction():
+                for name in names - {"meta", "sessions"}:
+                    self.sql.execute(f"DELETE FROM {name}")
+                self.sql.executemany("DELETE FROM meta WHERE key = ?", [(k,) for k in OF_RADIO])
+                self.sql.execute("DELETE FROM meta WHERE key LIKE 'added %'")
+        finally:
+            self.sql.execute("PRAGMA foreign_keys = ON")
+        # Until this, the messages could still be read in the file beside it.
+        self.sql.execute("PRAGMA wal_checkpoint(TRUNCATE)")
 
     def new_session(self) -> str:
         token = secrets.token_urlsafe(32)
@@ -799,10 +822,12 @@ class Database:
             f"WHERE created_at > ? AND ({either}) ORDER BY id DESC LIMIT 500", since, *values
         )
 
-    def sent_starting_with(self, words: str) -> list[dict]:
-        """Our own messages, the newest first."""
+    def sent_labelled(self, word: str) -> list[dict]:
+        """Our own messages that may have this label, now or as before, the newest first."""
         return self._messages(
-            "WHERE direction = 'out' AND substr(text, 1, ?) = ? ORDER BY id DESC", len(words), words
+            "WHERE direction = 'out' AND (instr(text, ?) OR instr(text, ?) = 1) ORDER BY id DESC",
+            f"[{word}]",
+            f"{word} - ",
         )
 
     def sent_in(self, conversation: str, limit: int) -> list[dict]:

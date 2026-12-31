@@ -15,7 +15,7 @@ const SETUP = Object.keys(SETUP_WORDS);
 const privateGroups = () => state.conversations.filter((c) => c.active && c.channel_kind === "private");
 const isDone = {
   radio: () => !noRadio(),
-  names: () => Boolean(myName()), // of the person: the radio always has one
+  names: () => localStorage.getItem("my name") !== null, // asked on this device: it may stay empty
   people: () => state.people.contacts.length > 0,
   group: () => Boolean(emergency?.target?.can_send),
   practice: () => Boolean(emergency?.practice.last_success),
@@ -34,7 +34,12 @@ const PLAN = {
   phones: ["Meshy on your phones", "For everyone at home, over Wi-Fi", () => "Add another whenever you like"],
   paper: ["The printed sheet", "For whoever is at home when no screen works", () => "Print it again when something changes"],
 };
+/** All that it takes (the owner's words): a circle, and a practice with it now and then. */
+const isReady = () => isDone.radio() && state.radio.status === "connected" && isDone.group() && isDone.practice() && !emergency.practice.due;
+const READY_WORDS = "To be ready for an emergency you need a circle, and to practise with it now and then. That is all.";
 const planLeft = () => Object.keys(PLAN).filter((part) => !isDone[part]());
+/** One part of it, from elsewhere than the plan itself. */
+const doPart = (part) => showGuide(part, { then: "plan" });
 const markPlan = (part) => {
   if (!state.plan.includes(part)) state.plan.push(part);
   api("PUT", `/plan/${part}`, { marked: true }).catch((error) => toast(error.message));
@@ -78,7 +83,14 @@ const guideBack = () => (history.state?.step ? history.back() : goneBack());
 
 /** One step back, by the arrow or the phone's gesture. False if there is none. */
 function goneBack() {
-  if (!guide?.trail.length) return false;
+  if (!guide) return false;
+  const { from } = guide.data;
+  if (!guide.trail.length && from) { // it began on another page
+    closeGuide();
+    from();
+    return true;
+  }
+  if (!guide.trail.length) return false;
   Object.assign(guide, guide.trail.pop());
   if (guide.trail.length) history.pushState({ ...history.state, step: true }, "");
   drawGuide();
@@ -94,9 +106,12 @@ function guideOn() {
   }
   if (then) return guideTo(then);
   if (!guide.walk) return closeGuide();
+  if (guide.step === "hello") return guideTo("plan");
   const at = SETUP.indexOf(STEPS[guide.step].part ?? guide.step);
   const next = SETUP.slice(at + 1).find((step) => !isDone[step]());
-  guideTo(next ?? "plan");
+  // Once, at the very end. It is offered again among the ways to bring others in.
+  const greet = !next && !state.plan.includes("hello") && !state.looking_around;
+  guideTo(next ?? (greet ? "hello" : "plan"));
 }
 
 function drawGuide() {
@@ -118,7 +133,7 @@ function drawGuide() {
     guideOn();
   } }));
   if (nav.children.length) box.append(nav);
-  $("guide-back").hidden = !guide.trail.length;
+  $("guide-back").hidden = !guide.trail.length && !guide.data.from;
   $("guide-title").textContent = typeof step.title === "function" ? step.title(guide.data) : step.title;
   $("guide-body").replaceChildren(box);
   $("guide-body").scrollTop = 0;
@@ -166,8 +181,8 @@ function doing(button, action) {
 
 /** What it is all for. Said before anybody is asked to choose. */
 const circleWords = () => [
-  say("Your circle is the people you’d think of first: family, friends, the neighbours next door."),
-  say("When something happens, you check in with them. One message, and they all know that you’re OK, or that you need a hand. Now and then you practise together, so that it’s easy when it counts."),
+  say("Your circle is the people you’d think of first: family, friends, the neighbours next door. It can be a group, or just one person."),
+  say("When something happens, you check in with them. One message, and they all know that you’re OK, or that you need a hand. Set it up once, and practise now and then: that’s all it takes to be ready."),
 ];
 
 /** There is a group, and nobody has said yet that it should hear from them. */
@@ -184,7 +199,7 @@ const STEPS = {
   start: {
     title: "What would you like to do?",
     draw: () => [make("div", {},
-      choice("Set up and share", planLeft().length ? `Your emergency plan: ${7 - planLeft().length} of 7 done` : "Your emergency plan, and how to bring others in", () => guideTo("plan")),
+      choice("Set up and share", "Your plan, and bringing others in", () => guideTo("plan")),
       choice("Reach someone", "Add a person, start a group, or find a local channel", () => guideTo("reach")),
       choice("Change or remove something", "Names, people, groups, and how Meshy looks", () => guideTo("change")),
       choice("Fix something", "We’ll find out what is wrong, together", () => guideTo("trouble")),
@@ -214,7 +229,7 @@ const STEPS = {
       const next = left.find((part) => SETUP.includes(part));
       return [
         make("h3", { textContent: "Your emergency plan" }),
-        left.length ? quiet(`${7 - left.length} of 7 done. Stop whenever you like: this list waits.`) : make("div", { className: "worked" }, emu(), make("div", {}, bold("You’re ready!"), say("Practise now and then. Meshy reminds you."))),
+        left.length ? quiet(isReady() ? `You’re ready: you have a circle, and a practice reached it. ${7 - left.length} of 7 done, and the rest is extra.` : `${READY_WORDS} The rest makes it easier. ${7 - left.length} of 7 done.`) : make("div", { className: "worked" }, pigeon(), make("div", {}, bold("You’re ready!"), say("Practise now and then. Meshy reminds you."))),
         ...(next ? [big(left.length === 7 ? "Start" : "Carry on", () => showGuide(next, {}, true))] : []),
         make("div", {}, ...Object.keys(PLAN).map(row)),
         ...(!ADVANCED && left.length && !state.plan.includes("rest") ? [make("button", { type: "button", className: "plain", textContent: "Stop reminding me of the rest", onclick: () => {
@@ -226,6 +241,7 @@ const STEPS = {
         quiet("The more radios there are around you, the further your messages reach."),
         make("div", {},
           ...(privateGroups().length ? [choice("Invite someone to your group", "Anyone who has a radio", () => guideTo("whichGroup"))] : []),
+          choice(`Say hello on ${MESHY_CHANNEL}`, state.plan.includes("hello") ? "You did. An open channel for people who use Meshy" : "An open channel for people who use Meshy", () => guideTo("hello", { then: "plan" })),
           choice("Give a neighbour Meshy", "It is free. A code to scan, and the steps", showShareMeshy),
           choice("Help someone choose a radio", "What they need, and what to avoid", () => guideTo("buy")),
           choice("Find people nearby", "Open channels in use around you", () => guideTo("channel")),
@@ -248,9 +264,11 @@ const STEPS = {
     title: "What would you like to change?",
     draw: () => [make("div", {},
       ...(state.people.contacts.length ? [choice("What I call someone", "Only you see it", () => guideTo("rename")), choice("Remove someone", "", () => guideTo("remove"))] : []),
+      ...(ADVANCED ? [choice("Labels and bulletins", "Which ones everyone at home can choose from", showSigns)] : []),
       choice("Leave a group or channel", "", () => guideTo("leave")),
       choice("Add a radio, or use another", "This one is " + (state.radio.name || "not connected yet"), () => guideTo("radio")),
-      choice("My own name", localStorage.getItem("my name") || "Not set on this device", () => guideTo("name")),
+      choice("The photo of my radio", "So that anyone at home can recognize it", showRadios),
+      choice("My own name", myName() || "Not set: your messages only carry the radio’s name", () => guideTo("name")),
       choice("How Meshy looks", "Dark colours, or more detail", () => guideTo("look")),
     )],
   },
@@ -287,7 +305,7 @@ const STEPS = {
       const fine = all.filter((c) => c.level === "good");
       const row = (c) => make("li", { className: "check" }, make("i", { className: c.level, ariaHidden: "true" }), make("div", {}, make("b", { textContent: c.title }), make("p", { textContent: c.words })), ...(c.step ? [other(c.button ?? "Show me", () => guideTo(c.step))] : []));
       return [
-        wrong.length ? make("p", { className: "count", textContent: wrong.length === 1 ? "One thing needs you:" : `${wrong.length} things need you, the most important first:` }) : make("div", { className: "worked" }, emu(), make("div", {}, make("b", { textContent: "All is well!" }), say("Practise now and then, so that it stays that way."))),
+        wrong.length ? make("p", { className: "count", textContent: wrong.length === 1 ? "One thing needs you:" : `${wrong.length} things need you, the most important first:` }) : make("div", { className: "worked" }, pigeon(), make("div", {}, make("b", { textContent: "All is well!" }), say("Practise now and then, so that it stays that way."))),
         ...(wrong.length ? [make("ul", { className: "checks" }, ...wrong.map(row))] : []),
         ...(fine.length ? [make("details", { open: !wrong.length }, make("summary", { textContent: `${fine.length} ${fine.length === 1 ? "thing is" : "things are"} fine` }), make("ul", { className: "checks" }, ...fine.map(row)))] : []),
         other("Check again", drawGuide),
@@ -296,16 +314,17 @@ const STEPS = {
   },
 
   ...RADIO_STEPS, // setup.js
+  hello: HELLO_STEP, // hello.js
 
   // Setting up, part by part
 
   name: {
     title: "What’s your name?",
     draw() {
-      const name = field("Your first name is enough", { value: localStorage.getItem("my name") ?? "", required: true, maxLength: 30, autocapitalize: "words" });
+      const name = field("Your first name (optional)", { value: myName(), maxLength: 30, autocapitalize: "words" });
       return [
-        say("Everyone in your home shares one radio, so your messages for help should say who is writing."),
-        sheetForm("That’s me", [name.row], async () => localStorage.setItem("my name", name.input.value.trim()), guideOn),
+        say("Everyone at home can write through the same radio. With your name, Meshy adds it to what you write, so that others know which of you it is. Without one, they only see the radio’s name."),
+        sheetForm("Save", [name.row], async () => localStorage.setItem("my name", name.input.value.trim()), guideOn),
       ];
     },
   },
@@ -515,24 +534,14 @@ const STEPS = {
       const { target } = emergency;
       if (!target?.can_send) return [say("First we choose who hears it."), big("Choose", () => guideTo("checkins", { then: "practice" }))];
       if (practiceSent(data)) return [];
-      // The name is asked with the radio's (names). Only somebody new on this device has none yet.
-      const signed = field("Your first name, to sign it with", { value: myName(), required: true, maxLength: 30, autocapitalize: "words" });
-      signed.row.hidden = Boolean(myName());
-      const seen = make("p", { className: "key" });
-      const example = () => (seen.textContent = `${target.kind === "dm" ? "" : `${state.radio.name}: `}${emergency.words.test} - ${signed.input.value.trim() || "…"}: ${PRACTICE_WORDS}`);
-      signed.input.oninput = example;
-      example();
+      const seen = make("p", { className: "key", textContent: target.kind === "dm" ? signed(`[TEST] ${PRACTICE_WORDS}`) : asRead(state.radio.name, signed(`[TEST] ${PRACTICE_WORDS}`)) });
       const clientId = uuid();
       return [
         say(`Let’s try it. This is a check-in marked TEST, so nobody worries. It goes to your circle, ${target.title}.`),
         ...(target.kind === "dm" ? [] : [say("Tell them it’s coming, if you can, so that somebody answers.")]),
-        signed.row,
         make("div", {}, quiet(`${target.title} will read:`), seen),
         doing(big("Send the practice check-in"), async () => {
-          const name = signed.input.value.trim();
-          if (!name) throw new Error("Write your name first.");
-          localStorage.setItem("my name", name);
-          await api("POST", "/emergency/check-in", { kind: "test", name, note: PRACTICE_WORDS, client_id: clientId });
+          await api("POST", "/emergency/check-in", { kind: "test", name: myName(), note: PRACTICE_WORDS, client_id: clientId });
           emergency = await api("GET", "/emergency");
           data.again = false;
           drawGuide();
@@ -603,7 +612,7 @@ const STEPS = {
   paper: {
     title: "Put it on paper",
     draw: () => [
-      say("Print one sheet that anyone at home can follow, even if they have never used this. It has your radio’s name, the address and the access code. You can add a photo of the radio."),
+      say("Print one sheet that anyone at home can follow, even if they have never used this. It has your radio’s name and photo, the address and the access code, and the repeaters that you look after."),
       big("Open the sheet", () => {
         markPlan("paper");
         location.href = "/card";
@@ -689,7 +698,7 @@ const STEPS = {
       return [
         make("div", {},
           THEME === "light" ? choice("Darker, for the night", "The same screen in dark colours", set("theme", "dark")) : choice("Lighter, for the day", "The same screen in pink and sage", set("theme", "light")),
-          choice("Show me everything", "The advanced screen, with a map and radio figures. The emu with the goggles brings you back.", set("level", "advanced"))),
+          choice("Show me everything", "The advanced screen, with a map and radio figures. The pigeon with the headset brings you back.", set("level", "advanced"))),
         quiet("Only this device changes."),
       ];
     },
@@ -875,6 +884,6 @@ function checks(health) {
 
 /** Said on every page about fixing the radio, as soon as it is true. */
 function radioNow() {
-  if (state.radio.status === "connected") return [make("div", { className: "worked" }, emu(), make("div", {}, make("b", { textContent: "It’s connected!" }), say("You can close this now.")))];
+  if (state.radio.status === "connected") return [make("div", { className: "worked" }, pigeon(), make("div", {}, make("b", { textContent: "It’s connected!" }), say("You can close this now.")))];
   return [quiet(state.radio.status === "connecting" ? "Meshy is looking for it now…" : "Not connected yet. Meshy keeps trying by itself.")];
 }

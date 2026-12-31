@@ -5,16 +5,60 @@
 // message, with the link that MeshCore apps use for a contact. Loaded before app.js.
 
 const myName = () => (localStorage.getItem("my name") ?? "").trim();
-const meWords = () => (noRadio() ? "No radio yet" : `Radio ${state.radio.name || "not reached yet"}`);
+const asWriter = (name) => name.replace(/[,:()\n]/g, " ").replace(/\s+/g, " ").trim();
+/** Who a hello comes from. A name is optional: without one it is the radio. */
+const signer = () => asWriter(myName() || state.radio.name || "");
 
-/** At the top of the people, on both screens. */
-function meRow() {
-  const name = myName();
-  return make("button", { type: "button", className: "who me-row", data: { focus: "me" }, onclick: () => showMe() },
-    badgeFor("people", name || "Me"), make("b", { textContent: name ? `Me: ${name}` : "Me" }), make("small"), make("span", { className: "news", textContent: name ? meWords() : `${meWords()} · add your name` }));
+// A hello, a bulletin or an invitation has its own form, and says itself who it is from.
+const OWN_FORM = /meshcore:\/\/|^[A-Z][A-Z ]+ - /;
+// The writer in parentheses comes first, so that it stands beside the name that the radio puts in
+// front: "Oak Street: (Dave) Home by six". In a reply it comes after the "@[Name]", which other apps
+// expect at the very start.
+const WRITER = /^(@\[[^\]\n]{1,40}\]\s*)?\(([^()\n]{1,30})\) (?=\S)/;
+
+// How Meshy wrote a label until the end of 2026: "NEED HELP - Dave: Tree on the house"
+const OLD_LABELS = { OK: "OK", "HEADS UP": "HEADS UP", "NEED HELP": "HELP!", TEST: "TEST", "CAN HELP": "CAN HELP", "ON MY WAY": "COMING", "MEET HERE": "MEET", QUESTION: "QUESTION", UPDATE: "UPDATE" };
+const OLD_FORM = new RegExp(`^(${Object.keys(OLD_LABELS).join("|")}) - ([^:\\n]+)(?:: *([\\s\\S]*))?$`);
+
+/** Who wrote it, and the words without that, with the label in front if there is one. */
+function writerOf(text) {
+  const [, before, by, rest = ""] = OLD_FORM.exec(text) ?? [];
+  if (before) return { writer: by.trim(), words: `[${OLD_LABELS[before]}] ${rest}`.trim() };
+  const [all, reply = "", writer] = WRITER.exec(text) ?? [];
+  return writer ? { writer, words: reply + text.slice(all.length) } : { writer: "", words: text };
 }
 
+/** The message with the name of who writes it. Left out if there is no room for it. */
+function signed(text, limit = 160, person = myName()) {
+  const [name, words] = [asWriter(person), text.trim()];
+  if (!words || !name || name === state.radio.name || OWN_FORM.test(words) || WRITER.test(words)) return text;
+  const reply = /^@\[[^\]\n]{1,40}\]\s*/.exec(words)?.[0] ?? "";
+  const whole = `${reply}(${name}) ${words.slice(reply.length)}`;
+  return bytes(whole) > limit ? text : whole;
+}
+
+/** As it is read in a group: "Oak Street (Dave): Home by six". */
+function asRead(radioName, text) {
+  const { writer, words } = writerOf(text);
+  return `${radioName}${writer ? ` (${writer})` : ""}: ${words}`;
+}
+const meWords = () => (noRadio() ? "No radio yet" : `Radio ${state.radio.name || "not reached yet"}`);
+
 const ME_TABS = { me: "Me", code: "My code", meshy: "Share Meshy" };
+
+/** While its page is open, Me is the one that is chosen in the list, and no chat is (app.css). */
+function markMe() {
+  const titles = [$("sheet-title").textContent, ...sheetsBelow.map((page) => page.title)];
+  $("app").classList.toggle("on-page", $("sheet").open);
+  $("app").classList.toggle("on-me", $("sheet").open && titles.some((title) => Object.values(ME_TABS).includes(title)));
+}
+
+/** From the list, as one chooses a chat: whatever page was open makes way. */
+function chooseMe() {
+  showMe();
+  sheetsBelow = [];
+  sheetButtons();
+}
 
 /** Three things to give away: who I am, how to reach me, and Meshy itself. */
 function showMe(tab = "me") {
@@ -25,20 +69,41 @@ function showMe(tab = "me") {
 
 const noCodeYet = () => quiet("Once a radio is connected, you can share here how to reach you.");
 
+/** What others read, for a page where names are being changed. */
+const readBy = (radioName, person) => make("p", { className: "key", textContent: asRead(radioName, signed("[OK] Home by six", 160, person)) });
+
+/** What Meshy keeps and what is written to the radio are apart: other apps see the second too. */
 function aboutMe() {
   const { radio } = state;
-  const name = field("My name", { value: myName(), required: true, maxLength: 30, autocapitalize: "words", placeholder: "Your first name is enough" });
+  const name = field("My name (optional)", { value: myName(), maxLength: 30, autocapitalize: "words", placeholder: "Your first name is enough" });
+  const seen = make("div", { className: "read-by" });
+  const about = quiet("");
+  const example = () => {
+    const person = name.input.value.trim();
+    seen.replaceChildren(readBy(radio.name, person));
+    about.textContent = person ? "Meshy adds your name beside the radio’s, on what you write on this device." : "Without a name, the radio is all that others see. That is fine if you are the only one who uses it.";
+  };
+  name.input.oninput = example;
+  example();
   const online = radio.status === "connected";
   const change = (what) => () => (online ? changeRadio(activeRadio(), what) : toast("The radio has to be connected first."));
   return [
-    sheetForm("Save", [name.row, quiet("The person using this device. It signs your check-ins, because everyone at home shares one radio.")], async () => localStorage.setItem("my name", name.input.value.trim()), () => {
+    ...myPigeon(name.input),
+    ...(radio.public_key ? [make("div", {}, quiet("In a group, others read:"), seen)] : [noCodeYet()]),
+    make("h3", { textContent: "Kept in Meshy" }),
+    sheetForm("Save my name", [name.row, about], async () => localStorage.setItem("my name", name.input.value.trim()), () => {
       toast("Saved.");
       drawMe();
+      fitTell();
+      fitText();
       showMe();
     }),
-    ...(radio.public_key ? [make("div", {},
-      choice("My radio’s name", `${radio.name}. This is who you are to everyone else`, change("name")),
-      choice("My place", radio.position ? (radio.shares_position ? "Shared when the radio announces itself" : "Only you see it") : "Not set", change("position")))] : [noCodeYet()]),
+    make("div", {}, choice("My neighbourhood", `${placeInWords() || "Not set"}. The same for everyone at home`, () => showPlace(() => showMe()))),
+    ...(radio.public_key ? [make("h3", { textContent: "Written to the radio" }),
+      quiet("The radio keeps these itself, so they are the same for everyone who uses it, and in every app."),
+      make("div", {},
+        choice("The radio’s name", `${radio.name}. In front of all that is sent from it`, change("name")),
+        choice("The exact place of the radio", radio.position ? (radio.shares_position ? "Shared when the radio announces itself" : "Only you see it") : "Not set", change("position")))] : []),
   ];
 }
 
@@ -117,6 +182,6 @@ function contactCard(shared, mine) {
 
 function drawMe() {
   if (!state) return;
-  if (ADVANCED) $("me").replaceChildren(meRow());
+  if (ADVANCED) drawTopCards();
   else drawPlain();
 }

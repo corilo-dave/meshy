@@ -171,9 +171,15 @@ function drawMessage(m, channel, room) {
     const name = m.sender_name;
     row.append(make("p", { className: "sender" }, ...(name && channel ? [linkButton(who(name), "Who is this?", () => showMention(name)), ...whoParts(name).slice(1)] : withRadio(name || "Unknown", m.signed))));
   }
+  const plain = !m.invite && !m.service && !m.receipt;
+  const { writer, words } = plain ? writerOf(m.text) : { writer: "", words: m.text };
+  // Several people can write with one radio: the name is beside that of the radio.
+  if (writer && row.firstChild) row.firstChild.append(` (${writer})`);
+  else if (writer && (m.direction === "in" || writer !== signer())) row.append(make("p", { className: "sender", textContent: `${m.direction === "in" ? conversation().title : state.radio.name} (${writer})` }));
+  const said = plain ? labelOf(words) : { label: "", rest: words };
   row.classList.toggle("picked", confirming.has(m.id));
   row.classList.toggle("spotlit", Boolean(spotlight) && isFrom(m, spotlight));
-  row.append(...(m.invite ? inviteCard(m) : m.service && !asText.has(m.id) ? [chatReport(m)] : m.receipt ? [receiptNote(m)] : sharedContact(m.text) ? [contactCard(sharedContact(m.text), m.direction === "out")] : [make("div", { className: "bubble" }, ...quoteOf(m), ...richText(m.text))]));
+  row.append(...(m.invite ? inviteCard(m) : m.service && !asText.has(m.id) ? [chatReport(m)] : m.receipt ? [receiptNote(m)] : readHello(m.text) ? [helloCard(m)] : sharedContact(m.text) ? [contactCard(sharedContact(m.text), m.direction === "out")] : [make("div", { className: "bubble" }, ...quoteOf(m), ...labelParts(said), ...richText(asText.has(m.id) ? m.text : said.rest))]));
   const time = make("time", { textContent: clock(m.created_at) });
   const meta = make("p", { className: "meta" }, m.direction === "in" ? make("span", { className: "heard-line" }, time, ...signalDetail(m)) : time);
   if (m.direction === "out") {
@@ -280,8 +286,10 @@ $("older").onclick = async () => {
 
 // Writing
 
-/** "Please confirm" is only words, so that anyone can ask it and everyone understands. */
+/** What goes out: with my name, unless a sensor gets it. "Please confirm" comes last. It is only
+ *  words, so that anyone can ask it and everyone understands. */
 function withRequest(text) {
+  if (conversation()?.device !== "sensor") text = signed(text, (conversation()?.limit ?? 160) - ($("ask-confirm").querySelector("input").checked ? 16 : 0));
   const wanted = answersIn(conversation()) && $("ask-confirm").querySelector("input").checked && text.trim() && !PLEASE.test(text.trim());
   return wanted ? `${text.trim().replace(/[.!?]?$/, (end) => end || ".")} Please confirm` : text;
 }
@@ -291,12 +299,15 @@ function fitText() {
   const follow = atBottom();
   box.style.height = "auto";
   box.style.height = `${box.scrollHeight + 2}px`;
+  box.placeholder = myName() && myName() !== state?.radio.name && conversation()?.device !== "sensor" ? `Message from ${myName()}` : "Message";
   const limit = conversation()?.limit ?? 0;
   const left = limit - new TextEncoder().encode(withRequest(box.value)).length;
   $("ask-confirm").hidden = !answersIn(conversation()) || !box.value.trim() || PLEASE.test(box.value.trim());
   $("counter").hidden = left > 30;
   $("counter").textContent = left < 0 ? `${-left} over the limit` : `${left} left`;
   $("counter").classList.toggle("over", left < 0);
+  warnOfAlarm($("send-alarm"), $("send"), Boolean(state) && isLoud(box.value), isMine(current));
+  $("send").ariaLabel = $("send").title = $("send").classList.contains("sounds-alarm") ? "Send, and sound the alarm" : "Send";
   $("send").disabled = sending || left < 0 || !box.value.trim();
   if (follow) $("scroll").scrollTop = $("scroll").scrollHeight;
 }
@@ -371,7 +382,7 @@ $("open-channel").onclick = () => {
     return openSheet(`Delete ${c.title}?`, sheetForm("Delete its history", [quiet("You left it, so nothing new arrives. This deletes its messages from Meshy for everyone at home, and can’t be undone.")], () => api("DELETE", `/conversations/${encodeURIComponent(c.id)}`), () => $("sheet").close()));
   }
   if (c.kind === "dm") {
-    const remove = choice("Remove from contacts", "Your messages stay here to read", () => showRemove(c));
+    const remove = removeContact(c);
     const rename = choice("Change name", "Your own name for them, which only you see", () => {
       $("sheet").close();
       editChatName();

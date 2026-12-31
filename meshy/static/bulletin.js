@@ -41,15 +41,16 @@ function bulletinForm(before, done) {
     to.row.hidden = true;
     if (to.input.value !== before.conversation_id) return [quiet("You can’t write there now.")];
   }
-  let { symbol = "pin", colour = "", position = null } = before;
-  const title = field("What is it?", { value: before.title ?? "", placeholder: topic() === "protest" ? "Way out blocked" : "Road closed", required: true, maxLength: 24, autocapitalize: "sentences", autocomplete: "off" });
-  const offeredPins = [...new Set([...PINS[topic()], symbol])];
+  let { symbol = state.signs.pins[0], colour = "", position = null } = before;
+  const title = field("What is it?", { value: before.title ?? "", placeholder: state.signs.set === "protest" ? "Way out blocked" : "Road closed", required: true, maxLength: 24, autocapitalize: "sentences", autocomplete: "off" });
+  const offeredPins = [...new Set([...state.signs.pins, symbol])];
   const pins = pickOne("Pin", "pins", offeredPins.map((key) => ({ key, words: SYMBOLS[key][0], content: reportIcon("notice", { symbol: key }) })), symbol, (key) => {
     symbol = key;
     preview();
   });
   const alarm = make("input", { type: "checkbox", checked: Boolean(before.alert) });
-  const alarmWords = make("small");
+  const alarmRow = make("label", { className: "switch" }, alarm, make("span", {}, make("b", { textContent: "Sound an alarm" }), make("small", { textContent: "In the homes of your circle. Only for what cannot wait" })));
+  const loud = () => alarm.checked && isMine(to.input.value); // only for one's circle
   const colours = pickOne("Colour", "pin-colours", [["", "Usual"], ...Object.keys(PIN_COLOURS).map((key) => [key, capital(key)])].map(([key, words]) => {
     const dot = make("i");
     if (key) dot.style.background = PIN_COLOURS[key];
@@ -68,6 +69,8 @@ function bulletinForm(before, done) {
   const text = make("p", { className: "key" });
   const room = make("p", { className: "quiet" });
   const strangers = make("p", { className: "warning" });
+  const loudNote = make("p", { className: "alarm-note", hidden: true });
+  loudNote.setAttribute("role", "status");
   const [clientId, endId] = [uuid(), uuid()];
   const chat = () => chatBy(to.input.value);
 
@@ -87,7 +90,7 @@ function bulletinForm(before, done) {
     return same(old.values.title, title.input.value) && same(placeWords(old.place), place.input.value) ? null : old.values.title;
   };
   const values = () => ({
-    kind: alarm.checked ? "alert" : "notice",
+    kind: loud() ? "alert" : "notice",
     place: place.input.value,
     values: { title: unique(title.input.value.trim()), symbol, colour: colour || null, within: Number(within.input.value) || null, note: note.input.value, was: formerly() },
     valid: Number(valid.input.value) || null,
@@ -109,10 +112,12 @@ function bulletinForm(before, done) {
   let turn = 0;
   const preview = async () => {
     const open = isOpenChannel(chat());
-    alarmWords.textContent = !open ? "Off, it is only shown. On, it is heard in every home that gets it. For what cannot wait"
-      : "In an open channel it is shown as an alert, but sounds no alarm, because strangers write there";
+    alarmRow.hidden = !isMine(to.input.value);
     strangers.hidden = !open;
     strangers.textContent = open ? `Anyone can read ${chat().title}, and see the place.` : "";
+    const button = form.querySelector(".primary");
+    warnOfAlarm(loudNote, button, loud(), true);
+    button.textContent = `${loud() ? "Sound the alarm and send" : before.replaces ? "Send the change" : "Send"}`;
     const mine = ++turn;
     const shown_ = await api("POST", "/services", values()).catch(() => null);
     if (mine !== turn || !shown_) return;
@@ -128,8 +133,8 @@ function bulletinForm(before, done) {
   const form = sheetForm(before.replaces ? "Send the change" : "Send", [
     title.row, make("div", {}, make("b", { textContent: "Pin" }), pins), spot, to.row,
     ...(before.fixed ? [make("p", {}, "Goes to ", make("b", { textContent: chat()?.title ?? "them" }))] : []),
-    make("label", { className: "switch" }, alarm, make("span", {}, make("b", { textContent: "Sound an alarm" }), alarmWords)),
-    strangers, more, room,
+    alarmRow,
+    loudNote, strangers, more, room,
   ], async () => {
     const sent = values();
     await api("POST", "/services", { ...sent, conversation_id: to.input.value, client_id: clientId });

@@ -430,6 +430,9 @@ class DemoRadio(FakeRadio):
         for wait, path in ((0.6, self.far[-1:]), (1.1, self.far[-2:])):
             loop = asyncio.get_running_loop()
             loop.call_later(wait, self.emit, "echo", Echo(path, echo, timestamp))
+        self._answer_channel(slot, text, timestamp)
+
+    def _answer_channel(self, slot: int, text: str, timestamp: int) -> None:
         words = "Bob: Heard you here"
         report = bulletins.read(text)
         if bulletins.is_report(report):

@@ -97,15 +97,65 @@ def test_one_that_does_not_answer_is_no_dead_end(tmp_path):
             await radios.choose("ble", THREE)  # nothing is there
             await until(lambda: radios.service.detail)
             assert names(radios) == [("One", False), ("", True)]
-            with pytest.raises(Refused):
-                await radios.forget(2)  # in use
-            await radios.use(1)
+            await radios.forget(2)  # the active one: the other takes over
             await using(radios, "One")
-            await radios.forget(2)
             assert names(radios) == [("One", True)]
             assert list(tmp_path.glob("*radio2*")) == []
+
+    run(tmp_path, script)
+
+
+def test_removing_the_first_radio_keeps_what_belongs_to_the_home(tmp_path):
+    async def script(started, found, events):
+        async with started() as radios:
+            token = radios.home.new_session()
+            radios.home.set("access_code", "secret")
+            radios.set_place("Kitsilano", "Vancouver")
+            radios.home.set("emergency_target", "ch-1")
+            found[ONE].deliver(Incoming("channel", "Bob: for one", 1, slot=0))
+            await until(lambda: radios.db.conversations()[0]["last_message"])
+            await radios.add("ble", TWO)
+            await radios.forget(1)  # not only when another is active
+            await using(radios, "Two")
+            assert names(radios) == [("Two", True)]
+            kept = {row["key"] for row in radios.home._all("SELECT key FROM meta")}
+            assert kept == {"access_code", "place", "radio_choice", "radio_now", "radios"}
+            assert not radios.home.conversations() and not radios.home.people()
+            assert radios.home.has_session(token) and radios.place()["hood"] == "Kitsilano"
+        async with started() as radios:  # and it stays away, though config.toml names it
+            assert names(radios) == [("Two", True)]
+            await radios.choose("ble", ONE)
+            await using(radios, "One")
+            assert names(radios) == [("Two", False), ("One", True)]
+
+    run(tmp_path, script)
+
+
+@pytest.mark.parametrize("last", (1, 2))
+def test_removing_the_only_radio(tmp_path, last):
+    async def script(started, found, events):
+        async with started() as radios:
+            if last == 2:
+                await radios.add("ble", TWO)
+                await radios.forget(1)
+                await using(radios, "Two")
+            token = radios.home.new_session()
+            calls = len(found[ONE].log)
+            await radios.forget(last)
+            assert [(e["id"], e["name"], e["key"]) for e in radios.overview()] == [(1, "", "")]
+            assert radios.setup.current() is None and not radios.service.connected
+            assert ("switched", {"simulation": False, "real": False}) in events
+            changes = ("set_", "remove", "add_", "reboot", "clear")
+            later = [entry[0] for entry in found[ONE].log[calls:]]
+            assert not [name for name in later if name.startswith(changes)]
+            assert not list(tmp_path.glob("*radio2*")) and radios.home.has_session(token)
             with pytest.raises(Refused):
-                await radios.forget(1)  # it holds the logins
+                await radios.forget(5)
+            await radios.look_around(True)  # as for anyone without a radio
+            await radios.look_around(False)
+            await radios.choose("ble", ONE)
+            await using(radios, "One")
+            assert names(radios) == [("One", True)]
 
     run(tmp_path, script)
 
@@ -173,8 +223,8 @@ def test_each_radio_has_its_colour(tmp_path):
     run(tmp_path, script)
 
 
-def test_looking_around_without_a_radio(tmp_path):
-    """A simulation, only while there is no radio, of which nothing stays."""
+def test_looking_around(tmp_path, monkeypatch):
+    """A simulation, of which nothing stays."""
     real = FakeRadio("Real")
     events = []
 
@@ -219,8 +269,14 @@ def test_looking_around_without_a_radio(tmp_path):
         assert not list(tmp_path.glob("*radio0*")) and radios.setup.current() is None
         await radios.choose("ble", ONE)
         await using(radios, "Real")
-        with pytest.raises(Refused, match="You have a radio"):
-            await radios.look_around(True)
+
+        # Also with a radio, which comes back by itself.
+        monkeypatch.setattr("meshy.radios.LOOK_SECONDS", 0.2)
+        await radios.look_around(True)
+        await using(radios, "Simulated radio")
+        assert not real.online
+        await using(radios, "Real")
+        assert not radios.looking_around and not list(tmp_path.glob("*radio0*"))
         await radios.close()
 
     asyncio.run(script())

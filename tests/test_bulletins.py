@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 from helpers import ALICE, DM, PUBLIC, dm, scenario, until
 
-from meshy import bulletins
+from meshy import bulletins, signs
 from meshy.radio import Incoming
 from meshy.service import Refused
 
@@ -319,15 +319,24 @@ async def test_our_report_stays_listed_when_it_fails(chat):
         await until(lambda: bulletins.overview(chat.db)[0]["got"])
 
 
-def test_both_topics_offer_pins_that_exist():
+def test_the_page_has_the_same_colours_and_times():
     script = (Path(bulletins.__file__).parent / "static" / "services.js").read_text("utf-8")
-    pins = script[script.index("const PINS") : script.index("/** One shade each")]
-    offered = re.findall(r'"(\w+)"', pins)
-    assert set(offered) <= set(bulletins.SYMBOLS) and offered.count("pin") == 2
     colours = re.search(r"const PIN_COLOURS = {(.*)}", script)[1]
     assert tuple(re.findall(r"(\w+): ", colours)) == bulletins.COLOURS
     fast = re.search(r"const FAST = \[(.*)\];", script)[1]
     assert tuple(re.findall(r'"(\w+)"', fast.upper())) == bulletins.FAST
+
+
+def test_every_sign_can_be_drawn():
+    """The page has a picture and a colour for each, and a pin is one of the symbols."""
+    script = (Path(signs.__file__).parent / "static" / "signs.js").read_text("utf-8")
+    drawn = re.findall(r'(\w+): \["[^"]+", "#[0-9a-f]{6}"', script)
+    assert set(drawn) == {*signs.LABELS, *signs.PINS, "test"}
+    icons = script[script.index("const LABEL_ICONS") : script.index("/** Title, colour")]
+    assert {*signs.LABELS} <= {*re.findall(r'(\w+): "M', icons), *bulletins.SYMBOLS}
+    assert set(signs.PINS) == set(bulletins.SYMBOLS)
+    for chosen in signs.SETS.values():
+        assert set(chosen["labels"]) <= set(signs.LABELS) and set(chosen["pins"]) <= set(signs.PINS)
 
 
 @scenario
@@ -380,7 +389,7 @@ async def test_two_notices_at_one_place(chat):
 
 def test_the_page_offers_the_same_symbols():
     script = (Path(bulletins.__file__).parent / "static" / "services.js").read_text("utf-8")
-    block = script[script.index("const SYMBOLS") : script.index("const PINS")]
+    block = script[script.index("const SYMBOLS") : script.index("/** One shade each")]
     assert re.findall(r'(\w+): \["', block) == list(bulletins.SYMBOLS)
 
 

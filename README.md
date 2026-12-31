@@ -6,10 +6,12 @@ sends and receives short text messages with no network. Meshy runs on a PC besid
 radio, and phones at home open it in their browser over Wi-Fi. Once installed, it needs no
 internet.
 
-- **Let your people know:** write to them from the first page (in *Advanced*, under *People*), with a label if you like: *I'm OK*, *Heads up* or
-  *I need help*.
+- **Let your circle know:** choose one circle, a group or just one person. Your messages go there, with a label if you like, such as *I'm OK*,
+  *I need help* or *On my way*.
+- **Circles:** each group is a circle with everybody's face on it. It lights up as people press *Got it*, and closes when all have.
 - **Practise:** Meshy checks that it works, and reminds you to try again.
 - **Bulletins:** put a name on a pin, for everyone to see on the map (*Advanced*). *Basic* lists them in words, with how far away they are.
+- **A slideshow for newcomers:** *How MeshCore works*, *When the pigeons fly* explains it all with carrier pigeons, to watch alone or show to neighbours in full screen. Somebody who starts without a radio is offered it first.
 - **Two screens:** *Basic*, with a guide for everything, and *Advanced*, with radio figures.
 
 **It does not reach 911 or any emergency service.** Messages can get lost, and depend on
@@ -24,7 +26,7 @@ radio, and the other tests by hand in [docs/spec.md](docs/spec.md), are still to
 get *Meshy-Windows.zip*, extract all of it, and double-click `start.bat`. It has everything
 inside. [The steps, and the warning Windows may show](docs/download.md).
 
-**Share it:** *Set up and share*, *Give a neighbour Meshy* (also under *Me*, at the top of *People*) shows that page as a code to scan. Never give anyone
+**Share it:** *Set up and share*, *Give a neighbour Meshy* (also under *Me*) shows that page as a code to scan. Never give anyone
 your own Meshy folder: it holds your messages and your access code.
 
 **New versions.** GitHub builds the ZIP from the files in the repository, runs all tests, and
@@ -46,10 +48,11 @@ Meshy needs from the internet. After that it starts Meshy and opens the page, wi
 internet needed. For an icon on the desktop, right-click `start.bat`, choose *Show more
 options*, *Send to*, *Desktop (create shortcut)*, and name it Meshy.
 
-**For the rest of the household,** open *Settings* (*Advanced*: at the top of *My equipment*; *Basic*: *Everything else*) and choose
+**For the rest of the household,** open *Settings* (in *Everything else*, at the bottom of the list) and choose
 *Print emergency instructions*. That is one sheet, filled in with your own radio, address
-and access code, for someone who has never used it. You can add a photo of your radio to it.
-The photo stays in `data` on your PC.
+and access code, for someone who has never used it. It has the photo
+of the active radio, and *Our repeaters*: photo, name and place of those that you look after. Write in the box where each
+one is, if the distance is not enough.
 
 **By hand:**
 
@@ -68,13 +71,29 @@ Then, each time, with no internet needed:
 Open http://localhost:8080/ and enter the access code that it prints. Press Ctrl+C to
 stop it. On Mac or Linux, use `.venv/bin/` in place of `.venv\Scripts\`.
 
-**Set up and share** is the one place for all that is done once, in *Everything else* (*Basic*) or at the top of
-*My equipment* (*Advanced*). First **your emergency plan**, in seven steps that show what is done: a radio, your people, a
-group, a practice, a backup, your phones and the printed sheet. *Basic* shows the next step on its first screen. Then
+**The first page of *Basic*** starts with two cards, *Me* and *My circle*. Below them are bulletins, your groups, people and channels, each with a small link to
+add or remove some (on a computer, it shows when the mouse is there). *Everything else*, at the bottom, has setup, settings and help.
+
+**Pigeons.** In *Basic*, everyone is a pigeon of their own, with other feathers, crest and eyes. Point at one with the mouse for the initial. That is only for fun, only on your
+device, and never sent. *Me* gives you another one, and *Settings* has *Pigeons* or *Initials*.
+
+**My circle.** One group is your circle, or just one person. Choose it once, and practise with it now and then: that is all it takes
+to be ready. *My circle* opens its page: what you write there always goes to your circle, the ring shows who got it. At its
+top, *Set up* is a nest where an egg fills each outline of your plan, and *Practise* is a flock that flies out with your practice and is home once somebody answered. *Change* chooses another, and so does
+*Make this my circle* on the page of a group. *Advanced* has the same page, with figures
+instead of drawings: your last practice, what is still to be done, and a row with a light for each person, which goes on when they press *Got it*.
+
+**Your other groups** are drawn as circles too. Press the
+middle to write to everyone, or a face to write to that person. After you send something, the ring shows who pressed *Got it*. Someone
+whom you invited is faint until they were heard in the group, and nobody waits for them. People who use another MeshCore app have
+no *Got it* button, so their part stays unlit.
+
+**Set up and share** is the one place for all that is done once, in *Everything else*. First **your emergency plan**, in seven steps that show what is done: a radio, your people, a
+group, a practice, a backup, your phones and the printed sheet. Both screens show how far you are. Then
 **bring others in**: invite someone, give a neighbour Meshy, help them choose a radio, find people nearby, and in
 *Advanced* put up a repeater or make a room. *Settings* only has how Meshy behaves.
 
-**Your radio.** You can start Meshy without one. *Just look around* shows it with a simulated radio and pretend people, clearly marked, and sends nothing. It is only offered while you have no radio, and ends when you leave it or Meshy restarts. It leads you through all of it: what to look for, putting
+**Your radio.** You can start Meshy without one. *Just look around* shows it with a simulated radio and pretend people, clearly marked, and sends nothing. With a radio of your own, it is under *Add a radio*, *A simulated radio*: five groups full of people who answer, open channels, repeaters, a room and a sensor. **Meanwhile your own radio is not connected**, for everyone at home, so it ends by itself after an hour, when you press *Leave*, or when Meshy restarts. Meshy leads you through all of it: what to look for, putting
 MeshCore on a new radio, connecting it, its name and region, your people, a group and a first practice.
 Later, press *Add a radio*. Only one part needs the internet: MeshCore's own
 [flasher](https://flasher.meshcore.io) puts the *companion* firmware on the radio, over a USB cable, in Chrome or Edge.
@@ -84,18 +103,29 @@ Windows. Everyone you want to reach needs the same region setting. *Set up* on y
 radio changes it, in *My equipment* (*Advanced*) or in *Settings* (*Basic*). Close the MeshCore app, if you use it: a radio talks to one thing at a time.
 
 **Back up your radio.** *Set up and share*, *A backup of the radio* saves one file with all that makes it yours: its
-identity, name, region, groups and people. If it breaks, put the file on a new radio, which takes its place: for
+identity, name, region, groups and people, and the photos of it and of your repeaters. If it breaks, put the file on a new radio, which takes its place: for
 everyone else it is the same radio, and your messages go on in Meshy. Or only add the groups, people and region, for a
 second radio. What is on that radio already stays. *Check everything* tells you when a backup is missing, or older than your groups.
 **Whoever has the file can write as you and read your groups**, so keep it on a USB stick with your papers. Messages are
 not in it. The file has the shape that other projects describe for the MeshCore app's own, but that app itself was not tried.
 
+**A photo of each radio and repeater** helps anyone at home to recognise it. Meshy asks for one when you add a radio or log in
+to a repeater. Press the round picture on its card, in *My equipment* (*Advanced*) or, for
+radios, in *Settings*, your radio (*Basic*). Move and zoom the photo until it fits the circle. On a phone you can take it right there. Photos are made smaller, and lose what a phone
+hides in them, such as the place. They stay in `data` on your PC, and are never sent over the mesh. A new radio that takes
+the place of a broken one keeps its own photo. The one photo from before now belongs to your first radio.
+
 **More than one radio.** Press *Add a radio* in *My equipment* (*Advanced*), or in *Settings*, your radio (*Basic*). One is in
-active at a time, and is marked so: a bar on top of every page has its name and its colour. Press it
-to see your radios. *Colour* changes it, also for a single radio. *Activate* changes over, and every open page follows. Each
+active at a time, and is marked so: with two radios or more, a bar on top of every page has its name and its colour. Press it
+to see your radios. Press the coloured edge of its card to change the colour. *Activate* changes over, and every open page follows. Each
 radio keeps its own messages, people and groups, in a file of its own in `data`. For a radio that is
 not active, new messages wait on the radio, as many as it can hold. *Set up* changes the name,
 region and place of any of them: Meshy visits it for a moment, and the active one stays connected.
+
+**Remove a radio** with *Set up*, *Remove this radio*, also if it is the only one, or broken and out of reach. The page lists what
+happens first. The radio keeps its name, key, contacts, groups, settings and the messages that Meshy has not fetched yet. Meshy deletes that
+radio's messages and bulletins, the names you gave people, the passwords of repeaters and rooms, and the photos. Your own name, your neighbourhood,
+the access code and your settings stay. Save a backup first if you may want the names back.
 
 Firmware for Bluetooth and for USB is not the same. With the Bluetooth one, a cable only
 gives power. Meshy takes waiting messages off the radio, so they no longer reach the phone
@@ -187,8 +217,8 @@ so look at the small name too when it matters.
 ## Display
 
 There are two separate choices, kept on each device: *Basic* or *Advanced*, and *Light* or
-*Dark*. The sun or moon in the header changes the colours. Press the emu beside it for *Advanced*, and
-the emu with the goggles there to come back. Basic is one screen and a
+*Dark*. The sun or moon in the header changes the colours. Press the pigeon beside it for *Advanced*, and
+the pigeon with the headset there to come back. Basic is one screen and a
 guide. Advanced adds the map, signal strength, hops, routes, rooms, sensors and live radio
 figures, in a compact layout.
 
@@ -202,11 +232,16 @@ more in the app. Private groups have random keys, so they cannot be found.
 
 ## Alerts
 
-An **alert** is a bulletin with *Sound an alarm* turned on, for what cannot wait: a flood, a fire, a gas leak.
-It is orange, unless you choose another colour. An alert sounds an alarm, and so does *I need help*. The computer that runs Meshy
+**An alarm is rare and serious, and only for your circle.** You turn it on for one message or bulletin that cannot wait: *Sound an alarm*, on
+*My circle* or on a bulletin that goes to your circle. No label sounds one by itself. *I need help* turns the switch on, where you see it, and you can
+turn it off again. Before you send, a red note says that it will sound, and the button turns red. In the message it is an exclamation mark: `[HELP!]`, `[WARNING!]`
+or just `[!]`.
+
+A home sounds it only for its own circle: in that chat, or in private from somebody who belongs to it. Anyone else's message is shown, and stays silent.
+A home that has not chosen a circle yet hears its private groups and contacts. The computer that runs Meshy
 sounds it for up to five minutes, even with no page open, and every open page shows it. It stops when
-someone at home presses *I've seen it* or *I got this*, or when its sender takes it back or sends OK. Private messages, your groups, and
-whoever gets your check-ins can set it off. Other open channels cannot, because strangers write there.
+someone at home presses *I've seen it* or *I got this*, or when its sender takes it back or sends *OK* or *All clear*. A bulletin with an alarm is
+called an **alert**, and is orange unless you choose another colour.
 
 **A phone only joins in while Meshy is open and its screen is on.** Without the internet, no web page
 can wake a locked phone. So leave the computer on, with its volume up. Try it in *Settings*, *Alerts*.
@@ -226,13 +261,37 @@ member list, so someone who only reads is not on it.
 The page about a person lists the groups you share, as far as Meshy can tell, with a link to each, and
 *Invite to another group*.
 
-**Me.** The first of your people is you: your own name, kept on each device because a home shares one radio,
-and the radio's name. *Share who I am* sends both to a group or a person as one message:
+**Me.** Above your people is your own card, and choosing it opens your page: your own name, kept on each device because a home shares one radio,
+the radio's name, and your neighbourhood. *Share who I am* sends both to a group or a person as one message:
 
     I'm Dave: meshcore://contact/add?name=tcpiy&public_key=...&type=1
 
 In Meshy it is a card with *Add to my people*. People in a group need that before they can write to you
 alone. Someone who does not have you as a contact cannot read a private message, so show them your code.
+
+**Names.** Several people can write through one radio. The radio puts its own name in front of what it sends to a group or
+channel, and Meshy adds the name of who wrote it in parentheses: `Oak Street: (Dave) Home by six`. Meshy shows that as
+**Oak Street (Dave)**. Your name is optional and kept on each device: *Me* shows what others read while you type it. Without one, everything only carries the radio's name. Meshy also leaves it out of an ordinary message that has no room
+for it. Strangers can read it in an open channel.
+
+**Your neighbourhood.** You can give your neighbourhood and city during setup, or later under *Me*. They are the same for
+everyone at home. They go in a hello, and with a message if you choose them under *Place*, below the message box: `(Dave) [HELP!] Tree on the road (Kitsilano, Vancouver)`.
+That choice stays. A long message drops the city first, then the neighbourhood. *Exact, from my radio* adds the radio's position, for one message only.
+
+**Labels.** A message can have a label: `Oak Street: (Dave) [OK] Home by six`. Meshy shows it with its colour and picture. In *Advanced*, *Settings*, *Labels and bulletins*, you choose which labels and which pins for bulletins everyone at home
+is offered: the *Emergency* set, the *Protest* set, or your own. *OK* and *HELP* are always there, and you always see every label that others send.
+**A Meshy from before 2027 does not know this form:** it shows the message as plain text and sounds no alarm, so update everyone's.
+
+**Coordinates.** Pressing two numbers shows how far away that is and in which direction. On a phone, *Open in this phone's map app*
+opens it there. *Advanced* can also show it on Meshy's map.
+
+**Say hello.** At the end of setup Meshy recommends `#meshy`, an open channel for people who use Meshy. You can join and
+introduce yourself, only join, or do neither:
+
+    HELLO - Dave, Mount Pleasant, Vancouver: New on Meshy
+
+Meshy shows that as a card, with *Say hello back* and, if your radio heard theirs, *Add to my people*. Anyone nearby can read
+the channel, so never give your address there.
 
 **Invitations.** Under a group's name you see who you invited and who has not shown up yet; the list has
 *Invite again*. That is what your radio saw, not proof: whoever only reads stays there until they write.
@@ -278,7 +337,7 @@ list. A room that you are logged in to is also among your chats.
 Open one and log in with the password from its owner. A room then sends the posts you
 missed; press *Log in* again later to catch up. A sensor answers when you press *Get
 readings*. *Add or manage one*, on *My equipment*, lists those that your radio heard, takes a link, and
-explains how to make one of your own on a second radio. *Remove this room* is at the bottom of its page. The password is kept in the database on your PC. No answer can mean a wrong
+explains how to make one of your own on a second radio. *Remove this room* is at the bottom of its page: hold it for 3 seconds, until it is full of colour. The password is kept in the database on your PC. No answer can mean a wrong
 password or too great a distance: the radio cannot tell which. A room keeps its latest 32
 posts.
 
@@ -289,8 +348,8 @@ Meshy does not show who is in: the room only tells that about its admins. This h
 
 ## A repeater you look after
 
-*Advanced* opens with *My equipment*: your radios, the figures and live traffic of the active one, and
-your repeaters and sensors. Pressing *Ready*, at the top left, leads back to it, and on a phone the tab *Radio* does. There, press *Add or manage one*, *A repeater*, and log in
+*Advanced* has the same list as *Basic*, in rows with more facts, with *New* first, and a third card on top: *Equipment*. It puts your radios,
+repeaters, rooms and sensors in the side panel, and the figures and live traffic of the active radio beside it. There, press *Add or manage one*, *A repeater*, and log in
 with its admin password. Then you can check its battery, noise and traffic, see whom it hears,
 make it announce itself, set its clock, change its name, place and transmit power, stop or start
 repeating, and restart it. It all goes over the air, so your radio must be able to reach it, and
@@ -325,9 +384,8 @@ card, the map or the buttons, and earlier messages stay in their chat.
 Anyone can also type one by hand. The shape is described in `meshy/bulletins.py`. Nothing
 proves who sent a report, so Meshy always shows the name.
 
-**The topic** says which pins are at hand on a device: *Emergency*, which it starts with, or *Protest*.
-It is changed only at the bottom of *Bulletins* in *Advanced*, which asks first, and it holds for
-*Basic* too. The emus dress for it. Radios can be located while they send, and anyone can read an open channel.
+**The pins** come from the same list as the labels of messages. *Labels and bulletins* (*Advanced*, *Settings*) says which are offered: the *Emergency*
+set, the *Protest* set, which first says what to look out for, or your own. It holds for everyone at home.
 
 In any chat, *Bulletin* (*Advanced*) beside the message box sends one there. **It is pinned at the top of that chat**, so it
 does not scroll away, and always shows how things are now. Press it for the details, *I got this* or *Update*,

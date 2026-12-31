@@ -1,0 +1,175 @@
+"""The simulated radio of "Look around": a neighbourhood that is well set up, with several
+groups full of people, open channels, repeaters, a room and a sensor. Its people answer, confirm,
+and now and then write by themselves, so that every screen has something to show.
+"""
+
+import asyncio
+import time
+from dataclasses import replace
+
+from . import bulletins, receipts
+from .fake_radio import DemoRadio, fake_key
+from .nearby import hashtag_secret
+from .radio import Contact, EventHandler, Incoming, RadioInfo
+
+# name, latitude, longitude, hops
+PEOPLE = (
+    ("Ann", 49.2712, -123.1571, 0),
+    ("Ben", 49.2655, -123.1688, 0),
+    ("Chloe", 49.2843, -123.1211, 1),
+    ("Grandma June", 49.2411, -123.1132, 2),
+    ("Oak Street 9", 49.2689, -123.1549, 0),
+    ("Oak Street 14", 49.2683, -123.1541, 0),
+    ("Marco", 49.2677, -123.1526, 0),
+    ("Priya", 49.2699, -123.1533, 1),
+    ("Sam", 49.2671, -123.1557, 1),
+    ("Walter", 49.2666, -123.1502, 1),
+    ("Ines", 49.2722, -123.1478, 1),
+    ("Noah", 49.2931, -123.1377, 2),
+    ("Fatima", 49.2487, -123.1005, 2),
+    ("Liam", 49.2266, -123.0451, 3),
+    ("Hiro", 49.3204, -123.0724, 2),
+    ("Dana", 49.3367, -123.0412, 3),
+    ("Zoe", 49.2799, -123.0998, 2),
+    ("Tomas", 49.3411, -123.1588, 3),
+)
+FAMILY = "Family"
+GROUPS = {  # who has written there. Our name is not in it.
+    FAMILY: ("Ann", "Ben", "Chloe", "Grandma June"),
+    "Oak Street": (
+        *("Oak Street 9", "Oak Street 14", "Marco", "Priya", "Sam", "Walter", "Ines", "Ann"),
+    ),
+    "Search team": (
+        *("Hiro", "Dana", "Tomas", "Liam", "Noah", "Fatima", "Zoe", "Marco", "Ines", "Ben"),
+        *("Sam", "Priya"),
+    ),
+    "Book club": ("Zoe", "Walter", "Fatima"),
+    "School parents": ("Ann", "Priya", "Noah", "Liam", "Ines"),
+}
+SLOW = {"Grandma June", "Walter", "Tomas"}  # they do not press "Got it"
+OPEN = ("#weather", "#meshy", "#northshore", "#hiking")
+TALK = (  # where, who, what. {me} is our radio.
+    (FAMILY, "Ann", "Home by six, picking up bread"),
+    (FAMILY, "Grandma June", "All well here. Kettle is on."),
+    (FAMILY, "Chloe", "Practice went fine on my side"),
+    (FAMILY, "Ben", "[OK] At work, all good (Kitsilano, Vancouver)"),
+    ("Oak Street", "Oak Street 14", "(Omar) We have a generator if anyone needs to charge a phone"),
+    ("Oak Street", "Sam", "Is the tap water brown for anyone else?"),
+    ("Oak Street", "Priya", "[QUESTION] Who has the key to the shed?"),
+    ("Oak Street", "Walter", "I have it. Come by any time."),
+    ("Oak Street", "Ines", "Thanks Walter"),
+    ("Oak Street", "Oak Street 9", "(Ruth) Street meeting on Thursday at 7, at our place"),
+    ("Oak Street", "Ann", "(Leo) We will be there"),
+    ("Oak Street", "Marco", "@[{me}] can you bring the folding table on Thursday?"),
+    ("Search team", "Hiro", "[MEET] Trailhead at 8:30 at 49.35120,-123.02180"),
+    ("Search team", "Dana", "[COMING] 20 minutes"),
+    ("Search team", "Tomas", "Radio check from the ridge"),
+    ("Search team", "Liam", "Loud and clear"),
+    ("Search team", "Noah", "Same here, two hops"),
+    ("Search team", "Fatima", "I bring the first aid kit"),
+    ("Search team", "Zoe", "CAN HELP - Zoe: I have a spare battery"),
+    ("Search team", "Marco", "Running late, start without me"),
+    ("Search team", "Ines", "Map prints are in my car"),
+    ("Search team", "Ben", "Copy"),
+    ("Search team", "Sam", "Copy, on the lower trail"),
+    ("Search team", "Priya", "Base is staffed until noon"),
+    ("Book club", "Zoe", "Chapter 9 for next week?"),
+    ("Book club", "Walter", "I am only at 4"),
+    ("Book club", "Fatima", "Take your time, Walter"),
+    ("School parents", "Noah", "Pick-up is at the north gate this week"),
+    ("School parents", "Priya", "Thank you!"),
+    ("School parents", "Liam", "Can someone take Mia on Friday?"),
+    ("School parents", "Ann", "I can take her"),
+    ("School parents", "Ines", "[UPDATE] School closes at 14:00 on Friday"),
+    ("Public", "Zoe", "Good morning, mesh 👋"),
+    ("Public", "Walter", "POWER - Kitsilano: out, within 2 km, since noon | 12h @49.268,-123.160"),
+    ("Public", "Dana", "Anyone hearing the Seymour repeater today?"),
+    ("#weather", "Tomas", "WEATHER - Lynn Valley: 7C, rain, wind SW 15 | 6h @49.337,-123.040"),
+    ("#meshy", "Hiro", "HELLO - Hiro, Lonsdale, North Vancouver: New on Meshy, I have a repeater"),
+    ("#meshy", "Fatima", "HELLO - Fatima, Mount Pleasant, Vancouver: Hello neighbours"),
+    ("#northshore", "Dana", "Trail 12 is open again"),
+    ("#hiking", "Liam", "Snow above 900 m, bring spikes"),
+)  # fmt: skip
+SMALL_TALK = (
+    (FAMILY, "Ann", "(Leo) Still at the shop"),
+    ("Oak Street", "Sam", "Water is clear again"),
+    ("Search team", "Liam", "Battery at 60%"),
+    ("Book club", "Zoe", "Tea at mine this time"),
+    ("School parents", "Noah", "Found a blue scarf, whose is it?"),
+    ("Public", "Dana", "Seymour is back"),
+)
+ANSWERS = ("Got your message, thanks", "Good to hear from you", "Copy, all clear here")
+
+
+def group_secret(name: str) -> bytes:
+    return bytes.fromhex(fake_key(f"group {name}")[:32])
+
+
+class TownRadio(DemoRadio):
+    def __init__(self, name: str = "Simulated radio"):
+        super().__init__(name)
+        self.delay = 0.01
+        now = int(time.time())
+        devices = [
+            replace(person, last_advert=now - 900) for person in self.people if person.type != 1
+        ]
+        self.people = devices + [
+            Contact(fake_key(who), who, 1, now - 600 * (i + 1), hops, (lat, lon))
+            for i, (who, lat, lon, hops) in enumerate(PEOPLE)
+        ]
+        public = self.channels[0]
+        self.channels = [public, *((name, hashtag_secret(name)) for name in OPEN)]
+        self.channels += [(name, group_secret(name)) for name in GROUPS]
+        self.slots = {name: slot for slot, (name, _) in enumerate(self.channels)}
+        self.channels += [("", bytes(16))] * (20 - len(self.channels))
+        self.info = replace(self.info, max_channels=len(self.channels))
+        self.inbox.clear()
+        for i, (where, who, text) in enumerate(TALK):
+            self.inbox.append(self._said(where, who, text, now - 60 * (len(TALK) - i)))
+        for i, (who, text) in enumerate(
+            (("Ann", "Can you call Grandma when the phones are back?"), ("Hiro", "Hi, new here!"))
+        ):
+            sender = fake_key(who)[:12]
+            self.inbox.append(Incoming("dm", text, now - 50 + i, sender=sender, snr=8, hops=0))
+
+    def _said(self, where: str, who: str, text: str, when: int) -> Incoming:
+        hops = next(person[3] for person in PEOPLE if person[0] == who)
+        words = f"{who}: {text.replace('{me}', self.info.name)}"
+        path = self.far[-hops:] if hops else ()
+        signal = {"snr": 9 - 3 * hops, "hops": hops, "path": path}
+        return Incoming("channel", words, when, slot=self.slots[where], **signal)
+
+    async def connect(self, on_event: EventHandler) -> RadioInfo:
+        info = await super().connect(on_event)
+        self._talk = asyncio.create_task(self._keep_talking())
+        return info
+
+    async def close(self) -> None:
+        self._talk.cancel()
+        await super().close()
+
+    async def _keep_talking(self) -> None:
+        for where, who, text in SMALL_TALK * 20:
+            await asyncio.sleep(self.random.uniform(60, 150))
+            self.deliver(self._said(where, who, text, int(time.time())))
+
+    def _answer_channel(self, slot: int, text: str, timestamp: int) -> None:
+        """In a group, one after the other says "Got it", and somebody writes back."""
+        name = self.channels[slot][0]
+        members = GROUPS.get(name)
+        if not members or receipts.read(text):
+            return super()._answer_channel(slot, text, timestamp)
+        report = bulletins.read(text)
+        if bulletins.is_report(report):
+            got = bulletins.write_got(report, self.info.name)
+        else:
+            ours = {"text": text, "sender_ts": timestamp, "sender_name": self.info.name}
+            got = receipts.write([ours])
+        wait = 1.5
+        for who in members:
+            if who in SLOW and name != FAMILY:
+                continue
+            wait += self.random.uniform(0.8, 2.5)
+            self._later(wait, [self._said(name, who, got, timestamp + int(wait))])
+        words = self.random.choice(ANSWERS)
+        self._later(wait + 1.5, [self._said(name, members[0], words, timestamp + int(wait) + 2)])

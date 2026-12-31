@@ -28,14 +28,17 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, Response
 from pydantic import BaseModel, Field
 
-from . import alerts, backup, bulletins, health, radio, regions
+from . import alerts, backup, bulletins, health, radio, regions, signs
 from .alerts import pc_speaker
 from .awake import pc_power
 from .config import Config
 from .db import SESSION_SECONDS, Database
+from .devices import ADMIN, REPEATER
 from .emergency import Emergency
 from .fake_radio import DemoRadio
+from .fake_town import TownRadio
 from .groups import Groups
+from .photos import MOST_BYTES as PHOTO_BYTES
 from .radio_setup import RadioSetup, open_windows_settings, usb_ports
 from .radios import COLOURS, PRETEND, Radios
 from .service import ChatService, Refused
@@ -50,7 +53,6 @@ mimetypes.add_type("text/javascript", ".js")
 mimetypes.add_type("text/javascript", ".mjs")
 LOGIN_TRIES = 5
 LOGIN_WAIT = 60
-PHOTO_BYTES = 3_000_000
 
 
 class Pages:
@@ -158,6 +160,19 @@ class Invite(BaseModel):
     client_id: str | None = Field(default=None, min_length=8, max_length=64)
 
 
+class Place(BaseModel):
+    hood: str = Field(max_length=100)
+    city: str = Field(max_length=100)
+
+
+class Signs(BaseModel):
+    """Which labels and pins the forms of this home offer."""
+
+    set: Literal[(*signs.SETS, "own")]
+    labels: list[Literal[tuple(signs.LABELS)]] = Field(max_length=40)
+    pins: list[Literal[signs.PINS]] = Field(max_length=40)
+
+
 class Marked(BaseModel):
     marked: bool
 
@@ -170,7 +185,7 @@ class NameMatch(BaseModel):
 
 
 class CheckIn(BaseModel):
-    kind: Literal["ok", "heads", "help", "test"]
+    kind: Literal[(*signs.LABELS, "test")]
     name: str = Field(max_length=100)
     note: str = Field(max_length=500)
     client_id: str = Field(min_length=8, max_length=64)
@@ -282,12 +297,6 @@ def database_path(config: Config) -> Path:
     return path.with_name(f"{path.stem}-fake{path.suffix}") if fake else path
 
 
-def photo_path(config: Config) -> Path:
-    """A photo of the owner's radio, for the printed instructions."""
-    database = database_path(config)
-    return database.with_name(f"{database.stem}-radio.jpg")
-
-
 def maps_path(config: Config) -> Path:
     """Where tools/get_maps.py puts the offline maps: beside the database."""
     return Path(config.data.path).parent / "maps"
@@ -300,8 +309,14 @@ def make_radio_factory(setup: RadioSetup, id: int = 1, demos: dict | None = None
         if id == PRETEND:  # new each time
             demos.pop(id, None)
         if id not in demos:
-            demos[id] = DemoRadio(name)
-        return lambda: demos[id]
+            demos[id] = TownRadio(name) if id == PRETEND else DemoRadio(name)
+
+        def pretend() -> radio.Radio:
+            if setup.current() is None:
+                raise radio.RadioLost("The simulated radio was removed.")
+            return demos[id]
+
+        return pretend
 
     def make() -> radio.Radio:
         chosen = setup.current()
@@ -424,6 +439,10 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
         response.headers["X-Content-Type-Options"] = "nosniff"
         api = request.url.path.startswith("/api/")
         response.headers["Cache-Control"] = "no-store" if api else "no-cache"
+        photo = request.url.path.startswith("/api/photos/") and request.url.query
+        if photo and response.status_code == 200:
+            # Its address changes with it, so a list that is drawn again need not load it again.
+            response.headers["Cache-Control"] = "private, max-age=31536000, immutable"
         return response
 
     @app.exception_handler(Refused)
@@ -449,6 +468,10 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
     @app.get("/card")
     def card_page(request: Request) -> Response:
         return pages.answer("card.html", request)
+
+    @app.get("/slides")
+    def slides_page(request: Request) -> Response:
+        return pages.answer("slides.html", request)
 
     @app.get("/api/running")
     async def running(request: Request) -> dict:
@@ -490,6 +513,9 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
             "awake": app.state.radios.awake.overview(),
             "update": app.state.updates.overview(),
             "plan": app.state.radios.plan(),
+            "photos": app.state.radios.photos.overview(),
+            "place": app.state.radios.place(),
+            "signs": app.state.radios.signs(),
             "on_pc": _on_this_pc(request),
             "radio": chat().radio_state(),
             "radios": app.state.radios.overview(),
@@ -526,7 +552,7 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
         app.state.radios.awake.set_wanted(body.marked)
 
     @api.put("/plan/{part}", status_code=204)
-    async def mark_plan(part: Literal["phones", "paper", "rest"], body: Marked) -> None:
+    async def mark_plan(part: Literal["phones", "paper", "rest", "hello"], body: Marked) -> None:
         app.state.radios.mark_plan(part, body.marked)
 
     @api.put("/update", status_code=204)
@@ -560,6 +586,14 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
     @api.post("/radio/pair", status_code=204)
     async def pair_radio(body: Pairing) -> None:
         await app.state.radios.setup.pair(body.address, body.pin.replace(" ", ""))
+
+    @api.put("/place", status_code=204)
+    async def set_place(body: Place) -> None:
+        app.state.radios.set_place(body.hood, body.city)
+
+    @api.put("/signs", status_code=204)
+    async def set_signs(body: Signs) -> None:
+        app.state.radios.set_signs(body.set, body.labels, body.pins)
 
     @api.put("/look-around", status_code=204)
     async def look_around(body: Marked) -> None:
@@ -622,30 +656,31 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
             "phones": phone_addresses(host, port),
             "access_code": app.state.code,
             "usb": config.radio.transport == "serial",
-            "photo": photo_path(config).is_file(),
+            # Those that the owner is an admin of. Who only looks at one cannot do much with it.
+            "repeaters": [
+                {key: device[key] for key in ("public_key", "name", "lat", "lon")}
+                for device in chat().db.devices()
+                if device["type"] == REPEATER and device["role"] == ADMIN
+            ],
         }
 
-    @api.get("/card/photo")
-    async def photo() -> FileResponse:
-        if not photo_path(config).is_file():
-            raise Refused("not_found", "There is no photo yet.", 404)
-        return FileResponse(photo_path(config), media_type="image/jpeg")
+    @api.get("/photos/{key}")
+    async def photo(key: str) -> FileResponse:
+        return FileResponse(app.state.radios.photos.path(key), media_type="image/jpeg")
 
-    @api.put("/card/photo", status_code=204)
-    async def save_photo(request: Request) -> None:
+    @api.put("/photos/{key}", status_code=204)
+    async def save_photo(key: str, request: Request) -> None:
         """The page makes it a small JPEG first, which also drops the place it was taken."""
         data = bytearray()
         async for part in request.stream():
             data += part
             if len(data) > PHOTO_BYTES:
                 raise Refused("too_large", "That photo is too large.", 413)
-        if not data.startswith(b"\xff\xd8\xff"):
-            raise Refused("bad_photo", "That is not a photo Meshy can use.")
-        photo_path(config).write_bytes(data)
+        app.state.radios.save_photo(key, bytes(data))
 
-    @api.delete("/card/photo", status_code=204)
-    async def remove_photo() -> None:
-        photo_path(config).unlink(missing_ok=True)
+    @api.delete("/photos/{key}", status_code=204)
+    async def remove_photo(key: str) -> None:
+        app.state.radios.remove_photo(key)
 
     @api.get("/contacts")
     async def contacts() -> dict:
@@ -816,6 +851,10 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
     @api.post("/channels/{id}/invites")
     async def invite(id: str, body: Invite) -> dict:
         return groups().invite(id, body.public_key, body.how, body.client_id)
+
+    @api.get("/circles")
+    async def circles() -> dict:
+        return {"circles": groups().circles()}
 
     @api.get("/contacts/{key}/groups")
     async def groups_of_person(key: str) -> dict:

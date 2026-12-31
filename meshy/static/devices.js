@@ -24,14 +24,24 @@ function deviceWords(d) {
 
 function deviceRow(d) {
   const looksAfter = d.kind === "repeater" || (d.kind === "room" && d.role === ADMIN);
-  const open = () => (d.kind === "room" && d.logged_in_at && !looksAfter ? openChat(`dm-${d.public_key}`) : showDevice(d.public_key));
+  const open = () => (d.kind === "room" && d.logged_in_at ? openChat(`dm-${d.public_key}`) : showDevice(d.public_key));
   const status = d.facts?.status;
   const quietNow = looksAfter && !d.doing && !d.problem && !d.news;
   const main = quietNow ? (status ? `Checked ${ago(status.at)}` : "Not checked yet") : d.latest.length ? d.latest.slice(0, 3).map(readingWords).join(" · ") : deviceWords(d);
+  if (looksAfter) return lookedAfter(d, main);
   const row = make("button", { className: "conversation with-face", onclick: open }, deviceFace(d.kind), make("span", { className: "name", textContent: d.name }), make("span", { className: "when" }, ...(d.hops === null ? [] : route(d.hops))), make("span", { className: "last", textContent: main }));
-  const about = aboutButton(d.name, () => showDevice(d.public_key));
-  if (looksAfter) return make("li", { className: "repeater" }, make("div", { className: "person" }, row, about), repeaterSummary(d));
-  return make("li", { className: "person" }, row, about);
+  return make("li", { className: "person" }, row, aboutButton(d.name, () => showDevice(d.public_key)));
+}
+
+/** A card like that of a radio: what it looks like, its name, how it is, and one button. */
+function lookedAfter(d, words) {
+  const check = make("button", { type: "button", className: "plain check-on", textContent: d.doing ? "Asking…" : "Check on it", disabled: Boolean(d.doing), data: { focus: `check ${d.public_key}` } });
+  check.onclick = () => manage(d, "status").catch((error) => toast(error.message));
+  return make("li", { className: "device-card" },
+    d.kind === "repeater" ? avatar(d.public_key, d.name) : make("span", { className: "avatar", title: "Room" }, lineIcon(DEVICE_FACES.room[1])),
+    make("div", { className: "radio-words" }, make("b", { textContent: d.name }), make("small", { textContent: [words, d.hops === null ? "" : hopWords(d.hops).toLowerCase()].filter(Boolean).join(" · ") }), check, ...(d.kind === "repeater" ? photoWanted(d.public_key, d.name) : [])),
+    make("button", { type: "button", className: "secondary", textContent: "Manage", ariaLabel: `Manage ${d.name}`, onclick: () => showDevice(d.public_key) }),
+    ...glance(d));
 }
 
 /** A house for a room, a pulse for a sensor, and a mast for a repeater. */
@@ -56,7 +66,7 @@ function drawDevices() {
     // Logging in changes the whole sheet.
     if (d && Boolean(d.logged_in_at) !== box.loggedIn) showDevice(d.public_key);
     else if (d) drawDeviceNow(box, d);
-    else if (!box.repeater) $("sheet").close();
+    else if (!box.repeater && !box.leaving) $("sheet").close();
   }
 }
 
@@ -68,30 +78,24 @@ const JOBS = { status: "Asking how it is…", neighbours: "Asking whom it hears�
 const repeaterBattery = (status) => (status.bat ? `${(status.bat / 1000).toFixed(2)} V` : "No battery");
 
 /** How it is, at a glance: in the panel, below its name. */
-function repeaterSummary(d) {
+function glance(d) {
   const { status } = d.facts;
-  const box = make("div", { className: "repeater-now" });
-  if (status) {
-    // From 3.3 to 4.2 V, which is empty to full for one lithium cell. No percentage: it would
-    // promise more than a voltage can tell.
-    const full = Math.max(0.04, Math.min(1, (status.bat - 3300) / 900));
-    const level = status.bat < 3500 ? "bad" : status.bat < 3700 ? "poor" : "good";
-    const battery = make("i", { className: `battery ${level}` }, make("i"));
-    battery.firstChild.style.width = `${full * 100}%`;
-    const [count, word] = strength(status.last_snr);
-    const sending = status.uptime ? (status.airtime / status.uptime) * 100 : 0;
-    const part = (name, picture, words) => make("div", {}, make("span", { textContent: name }), make("b", {}, ...(picture ? [picture] : []), words));
-    const last = d.kind === "room" ? part("Posts", null, postCount(status)) : part("Sending", null, `${sending.toFixed(1)}% of the time`);
-    box.append(make("div", { className: "at-a-glance" },
-      part("Battery", status.bat ? battery : null, repeaterBattery(status) + (status.bat && level === "bad" ? ", low" : "")),
-      part("Last signal", bars(count), word),
-      part("On for", null, duration(status.uptime)),
-      last));
-  }
-  const check = make("button", { type: "button", className: "secondary", textContent: d.doing ? deviceWords(d) : "Check on it", disabled: Boolean(d.doing), data: { focus: `check ${d.public_key}` } });
-  check.onclick = () => manage(d, "status").catch((error) => toast(error.message));
-  box.append(check);
-  return box;
+  if (!status) return [];
+  // From 3.3 to 4.2 V, which is empty to full for one lithium cell. No percentage: it would
+  // promise more than a voltage can tell.
+  const full = Math.max(0.04, Math.min(1, (status.bat - 3300) / 900));
+  const level = status.bat < 3500 ? "bad" : status.bat < 3700 ? "poor" : "good";
+  const battery = make("i", { className: `battery ${level}` }, make("i"));
+  battery.firstChild.style.width = `${full * 100}%`;
+  const [count, word] = strength(status.last_snr);
+  const sending = status.uptime ? (status.airtime / status.uptime) * 100 : 0;
+  const part = (name, picture, words) => make("div", {}, make("span", { textContent: name }), make("b", {}, ...(picture ? [picture] : []), words));
+  const last = d.kind === "room" ? part("Posts", null, postCount(status)) : part("Sending", null, `${sending.toFixed(1)}% of the time`);
+  return [make("div", { className: "at-a-glance" },
+    part("Battery", status.bat ? battery : null, repeaterBattery(status) + (status.bat && level === "bad" ? ", low" : "")),
+    part("Last signal", bars(count), word),
+    part("On for", null, duration(status.uptime)),
+    last)];
 }
 
 /** Since it started: it keeps the latest 32, and older firmware does not say. */
@@ -119,7 +123,7 @@ function chooseDevice(kind) {
       }),
       ...(room ? [choice("Make a room of my own", "On a second radio, which then does only that", () => {
         $("sheet").close();
-        showGuide("ownRoom");
+        showGuide("ownRoom", { from: () => chooseDevice("room") });
       })] : [])));
 }
 
@@ -137,7 +141,7 @@ function chooseRepeater() {
   draw();
   openSheet("Manage a repeater", quiet("For a repeater that you look after. You need its admin password."), find.row, list, choice("Put up a repeater of my own", "On a second radio, which then does only that", () => {
     $("sheet").close();
-    showGuide("ownRepeater");
+    showGuide("ownRepeater", { from: chooseRepeater });
   }));
 }
 
@@ -261,6 +265,8 @@ function showDevice(key) {
       : room
       ? "A room is a radio that keeps the latest messages for everyone who logs in, and sends you what you missed."
       : "A sensor is a radio that measures something. It answers when you ask, once you are logged in."),
+    // First, because right after logging in one may be standing beside it.
+    ...(repeater && d.logged_in_at ? photoPart(key, d.name) : []),
     now,
     login,
     quiet(d.logged_in_at
@@ -271,9 +277,9 @@ function showDevice(key) {
     facts,
     make("div", {},
       ...(d.lat !== null ? [choice("Show on the map", "", () => showOnMap(key))] : []),
-      ...(repeater && d.logged_in_at ? [choice("Stop managing it", "Meshy forgets the password. The repeater stays as it is.", () => api("DELETE", `/devices/${key}/login`).then(() => $("sheet").close(), (error) => toast(error.message)))] : []),
+      ...(repeater && d.logged_in_at ? [choice("Stop managing it", "Meshy forgets the password. The repeater stays as it is, and its photo stays on this computer.", () => api("DELETE", `/devices/${key}/login`).then(() => $("sheet").close(), (error) => toast(error.message)))] : []),
       ...(room && d.logged_in_at ? [choice("Log out", "Meshy forgets the password. The room stays in your list.", () => api("DELETE", `/devices/${key}/login`).then(() => $("sheet").close(), (error) => toast(error.message)))] : []),
-      ...(repeater ? [] : [choice(room ? "Remove this room" : "Remove from contacts", "Your radio forgets it. Its messages stay here.", () => showRemove({ title: d.name, public_key: key }))])),
+      ...(repeater ? [] : [removeDevice(d)])),
   );
   drawDeviceNow(now, d);
 }
