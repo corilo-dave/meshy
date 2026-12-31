@@ -93,12 +93,12 @@ function spotWords({ lat, lon }) {
 }
 
 function showSpot(spot) {
-  if (ADVANCED && mapOpen()) return keepOnMap({ spot });
+  if (ADVANCED && mapOpen()) return selectOnMap({ spot });
   openSheet("A place",
     make("p", {}, make("b", { textContent: spotWords(spot) })),
     ...linkRows(`${spot.lat}, ${spot.lon}`),
     ...(ADVANCED ? [make("button", { type: "button", className: "primary", textContent: "Show on the map", onclick: () => {
       $("sheet").close();
-      keepOnMap({ spot });
+      selectOnMap({ spot });
     } })] : []));
 }

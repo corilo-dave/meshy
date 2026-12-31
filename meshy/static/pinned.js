@@ -85,6 +85,7 @@ function drawPinned() {
     const head = make("button", { type: "button", className: "pinned-head", ariaExpanded: String(on_), data: { focus: `pin ${pinKey(s)}` }, onclick: () => {
       openPin = on_ ? null : pinKey(s);
       drawPinned();
+      lightPinned(s, !on_);
     } }, reportIcon(s.kind, s.values), make("b", { textContent: pinTitle(s) }), make("small", { textContent: about }));
     tieToMap(head, () => (ADVANCED && s.position ? { report: s } : null));
     const item = make("section", { className: `pinned-one${s.kind === "alert" ? " alert" : ""}${on_ ? " open" : ""}` }, head);
@@ -98,10 +99,16 @@ function drawPinned() {
   if (focused) box.querySelector(`[data-focus="${CSS.escape(focused)}"]`)?.focus();
 }
 
+/** An open map follows: the bulletin that is opened is lit, and let go when it is closed. */
+function lightPinned(s, on) {
+  if (ADVANCED && s.position && mapOpen() && isSelected({ report: s }) !== on) selectOnMap({ report: s });
+}
+
 /** Opens it where it is pinned. What has ended or was removed is only in the lists. */
 function openPinned(s) {
   if (s.ended || s.removed || s.conversation_id !== current) return BULLETINS ? showBulletin(s) : toast(s.removed ? "It was removed." : "It has ended.");
   openPin = pinKey(s);
   drawPinned();
+  lightPinned(s, true);
   $("pinned").querySelector(".open")?.scrollIntoView({ block: "nearest" });
 }

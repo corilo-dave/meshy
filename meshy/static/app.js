@@ -1305,7 +1305,7 @@ function showRoute(title, stops, id) {
   });
   const placed = stops.filter((stop) => stop.lat !== null);
   const parts = [make("p", { textContent: [hopWords(stops.length - 2), lengthWords(stops)].filter(Boolean).join(" · ") })];
-  if (placed.length > 1 && !isKept({ route: { id } })) {
+  if (placed.length > 1 && !isSelected({ route: { id } })) {
     parts.push(make("button", { type: "button", className: "primary", textContent: "Show on the map", onclick: () => {
       $("sheet").close();
       routeOnMap(title, stops, id);
@@ -1336,7 +1336,7 @@ function signalDetail(m) {
       const title = `Route from ${stops[0].name}`;
       const way = stopsOf(m);
       if (!mapOpen() || !item()) return showRoute(title, way, m.id);
-      keepOnMap(item());
+      selectOnMap(item());
     };
     parts.push(button, ...(item() ? [mapButton(item, item().route.title)] : []));
   }
@@ -2111,7 +2111,7 @@ if (ADVANCED) {
 }
 addEventListener("keydown", (event) => {
   if (event.key !== "Escape" || $("sheet").open) return;
-  if (mapOpen() && !mapPicker && (chosen || kept.length)) clearMap();
+  if (mapOpen() && !mapPicker && (chosen || selected)) clearMap();
   else if (!wide.matches && cover) closePanel(cover);
 });
 

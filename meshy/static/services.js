@@ -665,7 +665,7 @@ function centreOnReport(s, card = false) {
 }
 
 function showMapReport(report) {
-  [chosen, kept] = [null, [{ report }]];
+  [chosen, selected] = [null, { report }];
   litChanged();
   document.querySelector(`#messages [data-message="${report.id}"]`)?.scrollIntoView({ block: "nearest" });
 }
@@ -673,7 +673,7 @@ function showMapReport(report) {
 /** What the map's card says about a report. */
 const mapReportCard = (s) => [reportCard(s, s.at), make("p", { textContent: `${reportRoute(s)} · ${ago(s.at)}` }), isBlip(s) ? other("Open the chat", () => openChat(s.conversation_id)) : other(s.mine ? "Update or remove it" : "Answer it", () => showBulletin(s))];
 
-const unrelated = (s) => lit().length ? !lit().some((item) => item.report?.id === s.id) : Boolean(related) && (related.bulletin ? s.id !== related.bulletin : s.conversation_id !== related.id);
+const unrelated = (s) => selected ? selected.report?.id !== s.id : Boolean(related) && (related.bulletin ? s.id !== related.bulletin : s.conversation_id !== related.id);
 
 /** How far each report reaches, as its sender estimates: a see-through circle. */
 function drawReaches(c) {

@@ -343,9 +343,9 @@ The map is a panel beside the chat, like *My equipment*: the buttons next to *Fi
 open and close them, and *Settings*, one at a time. A phone shows it in full. It follows the open chat. You see a line to that person
 or room, and the chat's bulletins, and the rest is faint. Routes are only drawn when you ask for one. In
 a group, it shows the people you matched or marked. In an open channel it never guesses who
-is writing, because anyone can use any name. Point at a bulletin or the hops of a message to
-light it up on the map, and click to keep it lit. A second click lets it go, and *Clear* or
-Escape lets everything go. The small map icon does the same, and opens the map if it is closed. The arrows make the map larger.
+is writing, because anyone can use any name. Click the hops of a message, or open
+a pinned bulletin, to light it up on the map. One thing is lit at a time. A second click lets it go, and so
+do *Clear* and Escape. The small map icon does the same, and opens the map if it is closed. The arrows make the map larger.
 
 *Layers*, on the map, turns off what you don't need: each kind of radio, the bulletins of
 each group, channel or person, and the circles. Everything is on again when you open the page.
