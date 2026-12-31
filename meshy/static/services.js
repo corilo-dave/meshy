@@ -143,7 +143,7 @@ const asText = new Set(); // the bulletins that are shown as the sentence that w
 function viewButton(m) {
   const text = asText.has(m.id);
   const words = text ? "View as card" : "View as text";
-  const button = make("button", { type: "button", className: "got-it", title: text ? "As Meshy draws it" : "What was sent, as other apps show it", data: { focus: `view ${m.id}` } }, draw("svg", { viewBox: "0 0 24 24", "aria-hidden": "true" }, draw("path", { d: text ? "M4 5h16v14H4zM4 10h16" : "M5 7h14M5 12h14M5 17h9" })), words);
+  const button = make("button", { type: "button", className: "got-it aside", title: text ? "As Meshy draws it" : "What was sent, as other apps show it", data: { focus: `view ${m.id}` } }, draw("svg", { viewBox: "0 0 24 24", "aria-hidden": "true" }, draw("path", { d: text ? "M4 5h16v14H4zM4 10h16" : "M5 7h14M5 12h14M5 17h9" })), words);
   button.onclick = () => {
     if (!asText.delete(m.id)) asText.add(m.id);
     drawPicked(); // in place, with the focus kept

@@ -10,6 +10,8 @@
   --line: #dfe5dc;
   --ink: #25332c;
   --quiet: #56675d;
+  --route: #5b3f8c; /* as in map.js */
+  --on-route: #ffffff;
   --tip: #93a199; /* an example in an empty field, which must not look like its content */
   --accent: #33614a;
   --on-accent: #ffffff;
@@ -65,6 +67,8 @@
   --edge: #56606a;
   --ink: #e6e5dc;
   --quiet: #a0a5a3;
+  --route: #dba23f;
+  --on-route: #17130a;
   --tip: #6b7276;
   --accent: #f0a3b8;
   --on-accent: #17130a;
@@ -321,9 +325,10 @@ nav button:focus-visible { outline-offset: -3px; }
 .meta .trail { min-height: var(--tap); margin: -.8rem 0; padding: 0; font-weight: 400; color: inherit; text-decoration: none; max-width: 100%; text-align: left; }
 .trail svg { flex: none; }
 /* Signal and hops stay in the background until the message is pointed at. Their words are always readable. */
-.meta :is(.bars, .hops) { filter: grayscale(1); opacity: .45; transition: filter .15s, opacity .15s; }
-.message:is(:hover, :focus-within) .meta :is(.bars, .hops) { filter: none; opacity: 1; }
-.message:is(:hover, :focus-within) .detail { color: var(--ink); }
+/* Radio details, and the tools for them, stay in the background until the mouse is there. */
+.meta :is(.detail, .map-it), .aside { opacity: .5; transition: opacity .15s, filter .15s; }
+.meta .detail { filter: grayscale(1); }
+.message:is(:hover, :focus-within) :is(.meta .detail, .meta .map-it, .aside), .aside:is(:hover, :focus-visible) { opacity: 1; filter: none; }
 .failed .meta { color: var(--bad); }
 .meta button { min-height: var(--tap); min-width: var(--tap); margin: -.8rem 0; padding: 0 .3rem; font-weight: 600; text-decoration: underline; color: var(--accent); }
 #new-below { box-shadow: 0 4px 14px var(--shadow);
@@ -688,9 +693,14 @@ dd { margin: 0; overflow-wrap: anywhere; }
 .map-it:hover, .map-it.on-map, .on-map .map-it[data-on-map], .meta .map-it:is(:hover, .on-map) { color: var(--accent); }
 .report.on-map { outline: 2px solid var(--accent); outline-offset: 2px; }
 /* A route that the map keeps: its words, its line and its icon light up together. */
-.message .meta .trail.on-map { color: var(--accent); font-weight: 600; }
-.message .meta .trail.on-map .hops { filter: none; opacity: 1; }
-.trail.on-map .hops :is(.path, .path.unknown, .repeater, .end) { stroke: var(--accent); }
+/* On the map now: bright, in the colour that its route has there */
+.message .meta :is(.trail, .map-it).on-map { opacity: 1; filter: none; color: var(--on-route); background: var(--route); font-weight: 700; }
+.message .meta .trail.on-map { min-height: 1.75rem; margin: -.3rem 0; padding: 0 .7rem; border-radius: 1rem 0 0 1rem; }
+.message .meta .map-it.on-map { min-height: 1.75rem; width: 2.2rem; margin: -.3rem 0 -.3rem -.85rem; border-radius: 0 1rem 1rem 0; }
+.trail.on-map .hops :is(.path, .path.unknown, .repeater, .end) { stroke: var(--on-route); }
+.trail.on-map .hops .end { fill: var(--route); }
+.message:has(.trail.on-map) .bubble { outline: 2px solid var(--route); outline-offset: 1px; }
+.message:has(.trail.on-map) .meta { margin-top: .6rem; }
 @media (hover: hover) { .report.live:hover { box-shadow: 0 0 0 1.5px var(--accent); } }
 .report-main b.words { font-size: 1.3rem; }
 .sky.bad { color: var(--bad) !important; }

@@ -57,7 +57,7 @@ function telemetryParts(m) {
   const parts = about.map((s) => make("button", { type: "button", className: "got-it heard-by", title: "How it arrived", onclick: () => showBulletin(s) }, draw("svg", { viewBox: "0 0 24 24", "aria-hidden": "true" }, draw("path", { d: TELEMETRY_ICON })), `Heard by ${telemetryLabel(s, "you")}`));
   const open = conversation();
   if (ADVANCED && m.direction === "in" && !m.service && !m.invite && !m.receipt && open?.can_send && (m.hops !== null || m.snr !== null) && !about.some((s) => s.mine)) {
-    parts.push(make("button", { type: "button", className: "got-it", title: "Tell them how it arrived here", data: { focus: `telemetry ${m.id}` }, onclick: () => showTelemetry(m) }, draw("svg", { viewBox: "0 0 24 24", "aria-hidden": "true" }, draw("path", { d: TELEMETRY_ICON })), "Telemetry"));
+    parts.push(make("button", { type: "button", className: "got-it aside", title: "Tell them how it arrived here", data: { focus: `telemetry ${m.id}` }, onclick: () => showTelemetry(m) }, draw("svg", { viewBox: "0 0 24 24", "aria-hidden": "true" }, draw("path", { d: TELEMETRY_ICON })), "Telemetry"));
   }
   return parts;
 }
