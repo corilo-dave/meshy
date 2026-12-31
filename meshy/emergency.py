@@ -58,6 +58,7 @@ class Emergency:
                 raise Refused("not_found", "You cannot write to them. Choose someone else.", 404)
         if days is not None:
             self.db.set("emergency_days", str(days))
+            self.db.set("emergency_asked", str(int(time.time())))  # "in 2 weeks", from now
 
     # Checking in
 
@@ -123,11 +124,15 @@ class Emergency:
             if answer:
                 success = answer
                 break
+        asked = int(self.db.get("emergency_asked") or 0)
+        since = max(success["at"] if success else 0, asked)
+        remind_at = since + days * DAY if since else None
         return {
             "days": days,
             "last_try": self._outcome(tries[0]) if tries else None,
             "last_success": success,
-            "due": not success or time.time() - success["at"] > days * DAY,
+            "remind_at": remind_at,
+            "due": not remind_at or time.time() > remind_at,
         }
 
     def _people(self, target: dict) -> list[dict]:

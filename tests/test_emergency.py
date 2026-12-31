@@ -1,6 +1,7 @@
 """Check-ins and practice, against the simulated radio."""
 
 import asyncio
+import time
 
 import pytest
 from helpers import ALICE, BOB, DM, group, scenario, until
@@ -149,7 +150,9 @@ async def test_reminder_after_the_chosen_time(chat):
         age(chat, sent, 29 * DAY)
         assert emergency.overview()["practice"]["days"] == 30
         assert not emergency.overview()["practice"]["due"]
-        emergency.configure(None, 14)
+        emergency.configure(None, 14)  # "remind me in 14 days", so not now
+        assert not emergency.overview()["practice"]["due"]
+        chat.db.set("emergency_asked", str(int(time.time()) - 15 * DAY))
         assert emergency.overview()["practice"]["due"]
         # A later try that failed does not hide the last one that worked.
         chat.radio.acks.extend([None, None, None])

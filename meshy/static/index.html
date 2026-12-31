@@ -104,14 +104,7 @@
 <div id="app" hidden>
   <p id="banner" role="status" hidden></p>
   <section id="list" aria-label="Conversations">
-    <header>
-      <div id="go-home" class="titles">
-        <h1><button type="button" title="Home"><span id="radio-name">Meshy</span></button></h1>
-        <p id="radio-status" role="status"></p>
-      </div>
-      <span data-view-switch></span>
-      <span class="mascot"></span>
-    </header>
+    <header class="status-panel"></header>
     <div id="finder">
       <input id="find" type="search" aria-label="Find a person or channel, or paste a link" placeholder="Find a name" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
       <button id="open-map" class="icon" title="Map" aria-label="Map" aria-pressed="false">
@@ -182,7 +175,7 @@
   </section>
 
   <section id="plain" aria-label="Your people, groups and channels">
-    <div id="plain-status"></div>
+    <div class="status-panel"></div>
     <div id="plain-list">
       <div id="plain-urgent"></div>
       <div id="plain-do">
@@ -210,6 +203,7 @@
         </section>
         <div id="plain-news"></div>
       </div>
+      <section id="practise" aria-labelledby="practise-title" hidden></section>
       <div id="plain-rows"></div>
     </div>
     <div id="plain-foot">
@@ -324,17 +318,13 @@
     <div id="guide-body"></div>
   </section>
 
-  <section id="home" aria-label="Emergency check-in">
+  <section id="home" aria-label="Overview">
     <div id="home-page">
-      <header>
-        <h2>Emergency check-in</h2>
-        <span data-view-switch></span>
-        <span class="mascot"></span>
-      </header>
-      <div id="home-status" role="status"></div>
-      <p class="no-911"><b>This does not reach 911 or emergency responders.</b> It is a community messaging platform. Always make sure that your message was acknowledged.</p>
-      <div id="home-body"></div>
+      <header class="status-panel"></header>
+      <h2>Overview</h2>
       <div id="telemetry"></div>
+      <div id="home-body"></div>
+      <p class="no-911"><b>This does not reach 911 or emergency responders.</b> It is a community messaging platform. Always make sure that your message was acknowledged.</p>
       <button id="leave-home" type="button" class="secondary">Messages</button>
     </div>
   </section>

@@ -307,15 +307,7 @@ function ago(seconds) {
 }
 
 function drawRadio() {
-  const { name, status, heard_at } = state.radio;
-  let line = RADIO[status];
-  if (state.simulated) line += " · simulated";
-  if (status === "connected" && ADVANCED) line += heard_at ? ` · heard ${ago(heard_at)}` : " · listening";
-  $("radio-name").textContent = name || "Meshy";
-  $("radio-status").replaceChildren(line);
-  $("radio-status").dataset.status = status;
   drawRadioBar();
-  drawMascot();
   drawListening();
   drawFacts();
   drawHomeStatus();
@@ -485,7 +477,7 @@ function followAddress() {
   if (homing || setting || guiding || id?.startsWith("bulletin-")) id = null;
   for (const [name, open] of [["setting", setting], ["homing", homing], ["reading", Boolean(reading)], ["chatting", Boolean(id)]]) $("app").classList.toggle(name, open);
   showGuidePane(guiding);
-  lightIcons(); // before anything is drawn, so that they are right even if that fails
+  lightCog(...document.querySelectorAll(".cog"));
   drawSettings();
   if (homing) {
     drawHome();
@@ -1033,42 +1025,21 @@ function changeView(key, value) {
   location.reload();
 }
 
-const HOME_PATH = "M3.5 11.5 12 4l8.5 7.5M6 9.5V20h4.5v-5.5h3V20H18V9.5";
 const COG_PATH = "M12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8zM10.3 3h3.4l.5 2.6 1.7.9 2.5-.9 1.7 2.9-2 1.8v1.9l2 1.8-1.7 2.9-2.5-.9-1.7.9-.5 2.6h-3.4l-.5-2.6-1.7-.9-2.5.9-1.7-2.9 2-1.8v-1.9l-2-1.8 1.7-2.9 2.5.9 1.7-.9z";
 
-/** Quiet icons in the header of the advanced level. Each is lit while its page is open. */
-function headerIcons() {
-  const icon = (page, words, path, onclick) =>
-    make("button", { type: "button", className: page, title: words, ariaLabel: words, onclick }, draw("svg", { viewBox: "0 0 24 24", "aria-hidden": "true" }, draw("path", { d: path })));
-  const cog = icon("cog", "Settings", COG_PATH, () => toggleMenu(cog));
+/** The cog in the header of the advanced level. It is lit while the settings are open. */
+function cogButton() {
+  const cog = make("button", { type: "button", className: "cog", title: "Settings", ariaLabel: "Settings", onclick: () => toggleMenu(cog) }, draw("svg", { viewBox: "0 0 24 24", "aria-hidden": "true" }, draw("path", { d: COG_PATH })));
   cog.setAttribute("aria-haspopup", "true");
   cog.ariaExpanded = "false";
-  const box = make("span", { className: "header-icons" }, icon("home", "Home", HOME_PATH, goHome), cog);
-  lightIcons(box);
-  return box;
+  lightCog(cog);
+  return cog;
 }
 
-function homeDot() {
-  const helping = Boolean(emergency?.people.some((p) => p.help));
-  return { helping, due: Boolean(emergency?.practice.due) && !helping };
-}
-
-function lightIcons(place = document) {
-  const page = $("app").classList;
-  const home = ADVANCED ? page.contains("homing") : !["chatting", "guiding", "setting"].some((name) => page.contains(name));
-  for (const [name, open] of [["home", home], ["cog", page.contains("setting")]]) {
-    for (const button of place.querySelectorAll(`.header-icons .${name}`)) {
-      if (open) button.setAttribute("aria-current", "page");
-      else button.removeAttribute("aria-current");
-    }
-  }
-  // A dot on the way home: red when someone needs help, amber when it is time to practise.
-  // The same dot marks the section that it is about.
-  const { helping, due } = homeDot();
-  for (const button of place.querySelectorAll(".header-icons .home")) {
-    button.classList.toggle("alarm", helping);
-    button.classList.toggle("due", due);
-    button.ariaLabel = button.title = helping ? "Home, someone needs help" : due ? "Home, time to practise" : "Home";
+function lightCog(...cogs) {
+  for (const cog of cogs) {
+    if ($("app").classList.contains("setting")) cog.setAttribute("aria-current", "page");
+    else cog.removeAttribute("aria-current");
   }
 }
 
@@ -1499,8 +1470,6 @@ function showList(name) {
 }
 $("leave-home").onclick = leaveHome;
 startTell();
-$("go-home").onclick = goHome;
-for (const place of document.querySelectorAll("[data-view-switch]")) place.replaceWith(headerIcons());
 $("open-guide").onclick = () => showGuide();
 $("close-guide").onclick = closeGuide;
 $("close-settings").onclick = goHome;
