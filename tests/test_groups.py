@@ -45,6 +45,31 @@ async def test_who_was_invited_and_has_not_shown_up(chat):
 
 
 @scenario
+async def test_the_groups_of_one_person(chat):
+    async with chat.running():
+        first, _ = await group(chat)
+        second = (await chat.service.join_channel("private", "Choir"))["id"]
+        groups = Groups(chat.service)
+
+        def states():
+            return {one["id"]: one["state"] for one in groups.of_person(ALICE)}
+
+        assert states() == {first: None, second: None}  # and no open channel
+        groups.invite(first, ALICE, "qr")
+        assert states() == {first: "invited", second: None}
+        # In the second one, somebody else must have invited her.
+        slot = chat.db.conversation(second)["channel_slot"]
+        chat.radio.deliver(Incoming("channel", "Alice: hello", 5, slot=slot))
+        await until(lambda: chat.texts(second))
+        assert states() == {first: "invited", second: "name"}
+        groups.match(second, "Alice", ALICE)
+        groups.mark(first, ALICE, True)
+        assert states() == {first: "in", second: "in"}
+        with pytest.raises(Refused):
+            groups.of_person(BOB)
+
+
+@scenario
 async def test_invitations_that_wait_for_an_answer(chat):
     async with chat.running():
         first, second = channel_link("Hikers", "a" * 32), channel_link("Choir", "b" * 32)

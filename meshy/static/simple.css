@@ -91,13 +91,14 @@
 #tell p:empty { display: none; }
 #tell-labels { display: grid; grid-template-columns: repeat(3, 1fr); gap: .4rem; }
 .label { display: flex; align-items: center; justify-content: center; gap: .4rem; padding: 0 .3rem; border: 1.5px solid var(--edge); font-size: .9375rem; font-weight: 600; white-space: nowrap; }
-.label::before { content: ""; flex: none; width: .7rem; height: .7rem; background: currentcolor; }
-.label.ok { color: var(--good); }
+.label::before { content: ""; flex: none; width: .75rem; height: .75rem; background: var(--shade); }
+/* One shade for light and dark, on the shape and the edge. The words stay readable in ink. */
+.label.ok { --shade: #3a9b60; }
 .label.ok::before { border-radius: 50%; }
-.label.heads { color: var(--warn); }
+.label.heads { --shade: #e1ad01; }
 .label.heads::before { clip-path: polygon(50% 0, 100% 100%, 0 100%); }
-.label.help { color: var(--bad); }
-.label[aria-pressed=true] { border-color: currentcolor; box-shadow: inset 0 0 0 1.5px currentcolor; background: var(--raised); }
+.label.help { --shade: #dc3b30; }
+.label[aria-pressed=true] { border-color: var(--shade); box-shadow: inset 0 0 0 1.5px var(--shade); background: var(--raised); }
 #tell-help, #tell-left, #tell-preview small { font-size: .875rem; color: var(--quiet); }
 #tell-preview .key { margin: .2rem 0 0; padding: .5rem .8rem; font-size: .9375rem; line-height: 1.45; }
 #tell-sent { color: var(--good); font-weight: 600; }

@@ -753,6 +753,10 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
     async def invite(id: str, body: Invite) -> dict:
         return groups().invite(id, body.public_key, body.how, body.client_id)
 
+    @api.get("/contacts/{key}/groups")
+    async def groups_of_person(key: str) -> dict:
+        return {"groups": groups().of_person(key)}
+
     @api.get("/channels/{id}/people")
     async def group_people(id: str) -> dict:
         return groups().people(id)

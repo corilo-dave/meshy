@@ -323,6 +323,30 @@ function showMatch(c, n) {
   openSheet(`Who is ${n.name}?`, quiet("This is only a label for you on this list. It does not change how messages are shown."), error, ...contactPicker(pick));
 }
 
+// On the page about a person: the groups they are in, as far as anyone can tell.
+
+const IN_GROUP = { in: "In the group", name: "Probably in it: somebody writes there under their radio’s name", invited: "Invited, not seen there yet" };
+
+function groupsOfPerson(person) {
+  const box = make("div", { className: "their-groups" }, quiet("Looking…"));
+  api("GET", `/contacts/${person.public_key}/groups`).then(({ groups }) => {
+    const theirs = groups.filter((g) => g.state);
+    const others = groups.filter((g) => !g.state);
+    const chat = (id) => state.conversations.find((c) => c.id === id);
+    const open = (g) => () => {
+      $("sheet").close();
+      openChat(g.id);
+    };
+    box.replaceChildren(
+      ...(theirs.length ? [make("div", {}, ...theirs.map((g) => choice(g.title, `${IN_GROUP[g.state]}${g.state === "invited" ? `, ${on(g.at)}` : ""}`, open(g))))]
+        : [quiet(groups.length ? "None of yours, as far as Meshy knows." : "You have no private groups yet.")]),
+      ...(others.length ? [make("button", { type: "button", className: "secondary", textContent: theirs.length ? "Invite to another group" : "Invite to a group", onclick: () => (others.length === 1 ? showInviteWays(chat(others[0].id), person)
+        : openSheet(`Invite ${person.name}`, quiet("To which group?"), make("div", {}, ...others.map((g) => choice(g.title, "", () => showInviteWays(chat(g.id), person)))))) })] : []),
+      make("button", { type: "button", className: "plain", textContent: "Make a new group", onclick: () => showPrivate(false) }));
+  }, (error) => box.replaceChildren(quiet(error.message)));
+  return box;
+}
+
 // Invitations that others sent. Without this they are only a message among others.
 
 let justJoined = null; // the group whose empty chat says what the hello is for

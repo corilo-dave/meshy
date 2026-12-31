@@ -1694,6 +1694,8 @@ function showPerson(p) {
       : "Your radio has never heard them. They may be out of reach, or have not announced or written yet."),
     list,
     make("button", { type: "button", className: "primary", textContent: "Message", onclick: () => startDirect(p) }),
+    make("h3", { textContent: "Groups with them" }),
+    groupsOfPerson(p),
     make("div", {}, ...(ADVANCED && way && p.path ? [choice("Show the route", hopWords(p.hops), () => showRoute(`Route to ${p.name}`, way, `to ${p.public_key}`))] : []), choice("Remove from contacts", "You can add them again later", () => showRemove(chat))),
     make("details", { className: "history" }, make("summary", { textContent: "Name history" }), history),
   );

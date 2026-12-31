@@ -205,6 +205,9 @@ internet.
 heard there. Press one for their messages in the group and what is known about them. MeshCore has no
 member list, so someone who only reads is not on it.
 
+The page about a person lists the groups you share, as far as Meshy can tell, with a link to each, and
+*Invite to another group*.
+
 **Me.** The first of your people is you: your own name, kept on each device because a home shares one radio,
 and the radio's name. *Share who I am* sends both to a group or a person as one message:
 
