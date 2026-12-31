@@ -214,7 +214,7 @@ const STEPS = {
       const next = left.find((part) => SETUP.includes(part));
       return [
         make("h3", { textContent: "Your emergency plan" }),
-        left.length ? quiet(`${7 - left.length} of 7 done. Stop whenever you like: this list waits.`) : make("div", { className: "worked" }, emu(), make("div", {}, bold("You’re ready!"), say("Practise now and then. Meshy reminds you."))),
+        left.length ? quiet(`${7 - left.length} of 7 done. Stop whenever you like: this list waits.`) : make("div", { className: "worked" }, pigeon(), make("div", {}, bold("You’re ready!"), say("Practise now and then. Meshy reminds you."))),
         ...(next ? [big(left.length === 7 ? "Start" : "Carry on", () => showGuide(next, {}, true))] : []),
         make("div", {}, ...Object.keys(PLAN).map(row)),
         ...(!ADVANCED && left.length && !state.plan.includes("rest") ? [make("button", { type: "button", className: "plain", textContent: "Stop reminding me of the rest", onclick: () => {
@@ -287,7 +287,7 @@ const STEPS = {
       const fine = all.filter((c) => c.level === "good");
       const row = (c) => make("li", { className: "check" }, make("i", { className: c.level, ariaHidden: "true" }), make("div", {}, make("b", { textContent: c.title }), make("p", { textContent: c.words })), ...(c.step ? [other(c.button ?? "Show me", () => guideTo(c.step))] : []));
       return [
-        wrong.length ? make("p", { className: "count", textContent: wrong.length === 1 ? "One thing needs you:" : `${wrong.length} things need you, the most important first:` }) : make("div", { className: "worked" }, emu(), make("div", {}, make("b", { textContent: "All is well!" }), say("Practise now and then, so that it stays that way."))),
+        wrong.length ? make("p", { className: "count", textContent: wrong.length === 1 ? "One thing needs you:" : `${wrong.length} things need you, the most important first:` }) : make("div", { className: "worked" }, pigeon(), make("div", {}, make("b", { textContent: "All is well!" }), say("Practise now and then, so that it stays that way."))),
         ...(wrong.length ? [make("ul", { className: "checks" }, ...wrong.map(row))] : []),
         ...(fine.length ? [make("details", { open: !wrong.length }, make("summary", { textContent: `${fine.length} ${fine.length === 1 ? "thing is" : "things are"} fine` }), make("ul", { className: "checks" }, ...fine.map(row)))] : []),
         other("Check again", drawGuide),
@@ -689,7 +689,7 @@ const STEPS = {
       return [
         make("div", {},
           THEME === "light" ? choice("Darker, for the night", "The same screen in dark colours", set("theme", "dark")) : choice("Lighter, for the day", "The same screen in pink and sage", set("theme", "light")),
-          choice("Show me everything", "The advanced screen, with a map and radio figures. The emu with the goggles brings you back.", set("level", "advanced"))),
+          choice("Show me everything", "The advanced screen, with a map and radio figures. The pigeon with the headset brings you back.", set("level", "advanced"))),
         quiet("Only this device changes."),
       ];
     },
@@ -875,6 +875,6 @@ function checks(health) {
 
 /** Said on every page about fixing the radio, as soon as it is true. */
 function radioNow() {
-  if (state.radio.status === "connected") return [make("div", { className: "worked" }, emu(), make("div", {}, make("b", { textContent: "It’s connected!" }), say("You can close this now.")))];
+  if (state.radio.status === "connected") return [make("div", { className: "worked" }, pigeon(), make("div", {}, make("b", { textContent: "It’s connected!" }), say("You can close this now.")))];
   return [quiet(state.radio.status === "connecting" ? "Meshy is looking for it now…" : "Not connected yet. Meshy keeps trying by itself.")];
 }

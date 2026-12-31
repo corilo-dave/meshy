@@ -42,7 +42,7 @@ const SYMBOLS = {
   exit: ["Way out", "M10 4H5v16h5M9.5 12H20M16 8l4 4-4 4"], air: ["Air", "M4 8h10a3 3 0 1 0-3-3M4 12h14a3 3 0 1 1-3 3M4 16h6a2.5 2.5 0 1 1-2.5 2.5"],
   weather: ["Weather", "M7 15.5a3.8 3.8 0 0 1 .3-7.5 5 5 0 0 1 9.5 1.2 3.2 3.2 0 0 1 .4 6.3zM9 18l-1 3M13 18l-1 3M17 18l-1 3"],
 };
-/** Which of them the form offers. The topic only changes this and the emu. */
+/** Which of them the form offers. The topic only changes this. */
 const PINS = {
   emergency: ["pin", "warning", "info", "fire", "medical", "power", "water", "food", "shelter", "phone", "road", "bridge", "tree", "shop", "people", "weather"],
   protest: ["pin", "warning", "info", "people", "police", "eye", "exit", "medical", "air", "fire", "road", "shelter", "water", "food", "phone", "weather"],
@@ -573,7 +573,7 @@ function historyLine({ history }) {
 }
 
 const OPEN_END = 24; // hours, as in bulletins.py
-/** What this device is for. It decides which pins are offered, and how the emu looks, at both
+/** What this device is for. It decides which pins are offered, at both
  *  levels. It is changed only from the advanced settings, and asks first: nobody should end up
  *  in the other one by accident. */
 const TOPICS = { emergency: "Emergency", protest: "Protest" };
