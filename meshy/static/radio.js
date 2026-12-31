@@ -24,6 +24,10 @@ function radioChoices(radio) {
     choice("Name", radio.name || "Not known yet", () => changeRadio(radio, "name")),
     choice("Region", regionWords(radio), () => changeRadio(radio, "region")),
     choice("Place", place, () => changeRadio(radio, "position")),
+    choice("Backup", "Save it to a file, or put one on it", () => {
+      $("sheet").close();
+      showGuide("backup", { radio });
+    }),
     ...(ADVANCED ? [choice("Transmit power", radio.power ? `${radio.power} of at most ${radio.max_power} dBm` : "Not known yet", () => changeRadio(radio, "power"))] : []),
   ];
 }
@@ -131,7 +135,7 @@ function showRadios() {
     ...(state.radios.length > 1 ? [quiet("You see the messages, people and groups of the active one.")] : []),
     make("button", { type: "button", className: "secondary", textContent: "Add a radio", onclick: () => {
       $("sheet").close();
-      showGuide("find");
+      showGuide("radio");
     } }));
 }
 
@@ -179,7 +183,7 @@ function drawRadios() {
   if (state.radio.status === "connected") cards[0]?.querySelector(".report-actions").prepend(announce);
   $("radio-list").replaceChildren(
     make("h3", { textContent: state.radios.length > 1 ? `Your radios (${state.radios.length})` : "Your radio" }),
-    make("div", { className: "radio-cards" }, ...(noRadio() ? [] : cards), make("button", { type: "button", className: "secondary add-radio", textContent: noRadio() ? "Connect your radio" : "Add a radio", onclick: () => showGuide(noRadio() ? "radio" : "find") })),
+    make("div", { className: "radio-cards" }, ...(noRadio() ? [] : cards), make("button", { type: "button", className: "secondary add-radio", textContent: noRadio() ? "Connect your radio" : "Add a radio", onclick: () => showGuide("radio") })),
     ...(state.radios.length > 1 ? [quiet("You see the messages, people and groups of the active one. For the others, new messages wait on the radio itself.")] : []));
 }
 

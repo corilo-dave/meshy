@@ -201,3 +201,15 @@
   #guide-body { padding-top: 1.8rem; }
   #plain { border-right: 1px solid var(--line); }
 }
+
+/* Setting up a radio, and its backup */
+.steps a { color: var(--accent); font-weight: 600; overflow-wrap: anywhere; }
+.all-good { padding-left: 1.6rem; position: relative; color: var(--good); font-weight: 600; }
+.all-good::before { content: ""; position: absolute; left: .35rem; top: .3em; width: .4rem; height: .75rem; border: solid; border-width: 0 2.5px 2.5px 0; transform: rotate(45deg); }
+.backup-card { display: grid; gap: .3rem; padding: .9rem 1rem; border: 1.5px solid var(--edge); border-radius: var(--round); background: var(--panel); }
+.backup-card b { font: 700 1.15rem/1.2 var(--label); }
+.backup-card small { color: var(--quiet); }
+#guide-body .way { display: flex; flex-direction: row; align-items: flex-start; gap: .7rem; padding: .8rem 1rem; border: 1.5px solid var(--edge); border-radius: var(--round); background: var(--panel); cursor: pointer; }
+.way:has(:checked) { border-color: var(--accent); }
+#guide-body .way input { flex: none; width: 1.25rem; height: 1.25rem; min-height: 0; margin: .15rem 0 0; accent-color: var(--accent); }
+.way small { display: block; color: var(--quiet); font-weight: 400; }

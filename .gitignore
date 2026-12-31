@@ -9,3 +9,6 @@ __pycache__/
 *.log
 *.pmtiles
 /dist/
+
+# Backups of a radio, with its keys
+meshy-radio-*.json

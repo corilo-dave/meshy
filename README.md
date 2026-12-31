@@ -68,13 +68,21 @@ Then, each time, with no internet needed:
 Open http://localhost:8080/ and enter the access code that it prints. Press Ctrl+C to
 stop it. On Mac or Linux, use `.venv/bin/` in place of `.venv\Scripts\`.
 
-**Your radio.** It needs MeshCore's *companion* firmware, and the same region setting as
-the people you want to reach. Put the firmware on with the
-[flasher](https://flasher.meshcore.io). Choose the region in Meshy: *Set up* on your
-radio, in *My equipment* (*Advanced*) or in *Settings* (*Basic*). Close the MeshCore app, if you use it: a radio talks to one thing at a time.
-Meshy asks for the radio when it first opens, finds it, and
+**Your radio.** You can start Meshy without one. It leads you through all of it: what to look for, putting
+MeshCore on a new radio, connecting it, its name and region, your people, a group and a first practice.
+Later, it is *Settings*, *Set up a new radio*. Only one part needs the internet: MeshCore's own
+[flasher](https://flasher.meshcore.io) puts the *companion* firmware on the radio, over a USB cable, in Chrome or Edge.
+Meshy tells you what to press there, and whether the cable and the internet work. It then finds the radio, and
 pairs it with the number on its screen. If that fails, it opens the Bluetooth settings of
-Windows.
+Windows. Everyone you want to reach needs the same region setting. *Set up* on your
+radio changes it, in *My equipment* (*Advanced*) or in *Settings* (*Basic*). Close the MeshCore app, if you use it: a radio talks to one thing at a time.
+
+**Back up your radio.** *Settings*, *Back up or restore a radio* saves one file with all that makes it yours: its
+identity, name, region, groups and people. If it breaks, put the file on a new radio, which takes its place: for
+everyone else it is the same radio, and your messages go on in Meshy. Or only add the groups, people and region, for a
+second radio. What is on that radio already stays. *Check everything* tells you when a backup is missing, or older than your groups.
+**Whoever has the file can write as you and read your groups**, so keep it on a USB stick with your papers. Messages are
+not in it. The file has the shape that other projects describe for the MeshCore app's own, but that app itself was not tried.
 
 **More than one radio.** Press *Add a radio* in *My equipment* (*Advanced*), or in *Settings*, your radio (*Basic*). One is in
 active at a time, and is marked so: a bar on top of every page has its name and its colour. Press it

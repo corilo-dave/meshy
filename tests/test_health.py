@@ -73,7 +73,8 @@ def test_another_program_on_the_port_is_explained(tmp_path):
 
 
 def test_help_never_leads_to_a_missing_page():
-    guide = (ROOT / "meshy" / "static" / "guide.js").read_text("utf-8")
+    pages = [ROOT / "meshy" / "static" / f"{name}.js" for name in ("setup", "guide")]
+    guide = "\n".join(page.read_text("utf-8") for page in pages)
     steps = set(re.findall(r"^  (\w+): \{$", guide, re.M))
     others = [ROOT / "meshy" / "static" / f"{n}.js" for n in ("app", "simple", "home")]
     text = guide + "".join(file.read_text("utf-8") for file in others)

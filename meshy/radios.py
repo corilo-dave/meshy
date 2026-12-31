@@ -6,20 +6,22 @@ access code, and the list of radios.
 """
 
 import asyncio
+import contextlib
 import json
 import logging
+import time
 from collections.abc import Callable
 from dataclasses import asdict, replace
 from pathlib import Path
 
-from . import radio
+from . import backup, radio
 from .alerts import Alerts
 from .awake import Awake, Power
 from .config import RadioConfig
 from .db import Database
 from .errors import Refused
 from .radio_setup import RadioSetup
-from .service import ChatService, radio_change
+from .service import ChatService, channel_id, radio_change
 
 log = logging.getLogger("meshy")
 
@@ -54,6 +56,9 @@ class Radios:
         # A radio that is not in use, while it is being set up: its id, itself and its facts
         self._visited: tuple[int, radio.Radio, radio.RadioInfo] | None = None
         self._leaving: asyncio.Task | None = None
+        # Entries whose radio has become another one of the list, from a backup
+        self._replaced: set[int] = set()
+        self.restoring: dict | None = None  # how far it is, or how the last one ended
         known = json.loads(self.home.get("radios") or "[]")
         self.known: dict[int, dict] = {entry["id"]: entry for entry in known}
         if FIRST not in self.known:
@@ -85,6 +90,7 @@ class Radios:
         self.alerts.close()
         self.awake.close()
         await self._leave()
+        self.service.stopping = True
         for task in [*self._later, self._task]:
             if task:
                 task.cancel()
@@ -189,6 +195,214 @@ class Radios:
                 self.known[id] = {**self.known[id], "name": info.name}
                 self._save()
             self._tell("radios", {"radios": self.overview()})
+
+    # A radio in a file (backup.py)
+
+    async def _use(self, id: int, command: str, *values):
+        """One command, to the radio in use or to the one that is visited."""
+        if id == self.now:
+            return await self.service.ask(command, *values)
+        try:
+            return await getattr(self._visited[1], command)(*values)
+        except radio.RadioFull:
+            raise
+        except (radio.RadioError, radio.RadioLost) as error:
+            await self._leave()
+            message = "The radio did not do that. Try again."
+            raise Refused("radio_error", message, 502) from error
+
+    async def _reach(self, id: int) -> radio.RadioInfo:
+        self._must_know(id)
+        if id != self.now:
+            await self._visit(id)
+        elif not self.service.connected:
+            message = "The radio is offline. Try again when it is back."
+            raise Refused("offline", message, 503)
+        return await self._use(id, "read_info")
+
+    async def _channels_of(self, id: int, info: radio.RadioInfo) -> list[tuple[str, bytes]]:
+        return [await self._use(id, "get_channel", slot) for slot in range(info.max_channels)]
+
+    def _is_idle(self) -> None:
+        if self.restoring and self.restoring["running"]:
+            raise Refused("busy", "A backup is being restored. Wait until it is done.", 409)
+
+    async def back_up(self, id: int) -> dict:
+        """Everything is read from the radio, and nothing of it is kept here but the date."""
+        self._is_idle()
+        async with self._lock:
+            info = await self._reach(id)
+            try:
+                key = await self._use(id, "private_key")
+            except Refused:
+                log.warning("The radio did not give its key, so the backup is without it.")
+                key = b""
+                info = await self._reach(id)
+            channels = [c for c in await self._channels_of(id, info) if c[0]]
+            contacts = await self._use(id, "contacts")
+            with self._database(id) as db:
+                file = backup.write(info, key, channels, contacts, db.nicknames())
+                if key:
+                    seen = [channel_id(secret) for _, secret in channels]
+                    db.set("backup", json.dumps({"at": int(time.time()), "channels": seen}))
+            return file
+
+    def inspect(self, file: backup.Backup) -> dict:
+        """What the page shows before anything is changed. No keys."""
+        known = next((e for e in self.known.values() if e["key"] == file.public_key), None)
+        return {
+            "name": file.name,
+            "public_key": file.public_key,
+            "has_identity": bool(file.private_key),
+            "known": known["id"] if known and file.public_key else None,
+            "region": asdict(file.region) if file.region else None,
+            "groups": [name for name, _ in file.channels],
+            "contacts": len(file.contacts),
+            "made_at": file.made_at,
+        }
+
+    def restore(self, id: int, file: backup.Backup, whole: bool) -> None:
+        """Starts it. With 350 people it takes a minute, and a phone may fall asleep meanwhile."""
+        self._is_idle()
+        self._must_know(id)
+        if whole and not file.private_key:
+            raise Refused("no_identity", "That file does not say who the radio is.")
+        self._progress(running=True, done=0, total=1, error=None, added=None)
+        task = asyncio.create_task(self._restore(id, file, whole))
+        self._later.add(task)
+        task.add_done_callback(self._later.discard)
+
+    def _progress(self, **facts) -> None:
+        self.restoring = {**(self.restoring or {}), **facts}
+        self._tell("restore", self.restoring)
+
+    async def _restore(self, id: int, file: backup.Backup, whole: bool) -> None:
+        error = "Something went wrong. See the server log."
+        try:
+            async with self._lock:
+                added = await self._write(id, file, whole)
+            return self._progress(running=False, added=added)
+        except asyncio.CancelledError:
+            raise
+        except Refused as problem:
+            error = problem.message
+        except Exception:
+            log.exception("Restoring a backup failed")
+        self._progress(running=False, error=error)
+
+    async def _write(self, id: int, file: backup.Backup, whole: bool) -> dict:
+        """What is on the radio already stays there. So it can simply be done again if the
+        connection is lost half-way."""
+        info = await self._reach(id)
+        new_key = None
+        try:
+            # First, because the radio then reads its contacts from its memory again.
+            if whole and file.public_key != info.public_key:
+                await self._use(id, "set_private_key", file.private_key)
+                now = (await self._use(id, "read_info")).public_key
+                if now != info.public_key:
+                    new_key = now
+                    self._rebind(id, now)
+            steps = self._settings_of(file, info, whole)
+            there = await self._channels_of(id, info)
+            secrets = {secret for name, secret in there if name}
+            free = [slot for slot, (name, _) in enumerate(there) if not name]
+            channels = [c for c in dict.fromkeys(file.channels) if c[1] not in secrets]
+            on_it = {person.public_key for person in await self._use(id, "contacts")}
+            on_it.add(new_key or info.public_key)
+            people = [person for person in file.contacts if person.public_key not in on_it]
+            steps += [
+                ("set_channel", slot, *channel)
+                for slot, channel in zip(free, channels, strict=False)
+            ]
+            groups, added = min(len(free), len(channels)), 0
+            total = len(steps) + len(people)
+            for done, step in enumerate(steps):
+                self._progress(done=done, total=total)
+                await self._use(id, *step)
+            for person in people:
+                try:
+                    await self._use(id, "add_contact", person)
+                except radio.RadioFull:
+                    break
+                added += 1
+                if added % 5 == 0:
+                    self._progress(done=len(steps) + added, total=total)
+            with self._database(id) as db:
+                ours = db.nicknames()
+                for key, name in file.nicknames.items():
+                    if key not in ours:
+                        db.set_nickname(key, name)
+                if whole and id not in self._replaced:
+                    seen = [channel_id(secret) for _, secret in file.channels]
+                    at = file.made_at or int(time.time())
+                    db.set("backup", json.dumps({"at": at, "channels": seen}))
+            left = len(channels) - groups + len(people) - added
+            return {"groups": groups, "contacts": added, "left_out": left}
+        finally:
+            await self._settle(id, new_key)
+
+    @staticmethod
+    def _settings_of(file: backup.Backup, info: radio.RadioInfo, whole: bool) -> list[tuple]:
+        steps: list[tuple] = []
+        if whole and file.name:
+            steps.append(("set_name", file.name))
+        if whole and file.position:
+            steps.append(("set_position", *file.position, file.shares_position))
+        if whole and file.power:
+            steps.append(("set_power", min(file.power, info.max_power or 22)))
+        if whole and file.manual_add_contacts is not None:
+            steps.append(("set_manual_add", file.manual_add_contacts))
+        if file.region:
+            steps.append(("set_region", file.region))
+        return steps
+
+    def _rebind(self, id: int, key: str) -> None:
+        """This radio is another one from now on. If the list has that one, its own entry takes
+        over (_settle). If not, this entry goes on under the new key."""
+        if any(entry["key"] == key for entry in self.known.values()):
+            self._replaced.add(id)
+            return
+        with self._database(id) as db:
+            db.set("radio_key", key)
+        self.known[id] = {**self.known[id], "key": key}
+        self._save()
+
+    async def _settle(self, id: int, new_key: str | None) -> None:
+        """Reads everything from the radio again, and lets go of an entry it has outgrown."""
+        if id == self.now:
+            # Connecting again shows which one it is now, and _merge does the rest.
+            self.service.radio_changed()
+            return
+        await self._leave()
+        if new_key and id in self._replaced:
+            other = next(e["id"] for e in self.known.values() if e["key"] == new_key)
+            if where := self._where(id):
+                await self._set_where(other, *where)
+            with self._database(id) as db:
+                leftover = self._is_leftover(id, db)
+            if leftover:
+                self.known.pop(id)
+                self._delete(id)
+            self._save()
+            if other == self.now:
+                self.service.radio_changed()
+        self._tell("radios", {"radios": self.overview()})
+
+    def _is_leftover(self, id: int, db: Database) -> bool:
+        """Its radio is another one now, and nothing was ever written with it."""
+        return id != FIRST and id in self._replaced and not db.has_messages()
+
+    @contextlib.contextmanager
+    def _database(self, id: int):
+        if id in (FIRST, self.now):
+            yield self.home if id == FIRST else self.db
+            return
+        db = Database(self._file(id))
+        try:
+            yield db
+        finally:
+            db.close()
 
     def _entry(self, id: int) -> dict:
         return {**self.known[id], "now": id == self.now, "colour": self._colour(id)}
@@ -333,6 +547,7 @@ class Radios:
         old connection ends, because two radios can be the same one by another way."""
         await self._leave()
         task, db = self._task, self.db
+        self.service.stopping = True
         self._open(id)
         self._save()
         if task:
@@ -358,7 +573,7 @@ class Radios:
             if new not in self.known or self.now != new:
                 return  # already done
             where = self._where(new)
-            fresh = not self.known[new]["key"]
+            fresh = not self.known[new]["key"] or self._is_leftover(new, self.db)
             await self._switch(known)
             if where:
                 self.setup.choose(*where)  # it is reached this way now

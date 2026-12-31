@@ -67,6 +67,19 @@ def _open(url: str):
     return urllib.request.urlopen(request, timeout=20)
 
 
+FLASHER = "https://flasher.meshcore.io"
+
+
+def flasher_answers() -> bool:
+    """Whether the page that puts MeshCore on a radio can be reached. Only asked when somebody
+    is about to use it."""
+    try:
+        with _open(FLASHER) as answer:
+            return answer.status == 200
+    except OSError:
+        return False
+
+
 def latest(url: str = LATEST) -> dict | None:
     """The newest release: its version, file and SHA-256. None if it cannot be used."""
     with _open(url) as answer:

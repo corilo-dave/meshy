@@ -42,7 +42,7 @@ def test_a_simulated_radio_stays_simulated(db, monkeypatch):
         raise AssertionError("looked for a real radio")
 
     monkeypatch.setattr(radio_setup, "_bluetooth_radios", never)
-    monkeypatch.setattr(radio_setup, "_usb_ports", never)
+    monkeypatch.setattr(radio_setup, "usb_ports", never)
     monkeypatch.setattr(radio_setup, "_pair_windows", never)
     setup = RadioSetup(RadioConfig(transport="fake"), db)
     assert asyncio.run(setup.find())["radios"]
@@ -85,7 +85,7 @@ def test_no_bluetooth_is_explained(db, monkeypatch):
         raise OSError("no adapter")
 
     monkeypatch.setattr(radio_setup, "_bluetooth_radios", broken)
-    monkeypatch.setattr(radio_setup, "_usb_ports", lambda: [])
+    monkeypatch.setattr(radio_setup, "usb_ports", lambda: [])
     found = asyncio.run(RadioSetup(RadioConfig(transport="ask"), db).find())
     assert "switched on" in found["problem"] and found["radios"] == []
 

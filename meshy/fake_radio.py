@@ -55,6 +55,7 @@ class FakeRadio:
 
     def __init__(self, name: str = "Test radio", max_channels: int = 8, delay: float = 0):
         self.info = RadioInfo(name, fake_key(name), max_channels, model="Simulated radio")
+        self.secret = f"fake {name}".encode().ljust(64, b"\0")  # what fake_key hashes
         self.people = [Contact(fake_key("Alice"), "Alice", 1, 1_767_000_000)]
         self.channels = [("", bytes(16))] * max_channels
         self.channels[0] = ("Public", PUBLIC_SECRET)
@@ -227,6 +228,19 @@ class FakeRadio:
         await self._command("set_region", region)
         values = {k: getattr(region, k) for k in ("frequency", "bandwidth", "spreading", "coding")}
         self.info = replace(self.info, **values)
+
+    async def set_manual_add(self, on: bool) -> None:
+        await self._command("set_manual_add", on)
+        self.info = replace(self.info, manual_add_contacts=on)
+
+    async def private_key(self) -> bytes:
+        await self._command("private_key")
+        return self.secret
+
+    async def set_private_key(self, key: bytes) -> None:
+        await self._command("set_private_key")
+        self.secret = key
+        self.info = replace(self.info, public_key=hashlib.sha256(key.rstrip(b"\0")).hexdigest())
 
     async def request_status(self, key: str) -> Sent:
         await self._command("request_status", key)

@@ -147,5 +147,7 @@ def test_nothing_on_the_page_is_left_over():
 def test_every_step_of_the_guide_has_a_name_of_its_own():
     """Of two steps with one name, the later one would silently win."""
     guide = (STATIC / "guide.js").read_text(encoding="utf-8")
-    names = re.findall(r"^  (\w+): \{$", guide[guide.index("const STEPS") :], re.M)
+    radio = (STATIC / "setup.js").read_text(encoding="utf-8")
+    found = guide[guide.index("const STEPS") :] + radio[radio.index("const RADIO_STEPS") :]
+    names = re.findall(r"^  (\w+): \{$", found, re.M)
     assert len(names) > 30 and len(names) == len(set(names))

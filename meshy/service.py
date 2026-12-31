@@ -122,6 +122,7 @@ class ChatService:
         self.db = db
         self.publish = publish
         self.status, self.detail = "disconnected", ""
+        self.stopping = False
         self.info: RadioInfo | None = None
         # Since this copy started, as Unix seconds
         self.heard_at: int | None = None
@@ -629,7 +630,7 @@ class ChatService:
     async def _add(self, person: Contact) -> dict:
         if not self.db.contact(person.public_key):
             try:
-                await self._ask("add_contact", person)
+                await self.ask("add_contact", person)
             except RadioFull:
                 message = "Your radio’s contact list is full. Remove someone first."
                 raise Refused("full", message, 409) from None
@@ -639,7 +640,7 @@ class ChatService:
 
     async def remove_person(self, key: str) -> None:
         self._known(key)
-        await self._ask("remove_contact", key)
+        await self.ask("remove_contact", key)
         self.db.forget_login(key)
         await self._reload_contacts()
 
@@ -934,7 +935,7 @@ class ChatService:
 
     # Channels and announcing
 
-    async def _ask(self, name: str, *values):
+    async def ask(self, name: str, *values):
         """A command a person is waiting for."""
         if not self.connected:
             raise Refused("offline", "The radio is offline. Try again when it is back.", 503)
@@ -996,7 +997,7 @@ class ChatService:
             if "" not in self.slots:
                 raise Refused("full", "The radio has no free channels. Leave one first.", 409)
             slot = self.slots.index("")
-            await self._ask("set_channel", slot, name, secret)
+            await self.ask("set_channel", slot, name, secret)
             self.slots[slot] = name
             self.db.save_channel(id, name, slot, channel_kind(name, secret))
         self.conversation_changed(id)
@@ -1017,7 +1018,7 @@ class ChatService:
     async def leave_channel(self, id: str) -> None:
         async with self._channel_lock:
             slot = self._channel(id)["channel_slot"]
-            await self._ask("set_channel", slot, "", bytes(16))
+            await self.ask("set_channel", slot, "", bytes(16))
             self.slots[slot] = ""
             self.db.leave_channel(id)
         self.conversation_changed(id)
@@ -1034,7 +1035,7 @@ class ChatService:
     async def channel_key(self, id: str) -> str:
         """Read from the radio each time, so the key is never stored here."""
         channel = self.private_group(id)
-        _, secret = await self._ask("get_channel", channel["channel_slot"])
+        _, secret = await self.ask("get_channel", channel["channel_slot"])
         if channel_id(secret) != id:
             raise Refused("radio_error", "The radio's channels changed. Try again.", 409)
         return secret.hex()
@@ -1042,12 +1043,12 @@ class ChatService:
     async def configure(self, change: str, **values) -> None:
         """Change one setting of the radio in use, and read back what it took."""
         command, arguments = radio_change(change, values, self.info)
-        await self._ask(command, *arguments)
-        self.info = await self._ask("read_info")
+        await self.ask(command, *arguments)
+        self.info = await self.ask("read_info")
         self.db.set("radio_name", self.info.name)
         self.publish("radio", self.radio_state())
 
     async def announce(self) -> None:
-        await self._ask("advertise")
+        await self.ask("advertise")
         self.db.set("announced_at", str(int(time.time())))
         self.publish("radio", self.radio_state())

@@ -28,7 +28,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, Response
 from pydantic import BaseModel, Field
 
-from . import alerts, bulletins, health, radio, regions
+from . import alerts, backup, bulletins, health, radio, regions
 from .alerts import pc_speaker
 from .awake import pc_power
 from .config import Config
@@ -36,10 +36,10 @@ from .db import SESSION_SECONDS, Database
 from .emergency import Emergency
 from .fake_radio import DemoRadio
 from .groups import Groups
-from .radio_setup import RadioSetup, open_windows_settings
+from .radio_setup import RadioSetup, open_windows_settings, usb_ports
 from .radios import COLOURS, Radios
 from .service import ChatService, Refused
-from .updates import Updates
+from .updates import Updates, flasher_answers
 from .version import version
 
 log = logging.getLogger("meshy")
@@ -132,6 +132,14 @@ class DeviceLogin(BaseModel):
 
 class Nickname(BaseModel):
     name: str = Field(max_length=200)
+
+
+class BackupFile(BaseModel):
+    text: str = Field(max_length=backup.MOST_BYTES)
+
+
+class RestoreFrom(BackupFile):
+    whole: bool  # who the radio is as well, and not only its groups and people
 
 
 class RadioColour(BaseModel):
@@ -533,6 +541,19 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
     async def pair_radio(body: Pairing) -> None:
         await app.state.radios.setup.pair(body.address, body.pin.replace(" ", ""))
 
+    @api.get("/radio/ports")
+    async def radio_ports(request: Request) -> dict:
+        """What is on a USB cable now. A cable without data shows nothing."""
+        pretend = app.state.radios.setup.fake
+        ports = [{"port": "COM0", "name": "Simulated radio", "likely": True}]
+        return {"ports": ports if pretend else usb_ports(), "here": _on_this_pc(request)}
+
+    @api.get("/radio/online")
+    async def flasher_online() -> dict:
+        if app.state.radios.setup.fake:
+            return {"online": True}
+        return {"online": await asyncio.to_thread(flasher_answers)}
+
     @api.put("/radio", status_code=204)
     async def choose_radio(body: RadioChoice) -> None:
         await app.state.radios.choose(body.transport, body.where)
@@ -825,6 +846,24 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
     @api.put("/radios/{id}/region", status_code=204)
     async def set_radio_region(id: int, body: Nickname) -> None:
         await app.state.radios.configure(id, "region", region=body.name)
+
+    # A POST, though it changes nothing on the radio: the answer has its keys.
+    @api.post("/radios/{id}/backup")
+    async def back_up_radio(id: int) -> dict:
+        return await app.state.radios.back_up(id)
+
+    @api.post("/backup/read")
+    async def read_backup(body: BackupFile) -> dict:
+        return app.state.radios.inspect(backup.read(body.text))
+
+    @api.post("/radios/{id}/restore", status_code=202)
+    async def restore_radio(id: int, body: RestoreFrom) -> dict:
+        app.state.radios.restore(id, backup.read(body.text), body.whole)
+        return app.state.radios.restoring
+
+    @api.get("/restore")
+    async def restore_progress() -> dict:
+        return {"restore": app.state.radios.restoring}
 
     @api.post("/advert", status_code=204)
     async def advert() -> None:

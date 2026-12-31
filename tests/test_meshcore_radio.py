@@ -266,3 +266,17 @@ def test_a_part_that_windows_blocks(monkeypatch):
         assert not asked
 
     use(monkeypatch, script)
+
+
+def test_the_key_of_the_radio(monkeypatch):
+    async def script(radio, device):
+        device.answer = Event(EventType.PRIVATE_KEY, {"private_key": b"k" * 64})
+        assert await radio.private_key() == b"k" * 64
+        device.answer = Event(EventType.DISABLED, {"reason": "private_key_export_disabled"})
+        with pytest.raises(RadioError):
+            await radio.private_key()
+        device.answer = Event(EventType.OK, {})
+        await radio.set_private_key(b"n" * 64)
+        assert device.called[-1] == ("import_private_key", (b"n" * 64,), {})
+
+    use(monkeypatch, script)

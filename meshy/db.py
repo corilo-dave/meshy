@@ -264,6 +264,12 @@ class Database:
             row["added_at"] = int(row["added_at"]) if row["added_at"] else None
         return self._named(sorted(rows, key=lambda row: -row["last_heard"]))
 
+    def nicknames(self) -> dict[str, str]:
+        return {row["public_key"]: row["name"] for row in self._all("SELECT * FROM nicknames")}
+
+    def has_messages(self) -> bool:
+        return self._one("SELECT 1 FROM messages LIMIT 1") is not None
+
     def set_nickname(self, key: str, name: str) -> None:
         """The owner's own name for someone. The radio cannot keep it: each announcement
         from that person puts their radio's name back."""
@@ -295,7 +301,7 @@ class Database:
 
     def _named(self, rows: list[dict], field: str = "name") -> list[dict]:
         """Put nicknames in place of the names that radios give themselves."""
-        nicknames = {n["public_key"]: n["name"] for n in self._all("SELECT * FROM nicknames")}
+        nicknames = self.nicknames()
         for row in rows:
             row["radio_name"] = row[field]
             row["nickname"] = nicknames.get(row["public_key"], "")

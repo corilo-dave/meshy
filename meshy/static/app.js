@@ -84,8 +84,12 @@ const onUpdate = {
   },
   // Another radio has other people, groups and messages, so begin anew with all of it.
   switched() {
-    if (guide) sessionStorage.setItem("open guide", "connecting"); // someone is adding a radio
+    if (guide) sessionStorage.setItem("open guide", guide.step === "restoring" ? "restoring" : "connecting"); // someone is adding a radio
     location.replace("/");
+  },
+  restore(news) {
+    restoring = news;
+    if (guide?.step === "restoring") refreshGuide();
   },
   radio(radio) {
     if (!state) return;
