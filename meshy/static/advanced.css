@@ -93,7 +93,7 @@
 [data-level=advanced] :is(#list > header, #app #home header) { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: .2rem .6rem; padding-bottom: .6rem; background: var(--honey); }
 [data-level=advanced] :is(#list > header, #app #home header).ready { background: var(--sky); }
 :is(#list > header, #home header) .header-icons { align-self: end; margin-left: -.5rem; }
-.mascot { grid-area: 1 / 2 / 3; }
+.mascot { grid-area: 1 / 2 / 3; align-self: end; }
 [data-level=advanced] #app #home header { margin: 0; padding: .6rem 1rem; border: 1px solid var(--line); }
 #go-home h1 button { display: block; max-width: 100%; min-height: 0; padding: 0; font: inherit; text-align: left; overflow: hidden; text-overflow: ellipsis; }
 #go-home:hover h1 { text-decoration: underline; text-decoration-color: var(--accent); text-underline-offset: .2em; }

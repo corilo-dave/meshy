@@ -14,13 +14,12 @@
 #plain-status .words span { display: block; font-size: .9375rem; overflow-wrap: anywhere; }
 #plain-status b { font: 700 1.5rem/1.1 var(--label); }
 #plain-status > .secondary { flex: 1 0 100%; margin-bottom: .3rem; }
-/* A picture to press: the pigeon on its hill */
-.pigeon-button { position: relative; flex: none; display: grid; justify-items: center; align-content: end; width: 7.4rem; height: 5.6rem; padding: 0 0 .3rem; overflow: hidden; isolation: isolate; border: 2px solid var(--accent); border-radius: var(--round-large); background: var(--tint); color: var(--ink); box-shadow: 0 3px 0 var(--accent); }
-.pigeon-button::before { content: ""; position: absolute; z-index: -1; inset: 58% -20% -40%; border-radius: 50%; background: var(--hill); }
-.pigeon-button .pigeon { width: 4.7rem; margin: 0 0 .1rem; transition: transform .2s; }
-.pigeon-button span { font: 700 .875rem/1.1 var(--label); }
-.pigeon-button:active { transform: translateY(3px); box-shadow: none; }
-@media (hover: hover) and (prefers-reduced-motion: no-preference) { .pigeon-button:hover .pigeon { transform: translateY(-.2rem) rotate(-4deg); } }
+/* The pigeon itself is what one presses. Its hat is a hint of where that leads. */
+.pigeon-button { flex: none; align-self: end; display: grid; min-height: 0; padding: 1rem .3rem 0; border-radius: var(--round); }
+.pigeon-button .pigeon { width: 5.2rem; }
+.hat { opacity: var(--hat, 0); }
+@media (hover: hover) { .pigeon-button:hover { --hat: 1; } }
+.pigeon-button:is(:active, :focus-visible) { --hat: 1; }
 #plain-status .sky-button { flex: none; align-self: start; display: grid; place-items: center; width: var(--tap); height: var(--tap); margin: -.1rem -.7rem 0 0; }
 .sky-button svg { width: 1.7rem; height: 1.7rem; stroke: var(--due); fill: var(--due); fill-opacity: .35; }
 [data-theme=dark] .sky-button svg { stroke: #dfe3ec; fill: #dfe3ec; }

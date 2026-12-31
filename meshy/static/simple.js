@@ -127,10 +127,11 @@ const PIGEON = ADVANCED ? "#robot-pigeon" : "#pigeon";
 for (const drawn of document.querySelectorAll(".pigeon use")) drawn.setAttribute("href", PIGEON);
 const pigeon = (asleep) => draw("svg", { viewBox: "0 0 132 100", class: asleep ? "pigeon asleep" : "pigeon", "aria-hidden": "true" }, draw("use", { href: PIGEON }));
 
-/** The pigeon as a big button: it leads to the other screen, where its double lives. */
+/** Pressing the pigeon leads to the other screen, where its double lives. Under the mouse it
+ *  tries on a hat of the other one. */
 function pigeonButton(asleep) {
   const words = ADVANCED ? "Back to the basic screen" : "Show the advanced screen";
-  return make("button", { type: "button", className: "pigeon-button", title: words, ariaLabel: words, onclick: () => changeView("level", ADVANCED ? "simple" : "advanced") }, pigeon(asleep), make("span", { textContent: ADVANCED ? "Basic" : "Advanced" }));
+  return make("button", { type: "button", className: "pigeon-button", title: words, ariaLabel: words, onclick: () => changeView("level", ADVANCED ? "simple" : "advanced") }, pigeon(asleep));
 }
 
 /** In the headers of the advanced screen: beside the lists, and on a phone also at home. Drawn again only when it falls asleep or wakes up. */

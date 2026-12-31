@@ -731,11 +731,12 @@ function mapButton(item, words) {
   return button;
 }
 
-// One listener, because lists are drawn again while the mouse is on them.
-addEventListener("pointerover", (event) => {
+// One listener, because lists are drawn again while the mouse is on them. It starts once all
+// scripts are there, because the mouse may move before that.
+addEventListener("DOMContentLoaded", () => addEventListener("pointerover", (event) => {
   if (event.pointerType !== "mouse" || !ADVANCED || mapPicker || !mapOpen()) return;
   hoverOnMap(event.target.closest?.("[data-on-map]")?.mapItem?.() ?? null);
-});
+}));
 
 function choosePlace(key, centre = false) {
   if (mapPicker && !key) return; // its question stays until it is answered
