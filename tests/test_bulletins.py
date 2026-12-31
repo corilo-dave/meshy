@@ -422,6 +422,8 @@ async def test_one_bulletin_through_all_its_changes(chat):
         second_road, soup, road = bulletins.overview(chat.db)
         titles = [v["values"]["title"] for v in road["history"]]
         assert titles == ["Road closed", "Road closed", "Road open"]
+        # It stays the same bulletin, so that a page that shows it can follow it.
+        assert road["first"] == road["history"][0]["id"] != road["id"]
         assert [v["kind"] for v in road["history"]] == ["notice", "alert", "notice"]
         assert road["values"]["was"] == "Road closed" and road["values"]["note"] == "one lane"
         # A later one of the old name is another bulletin.

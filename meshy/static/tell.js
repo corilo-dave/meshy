@@ -23,7 +23,7 @@ function tellChoices() {
   return {
     groups: groups.map((c) => [c.id, c.title]),
     people: state.people.contacts.map((p) => [`dm-${p.public_key}`, nameAndRadio(p), p.name]),
-    open: channels.filter((c) => c.channel_kind !== "private").map((c) => [c.id, c.title]),
+    open: channels.filter(isOpenChannel).map((c) => [c.id, c.title]),
     first: usual ?? groups[0]?.id ?? "",
   };
 }
@@ -60,11 +60,11 @@ function fitTell() {
   $("tell-name-row").hidden = !quickLabel || Boolean(localStorage.getItem("my name"));
   $("tell-text").placeholder = quickLabel ? LABEL_HINTS[quickLabel] : "Write a message";
   const to = tellTo();
-  const chat = state.conversations.find((c) => c.id === to);
+  const chat = chatBy(to);
   const limit = chat?.limit ?? 160;
   const text = tellText();
   const left = limit - new TextEncoder().encode(text).length;
-  const open = chat?.kind === "channel" && chat.channel_kind !== "private";
+  const open = isOpenChannel(chat);
   $("tell-help").textContent = open && quickLabel === "help" ? "In an open channel most people get no alarm. A group is better. Say what you need, and where you are." : LABEL_HELP[quickLabel];
   // In a group or channel the radio puts its name in front.
   $("tell-preview").hidden = !text;
@@ -122,7 +122,7 @@ function drawFindPeople() {
   const matches = (...names) => names.some((name) => name?.toLowerCase().includes(wanted));
   const { people, groups, channels } = whoAndWhere();
   const known = [...people.map((p) => ["people", p]), ...groups.map((g) => ["groups", g]), ...channels.map((c) => ["channels", c])]
-    .filter(([, item]) => matches(item.name, state.people.contacts.find((p) => item.id === `dm-${p.public_key}`)?.radio_name)).slice(0, 8);
+    .filter(([, item]) => matches(item.name, contactIn(item.id)?.radio_name)).slice(0, 8);
   const heard = state.people.found.filter((p) => p.type === 1 && matches(p.name, p.radio_name)).slice(0, 8);
   box.replaceChildren(
     ...(known.length ? [make("ul", { className: "rows" }, ...known.map(([kind, item]) => plainRow(kind, item)))] : []),

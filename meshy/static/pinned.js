@@ -5,11 +5,10 @@
 // Loaded before app.js, which provides the helpers used here.
 
 const FEW_PINNED = 3; // more than this wait behind a button
-let openPin = null; // the bulletin that is open, by its first version, which an update keeps
+let openPin = null; // the bulletin that is open, by its first message, which an update keeps
 let allPinned = false;
 
 const pinnedHere = () => services.filter((s) => s.conversation_id === current && !isBlip(s) && !s.ended);
-const pinKey = (s) => s.history[0].id;
 const pinTitle = (s) => (s.kind === "weather" ? reportWords(s) : stateText(s.kind, s.values));
 
 /** What is different in a version, in words, compared with the one before. */
@@ -73,17 +72,17 @@ function drawPinned() {
   const box = $("pinned");
   const all = current ? pinnedHere() : [];
   box.hidden = !all.length;
-  const focused = box.contains(document.activeElement) && document.activeElement.dataset.focus;
+  const focused = focusedIn(box);
   const opened = [...box.querySelectorAll(".versions")].some((one) => one.open);
   const rows = allPinned || all.length <= FEW_PINNED + 1 ? all : all.slice(0, FEW_PINNED);
-  const open = all.find((s) => pinKey(s) === openPin);
+  const open = all.find((s) => s.first === openPin);
   if (open && !rows.includes(open)) rows.push(open);
   box.replaceChildren(...rows.map((s) => {
     const on_ = s === open;
     const ends = s.valid ? `until ${when(s.until)}` : "";
     const about = [placeWords(s.place), s.values.within ? kilometres(s.values.within) : "", ends].filter(Boolean).join(" · ");
-    const head = make("button", { type: "button", className: "pinned-head", ariaExpanded: String(on_), data: { focus: `pin ${pinKey(s)}` }, onclick: () => {
-      openPin = on_ ? null : pinKey(s);
+    const head = make("button", { type: "button", className: "pinned-head", ariaExpanded: String(on_), data: { focus: `pin ${s.first}` }, onclick: () => {
+      openPin = on_ ? null : s.first;
       drawPinned();
       lightPinned(s, !on_);
     } }, reportIcon(s.kind, s.values), make("b", { textContent: pinTitle(s) }), make("small", { textContent: about }));
@@ -96,7 +95,7 @@ function drawPinned() {
     drawPinned();
   } })] : []));
   if (opened) for (const one of box.querySelectorAll(".versions")) one.open = true;
-  if (focused) box.querySelector(`[data-focus="${CSS.escape(focused)}"]`)?.focus();
+  refocus(box, focused);
 }
 
 /** An open map follows: the bulletin that is opened is lit, and let go when it is closed. */
@@ -107,7 +106,7 @@ function lightPinned(s, on) {
 /** Opens it where it is pinned. What has ended or was removed is only in the lists. */
 function openPinned(s) {
   if (s.ended || s.removed || s.conversation_id !== current) return BULLETINS ? showBulletin(s) : toast(s.removed ? "It was removed." : "It has ended.");
-  openPin = pinKey(s);
+  openPin = s.first;
   drawPinned();
   lightPinned(s, true);
   $("pinned").querySelector(".open")?.scrollIntoView({ block: "nearest" });

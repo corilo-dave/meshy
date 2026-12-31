@@ -53,7 +53,7 @@ function showShareMe() {
   const text = make("p", { className: "key" });
   const note = make("p", { className: "quiet" });
   const clientId = uuid();
-  const chat = () => state.conversations.find((c) => c.id === to.value);
+  const chat = () => chatBy(to.value);
   const draw = () => {
     const words = introduction(chat()?.limit ?? 160);
     text.textContent = words ?? "";
@@ -61,7 +61,7 @@ function showShareMe() {
       : to.value.startsWith("dm-") ? "They can only read this if they already have you as a contact. If not, show them your code."
       : chat()?.channel_kind === "private" ? "Everyone in the group can then add you, and write to you alone."
       : `Anyone can read ${chat()?.title}, so strangers can then write to you too.`;
-    note.className = chat()?.kind === "channel" && chat().channel_kind !== "private" ? "warning" : "quiet";
+    note.className = isOpenChannel(chat()) ? "warning" : "quiet";
     form.querySelector("button").disabled = !words;
   };
   const form = sheetForm("Send it", [make("label", {}, "With whom?", to), note, make("div", {}, quiet("They will see a card, or in other apps:"), text)],
@@ -87,7 +87,7 @@ function sharedContact(text) {
 
 /** In place of the raw link. Anybody can write anything here, so nothing is added by itself. */
 function contactCard(shared, mine) {
-  const contact = state.people.contacts.find((p) => p.public_key === shared.key);
+  const contact = contactBy(shared.key);
   const add = async () => {
     const { person } = await api("POST", "/contacts", { link: shared.link });
     // The name they gave themselves, unless you have one for them already.

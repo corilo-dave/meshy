@@ -780,7 +780,7 @@ function tieToMap(element, item) {
 }
 
 function mapButton(item, words) {
-  const button = tieToMap(make("button", { type: "button", className: "map-it", title: "Show on the map", ariaLabel: `Show on the map: ${words}` }, draw("svg", { viewBox: "0 0 24 24", "aria-hidden": "true" }, draw("path", { d: "M9 4 3.5 6.5v13L9 17l6 2.5 5.5-2.5V4L15 6.5zM9 4v13M15 6.5v13" }))), item);
+  const button = tieToMap(make("button", { type: "button", className: "map-it", title: "Show on the map", ariaLabel: `Show on the map: ${words}` }, lineIcon("M9 4 3.5 6.5v13L9 17l6 2.5 5.5-2.5V4L15 6.5zM9 4v13M15 6.5v13")), item);
   button.onclick = (event) => {
     event.stopPropagation(); // what it sits on has its own click
     if (item()) selectOnMap(item());
@@ -810,7 +810,7 @@ function drawMapCard() {
   const card = [];
   // A report can be removed, or updated by its sender.
   if (selected?.report) {
-    const report = services.find((one) => reportKey(one) === reportKey(selected.report));
+    const report = services.find((one) => one.first === selected.report.first);
     selected = report ? { report } : null;
   }
   const last = selected;
@@ -879,9 +879,9 @@ function drawLayers() {
     return row(`radios ${type}`, kind.plural, count, !hiddenKinds.has(Number(type)), flip(hiddenKinds, Number(type)), icon);
   }).filter(Boolean);
   const reports = mappable();
-  const telemetry = reports.filter((s) => s.kind === "telemetry").length;
+  const telemetry = reports.filter(isBlip).length;
   const chats = [...new Set(reports.filter((s) => layerOf(s) === s.conversation_id).map((s) => s.conversation_id))].map((id) => {
-    const title = state.conversations.find((c) => c.id === id)?.title ?? "A chat you left";
+    const title = chatBy(id)?.title ?? "A chat you left";
     return row(`chat ${id}`, title, reports.filter((s) => layerOf(s) === id).length, !hiddenChats.has(id), flip(hiddenChats, id));
   });
   if (telemetry) chats.push(row("chat telemetry", "Telemetry", telemetry, !hiddenChats.has("telemetry"), flip(hiddenChats, "telemetry")));
@@ -891,9 +891,9 @@ function drawLayers() {
   const box = $("map-layers");
   box.hidden = !radios.length && !chats.length;
   box.querySelector("summary").textContent = off ? `Layers · ${off} off` : "Layers";
-  const focused = box.contains(document.activeElement) ? document.activeElement.dataset.focus : null;
+  const focused = focusedIn(box);
   box.querySelector("div").replaceChildren(...part("Radios", radios), ...part("Bulletins", [...chats, ...reaches]));
-  if (focused) box.querySelector(`[data-focus="${CSS.escape(focused)}"]`)?.focus();
+  refocus(box, focused);
 }
 
 /** Refresh what the map knows, after contacts or the radio have changed. */

@@ -383,6 +383,7 @@ def everything(db: "Database") -> list[dict]:
     A report of ours is listed even if it did not get through, with its status. `got` says
     who confirmed the latest version of a report, and `confirmed` what became of our own
     confirmation. `removed` is "sender" if they took it back, or "here" if it is hidden.
+    `first` is the message that it began with, which stays the same through every change.
     One of ours counts as removed at once, and `removal` says if others may not know yet."""
     now = int(time.time())
     hidden = db.hidden_reports()
@@ -425,6 +426,7 @@ def everything(db: "Database") -> list[dict]:
         if was:
             renamed[chat, mine, author, was] = key
         if key in services:
+            services[key]["first"] = message["id"]
             if len(services[key]["history"]) < VERSIONS:
                 services[key]["history"].insert(0, point)
             continue
@@ -440,6 +442,7 @@ def everything(db: "Database") -> list[dict]:
         services[key] = {
             **report,
             "id": message["id"],
+            "first": message["id"],  # until an earlier version turns up: this one never changes
             "conversation_id": chat,
             "mine": mine,
             "from": author,

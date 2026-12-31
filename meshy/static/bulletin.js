@@ -70,7 +70,7 @@ function bulletinForm(before, done) {
   const room = make("p", { className: "quiet" });
   const strangers = make("p", { className: "warning" });
   const [clientId, endId] = [uuid(), uuid()];
-  const chat = () => state.conversations.find((c) => c.id === to.input.value);
+  const chat = () => chatBy(to.input.value);
 
   /** Two of the same name would be taken for one that changed, so number them. */
   const unique = (wanted) => {
@@ -109,7 +109,7 @@ function bulletinForm(before, done) {
   };
   let turn = 0;
   const preview = async () => {
-    const open = chat()?.kind === "channel" && chat().channel_kind !== "private";
+    const open = isOpenChannel(chat());
     alarmWords.textContent = !open ? "Off, it is only shown. On, it is heard in every home that gets it. For what cannot wait"
       : "In an open channel it is shown as an alert, but sounds no alarm, because strangers write there";
     strangers.hidden = !open;

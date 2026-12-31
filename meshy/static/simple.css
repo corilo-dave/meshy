@@ -139,7 +139,6 @@
 #settings-body { flex: 1; min-height: 0; overflow-y: auto; padding: 1.1rem max(1rem, env(safe-area-inset-right)) calc(1.5rem + env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left)); }
 #settings-body > div { display: grid; gap: 1.5rem; max-width: 34rem; margin: 0 auto; }
 /* The setting that a link elsewhere led to */
-#settings-body .pointed { outline: 3px solid var(--rose); outline-offset: -3px; background: var(--blush); }
 #settings-body h3 { margin: 0 0 .5rem; font-size: .9375rem; color: var(--quiet); }
 /* The radio comes first and is the largest thing here: all else depends on it. */
 .settings-card { border: 1px solid var(--line); border-radius: var(--round-large); background: var(--panel); overflow: hidden; }

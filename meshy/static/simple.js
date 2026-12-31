@@ -38,7 +38,7 @@ function whoAndWhere() {
   return {
     people: [...chats.sort(latestFirst), ...others],
     groups: channels.filter((c) => c.channel_kind === "private").map(row).sort(latestFirst),
-    channels: channels.filter((c) => c.channel_kind !== "private").map(row).sort(latestFirst),
+    channels: channels.filter(isOpenChannel).map(row).sort(latestFirst),
   };
 }
 
@@ -76,7 +76,7 @@ function drawPlain() {
     if (!location.hash) showGuide("radio", {}, true);
   }
   drawStatusPanels();
-  const focused = document.activeElement?.dataset?.focus;
+  const focused = focusedIn($("plain"));
   const { people, groups, channels } = whoAndWhere();
   // Calls for help stay above the list, where they are seen from any chat.
   const news = plainNews();
@@ -105,7 +105,7 @@ function drawPlain() {
   drawTell();
   drawFindPeople();
   if (emergency) drawPractise();
-  if (focused) $("plain").querySelector(`[data-focus="${CSS.escape(focused)}"]`)?.focus();
+  refocus($("plain"), focused);
   refreshGuide();
 }
 
@@ -113,7 +113,7 @@ const plainLine = (title, detail, className, onclick) => make("button", { type: 
 
 /** What matters now, above everything else: calls for help, and your check-in. */
 function plainNews() {
-  const open = services.filter((s) => !s.ended && (BULLETINS ? s.kind !== "telemetry" : s.kind === "alert"));
+  const open = services.filter((s) => !s.ended && (BULLETINS ? !isBlip(s) : s.kind === "alert"));
   const rest = open.length > 1 ? ` and ${open.length - 1} more` : "";
   // Always there with bulletins on, so that everyone knows where to look and where to report.
   const lost = services.find((s) => s.status === "failed");
@@ -162,7 +162,7 @@ function skyButton() {
   const night = THEME === "dark";
   const words = night ? "Light colours" : "Dark colours";
   return make("button", { type: "button", className: "sky-button", title: words, ariaLabel: words, onclick: () => changeView("theme", night ? "light" : "dark") },
-    draw("svg", { viewBox: "0 0 24 24", "aria-hidden": "true" }, draw("path", { d: night ? "M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10z" : "M12 7.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9zM12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" })));
+    lineIcon(night ? "M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10z" : "M12 7.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9zM12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"));
 }
 
 /** The same panel at the top of both screens, so that nothing jumps when one changes over. */

@@ -77,7 +77,13 @@ meshy/
   fake_radio.py    FakeRadio for development and tests
   service.py       chat rules: queue, retries, dedupe, unread
   web.py           HTTP routes, WebSocket, access code
-  static/          index.html, app.css, app.js, icon.png
+  static/          index.html and its scripts, which share one set of names (tests/test_app.py)
+    theme.js, base.js    first: the look, and what all the others use (elements, times, sheets)
+    chat.js, filter.js, pinned.js, receipts.js, replies.js, telemetry.js, links.js    a chat
+    people.js, adding.js, groups.js, me.js, tell.js                                   people
+    services.js, bulletin.js, map.js, signal.js, radio.js, devices.js                 what is heard
+    simple.js, home.js, guide.js, settings.js, alarm.js, qr.js                        pages
+    app.js               last: the state, the live connection, the lists, and the start
 tests/
 config.example.toml
 requirements.txt

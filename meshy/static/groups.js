@@ -139,11 +139,11 @@ function waitingRow(c, { id, name, invited }) {
 }
 
 function drawGroup(box, people) {
-  const c = state.conversations.find((other) => other.id === people.id);
+  const c = chatBy(people.id);
   const entries = groupEntries(people);
   const waiting = entries.filter(isWaiting);
   if (c.id === current) showGroupCount(entries);
-  const focused = document.activeElement?.dataset?.focus ?? groupFocus;
+  const focused = focusedIn(box) ?? groupFocus;
   groupFocus = null;
   if (box.dataset.person) drawGroupPerson(box, c, entries);
   else {
@@ -156,7 +156,7 @@ function drawGroup(box, people) {
       quiet("MeshCore has no member list. These are the people you invited and the names your radio heard. Others may have the key."),
     );
   }
-  if (focused) box.querySelector(`[data-focus="${CSS.escape(focused)}"]`)?.focus();
+  refocus(box, focused);
 }
 
 const backToGroup = (c) => make("button", { type: "button", className: "secondary", textContent: "Everyone in this group", onclick: () => showGroup(c) });
@@ -182,7 +182,7 @@ function drawGroupPerson(box, c, entries) {
     make("p", { textContent: `Somebody writes here as ${perhaps.heard[0].name}, the name of their radio. Anyone can use a name, so Meshy does not decide that it is them.` }),
     make("button", { type: "button", className: "secondary", textContent: "See if it’s them", onclick: () => showGroupPerson(c, perhaps) }),
   ] : [quiet("Nothing from them in this group yet. If they write under another name, it is on the list as that name.")]));
-  const contact = state.people.contacts.find((p) => p.public_key === entry.id);
+  const contact = contactBy(entry.id);
   const home = me();
   const facts = contact ? [["Radio last heard", contact.last_heard ? on(contact.last_heard) : "Never"]] : [];
   if (contact && ADVANCED && home && contact.lat !== null) facts.push(["Distance", `${kilometres(distance(home, contact))} ${compass(bearing(home, contact))}`]);
@@ -240,7 +240,7 @@ const INVITE_STATUS = { queued: "waiting to be sent", sending: "sending", sent: 
 
 function invitedRow(c, p) {
   const path = `/channels/${c.id}/people/${p.public_key}`;
-  const contact = state.people.contacts.find((other) => other.public_key === p.public_key);
+  const contact = contactBy(p.public_key);
   const row = make("li");
   const line = (textContent, className = "") => row.append(make("p", { className, textContent }));
   if (p.radio_name !== p.name) line(`Radio name: ${p.radio_name}`);
@@ -333,7 +333,7 @@ function groupsOfPerson(person) {
   api("GET", `/contacts/${person.public_key}/groups`).then(({ groups }) => {
     const theirs = groups.filter((g) => g.state);
     const others = groups.filter((g) => !g.state);
-    const chat = (id) => state.conversations.find((c) => c.id === id);
+    const chat = (id) => chatBy(id);
     const open = (g) => () => {
       $("sheet").close();
       openChat(g.id);
@@ -351,7 +351,7 @@ function groupsOfPerson(person) {
 /** Under the name of whoever the open chat is with: the groups you share, and more about them. */
 async function drawChatGroups() {
   const c = conversation();
-  const person = c?.kind === "dm" && !c.device && state.people.contacts.find((p) => p.public_key === c.public_key);
+  const person = c?.kind === "dm" && !c.device && contactBy(c.public_key);
   const box = $("chat-groups");
   if (!person) return (box.hidden = true);
   const answer = await api("GET", `/contacts/${person.public_key}/groups`).catch(() => null);

@@ -36,7 +36,7 @@ function drawHome() {
   const helping = people.some((p) => p.help);
   // On the page of the radio, only what cannot wait: an alert, or a bulletin that did not get out.
   $("home-news").replaceChildren(...(services.some((s) => (s.kind === "alert" && !s.ended) || unsent(s)) ? [servicesBlock()] : []));
-  const focused = document.activeElement?.dataset?.focus;
+  const focused = focusedIn($("home-body"));
   const recent = mine && Date.now() / 1000 + clockGap - mine.created_at < 7 * DAY;
   drawTell();
   const latest = recent ? [myLast(mine)] : [];
@@ -45,16 +45,13 @@ function drawHome() {
   const parts = helping ? [...everyone, ...latest] : [...latest, ...everyone];
   if (parts.length === 1 || people.length > 2) for (const part of parts) part.classList.add("across");
   $("home-body").replaceChildren(...parts);
-  if (focused) $("home-body").querySelector(`[data-focus="${CSS.escape(focused)}"]`)?.focus();
+  refocus($("home-body"), focused);
 }
 
 /** The People tab, with its page beside it if there is room. */
 function showPeople() {
   if (roomForHome.matches) openPage("people");
-  else if (location.hash) {
-    history.replaceState(null, "", "/");
-    followAddress();
-  }
+  else if (location.hash) backToList();
   showList("people");
 }
 
@@ -109,7 +106,7 @@ function openTarget(target, draft) {
   // Never throw away something that was already being written.
   if (draft && !localStorage.getItem(draftKey(target.id))) saveDraft(target.id, draft);
   if (state.conversations.some((c) => c.id === target.id)) return openChat(target.id);
-  startDirect(state.people.contacts.find((p) => `dm-${p.public_key}` === target.id));
+  startDirect(contactIn(target.id));
 }
 
 /** After how long to be reminded to practise. */
@@ -151,7 +148,7 @@ function showTargets() {
   const error = make("p", { className: "error", role: "alert" });
   const channels = state.conversations.filter((c) => c.kind === "channel" && c.active);
   const groups = channels.filter((c) => c.channel_kind === "private");
-  const open = channels.filter((c) => c.channel_kind !== "private");
+  const open = channels.filter(isOpenChannel);
   const rows = (title, list) => (list.length ? [make("h3", { textContent: title }), make("div", {}, ...list)] : []);
   openSheet(
     "Who should get your check-ins?",

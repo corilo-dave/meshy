@@ -22,11 +22,8 @@ const setupLeft = () => (did("setup") ? [] : SETUP.filter((step) => !isDone[step
 
 function showGuide(step = "start", data = {}, walk = false) {
   guide = { step, data, walk, trail: [] };
-  if (location.hash !== "#guide") {
-    if (location.hash) history.replaceState(history.state, "", "#guide");
-    else history.pushState({ fromList: true }, "", "#guide");
-    followAddress(); // this draws it
-  } else drawGuide();
+  if (location.hash !== "#guide") openPage("guide"); // this draws it
+  else drawGuide();
 }
 
 /** Leaves the guide, for the list or for whatever comes next. */
@@ -396,7 +393,7 @@ const STEPS = {
       ];
     },
     live(data) {
-      const added = (data.added ?? []).map((key) => state.people.contacts.find((p) => p.public_key === key)).filter(Boolean);
+      const added = (data.added ?? []).map((key) => contactBy(key)).filter(Boolean);
       const found = state.people.found.filter((p) => p.type === 1).slice(0, 8);
       const before = state.people.contacts.length - added.length;
       return [
@@ -489,11 +486,11 @@ const STEPS = {
         data.people = people;
         refreshGuide();
       }, () => {});
-      const c = state.conversations.find((other) => other.id === data.id);
+      const c = chatBy(data.id);
       return [say(`Invite people to ${c.title}. They get a message with a link that lets them in.`), quiet(INVITE_WARNING)];
     },
     live(data) {
-      const c = state.conversations.find((other) => other.id === data.id);
+      const c = chatBy(data.id);
       const invited = new Map((data.people?.invited ?? []).map((p) => [p.public_key, p]));
       const rows = state.people.contacts.map((p) => {
         const before = invited.get(p.public_key);
@@ -519,7 +516,7 @@ const STEPS = {
     part: "group",
     title: "Let them scan this",
     draw({ id }) {
-      const c = state.conversations.find((other) => other.id === id);
+      const c = chatBy(id);
       const box = make("div", {}, quiet("Loading…"));
       api("GET", `/channels/${id}/key`).then(({ key }) => {
         const link = `meshcore://channel/add?name=${encodeURIComponent(c.title)}&secret=${key}`;
@@ -545,7 +542,7 @@ const STEPS = {
       });
       const groups = privateGroups();
       const people = state.people.contacts;
-      const open = state.conversations.filter((c) => c.active && c.kind === "channel" && c.channel_kind !== "private");
+      const open = state.conversations.filter((c) => c.active && isOpenChannel(c));
       const now = emergency?.target?.id;
       const mark = (id, about) => (id === now ? "Chosen now" : about);
       return [

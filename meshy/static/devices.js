@@ -28,8 +28,7 @@ function deviceRow(d) {
   const quietNow = d.kind === "repeater" && !d.doing && !d.problem && !d.news;
   const main = quietNow ? (status ? `Checked ${ago(status.at)}` : "Not checked yet") : d.latest.length ? d.latest.slice(0, 3).map(readingWords).join(" · ") : deviceWords(d);
   const row = make("button", { className: "conversation with-face", onclick: open }, deviceFace(d.kind), make("span", { className: "name", textContent: d.name }), make("span", { className: "when" }, ...(d.hops === null ? [] : route(d.hops))), make("span", { className: "last", textContent: main }));
-  const about = make("button", { type: "button", className: "icon", ariaLabel: `About ${d.name}`, onclick: () => showDevice(d.public_key) });
-  about.append(draw("svg", { viewBox: "0 0 24 24", "aria-hidden": "true" }, draw("path", { d: "M12 11v6M12 7.5h.01M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z" })));
+  const about = aboutButton(d.name, () => showDevice(d.public_key));
   if (d.kind === "repeater") return make("li", { className: "repeater" }, make("div", { className: "person" }, row, about), repeaterSummary(d));
   return make("li", { className: "person" }, row, about);
 }
@@ -38,7 +37,7 @@ function deviceRow(d) {
 const DEVICE_FACES = { room: ["Room", "M4 11l8-7 8 7v9H4zM10 20v-6h4v6"], sensor: ["Sensor", "M3 13h4l3-8 4 14 3-6h4"], repeater: ["Repeater", "M12 9v12M8 21h8M8.5 10.5a4.5 4.5 0 0 1 0-6M15.5 4.5a4.5 4.5 0 0 1 0 6M5.5 13a8.5 8.5 0 0 1 0-11M18.5 2a8.5 8.5 0 0 1 0 11"] };
 function deviceFace(kind) {
   const [title, path] = DEVICE_FACES[kind];
-  return make("span", { className: "face device", title }, draw("svg", { viewBox: "0 0 24 24", "aria-hidden": "true" }, draw("path", { d: path })));
+  return make("span", { className: "face device", title }, lineIcon(path));
 }
 
 function drawDevices() {
@@ -48,9 +47,9 @@ function drawDevices() {
     const rows = devices.filter((d) => d.kind === kind);
     countFold(kind, rows.length, kind === "repeater");
     if (kind === "repeater") $("add-repeater").textContent = rows.length ? "Manage another repeater" : "Manage a repeater";
-    const focused = $(`${kind}-list`).contains(document.activeElement) && document.activeElement.dataset.focus;
+    const focused = focusedIn($(`${kind}-list`));
     $(`${kind}-list`).replaceChildren(...rows.map(deviceRow));
-    if (focused) $(`${kind}-list`).querySelector(`[data-focus="${CSS.escape(focused)}"]`)?.focus();
+    refocus($(`${kind}-list`), focused);
   }
   const box = $("sheet").open && $("sheet-body").querySelector(".device-now");
   if (box) {

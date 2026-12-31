@@ -5,6 +5,7 @@ import socket
 import subprocess
 import sys
 import time
+from collections import Counter
 from pathlib import Path
 
 import httpx
@@ -126,6 +127,19 @@ def test_page_files_do_not_share_names():
             assert name not in found, f"{name} is in both {found.get(name)} and {file}"
             found[name] = file
     assert len(found) > 100
+
+
+def test_nothing_on_the_page_is_left_over():
+    """Every function and value is used somewhere, and every element that is asked for exists."""
+    index = (STATIC / "index.html").read_text(encoding="utf-8")
+    files = re.findall(r'<script src="/static/(\w+\.js)"', index)
+    scripts = "\n".join((STATIC / file).read_text(encoding="utf-8") for file in files)
+    code = re.sub(r"/\*.*?\*/|^\s*//[^\n]*|(?<=[;{}),]) //[^\n]*", "", scripts, flags=re.S | re.M)
+    words = Counter(re.findall(r"[\w$]+", code))
+    names = re.findall(r"^(?:async )?(?:function|const|let|class) (\w+)", code, re.M)
+    assert [name for name in names if words[name] < 2] == []
+    ids = set(re.findall(r'\bid="([\w-]+)"', index)) | set(re.findall(r'\bid: "([\w-]+)"', scripts))
+    assert set(re.findall(r'\$\("([\w-]+)"\)', code)) - ids == set()
 
 
 def test_every_step_of_the_guide_has_a_name_of_its_own():
