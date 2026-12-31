@@ -1117,37 +1117,29 @@ function drawSettings() {
   const { target } = emergency;
   const { radio } = state;
   const none = noRadio();
-  const working = radio.status === "connected";
   const card = (title, ...rows) => make("section", {}, make("h3", { textContent: title }), make("div", { className: "settings-card" }, ...rows));
   const gets = choice("Who gets them", target ? target.title : "Nobody chosen yet", showTargets);
   gets.classList.toggle("undone", !target);
   gets.classList.toggle("pointed", pointed === "checkins");
+  const radioWords = none ? "None yet" : `${radio.name || "Not reached yet"} · ${RADIO[radio.status].toLowerCase()}`;
   $("settings-body").replaceChildren(make("div", {},
-    make("section", { className: `settings-radio ${working ? "working" : ""}` },
-      make("h3", { textContent: state.radios.length > 1 ? "Active radio" : "Your radio" }),
-      make("p", { className: "settings-name", textContent: none ? "None yet" : radio.name || "Not reached yet" }),
-      ...(none ? [] : [make("p", { className: "settings-state", textContent: RADIO[radio.status] })]),
-      ...(none || working ? [] : [make("button", { type: "button", className: "primary", textContent: "Help me fix it", onclick: () => showGuide("fix") })]),
-      ...(working ? [make("button", { type: "button", className: "secondary", textContent: "Name, region and place", onclick: () => showRadioSettings() })] : []),
-      ...(none ? [] : [make("button", { type: "button", className: "secondary", textContent: "Colour", onclick: () => chooseColour(activeRadio()) })]),
-      make("button", { type: "button", className: none ? "primary" : "plain", textContent: none ? "Connect your radio" : "Add a radio", onclick: () => showGuide(none ? "radio" : "find") }),
-    ),
-    ...(state.radios.length > 1 ? [make("section", { className: "radio-cards" }, make("h3", { textContent: "Other radios" }), ...radioCards(false))] : []),
+    // The advanced level has My equipment for this.
+    ...(ADVANCED ? [] : [card("Your radio", none
+      ? choice("Connect your radio", radioWords, () => showGuide("radio"))
+      : choice(radioWords, "Its name, region, place and colour, or add another", showRadios))]),
     card("Check-ins", gets, practicePeriod()),
-    card("Your phones and paper",
+    card("Phones, paper and neighbours",
       ...(canInstall ? [choice("Add Meshy to this phone", "Puts an icon on its home screen", showInstall)] : []),
       choice("Connect a phone", "Shows a code for its camera", showConnectPhone),
       choice("Print emergency instructions", "One sheet, for anyone in the house", () => (location.href = "/card")),
-    ),
-    card("Tell others about Meshy",
       choice("Share Meshy", "A link to download it, for a neighbour’s computer", showShareMeshy),
     ),
-    card("Alerts", ...alarmSettings()),
-    ...(state.awake.can ? [card("The computer that runs Meshy", settingSwitch("Keep it awake", awakeWords(), state.awake.wanted, (on) => api("PUT", "/awake", { marked: on }).catch((error) => toast(error.message))))] : []),
-    ...(ADVANCED ? [card("Topic", choice(TOPICS[topic()], "What this device is for. It decides which pins are offered, on both screens", showTopic))]
-      : [card("Bulletins", settingSwitch("Use bulletins on this screen", "Report what is happening around you. Advanced always has them, with a map", BULLETINS, (on) => changeView("basic bulletins", on ? "on" : "off")))]),
-    card("Got it",
-      settingSwitch("Also in open channels", "Private messages and groups always have it. In a channel, every answer takes airtime from everyone nearby", localStorage.getItem("got in channels") === "on", (on) => {
+    card("Alerts", ...alarmSettings(),
+      ...(state.awake.can ? [settingSwitch("Keep the computer awake", awakeWords(), state.awake.wanted, (on) => api("PUT", "/awake", { marked: on }).catch((error) => toast(error.message)))] : [])),
+    card("On this device",
+      ADVANCED ? choice(`Topic: ${TOPICS[topic()]}`, "Decides which pins are offered, on both screens", showTopic)
+        : settingSwitch("Use bulletins on this screen", "Report what is happening around you. Advanced always has them, with a map", BULLETINS, (on) => changeView("basic bulletins", on ? "on" : "off")),
+      settingSwitch("“Got it” in open channels too", "Every answer there takes airtime from everyone nearby", localStorage.getItem("got in channels") === "on", (on) => {
         localStorage.setItem("got in channels", on ? "on" : "off");
         refreshServices(0);
       })),
@@ -1156,7 +1148,7 @@ function drawSettings() {
       choice("Get help", "Works without internet", () => showGuide("trouble")),
       choice("How MeshCore works", "Two-way radios and messages, in plain words", showPrimer),
     ),
-    quiet(ADVANCED ? "The sun or moon changes the colours, and the pigeon with the headset leads back to the basic screen. They only change on this device, and so do bulletins and “Got it”." : "The sun or moon changes the colours, and the pigeon leads to the advanced screen. They only change on this device, and so do bulletins and “Got it”."),
+    quiet(ADVANCED ? "The sun or moon changes the colours, and the pigeon with the headset leads back to the basic screen. Both only on this device." : "The sun or moon changes the colours, and the pigeon leads to the advanced screen. Both only on this device."),
     make("p", { className: "version", textContent: /^\d/.test(state.version) ? `Meshy ${state.version}` : `Meshy · ${state.version}` }),
   ));
 }

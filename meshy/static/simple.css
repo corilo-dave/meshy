@@ -142,15 +142,6 @@
 #settings-body .pointed { outline: 3px solid var(--rose); outline-offset: -3px; background: var(--blush); }
 #settings-body h3 { margin: 0 0 .5rem; font-size: .9375rem; color: var(--quiet); }
 /* The radio comes first and is the largest thing here: all else depends on it. */
-.settings-radio { display: grid; justify-items: start; padding: 1.1rem; border-radius: var(--round-large); background: var(--honey); }
-.settings-radio.working { background: var(--sky); }
-#settings-body .settings-radio h3 { margin: 0; color: inherit; }
-.settings-name { max-width: 100%; font: 700 1.75rem/1.2 var(--label); overflow-wrap: anywhere; }
-.settings-state { display: flex; align-items: center; gap: .5rem; }
-.settings-state::before { content: ""; width: .7rem; height: .7rem; background: var(--due); }
-.working .settings-state::before { border-radius: 50%; background: var(--good); }
-.settings-radio .primary { width: 100%; margin-top: .8rem; }
-.settings-radio .plain { padding: 0; font-weight: 600; }
 .settings-card { border: 1px solid var(--line); border-radius: var(--round-large); background: var(--panel); overflow: hidden; }
 .settings-card > * { padding: .75rem 1.1rem; }
 .settings-card .switch { border-bottom: 1px solid var(--line); }

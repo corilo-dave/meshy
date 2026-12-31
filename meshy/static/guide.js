@@ -8,6 +8,7 @@ let guide = null; // {step, data, walk, trail}
 
 // Few parts, because a household does this once and wants to be done. Phones and paper are
 // offered at the end.
+const WHERE_REGION = ADVANCED ? "in My equipment, under Set up" : "in Settings, under your radio";
 const SETUP = ["radio", "people", "group", "practice"];
 const did = (step) => localStorage.getItem(`guide ${step}`) === "done";
 const privateGroups = () => state.conversations.filter((c) => c.active && c.channel_kind === "private");
@@ -790,7 +791,7 @@ const STEPS = {
       make("ol", { className: "steps" },
         make("li", { textContent: "Is the antenna screwed on tightly? Never use the radio without it: that can break it." }),
         make("li", { textContent: "Take the radio higher: upstairs, to a window, or outside. Walls, hills and cars get in the way." }),
-        make("li", { textContent: "Did it ever hear anyone? If not, its region setting may be wrong. You can change it in Settings, under your radio. It must be the same as your neighbours’." }),
+        make("li", { textContent: `Did it ever hear anyone? If not, its region setting may be wrong. You can change it ${WHERE_REGION}. It must be the same as your neighbours’.` }),
         make("li", { textContent: "Is the power out? Then the repeaters may be off too, and you only hear radios near you." })),
       big("The power is out", () => guideTo("repeaters")),
       other("Check everything", () => guideTo("checkup")),
@@ -867,7 +868,7 @@ const STEPS = {
         make("li", { textContent: "Is your antenna screwed on? Never use the radio without it: that can break it." }),
         make("li", { textContent: "Their radio must be on, and near someone who looks at it. Agree on times to check." }),
         make("li", { textContent: "Put your radio higher up, or by a window. This often helps most." }),
-        make("li", { textContent: "Both radios need the same region setting. It is in Settings, under your radio. If you hear nobody at all, check that first." }),
+        make("li", { textContent: `Both radios need the same region setting. It is ${WHERE_REGION}. If you hear nobody at all, check that first.` }),
         make("li", { textContent: "In a group, “Sent” only means that it left your radio. To one person, “Delivered” means that it arrived." }),
         make("li", { textContent: "New to each other? Both of you need the other as a contact." })),
       big("Practise with someone", () => guideTo("practice")),

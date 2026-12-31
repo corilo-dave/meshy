@@ -65,13 +65,13 @@ stop it. On Mac or Linux, use `.venv/bin/` in place of `.venv\Scripts\`.
 
 **Your radio.** It needs MeshCore's *companion* firmware, and the same region setting as
 the people you want to reach. Put the firmware on with the
-[flasher](https://flasher.meshcore.io). Choose the region in Meshy, under *Settings*, *Name,
-region and place*. Close the MeshCore app, if you use it: a radio talks to one thing at a time.
+[flasher](https://flasher.meshcore.io). Choose the region in Meshy: *Set up* on your
+radio, in *My equipment* (*Advanced*) or in *Settings* (*Basic*). Close the MeshCore app, if you use it: a radio talks to one thing at a time.
 Meshy asks for the radio when it first opens, finds it, and
 pairs it with the number on its screen. If that fails, it opens the Bluetooth settings of
 Windows.
 
-**More than one radio.** *Settings*, *Add a radio*, or the same button in *My equipment*. One is in
+**More than one radio.** Press *Add a radio* in *My equipment* (*Advanced*), or in *Settings*, your radio (*Basic*). One is in
 active at a time, and is marked so: a bar on top of every page has its name and its colour. Press it
 to see your radios. *Colour* changes it, also for a single radio. *Activate* changes over, and every open page follows. Each
 radio keeps its own messages, people and groups, in a file of its own in `data`. For a radio that is
@@ -96,7 +96,7 @@ screen.
 
 An older `config.toml` may say `host = "127.0.0.1"`, which keeps Meshy to this PC. Change
 it to `"0.0.0.0"`. While the PC is plugged in, Meshy keeps it
-awake (*Settings*, *Keep it awake*). On battery Windows still puts it to sleep, and then no alarm sounds. If the router gives the PC
+awake (*Settings*, *Keep the computer awake*). On battery Windows still puts it to sleep, and then no alarm sounds. If the router gives the PC
 a new address, printed codes stop working, so reserve its address in the router if you
 can. Never forward this port from the internet.
 

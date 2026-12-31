@@ -154,7 +154,7 @@ function radioCard(r) {
       ...(r.now || r.id === 1 ? [] : [make("button", { type: "button", className: "plain", textContent: "Remove", onclick: () => removeRadio(r) })])));
 }
 
-const radioCards = (all = true) => state.radios.filter((r) => all || !r.now).sort((a, b) => b.now - a.now || a.id - b.id).map(radioCard);
+const radioCards = () => [...state.radios].sort((a, b) => b.now - a.now || a.id - b.id).map(radioCard);
 
 let radiosDrawn = ""; // so that the cards, and the focus on them, stay until something changes
 

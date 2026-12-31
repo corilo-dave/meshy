@@ -50,7 +50,7 @@ Emergency preparedness. Most people will open it rarely, and only when other com
 | --- | --- | --- |
 | PC | Windows 11, 64-bit | The Python code stays the same. The firewall and start-up steps change. |
 | Radio | Any board running MeshCore *companion* firmware | Repeater or room-server firmware will not work. Flash companion firmware first. |
-| Radio link | Bluetooth or USB, chosen on the page | Choose again under *Settings*. USB and Bluetooth are usually separate firmware builds for the same board. |
+| Radio link | Bluetooth or USB, chosen on the page | Choose again with *Add a radio*. USB and Bluetooth are usually separate firmware builds for the same board. |
 | Network | A Wi-Fi router with no internet, or a hotspot run by the PC | Only the address the phone opens changes. |
 | Users | One owner, perhaps with several phones or browsers | All browsers share one identity: the radio’s. |
 
@@ -347,7 +347,7 @@ By hand, with the second radio and the official MeshCore app:
 Added 30 December 2026 (`devices.py`, `devices.js`), for a repeater that the owner looks after. Only repeaters with a saved login are listed.
 
 - Login, status and neighbours are the same kind of requests as for rooms and sensors. Everything else is a text command (`send_command`), which only an admin’s radio may send. The answer is a message of type 1 from the repeater.
-- **The own radio** (`radio.js`, `configure` in `service.py`): name, region, place, whether announcements share it, and power. In *My equipment*, and in *Settings* at both levels, because a new household needs the region first. Regions come from the list that the MeshCore app offers, copied into `regions.py`. Never let anyone type a frequency. The list’s “path hash size” is not set.
+- **The own radio** (`radio.js`, `configure` in `service.py`): name, region, place, whether announcements share it, and power. Behind *Set up* in *My equipment*, and in *Settings* at the simple level, because a new household needs the region first. Regions come from the list that the MeshCore app offers, copied into `regions.py`. Never let anyone type a frequency. The list’s “path hash size” is not set.
 - **The alarm** (`alerts.py`, `alarm.js`, 30 December 2026) is for an alert and for `NEED HELP - `, from private messages, private groups and the target of the owner’s check-ins; never from another open channel. The PC sounds it itself, for five minutes at most, and pages show it above everything. “I’ve seen it” stops it for the whole home and tells nobody. Say plainly that a phone only joins in while Meshy is on its screen: waking a locked one needs a push service, so the internet. A simulated radio and the tests never use the speaker. The sound is three slow, rising calls that swell, each a little louder (`tools/make_alarm.py`): the first one, of hard beeps, was jarring.
 - **My equipment** is the page that the advanced level opens with (`#home`; the owner’s wish, 30 December 2026: the overview and the equipment panel showed the same things twice). From the top: a card for each radio, with *Announce me* on the active one, and *Add a radio*; the ten figures of the active radio; its live traffic and hops; the repeaters one manages; and sensors. Its settings are behind *Set up*. Each fact is there once: keep it so. An alert, or a bulletin of yours that did not get out, has a line above it all. Each repeater shows its battery, last signal, time on and share of time sending there, as of the last check, with *Check on it*. *People* is for whom one can talk to, so rooms stay there.
 - Every command starts with two characters and `|`, which the repeater repeats, so that an answer is matched to its question. It ignores a command whose time is not later than the last, so `_next_stamp` always counts up.
@@ -495,7 +495,7 @@ Interface rules:
 
 **The People list folds** at the advanced level: Contacts start open, and the rest (not heard for over a month, rooms, sensors, heard but not added) start closed and show how many they hold. Each device remembers what is open, and *Find a name* searches people in closed lists too.
 
-**Settings** is one page at both levels. The radio comes first and largest, and offers “Help me fix it” when it is offline. Everything else is grouped on cards, and whatever still has to be chosen stands out.
+**Settings** is one page at both levels, kept short (the owner’s wish, 30 December 2026). The advanced level shows no radio there, because *My equipment* has it; the simple level has one row for it, which opens the cards of the radios. Don’t add a group for a single setting. Everything is grouped on cards, and whatever still has to be chosen stands out.
 - Do not use browser features that need HTTPS, including service workers, `crypto.randomUUID()` and the async clipboard API. Build the UUID from `crypto.getRandomValues()`.
 
 ## Build order
