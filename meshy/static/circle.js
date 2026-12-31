@@ -20,7 +20,7 @@ function refreshCircles(wait = 400) {
     if (ADVANCED) {
       drawOverview();
       drawSide();
-    }
+    } else drawPlain(); // who belongs to it is in the list, too
     const shown_ = $("sheet").open && $("sheet-body").querySelector(".circle");
     if (shown_) shown_.replaceWith(...circleOf(shown_.dataset.id));
   }, wait);
@@ -70,7 +70,14 @@ function ringOf(circle) {
     ...(points.length === 1 ? [draw("circle", { cx: 50, cy: 50, r: RADIUS, class: "alone" })] : points.map((p, i) => arc(90 + i * step, step / 2 - (complete ? -0.5 : 2.5), complete || (waiting && p.got && p.in) ? "lit" : p.in ? "" : "faint"))));
 }
 
-function circlePicture(circle) {
+/** Whether somebody is one's circle, or belongs to the group that is. */
+function inMyCircle(key) {
+  const { target } = emergency ?? {};
+  return target?.id === `dm-${key}` || Boolean(circles.find((c) => c.id === target?.id)?.people.some((p) => p.in && p.public_key === key));
+}
+const circleTag = (on) => (on ? [make("span", { className: "circle-tag", textContent: "My circle" })] : []);
+
+function circlePicture(circle, tagged = false) {
   const { id, title } = circle;
   const [state_, words] = middleWords(circle);
   const { points, waiting, complete } = pointsOf(circle);
@@ -87,7 +94,7 @@ function circlePicture(circle) {
     box.append(button);
   });
   box.append(make("button", { type: "button", className: "middle", ariaLabel: `${title}: ${words}. Write to everyone`, data: { focus: `circle ${id}` }, onclick: () => writeTo(id) },
-    make("b", { textContent: title }), make("span", { textContent: words }), lineIcon(complete ? "M5 12.5l4.5 4.5L19 7" : "M4 12 20 4l-5 16-3.5-6.5z")));
+    ...circleTag(tagged), make("b", { textContent: title }), make("span", { textContent: words }), lineIcon(complete ? "M5 12.5l4.5 4.5L19 7" : "M4 12 20 4l-5 16-3.5-6.5z")));
   return box;
 }
 
@@ -106,16 +113,17 @@ function pressPoint(circle, p) {
 }
 
 /** One of them, for the page of a group. */
-const circleOf = (id) => circles.filter((c) => c.id === id).map(circlePicture);
+const circleOf = (id) => circles.filter((c) => c.id === id).map((c) => circlePicture(c, isMine(id)));
 
 /** The group that one's messages go to first is one's circle. The other groups are drawn the same
  *  way, whoever calls first, then what is new. On the first page of both levels. */
 function drawCircles() {
   if (!state) return;
   const main = circles.filter((c) => c.id === emergency?.target?.id);
-  const others = circles.filter((c) => !main.includes(c))
-    .sort((a, b) => (b.mentioned_at ?? 0) - (a.mentioned_at ?? 0) || Boolean(b.unread) - Boolean(a.unread) || a.title.localeCompare(b.title));
-  const part = (title, list) => (list.length ? [headingWithTool("groups", title), make("div", { className: `circles${list.length === 1 ? " one" : ""}` }, ...list.map(circlePicture))] : []);
+  // It is also a group like the others, and comes first among them, with a tag.
+  const groups_ = circles.filter((c) => !c.id.startsWith("dm-"))
+    .sort((a, b) => main.includes(b) - main.includes(a) || (b.mentioned_at ?? 0) - (a.mentioned_at ?? 0) || Boolean(b.unread) - Boolean(a.unread) || a.title.localeCompare(b.title));
+  const part = (title, list) => (list.length ? [headingWithTool("groups", title), make("div", { className: `circles${list.length === 1 ? " one" : ""}` }, ...list.map((c) => circlePicture(c, title !== "" && main.includes(c))))] : []);
   const fill = (id, ...content) => {
     const box = $(id);
     box.hidden = noRadio() || !content.length;
@@ -124,7 +132,7 @@ function drawCircles() {
     box.replaceChildren(...content);
     refocus(box, focused);
   };
-  const groups = others.length ? part("Your groups", others) : [headingWithTool("groups", "Your groups"), quiet(main.length ? "None besides your circle." : "None yet.")];
+  const groups = groups_.length ? part("Your groups", groups_) : [headingWithTool("groups", "Your groups"), quiet("None yet.")];
   // On its own page in the basic level, the title is there already.
   const heading = ADVANCED ? [make("h2", { textContent: "Your circle" })] : [];
   fill("main-circle", ...(main.length ? [...heading, ...(ADVANCED ? main.map(circleTable) : part("", main).slice(1))] : [...heading, quiet(emergency?.target ? `Your check-ins go to ${emergency.target.title}, an open channel. With a group or one person, you see here who got them.` : "The people you check in with first: a group, or just one person. Choose once, and practise now and then. That is all it takes to be ready."), other("Choose your circle", showTargets)]));

@@ -118,7 +118,7 @@ function personRow(p) {
     "button",
     { className: `conversation with-face${chat?.unread ? " unread" : ""}${chat && chat.id === current ? " current" : ""}`, data: { focus: `person ${p.public_key}` }, onclick: () => startDirect(p) },
     badgeFor("people", p.name || "?"),
-    make("span", { className: "name" }, ...withRadio(p.name || "No name", p.radio_name)),
+    make("span", { className: "name" }, ...withRadio(p.name || "No name", p.radio_name), ...circleTag(inMyCircle(p.public_key))),
     make("span", { className: "when" }, ...(p.hops === null || !ADVANCED ? [] : route(p.hops))),
     make("span", { className: `last${recent ? " recent" : ""}`, textContent: heardWords(p) }), ...unreadBadge(chat),
   );

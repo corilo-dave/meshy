@@ -24,7 +24,7 @@ function chatRow(c) {
   const circle = circles.find((one) => one.id === c.id && c.channel_kind === "private");
   const row = make("button", { className: "conversation with-face", data: { focus: `chat ${c.id}` }, onclick: () => openChat(c.id) },
     faceOf(c),
-    make("span", { className: "name" }, ...withRadio(c.title, c.kind === "dm" ? c.radio_name : null)),
+    make("span", { className: "name" }, ...withRadio(c.title, c.kind === "dm" ? c.radio_name : null), ...circleTag(isMine(c.id) || (c.kind === "dm" && inMyCircle(c.public_key)))),
     make("span", { className: "when", textContent: when }),
     make("span", { className: "last", textContent: preview(c) }), ...unreadBadge(c), ...(circle ? [lights(circle)] : []));
   row.classList.toggle("unread", c.unread > 0);
@@ -50,7 +50,7 @@ function drawSide() {
   const fresh = active.filter((c) => c.unread);
   $("new-part").hidden = !fresh.length;
   $("new-list").replaceChildren(...fresh.map(chatRow));
-  fill("groups", active.filter((c) => c.channel_kind === "private"));
+  fill("groups", active.filter((c) => c.channel_kind === "private").sort((a, b) => isMine(b.id) - isMine(a.id)));
   // Somebody who is no contact any more still has a chat.
   fill("channels", active.filter((c) => isOpenChannel(c) || c.device || (c.kind === "dm" && !contactBy(c.public_key))));
   fill("left", state.conversations.filter((c) => !c.active && c.last_message), false); // only for its messages
