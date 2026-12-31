@@ -282,8 +282,8 @@ proves who sent a report, so Meshy always shows the name.
 of them, whichever it offers. The protest ones count as old after two hours without an update,
 instead of a day. Radios can be located while they send, and anyone can read an open channel.
 
-In any chat, *Bulletin* beside the message box sends one there. (The menu under the cog can show
-bulletins in chats as the plain text that was sent.) In the chat it is a card, with
+In any chat, *Bulletin* beside the message box sends one there. In the chat it is a card. *View as text* below it
+shows the sentence that was sent, and *View as card* goes back. The card comes with
 *I got this* or *Update* on it, and an *i* that explains what people without Meshy see.
 
 Each of your reports shows where it went and what became of it: *Delivered*, *Not confirmed*

@@ -757,7 +757,7 @@ function drawMessage(m, channel, room) {
   }
   row.classList.toggle("picked", confirming.has(m.id));
   row.classList.toggle("spotlit", Boolean(spotlight) && isFrom(m, spotlight));
-  row.append(...(m.invite ? inviteCard(m) : m.service && bulletinLook() === "cards" ? [chatReport(m)] : m.receipt ? [receiptNote(m)] : [make("div", { className: "bubble" }, ...quoteOf(m), ...richText(m.text))]));
+  row.append(...(m.invite ? inviteCard(m) : m.service && !asText.has(m.id) ? [chatReport(m)] : m.receipt ? [receiptNote(m)] : [make("div", { className: "bubble" }, ...quoteOf(m), ...richText(m.text))]));
   const meta = make("p", { className: "meta" }, make("time", { textContent: clock(m.created_at) }));
   if (m.direction === "in") meta.append(...signalDetail(m));
   if (m.direction === "out") {
@@ -777,7 +777,7 @@ function drawMessage(m, channel, room) {
       meta.append(" · ", act("Cancel", () => api("DELETE", `/messages/${m.id}`)));
     }
   }
-  const receipts = receiptParts(m);
+  const receipts = [...(m.service ? [viewButton(m)] : []), ...receiptParts(m)];
   row.append(meta, ...(receipts.length ? [make("div", { className: "receipts" }, ...receipts)] : []));
   return row;
 }
@@ -1097,10 +1097,7 @@ function toggleMenu(cog) {
   menu = make("div", { className: "menu" },
     pair("Colours", "theme", THEME, [["light", "Light"], ["dark", "Dark"]]),
     pair("Screen", "level", LEVEL, [["simple", "Basic"], ["advanced", "Advanced"]]),
-    ...(BULLETINS ? [
-      pair("Bulletins", "bulletins", reportSet(), [["emergency", "Emergency"], ["protest", "Protest"]], chooseSet),
-      pair("Bulletins in chats", "bulletin look", bulletinLook(), [["cards", "Cards"], ["text", "Text"]], chooseLook),
-    ] : []),
+    ...(BULLETINS ? [pair("Bulletins", "bulletins", reportSet(), [["emergency", "Emergency"], ["protest", "Protest"]], chooseSet)] : []),
     make("button", { type: "button", className: "menu-page", textContent: "All settings", onclick: () => {
       closeMenu();
       openPage("settings");
@@ -1195,7 +1192,7 @@ function drawSettings() {
       choice("Get help", "Works without internet", () => showGuide("trouble")),
       choice("How MeshCore works", "Two-way radios and messages, in plain words", showPrimer),
     ),
-    quiet(`The colours${BULLETINS ? ", the basic or advanced screen, which bulletins are offered and whether chats show them as cards or as text" : " and the basic or advanced screen"} are in the menu under the cog. They only change on this device${ADVANCED ? "" : ", and so do bulletins"}, and so does “Got it”.`),
+    quiet(`The colours${BULLETINS ? ", the basic or advanced screen, and which bulletins are offered" : " and the basic or advanced screen"} are in the menu under the cog. They only change on this device${ADVANCED ? "" : ", and so do bulletins"}, and so does “Got it”.`),
     make("p", { className: "version", textContent: /^\d/.test(state.version) ? `Meshy ${state.version}` : `Meshy · ${state.version}` }),
   ));
 }
