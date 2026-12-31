@@ -374,7 +374,7 @@ $("open-channel").onclick = () => {
     return openSheet(`Delete ${c.title}?`, sheetForm("Delete its history", [quiet("You left it, so nothing new arrives. This deletes its messages from Meshy for everyone at home, and can’t be undone.")], () => api("DELETE", `/conversations/${encodeURIComponent(c.id)}`), () => $("sheet").close()));
   }
   if (c.kind === "dm") {
-    const remove = choice("Remove from contacts", "Your messages stay here to read", () => showRemove(c));
+    const remove = removeContact(c);
     const rename = choice("Change name", "Your own name for them, which only you see", () => {
       $("sheet").close();
       editChatName();

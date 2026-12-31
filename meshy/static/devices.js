@@ -66,7 +66,7 @@ function drawDevices() {
     // Logging in changes the whole sheet.
     if (d && Boolean(d.logged_in_at) !== box.loggedIn) showDevice(d.public_key);
     else if (d) drawDeviceNow(box, d);
-    else if (!box.repeater) $("sheet").close();
+    else if (!box.repeater && !box.leaving) $("sheet").close();
   }
 }
 
@@ -279,7 +279,7 @@ function showDevice(key) {
       ...(d.lat !== null ? [choice("Show on the map", "", () => showOnMap(key))] : []),
       ...(repeater && d.logged_in_at ? [choice("Stop managing it", "Meshy forgets the password. The repeater stays as it is, and its photo stays on this computer.", () => api("DELETE", `/devices/${key}/login`).then(() => $("sheet").close(), (error) => toast(error.message)))] : []),
       ...(room && d.logged_in_at ? [choice("Log out", "Meshy forgets the password. The room stays in your list.", () => api("DELETE", `/devices/${key}/login`).then(() => $("sheet").close(), (error) => toast(error.message)))] : []),
-      ...(repeater ? [] : [choice(room ? "Remove this room" : "Remove from contacts", "Your radio forgets it. Its messages stay here.", () => showRemove({ title: d.name, public_key: key }))])),
+      ...(repeater ? [] : [removeDevice(d)])),
   );
   drawDeviceNow(now, d);
 }

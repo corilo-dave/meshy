@@ -189,6 +189,54 @@ function choice(title, about, onclick) {
   return button;
 }
 
+const HOLD_FOR = 3000; // as long as the colour takes to fill it (app.css)
+
+/** Like choice(), for what should not happen by accident: it fills with colour while it is held,
+ *  and acts once it is full. Letting go stops it, and a short press says how it works. The space
+ *  bar or Enter can be held as well. It takes the place of a page that asks "Are you sure?". */
+function holdChoice(title, about, action) {
+  const words = make("small", { textContent: about });
+  words.setAttribute("role", "status");
+  const button = make("button", { type: "button", className: "choice hold" }, title, words);
+  let timer = 0;
+  const stop = () => {
+    if (!timer) return;
+    clearTimeout(timer);
+    timer = 0;
+    button.classList.remove("holding");
+    words.textContent = "Nothing was removed. Press and hold for 3 seconds, until it is full.";
+  };
+  const start = () => {
+    if (timer || button.disabled) return;
+    button.style.minHeight = `${button.offsetHeight}px`; // it must not shrink below the finger
+    button.classList.add("holding");
+    words.textContent = "Keep holding…";
+    timer = setTimeout(async () => {
+      timer = 0;
+      if (!button.isConnected) return;
+      button.disabled = true;
+      words.textContent = "Removing…";
+      try {
+        await action();
+      } catch (error) {
+        words.textContent = error.message;
+      }
+      button.disabled = false;
+      button.classList.remove("holding");
+    }, HOLD_FOR);
+  };
+  button.onpointerdown = (event) => event.button === 0 && start();
+  button.onpointerup = button.onpointerleave = button.onpointercancel = button.onblur = stop;
+  button.oncontextmenu = (event) => event.preventDefault(); // a phone's menu for a long press
+  button.onkeydown = (event) => {
+    if (event.key !== " " && event.key !== "Enter") return;
+    event.preventDefault();
+    start();
+  };
+  button.onkeyup = stop;
+  return button;
+}
+
 /** A form that shows what went wrong, and calls done() with the answer. */
 function sheetForm(label, fields, action, done) {
   const error = make("p", { className: "error" });

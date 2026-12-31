@@ -313,7 +313,7 @@ list. A room that you are logged in to is also among your chats.
 Open one and log in with the password from its owner. A room then sends the posts you
 missed; press *Log in* again later to catch up. A sensor answers when you press *Get
 readings*. *Add or manage one*, on *My equipment*, lists those that your radio heard, takes a link, and
-explains how to make one of your own on a second radio. *Remove this room* is at the bottom of its page. The password is kept in the database on your PC. No answer can mean a wrong
+explains how to make one of your own on a second radio. *Remove this room* is at the bottom of its page: hold it for 3 seconds, until it is full of colour. The password is kept in the database on your PC. No answer can mean a wrong
 password or too great a distance: the radio cannot tell which. A room keeps its latest 32
 posts.
 

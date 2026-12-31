@@ -77,14 +77,31 @@ function showCard(person) {
   openSheet(`${person.name} is added`, ...parts);
 }
 
-function showRemove(c) {
-  const form = sheetForm("Remove", [quiet(deviceBy(c.public_key) ? "Your radio and Meshy forget it, with its password. Its messages stay here, and you can add it again." : "You won’t be able to write to each other until you add them again.")],
-    () => api("DELETE", `/contacts/${c.public_key}`), () => {
-      $("sheet").close();
-      reload().catch(() => {});
-    });
-  openSheet(`Remove ${c.title}?`, form);
-}
+const removeContact = (c) => holdChoice("Remove from contacts", "Your messages stay. You can’t write to each other until you add them again.", async () => {
+  await api("DELETE", `/contacts/${c.public_key}`);
+  $("sheet").close();
+  toast(`${c.title} is removed.`);
+  reload().catch(() => {});
+});
+
+/** A room or a sensor, from its own page. Afterwards one is back in the list of them. */
+const removeDevice = (d) => holdChoice(`Remove this ${d.kind}`, "Your radio and Meshy forget it, with its password. Its messages stay here, and you can add it again.", async () => {
+  const box = $("sheet-body").querySelector(".device-now");
+  box.leaving = true; // or else its page closes as soon as the radio has forgotten it
+  try {
+    await api("DELETE", `/contacts/${d.public_key}`);
+  } catch (error) {
+    box.leaving = false;
+    throw error;
+  }
+  await reload().catch(() => {});
+  state.people.devices = state.people.devices.filter((one) => one.public_key !== d.public_key);
+  toast(`${d.name} is removed.`);
+  if (!box.isConnected) return; // another page was opened meanwhile
+  chooseDevice(d.kind);
+  sheetsBelow = sheetsBelow.filter((page) => page.title !== d.name);
+  sheetButtons();
+});
 
 $("add-person").onclick = () => showAdd();
 $("my-card").onclick = () => (state.radio.public_key ? showShareMe() : showMe());

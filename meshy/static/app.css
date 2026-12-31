@@ -42,6 +42,7 @@
   --veil: rgb(255 255 255 / .8);
   --shade: rgb(37 51 44 / .45);
   --shadow: rgb(37 51 44 / .18);
+  --held: #f3b6c6; /* a button that fills while it is held */
   --grid: rgb(37 51 44 / .045);
   --toast: #25332c;
   --toast-ink: #ffffff;
@@ -62,6 +63,7 @@
   --page: #0c0e10;
   --panel: #14171a;
   --raised: #1e2327;
+  --held: #74304a;
   --line: #333a40;
   --edge: #56606a;
   --ink: #e6e5dc;
@@ -618,6 +620,13 @@ dialog h2 { flex: 1; font-size: 1.4rem; overflow-wrap: anywhere; }
 #sheet-body label { display: grid; gap: .3rem; font-weight: 600; }
 .choice { width: 100%; text-align: left; padding: .7rem 0; border-radius: 0; border-bottom: 1px solid var(--line); }
 .choice:last-child { border-bottom: 0; }
+/* Filled from left to right for as long as it is held: HOLD_FOR in base.js. This is how one sees
+   how far it is, so it also moves where less motion is wanted. */
+.hold { position: relative; isolation: isolate; overflow: hidden; margin-top: .7rem; padding: .7rem 1rem; border: 1.5px solid var(--edge) !important; border-radius: var(--round); touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.hold::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--held); transform: scaleX(0); transform-origin: left; transition: transform .25s ease-out; }
+.hold.holding::before { transform: none; transition: transform 3s linear; }
+.hold.holding { border-color: var(--rose) !important; }
+.hold.holding small { color: var(--ink); }
 .choice small { display: block; color: var(--quiet); font-size: .875rem; overflow-wrap: anywhere; }
 .key { font: 1rem/1.6 ui-monospace, Consolas, monospace; overflow-wrap: anywhere; background: var(--raised); border-radius: var(--round); padding: .8rem; user-select: all; -webkit-user-select: all; }
 dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .4rem 1rem; margin: 0; font-size: .875rem; }

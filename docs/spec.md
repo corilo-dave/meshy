@@ -447,6 +447,8 @@ Build order: (1) reports by hand (built); (2) summaries, and weather from a sens
 
 ### Rooms and sensors
 
+**Hold to remove** (`holdChoice` in `base.js`; the owner’s idea, 31 December 2026). Removing a room, a sensor or a contact on its page has no second page that asks. The button fills with colour while it is held for 3 seconds, and then it is done. A short press says how it works. The space bar and Enter can be held too. After a room or sensor, one is back in the list of them.
+
 Added 30 December 2026, for the advanced level only (`devices.py`, `devices.js`). Never show them at the simple level, or count them there.
 
 - A room or sensor only talks to radios that logged in. A wrong password gets no answer, so say that it may be the password or the distance. Requests run in the background: the radio must stay free for messages while an answer is on its way.
