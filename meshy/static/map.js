@@ -67,7 +67,8 @@ async function relateGroup() {
 }
 
 /** Finds what belongs to the open chat. A name in a channel proves nothing, so it is never
- *  taken for a contact: a channel only has its bulletins and the way its latest message came. */
+ *  taken for a contact: a channel only has its bulletins. Routes are only drawn when someone asks
+ *  for one, so that Clear leaves none behind. */
 function relateMap(opened = false) {
   if (!ADVANCED || !state) return;
   const c = conversation();
@@ -85,7 +86,6 @@ function relateMap(opened = false) {
   const keys = c.public_key ? [c.public_key] : groupKeys.id === c.id ? groupKeys.keys : [];
   const placed = state.people.places.filter((p) => keys.includes(p.public_key));
   const latest = [...shown.values()].filter((m) => m.direction === "in" && m.hops !== null).sort((a, b) => b.id - a.id)[0];
-  const stops = latest ? stopsOf(latest) : [];
   const bulletins = mappable().filter((s) => s.conversation_id === c.id);
   const words = [];
   const home = me();
@@ -93,14 +93,17 @@ function relateMap(opened = false) {
   else if (keys.length) words.push(`${placed.length} of ${keys.length} people you know here share a position`);
   if (latest) words.push(latest.hops ? `latest message took ${hopWords(latest.hops)}` : "latest message came directly");
   if (bulletins.length) words.push(`${bulletins.length} ${bulletins.length === 1 ? "bulletin" : "bulletins"}`);
-  related = { id: c.id, keys: new Set(keys), placed, stops, words: [c.title, ...words].join(" · ") };
+  related = { id: c.id, keys: new Set(keys), placed, stops: [], words: [c.title, ...words].join(" · ") };
   mapWords();
-  const points = [...placed, ...bulletins, ...stops.filter((stop) => stop.lat !== null && stop.name !== "You")];
+  const points = [...placed, ...bulletins];
   if (points.length && mapOpen() && $("map-canvas").clientWidth && performance.now() < fitUntil) fitTo([...(home ? [home] : []), ...points]);
   redraw();
 }
 
 const isRelated = (p) => p.public_key === chosen || (!lit().length && related.keys.has(p.public_key)) || (lit().length ? litRoutes().flatMap((way) => way.stops) : related.stops).some((stop) => stop.lat !== null && stop.lat === p.lat && stop.lon === p.lon);
+
+/** With nothing to point out, nothing is faint. */
+const fades = () => Boolean(related) && Boolean(lit().length || related.placed.length || related.bulletin);
 
 /** The line under the heading: the open chat, or else what the map shows. */
 function mapWords() {
@@ -393,7 +396,7 @@ function paint(now) {
     if (pins.includes(p)) continue;
     const [x, y] = toScreen(p);
     if (x < -20 || y < -20 || x > width + 20 || y > height + 20) continue;
-    c.globalAlpha = related && !isRelated(p) ? FAINT : 1;
+    c.globalAlpha = fades() && !isRelated(p) ? FAINT : 1;
     if (p.type === 1) drawFace(c, p.name, x, y, FACE, font);
     else drawMarker(c, p.type, x, y);
     c.globalAlpha = 1;
@@ -427,7 +430,7 @@ function paint(now) {
   for (const p of shownPlaces.reverse().sort((a, b) => near(b) - near(a))) {
     const [x, y] = toScreen(p);
     if (p === target || pins.includes(p) || x < 0 || y < 0 || x > width || y > height) continue;
-    c.globalAlpha = related && !near(p) ? FAINT : 1;
+    c.globalAlpha = fades() && !near(p) ? FAINT : 1;
     label(c, p.name, x, y, taken, font, related?.keys.has(p.public_key) ?? false, p.type === 1 ? FACE + 5 : 11);
     c.globalAlpha = 1;
   }
