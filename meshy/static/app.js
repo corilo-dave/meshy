@@ -1353,6 +1353,15 @@ function shadeByHops(signals) {
   };
 }
 
+/** What the shades mean. No words like "fainter": on a dark page the fewest hops are the lightest. */
+function hopKey(signals) {
+  const known = signals.map((s) => s.hops).filter((hops) => hops !== null);
+  const [least, most] = [Math.min(...known), Math.max(...known)];
+  return make("p", { className: "hop-key" },
+    ...(!known.length ? [] : least === most ? [make("i"), `All ${hopWords(least).toLowerCase()}`] : [hopWords(least), make("i", { className: "range" }), hopWords(most)]),
+    ...(known.length < signals.length ? [make("span", {}, make("i", { className: "unknown" }), "Hops not known")] : []));
+}
+
 const SHOWN = 48;
 const recentSignals = () => state.signals.filter((s) => s.snr !== null).slice(-SHOWN);
 
@@ -1363,7 +1372,7 @@ function drawSignals() {
   const height = (snr) => Math.max(3, Math.min(100, ((snr - low) / (high - low)) * 100));
   const latest = recent.at(-1);
   $("signal-about").textContent = latest
-    ? `Last ${recent.length} transmissions heard. Latest: ${strength(latest.snr)[1].toLowerCase()}, ${decibels(latest.snr)}. Fainter bars passed more repeaters.`
+    ? `Last ${recent.length} transmissions heard. Latest: ${strength(latest.snr)[1].toLowerCase()}, ${decibels(latest.snr)}.`
     : "Nothing heard yet.";
   $("signal-bars").ariaLabel = $("signal-about").textContent;
   const shade = shadeByHops(recent);
@@ -1383,6 +1392,7 @@ function drawSignals() {
     }),
   );
   $("signal-tip").hidden = true;
+  $("signal-key").replaceChildren(...(recent.length ? [hopKey(recent)] : []));
 
   const table = make("table", {}, make("tr", {}, ...["Time", "Signal", "Power", "Hops"].map((textContent) => make("th", { textContent }))));
   for (const s of recent.slice().reverse()) {
