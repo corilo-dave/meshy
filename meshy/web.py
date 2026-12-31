@@ -185,7 +185,7 @@ class ReportValues(BaseModel):
 
 
 class Report(BaseModel):
-    kind: Literal[tuple(kind.lower() for kind in bulletins.KINDS)]
+    kind: Literal[tuple(kind.lower() for kind in bulletins.KINDS if kind != "TELEMETRY")]
     place: str = Field(max_length=30)
     values: ReportValues
     valid: int | None = Field(default=None, ge=1, le=240)  # hours, or None if not known
@@ -227,6 +227,19 @@ class OwnPosition(BaseModel):
 
 class Power(BaseModel):
     power: int = Field(ge=1, le=30)
+
+
+class TelemetryChoice(BaseModel):
+    """What the person wants to share about a message that they received."""
+
+    hops: bool = True
+    signal: bool = True
+    route: bool = True
+    km: float | None = Field(default=None, ge=0, le=20000)
+    place: str = Field(default="", max_length=30)
+    position: tuple[float, float] | None = None
+    note: str = Field(default="", max_length=80)
+    client_id: str | None = Field(default=None, min_length=8, max_length=64)
 
 
 class RepeaterJob(BaseModel):
@@ -649,6 +662,10 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
             "summary": bulletins.summary(found),
             "automatic": chat().automatic.overview(),
         }
+
+    @api.post("/messages/{id}/telemetry")
+    async def send_telemetry(id: int, body: TelemetryChoice) -> dict:
+        return chat().telemetry(id, body.model_dump(exclude={"client_id"}), body.client_id)
 
     @api.post("/services/{id}/end")
     async def end_report(id: int, body: EndReport) -> dict:

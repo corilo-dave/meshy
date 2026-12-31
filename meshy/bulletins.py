@@ -8,6 +8,8 @@
     NOTICE - Main St: Store closed (shop), back on Monday | for now
     NOTICE - Main St, Store closed: no longer applies | ended
     ALERT - Main St: Flooding (warning), within 1 km, move uphill | for now
+    TELEMETRY - Stanley Park: heard @[Alice] at 15:26 (k3f9), 5 hops, SNR -5 dB,
+        about 24 km, via 8e>a1>2c | 6h @49.297,-123.140
     GOT IT - POWER - Lynn Valley: thanks, Alice
 
 The first word says what it is, and so how to draw it. After the bar come how long it holds,
@@ -17,6 +19,8 @@ of service is a new entry in KINDS and a way to draw it.
 A NOTICE is for everything else, in the sender's own words, with a symbol for the map. There
 can be several at one place, so what it says is a part of its name. An ALERT is the same, but
 more serious: it sounds an alarm at the homes that get it (alerts.py).
+TELEMETRY tells someone how their message arrived. The four characters name that message, as in
+receipts.py, and "via" has the repeaters on its way, by the start of their keys.
 Like every message, it proves nothing about who sent it.
 """
 
@@ -38,6 +42,7 @@ STATES = {
     "ROAD": {"closed": "bad", "difficult": "poor", "open": "good"},
     "PHONES": {"out": "bad", "weak": "poor", "working": "good"},
     "SHELTER": {"closed": "bad", "full": "poor", "open": "good"},
+    "FOOD": {"none": "bad", "running low": "poor", "available": "good"},
     # For a protest. Every Meshy shows all of them, whichever set its own menu offers.
     "GATHERING": {"ended": "bad", "moving": "poor", "here": "good"},
     "POLICE": {"moving in": "bad", "blocking": "bad", "present": "poor", "gone": "good"},
@@ -194,9 +199,64 @@ def write_notice(values: dict) -> str:
     )
 
 
+HEARD = re.compile(r"heard @\[([^\]]{1,40})\](?: at (\d{1,2}:\d{2}))?(?: \(([0-9a-z]{4})\))?")
+VIA = re.compile(r"via ((?:[0-9a-f]{2}){1,3}(?:>(?:[0-9a-f]{2}){1,3})*)")
+
+
+def read_telemetry(body: str) -> dict | None:
+    first, *parts = (part.strip() for part in body.split(","))
+    heard = HEARD.fullmatch(first)
+    if not heard:
+        return None
+    values: dict = {"about": heard[1], "heard_at": heard[2], "code": heard[3]}
+    notes = []
+    for part in parts:
+        hops = re.fullmatch(r"(\d{1,2}) hops?", part)
+        snr = _number(r"SNR (-?\d{1,2}(?:\.\d{1,2})?) dB", part, -40, 40)
+        km = _number(r"about (\d{1,5}(?:\.\d)?) km", part, 0, 20000)
+        via = VIA.fullmatch(part)
+        if part == "direct":
+            values.setdefault("hops", 0)
+        elif hops:
+            values.setdefault("hops", int(hops[1]))
+        elif snr is not None:
+            values.setdefault("snr", snr)
+        elif km is not None:
+            values.setdefault("km", km)
+        elif via:
+            values.setdefault("via", via[1].split(">"))
+        elif part:
+            notes.append(part)
+    return {**values, "note": ", ".join(notes)}
+
+
+def write_telemetry(values: dict) -> str:
+    # A name goes in as its radio writes it, because other apps look for just that.
+    name = re.sub(r"[\[\],|]", " ", values.get("about") or "").strip()
+    if not name:
+        return ""
+    first = f"heard @[{name}]"
+    if values.get("heard_at"):
+        first += f" at {values['heard_at']}"
+    if values.get("code"):
+        first += f" ({values['code']})"
+    parts = [first]
+    hops = values.get("hops")
+    if hops is not None:
+        parts.append("direct" if hops == 0 else f"{hops} hop{'' if hops == 1 else 's'}")
+    if values.get("snr") is not None:
+        parts.append(f"SNR {values['snr']:g} dB")
+    if values.get("km"):
+        parts.append(f"about {values['km']:g} km")
+    if values.get("via"):
+        parts.append("via " + ">".join(values["via"]))
+    return ", ".join([*parts, *filter(None, [_clean(values.get("note") or "")])])
+
+
 KINDS = {"WEATHER": Kind(read_weather, write_weather, "temperature")}
 KINDS["NOTICE"] = Kind(read_notice, write_notice)
 KINDS["ALERT"] = Kind(read_alert, write_notice)
+KINDS["TELEMETRY"] = Kind(read_telemetry, write_telemetry)
 KINDS |= {word: status(states) for word, states in STATES.items()}
 
 
@@ -260,8 +320,9 @@ def open_end(kind: str) -> int:
 
 
 def name_of(report: dict) -> str:
-    """What a report is about. Only a notice needs more than its place."""
-    title = report.get("values", {}).get("title")
+    """What a report is about. A notice needs more than its place, and telemetry its message."""
+    values = report.get("values", {})
+    title = values.get("title") or values.get("code")
     return f"{report['place']}, {_clean(title.replace(':', ' '))}" if title else report["place"]
 
 

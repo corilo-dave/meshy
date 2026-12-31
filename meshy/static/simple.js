@@ -101,7 +101,7 @@ const plainLine = (title, detail, className, onclick) => make("button", { type: 
 
 /** What matters now, above everything else: calls for help, your check-in, practice. */
 function plainNews() {
-  const open = services.filter((s) => !s.ended);
+  const open = services.filter((s) => !s.ended && s.kind !== "telemetry");
   const rest = open.length > 1 ? ` and ${open.length - 1} more` : "";
   // Always there, so that everyone knows where to look and where to report.
   const lost = services.find((s) => s.status === "failed");

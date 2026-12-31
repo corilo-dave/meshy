@@ -9,4 +9,5 @@ const LEVEL = localStorage.getItem("level") === "advanced" ? "advanced" : "simpl
 const ADVANCED = LEVEL === "advanced";
 document.documentElement.dataset.theme = THEME;
 document.documentElement.dataset.level = LEVEL;
+document.documentElement.dataset.bulletins = localStorage.getItem("bulletins") === "protest" ? "protest" : "emergency"; // for the pigeon
 document.querySelector("meta[name=theme-color]").content = THEME === "dark" ? "#14171a" : "#ffffff";

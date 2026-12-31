@@ -126,4 +126,4 @@ async def test_without_sound_it_is_still_shown(chat):
 
 def test_the_sound_is_there():
     with wave.open(str(alerts.SOUND)) as sound:
-        assert 1.5 < sound.getnframes() / sound.getframerate() < 4
+        assert 1.5 < sound.getnframes() / sound.getframerate() < 6

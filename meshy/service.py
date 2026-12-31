@@ -33,6 +33,7 @@ from .radio import (
 log = logging.getLogger("meshy")
 
 TEXT_BYTES = 160
+TELEMETRY_HOURS = 6  # on the map
 ECHO_TIME = 180  # seconds in which a repeater can still pass on a private message
 CHANNEL_NAME_BYTES = 31
 PUBLIC_SECRET = bytes.fromhex("8b3387e9c5cdea6ac9e5edbaa115cd72")
@@ -719,6 +720,40 @@ class ChatService:
         if not bulletins.is_report(bulletins.read(text)):
             raise Refused("bad_report", "Say where it is, and what you see.")
         return self.send(conversation, client_id, text)
+
+    def telemetry(self, id: int, wanted: dict, client_id: str | None) -> dict:
+        """Tell the sender of a message how it arrived here. What is in `wanted` was chosen by
+        the person: nothing about this place goes out by itself. Without a client_id it only
+        shows the text."""
+        message = self.db.message(id)
+        if not message or message["direction"] != "in" or message["receipt"]:
+            raise Refused("not_found", "That is not someone's message.", 404)
+        chat = self.conversation(message["conversation_id"])
+        room = self._is_room(self.db.conversation(chat["id"]))
+        name = self.db.signed_as(message) or chat.get("radio_name") or chat["title"]
+        heard = time.strftime("%H:%M", time.localtime(message["created_at"]))
+        values = {"about": name, "heard_at": heard, "code": receipts.code(message, room)}
+        if wanted["hops"]:
+            values["hops"] = message["hops"]
+        if wanted["signal"]:
+            values["snr"] = message["snr"]
+        path = (message["path"] or "").split()
+        if wanted["route"] and len(path) == message["hops"]:
+            values["via"] = path
+        values |= {"km": wanted["km"], "note": wanted["note"]}
+        place, position = wanted["place"] or "Somewhere", wanted["position"]
+
+        def text() -> str:
+            return bulletins.write("telemetry", place, values, TELEMETRY_HOURS, None, position)
+
+        if len(text().encode()) > chat["limit"] and "via" in values:
+            values["via"] = [key[:2] for key in path]  # usually still enough to tell them apart
+        if len(text().encode()) > chat["limit"]:
+            values.pop("via", None)  # the hops still say how many
+        size = len(text().encode())
+        if not client_id:
+            return {"text": text(), "bytes": size, "limit": chat["limit"]}
+        return {"message": self.report(chat["id"], client_id, text())}
 
     def end_report(self, id: int, client_id: str) -> dict:
         """Tell everyone who got a report of ours that it is over."""

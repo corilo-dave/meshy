@@ -323,7 +323,8 @@ def test_the_two_sets_offer_what_exists():
     script = (Path(bulletins.__file__).parent / "static" / "services.js").read_text("utf-8")
     sets = script[script.index("const SETS") : script.index("const reportSet")]
     offered = set(re.findall(r'"(\w+)"', sets))
-    assert offered == {kind.lower() for kind in bulletins.KINDS}
+    # Telemetry is about one message, so it starts from there.
+    assert offered == {kind.lower() for kind in bulletins.KINDS} - {"telemetry"}
     fast = re.search(r"const FAST = \[(.*)\];", script)[1]
     assert tuple(re.findall(r'"(\w+)"', fast.upper())) == bulletins.FAST
 

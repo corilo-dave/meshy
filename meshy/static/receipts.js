@@ -49,6 +49,7 @@ function receiptParts(m) {
     };
     parts.push(button);
   }
+  parts.push(...telemetryParts(m));
   return parts;
 }
 

@@ -8,7 +8,7 @@ internet.
 
 - **Check in:** *I'm OK* and *I need help* reach your people at once.
 - **Practise:** Meshy checks that it works, and reminds you to try again.
-- **Report** power, water, roads, phones, shelters and the weather, on a map.
+- **Report** power, water, food, shelters, phones, roads and the weather, on a map.
 - **Two screens:** *Basic*, with a guide for everything, and *Advanced*, with radio figures.
 
 **It does not reach 911 or any emergency service.** Messages can get lost, and depend on
@@ -201,6 +201,12 @@ where every four characters stand for one message. Tick *Ask them to confirm* wh
 It is never sent by itself, only once for each message, and not in an open channel after three
 answers, because everyone shares the airtime.
 
+**Telemetry** (*Advanced*), below a message, tells its sender how it arrived at your radio: hops, signal,
+repeaters, distance, and your place if you choose so. In Meshy it is a card, a sign on the map with
+the way drawn, and a line below the message that it is about. Others read:
+
+    TELEMETRY - Stanley Park: heard @[Alice] at 15:26 (k3f9), 5 hops, SNR -5 dB, via 8e>a1>2c | 6h
+
 **Passed on by a repeater** means that your radio heard a repeater send your message on, so it got
 out. It costs nothing. It does not mean that anyone read it, and not hearing it proves nothing.
 
@@ -240,7 +246,7 @@ switching it off. Do those with a cable. This has only been tried with the simul
 
 ## Bulletins
 
-People can report the power, water, roads, phones, shelters and the weather. Open
+People can report the power, water, food, shelters, phones, roads and the weather. Open
 *Bulletins*, on the main screen (*Basic*) or beside *Chats* and *People* (*Advanced*), and press *Report
 something*. For anything else, such as "Store closed", choose *Other*: say what it is, and pick a
 symbol for the map. Others with Meshy see a card, and a sign on the map until the report ends. In
