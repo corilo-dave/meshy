@@ -95,7 +95,8 @@ so sign your messages. On the phone, *Settings* also shows how to put an icon on
 screen.
 
 An older `config.toml` may say `host = "127.0.0.1"`, which keeps Meshy to this PC. Change
-it to `"0.0.0.0"`. Turn off sleep in Windows while you use it. If the router gives the PC
+it to `"0.0.0.0"`. While the PC is plugged in, Meshy keeps it
+awake (*Settings*, *Keep it awake*). On battery Windows still puts it to sleep, and then no alarm sounds. If the router gives the PC
 a new address, printed codes stop working, so reserve its address in the router if you
 can. Never forward this port from the internet.
 

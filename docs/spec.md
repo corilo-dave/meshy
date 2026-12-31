@@ -502,7 +502,7 @@ Finish and test each step before starting the next.
 New-NetFirewallRule -DisplayName "Meshy phones" -Direction Inbound -Protocol TCP -LocalPort 8080 -RemoteAddress LocalSubnet -Action Allow
 ```
 
-- Turn off sleep while the server runs.
+- The PC stays awake while the server runs and it is plugged in (`awake.py`, the owner’s wish, 30 December 2026, after a sleeping laptop missed ten minutes). On battery, Windows ends such a request about five minutes after the sleep time, so say so and promise nothing. Never for a simulated radio or a test.
 - On start-up, print the access code and one `http://<address>:8080` line for each local network address.
 - In Safari, use *Share*, then *Add to Home Screen* for an icon. The access code may be needed again there.
 

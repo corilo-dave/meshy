@@ -14,6 +14,7 @@ from pathlib import Path
 
 from . import radio
 from .alerts import Alerts
+from .awake import Awake, Power
 from .config import RadioConfig
 from .db import Database
 from .errors import Refused
@@ -37,6 +38,7 @@ class Radios:
         publish: Callable[[str, dict], None],
         factory: Callable[[RadioSetup, int], Callable[[], radio.Radio]],
         speaker: Callable[[bool], None] | None = None,
+        power: Power | None = None,
     ):
         self.config = config
         self.path = path
@@ -44,6 +46,7 @@ class Radios:
         self._factory = factory
         self.home = Database(path)
         self.alerts = Alerts(self.home, publish, speaker)
+        self.awake = Awake(self.home, publish, power)
         self._task: asyncio.Task | None = None
         self._later: set[asyncio.Task] = set()
         self._lock = asyncio.Lock()  # one change at a time
@@ -79,6 +82,7 @@ class Radios:
 
     async def close(self) -> None:
         self.alerts.close()
+        self.awake.close()
         await self._leave()
         for task in [*self._later, self._task]:
             if task:

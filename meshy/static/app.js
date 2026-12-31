@@ -122,6 +122,11 @@ const onUpdate = {
     drawAlarm();
     refreshHome(0);
   },
+  awake(awake) {
+    if (!state) return;
+    state.awake = awake;
+    drawSettings();
+  },
   radios({ radios }) {
     if (!state) return;
     state.radios = radios;
@@ -1151,6 +1156,7 @@ function drawSettings() {
       choice("Share Meshy", "A link to download it, for a neighbour’s computer", showShareMeshy),
     ),
     card("Alerts", ...alarmSettings()),
+    ...(state.awake.can ? [card("The computer that runs Meshy", settingSwitch("Keep it awake", awakeWords(), state.awake.wanted, (on) => api("PUT", "/awake", { marked: on }).catch((error) => toast(error.message))))] : []),
     ...(ADVANCED ? [] : [card("Bulletins", ...(BULLETINS ? [settingSwitch("For a protest", "Offers gatherings, police and medics, instead of power and water", reportSet() === "protest", (on) => chooseSet(on ? "protest" : "emergency"))] : []), settingSwitch("Use bulletins on this screen", "Report power, water, roads and more. Advanced always has them, with a map", BULLETINS, (on) => changeView("basic bulletins", on ? "on" : "off")))]),
     card("Got it",
       settingSwitch("Also in open channels", "Private messages and groups always have it. In a channel, every answer takes airtime from everyone nearby", localStorage.getItem("got in channels") === "on", (on) => {
@@ -1165,6 +1171,14 @@ function drawSettings() {
     quiet(ADVANCED ? "The sun or moon changes the colours, and the robot pigeon leads back to the basic screen. Which bulletins are offered is in the menu under the cog. All of that only changes on this device, and so does “Got it”." : "The sun or moon changes the colours, and the pigeon leads to the advanced screen. They only change on this device, and so do bulletins and “Got it”."),
     make("p", { className: "version", textContent: /^\d/.test(state.version) ? `Meshy ${state.version}` : `Meshy · ${state.version}` }),
   ));
+}
+
+/** Say only what is so: on battery, Windows does as it likes. */
+function awakeWords() {
+  const { wanted, plugged_in: plugged, holding } = state.awake;
+  if (!plugged) return "It is on battery now, so Windows can put it to sleep, and then no alarm sounds. Plug it in";
+  if (!wanted) return "When it sleeps, no message comes in and no alarm sounds";
+  return holding ? "It stays awake while it is plugged in and Meshy runs. The screen can still turn off" : "Windows did not agree. Turn off sleep in the settings of Windows";
 }
 
 const DOWNLOAD = "https://github.com/corilo-dave/meshy/releases/latest";

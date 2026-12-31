@@ -30,6 +30,7 @@ from pydantic import BaseModel, Field
 
 from . import alerts, bulletins, health, radio, regions
 from .alerts import pc_speaker
+from .awake import pc_power
 from .config import Config
 from .db import SESSION_SECONDS, Database
 from .emergency import Emergency
@@ -348,23 +349,25 @@ def failure(status: int, code: str, message: str) -> JSONResponse:
 
 def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None = None) -> FastAPI:
     """`make_radio` replaces the configured radio in tests. Neither they nor a simulated radio
-    ever sound the alarm on this PC."""
+    ever sound the alarm on this PC, or keep it awake."""
 
     @contextlib.asynccontextmanager
     async def lifespan(app: FastAPI):
-        speaker = None if make_radio or config.radio.transport == "fake" else pc_speaker()
+        pretend = make_radio or config.radio.transport == "fake"
+        speaker, power = (None, None) if pretend else (pc_speaker(), pc_power())
         demos: dict[int, DemoRadio] = {}  # the simulated radios remember what they were told
 
         def factory(setup: RadioSetup, id: int):
             return make_radio or make_radio_factory(setup, id, demos)
 
         app.state.radios = radios = Radios(
-            config.radio, database_path(config), hub.publish, factory, speaker
+            config.radio, database_path(config), hub.publish, factory, speaker, power
         )
         app.state.code = access_code(config, radios.home)
         if welcome:
             print_welcome(app.state.code, *welcome)
         radios.start()
+        radios.awake.start()
         yield
         await radios.close()
 
@@ -458,6 +461,7 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
     async def state(request: Request) -> dict:
         return {
             "alert": app.state.radios.alerts.overview(),
+            "awake": app.state.radios.awake.overview(),
             "on_pc": _on_this_pc(request),
             "radio": chat().radio_state(),
             "radios": app.state.radios.overview(),
@@ -486,6 +490,10 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
     @api.put("/alert/sound", status_code=204)
     async def set_alert_sound(body: Marked) -> None:
         app.state.radios.alerts.set_sound(body.marked)
+
+    @api.put("/awake", status_code=204)
+    async def set_awake(body: Marked) -> None:
+        app.state.radios.awake.set_wanted(body.marked)
 
     @api.get("/health")
     async def check() -> dict:
