@@ -70,6 +70,13 @@ const onUpdate = {
     drawHome();
     drawUpdate();
   },
+  photos({ photos }) {
+    if (!state) return;
+    state.photos = photos;
+    drawFacts();
+    drawDevices();
+    photoChanged();
+  },
   plan({ plan }) {
     if (!state) return;
     state.plan = plan;

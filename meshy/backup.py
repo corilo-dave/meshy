@@ -1,24 +1,29 @@
 """A radio in a file: who it is, its settings, groups and people.
 
 The shape is the one that the MeshCore app writes and reads, as other projects describe it
-(MeckExport.h of pelgraine/Meck), so that a file can go either way. "meshy" is ours, and others
-skip it. Frequencies are in kHz and bandwidths in Hz there, and positions are text.
+(MeckExport.h of pelgraine/Meck), so that a file can go either way. "meshy" is
+ours, with the photos, and others skip it. Frequencies are in kHz and bandwidths in Hz there, and
+positions are text.
 
 The file holds the private key and the keys of the groups. Whoever has it can write as this radio
 and read along, so it is never kept here or logged: the page saves it where the person wants.
 """
 
+import contextlib
 import json
 import re
 import time
+from base64 import b64decode, b64encode
 from dataclasses import dataclass
 
 from .cards import short_name
 from .errors import Refused
+from .photos import clean
 from .radio import Contact, RadioInfo
 from .regions import Region
 
-MOST_BYTES = 2_000_000
+MOST_BYTES = 30_000_000  # with photos. Without, one hardly has 100 kB
+MOST_PHOTOS = 30
 KINDS = (1, 2, 3, 4)  # person, repeater, room, sensor
 
 
@@ -36,6 +41,7 @@ class Backup:
     contacts: tuple[Contact, ...]
     nicknames: dict[str, str]
     made_at: int | None
+    photos: dict[str, bytes]  # by key: of this radio, and of repeaters
 
 
 def write(
@@ -44,6 +50,7 @@ def write(
     channels: list[tuple[str, bytes]],
     contacts: list[Contact],
     nicknames: dict[str, str],
+    photos: dict[str, bytes] | None = None,
 ) -> dict:
     lat, lon = info.position or (0, 0)
     return {
@@ -78,7 +85,11 @@ def write(
             }
             for person in contacts
         ],
-        "meshy": {"made_at": int(time.time()), "model": info.model},
+        "meshy": {
+            "made_at": int(time.time()),
+            "model": info.model,
+            "photos": {k: b64encode(photo).decode() for k, photo in (photos or {}).items()},
+        },
     }
 
 
@@ -147,6 +158,17 @@ def _contact(data: dict) -> Contact | None:
     )
 
 
+def _photos(data: dict) -> dict[str, bytes]:
+    """Those that are photos. A damaged one is no reason to refuse the rest."""
+    found = {}
+    for key, text in list(_part(data, "photos").items())[:MOST_PHOTOS]:
+        if not _hex(key, 32) or not isinstance(text, str):
+            continue
+        with contextlib.suppress(Refused, ValueError):
+            found[_hex(key, 32)] = clean(b64decode(text, validate=True))
+    return found
+
+
 def read(text: str) -> Backup:
     try:
         data = json.loads(text)
@@ -189,4 +211,5 @@ def read(text: str) -> Backup:
             if person and isinstance(one.get("custom_name"), str) and one["custom_name"].strip()
         },
         made_at=int(made) if made else None,
+        photos=_photos(_part(data, "meshy")),
     )

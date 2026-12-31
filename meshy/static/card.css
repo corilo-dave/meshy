@@ -42,6 +42,14 @@ td input { width: 100%; }
 .checks li::before { content: "☐ "; font-size: 1.25rem; line-height: 1; }
 .printed { color: #555; font-size: .8rem; }
 
+#repeater-list { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem 1.2rem; list-style: none; padding: 0; }
+#repeater-list li { display: flex; align-items: center; gap: .7rem; min-width: 0; margin: 0; break-inside: avoid; }
+#repeater-list img { flex: none; width: 5.4rem; height: 4rem; border: 1px solid #999; object-fit: contain; }
+#repeater-list div { flex: 1; min-width: 0; }
+#repeater-list b { display: block; overflow-wrap: anywhere; }
+#repeater-list input { width: 100%; }
+@media (max-width: 34rem) { #repeater-list { grid-template-columns: 1fr; } }
+
 @media print {
   @page { margin: 11mm 13mm; }
   nav { display: none; }
@@ -56,4 +64,8 @@ td input { width: 100%; }
   .checks li, li { margin: .1rem 0; }
   #photo { width: 9.5rem; }
   #photo img { max-height: 6.2rem; }
+  #repeater-list img { width: 4.6rem; height: 3.3rem; }
+  /* Both sides of one sheet, also with four repeaters */
+  .with-repeaters h2 { margin-top: .4rem; }
+  .with-repeaters input { height: 1.5rem; }
 }

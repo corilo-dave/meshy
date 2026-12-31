@@ -250,6 +250,7 @@ const STEPS = {
       ...(state.people.contacts.length ? [choice("What I call someone", "Only you see it", () => guideTo("rename")), choice("Remove someone", "", () => guideTo("remove"))] : []),
       choice("Leave a group or channel", "", () => guideTo("leave")),
       choice("Add a radio, or use another", "This one is " + (state.radio.name || "not connected yet"), () => guideTo("radio")),
+      choice("The photo of my radio", "So that anyone at home can recognize it", showRadios),
       choice("My own name", localStorage.getItem("my name") || "Not set on this device", () => guideTo("name")),
       choice("How Meshy looks", "Dark colours, or more detail", () => guideTo("look")),
     )],
@@ -603,7 +604,7 @@ const STEPS = {
   paper: {
     title: "Put it on paper",
     draw: () => [
-      say("Print one sheet that anyone at home can follow, even if they have never used this. It has your radio’s name, the address and the access code. You can add a photo of the radio."),
+      say("Print one sheet that anyone at home can follow, even if they have never used this. It has your radio’s name and photo, the address and the access code, and the repeaters that you look after."),
       big("Open the sheet", () => {
         markPlan("paper");
         location.href = "/card";

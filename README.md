@@ -48,8 +48,9 @@ options*, *Send to*, *Desktop (create shortcut)*, and name it Meshy.
 
 **For the rest of the household,** open *Settings* (*Advanced*: at the top of *My equipment*; *Basic*: *Everything else*) and choose
 *Print emergency instructions*. That is one sheet, filled in with your own radio, address
-and access code, for someone who has never used it. You can add a photo of your radio to it.
-The photo stays in `data` on your PC.
+and access code, for someone who has never used it. It has the photo
+of the active radio, and *Our repeaters*: photo, name and place of those that you look after. Write in the box where each
+one is, if the distance is not enough.
 
 **By hand:**
 
@@ -84,11 +85,17 @@ Windows. Everyone you want to reach needs the same region setting. *Set up* on y
 radio changes it, in *My equipment* (*Advanced*) or in *Settings* (*Basic*). Close the MeshCore app, if you use it: a radio talks to one thing at a time.
 
 **Back up your radio.** *Set up and share*, *A backup of the radio* saves one file with all that makes it yours: its
-identity, name, region, groups and people. If it breaks, put the file on a new radio, which takes its place: for
+identity, name, region, groups and people, and the photos of it and of your repeaters. If it breaks, put the file on a new radio, which takes its place: for
 everyone else it is the same radio, and your messages go on in Meshy. Or only add the groups, people and region, for a
 second radio. What is on that radio already stays. *Check everything* tells you when a backup is missing, or older than your groups.
 **Whoever has the file can write as you and read your groups**, so keep it on a USB stick with your papers. Messages are
 not in it. The file has the shape that other projects describe for the MeshCore app's own, but that app itself was not tried.
+
+**A photo of each radio and repeater** helps anyone at home to recognise it. Meshy asks for one when you add a radio or log in
+to a repeater. *Add a photo*, *Change photo* and *Remove photo* are on its card in *My equipment* (*Advanced*), and for
+radios also in *Settings*, your radio (*Basic*). On a phone you can take it right there. Photos are made smaller, and lose what a phone
+hides in them, such as the place. They stay in `data` on your PC, and are never sent over the mesh. A new radio that takes
+the place of a broken one keeps its own photo. The one photo from before now belongs to your first radio.
 
 **More than one radio.** Press *Add a radio* in *My equipment* (*Advanced*), or in *Settings*, your radio (*Basic*). One is in
 active at a time, and is marked so: a bar on top of every page has its name and its colour. Press it

@@ -19,7 +19,9 @@ from .alerts import Alerts
 from .awake import Awake, Power
 from .config import RadioConfig
 from .db import Database
+from .devices import REPEATER
 from .errors import Refused
+from .photos import Photos
 from .radio_setup import RadioSetup
 from .service import ChatService, channel_id, radio_change
 
@@ -65,6 +67,9 @@ class Radios:
         if FIRST not in self.known:
             name, key = self.home.get("radio_name") or "", self.home.get("radio_key") or ""
             self.known[FIRST] = {"id": FIRST, "name": name, "key": key}
+        self.photos = Photos(path.with_name(f"{path.stem}-photos"))
+        self._old_photo = path.with_name(f"{path.stem}-radio.jpg")
+        self.photos.adopt(self._old_photo, self.known[FIRST]["key"])
         self._real = FIRST  # what comes back after looking around
         now = int(self.home.get("radio_now") or FIRST)
         self._open(now if now in self.known else FIRST)
@@ -138,6 +143,8 @@ class Radios:
                 self.known[id] = now
                 self._save()
                 self._tell("radios", {"radios": self.overview()})
+                if id == FIRST and self.photos.adopt(self._old_photo, now["key"]):
+                    self._photos_changed()
         self._tell(kind, body)
 
     # Setting up a radio that is not in use. Its messages are left alone: they wait on it.
@@ -212,6 +219,25 @@ class Radios:
         self.home.set("plan", json.dumps([*others, part] if done else others))
         self._tell("plan", {"plan": self.plan()})
 
+    # Photos, of one's radios and of the repeaters that one logged in to (photos.py)
+
+    def _photos_changed(self) -> None:
+        self._tell("photos", {"photos": self.photos.overview()})
+
+    def _repeaters(self, db: Database) -> list[str]:
+        return [device["public_key"] for device in db.devices() if device["type"] == REPEATER]
+
+    def save_photo(self, key: str, data: bytes) -> None:
+        self._must_be_real()
+        if key not in [*(e["key"] for e in self.known.values()), *self._repeaters(self.db)]:
+            raise Refused("not_found", "There is no such radio.", 404)
+        self.photos.save(key, data)
+        self._photos_changed()
+
+    def remove_photo(self, key: str) -> None:
+        self.photos.remove(key)
+        self._photos_changed()
+
     # A radio in a file (backup.py)
 
     async def _use(self, id: int, command: str, *values):
@@ -258,7 +284,9 @@ class Radios:
             channels = [c for c in await self._channels_of(id, info) if c[0]]
             contacts = await self._use(id, "contacts")
             with self._database(id) as db:
-                file = backup.write(info, key, channels, contacts, db.nicknames())
+                owned = [info.public_key, *self._repeaters(db)]
+                photos = {k: photo for k in owned if (photo := self.photos.get(k))}
+                file = backup.write(info, key, channels, contacts, db.nicknames(), photos)
                 if key:
                     seen = [channel_id(secret) for _, secret in channels]
                     db.set("backup", json.dumps({"at": int(time.time()), "channels": seen}))
@@ -278,6 +306,7 @@ class Radios:
             "groups": [name for name, _ in file.channels],
             "contacts": len(file.contacts),
             "made_at": file.made_at,
+            "photos": len(file.photos),
         }
 
     def restore(self, id: int, file: backup.Backup, whole: bool) -> None:
@@ -321,6 +350,7 @@ class Radios:
                 now = (await self._use(id, "read_info")).public_key
                 if now != info.public_key:
                     new_key = now
+                    self.photos.move(info.public_key, now)  # it shows the box, not who it was
                     self._rebind(id, now)
             steps = self._settings_of(file, info, whole)
             there = await self._channels_of(id, info)
@@ -356,6 +386,11 @@ class Radios:
                     seen = [channel_id(secret) for _, secret in file.channels]
                     at = file.made_at or int(time.time())
                     db.set("backup", json.dumps({"at": at, "channels": seen}))
+            for key, photo in file.photos.items():
+                # Only a radio that takes its place looks like it. One that is here stays.
+                if (whole or key != file.public_key) and not self.photos.get(key):
+                    self.photos.save(key, photo)
+            self._photos_changed()
             left = len(channels) - groups + len(people) - added
             return {"groups": groups, "contacts": added, "left_out": left}
         finally:
@@ -565,8 +600,11 @@ class Radios:
             if id == FIRST or id == self.now:
                 raise Refused("in_use", "Meshy still needs that one.", 409)
             await self._leave()
-            if not self.known.pop(id, None):
+            gone = self.known.pop(id, None)
+            if not gone:
                 raise Refused("not_found", "Meshy does not know that radio.", 404)
+            if gone["key"]:
+                self.remove_photo(gone["key"])
             self._save()
             self._delete(id)
             self._tell("radios", {"radios": self.overview()})

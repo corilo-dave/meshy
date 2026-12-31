@@ -33,9 +33,11 @@ from .alerts import pc_speaker
 from .awake import pc_power
 from .config import Config
 from .db import SESSION_SECONDS, Database
+from .devices import ADMIN, REPEATER
 from .emergency import Emergency
 from .fake_radio import DemoRadio
 from .groups import Groups
+from .photos import MOST_BYTES as PHOTO_BYTES
 from .radio_setup import RadioSetup, open_windows_settings, usb_ports
 from .radios import COLOURS, PRETEND, Radios
 from .service import ChatService, Refused
@@ -50,7 +52,6 @@ mimetypes.add_type("text/javascript", ".js")
 mimetypes.add_type("text/javascript", ".mjs")
 LOGIN_TRIES = 5
 LOGIN_WAIT = 60
-PHOTO_BYTES = 3_000_000
 
 
 class Pages:
@@ -282,12 +283,6 @@ def database_path(config: Config) -> Path:
     return path.with_name(f"{path.stem}-fake{path.suffix}") if fake else path
 
 
-def photo_path(config: Config) -> Path:
-    """A photo of the owner's radio, for the printed instructions."""
-    database = database_path(config)
-    return database.with_name(f"{database.stem}-radio.jpg")
-
-
 def maps_path(config: Config) -> Path:
     """Where tools/get_maps.py puts the offline maps: beside the database."""
     return Path(config.data.path).parent / "maps"
@@ -424,6 +419,10 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
         response.headers["X-Content-Type-Options"] = "nosniff"
         api = request.url.path.startswith("/api/")
         response.headers["Cache-Control"] = "no-store" if api else "no-cache"
+        photo = request.url.path.startswith("/api/photos/") and request.url.query
+        if photo and response.status_code == 200:
+            # Its address changes with it, so a list that is drawn again need not load it again.
+            response.headers["Cache-Control"] = "private, max-age=31536000, immutable"
         return response
 
     @app.exception_handler(Refused)
@@ -490,6 +489,7 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
             "awake": app.state.radios.awake.overview(),
             "update": app.state.updates.overview(),
             "plan": app.state.radios.plan(),
+            "photos": app.state.radios.photos.overview(),
             "on_pc": _on_this_pc(request),
             "radio": chat().radio_state(),
             "radios": app.state.radios.overview(),
@@ -622,30 +622,31 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
             "phones": phone_addresses(host, port),
             "access_code": app.state.code,
             "usb": config.radio.transport == "serial",
-            "photo": photo_path(config).is_file(),
+            # Those that the owner is an admin of. Who only looks at one cannot do much with it.
+            "repeaters": [
+                {key: device[key] for key in ("public_key", "name", "lat", "lon")}
+                for device in chat().db.devices()
+                if device["type"] == REPEATER and device["role"] == ADMIN
+            ],
         }
 
-    @api.get("/card/photo")
-    async def photo() -> FileResponse:
-        if not photo_path(config).is_file():
-            raise Refused("not_found", "There is no photo yet.", 404)
-        return FileResponse(photo_path(config), media_type="image/jpeg")
+    @api.get("/photos/{key}")
+    async def photo(key: str) -> FileResponse:
+        return FileResponse(app.state.radios.photos.path(key), media_type="image/jpeg")
 
-    @api.put("/card/photo", status_code=204)
-    async def save_photo(request: Request) -> None:
+    @api.put("/photos/{key}", status_code=204)
+    async def save_photo(key: str, request: Request) -> None:
         """The page makes it a small JPEG first, which also drops the place it was taken."""
         data = bytearray()
         async for part in request.stream():
             data += part
             if len(data) > PHOTO_BYTES:
                 raise Refused("too_large", "That photo is too large.", 413)
-        if not data.startswith(b"\xff\xd8\xff"):
-            raise Refused("bad_photo", "That is not a photo Meshy can use.")
-        photo_path(config).write_bytes(data)
+        app.state.radios.save_photo(key, bytes(data))
 
-    @api.delete("/card/photo", status_code=204)
-    async def remove_photo() -> None:
-        photo_path(config).unlink(missing_ok=True)
+    @api.delete("/photos/{key}", status_code=204)
+    async def remove_photo(key: str) -> None:
+        app.state.radios.remove_photo(key)
 
     @api.get("/contacts")
     async def contacts() -> dict:

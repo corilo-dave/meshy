@@ -30,7 +30,7 @@ function deviceRow(d) {
   const main = quietNow ? (status ? `Checked ${ago(status.at)}` : "Not checked yet") : d.latest.length ? d.latest.slice(0, 3).map(readingWords).join(" · ") : deviceWords(d);
   const row = make("button", { className: "conversation with-face", onclick: open }, deviceFace(d.kind), make("span", { className: "name", textContent: d.name }), make("span", { className: "when" }, ...(d.hops === null ? [] : route(d.hops))), make("span", { className: "last", textContent: main }));
   const about = aboutButton(d.name, () => showDevice(d.public_key));
-  if (looksAfter) return make("li", { className: "repeater" }, make("div", { className: "person" }, row, about), repeaterSummary(d));
+  if (looksAfter) return make("li", { className: "repeater" }, make("div", { className: "person" }, row, about), ...(d.kind === "repeater" ? [make("div", { className: "device-photo" }, ...photoPart(d.public_key, d.name))] : []), repeaterSummary(d));
   return make("li", { className: "person" }, row, about);
 }
 
@@ -261,6 +261,8 @@ function showDevice(key) {
       : room
       ? "A room is a radio that keeps the latest messages for everyone who logs in, and sends you what you missed."
       : "A sensor is a radio that measures something. It answers when you ask, once you are logged in."),
+    // First, because right after logging in one may be standing beside it.
+    ...(repeater && d.logged_in_at ? photoPart(key, d.name) : []),
     now,
     login,
     quiet(d.logged_in_at
@@ -271,7 +273,7 @@ function showDevice(key) {
     facts,
     make("div", {},
       ...(d.lat !== null ? [choice("Show on the map", "", () => showOnMap(key))] : []),
-      ...(repeater && d.logged_in_at ? [choice("Stop managing it", "Meshy forgets the password. The repeater stays as it is.", () => api("DELETE", `/devices/${key}/login`).then(() => $("sheet").close(), (error) => toast(error.message)))] : []),
+      ...(repeater && d.logged_in_at ? [choice("Stop managing it", "Meshy forgets the password. The repeater stays as it is, and its photo stays on this computer.", () => api("DELETE", `/devices/${key}/login`).then(() => $("sheet").close(), (error) => toast(error.message)))] : []),
       ...(room && d.logged_in_at ? [choice("Log out", "Meshy forgets the password. The room stays in your list.", () => api("DELETE", `/devices/${key}/login`).then(() => $("sheet").close(), (error) => toast(error.message)))] : []),
       ...(repeater ? [] : [choice(room ? "Remove this room" : "Remove from contacts", "Your radio forgets it. Its messages stay here.", () => showRemove({ title: d.name, public_key: key }))])),
   );

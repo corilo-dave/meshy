@@ -154,11 +154,47 @@ function chooseColour(r) {
     make("div", { className: "colours" }, ...Object.entries(RADIO_COLOURS).map(([colour, words]) => make("button", { type: "button", ariaPressed: String(colour === now_), data: { colour }, onclick: () => api("PUT", `/radios/${r.id}/colour`, { colour }).then(() => $("sheet").close(), (error) => toast(error.message)) }, make("i"), words))));
 }
 
+// Photos (photo.js): each radio and repeater has its own, by its key.
+
+const photoOf = (key) => state.photos[key];
+
+function photoButton(key, words, className) {
+  const button = make("button", { type: "button", className, textContent: words, data: { focus: `photo ${words} ${key}` } });
+  button.onclick = async () => {
+    const file = await choosePhoto();
+    if (!file) return;
+    button.disabled = true;
+    await savePhoto(key, file).then(() => toast("Saved. It stays on your computer."), (error) => toast(error.message));
+    button.disabled = false;
+  };
+  return button;
+}
+
+/** The photo with what one can do with it, or a word on why to take one. */
+function photoPart(key, name) {
+  if (!key || state.looking_around) return [];
+  if (!photoOf(key)) return [make("div", { className: "photo-wanted" }, make("p", { textContent: "Add a photo, so anyone at home can recognize it." }), photoButton(key, "Add a photo", "secondary"))];
+  const remove = make("button", { type: "button", className: "plain", textContent: "Remove photo", data: { focus: `photo remove ${key}` }, onclick: () => openSheet("Remove the photo?", make("img", { className: "photo large", src: photoAddress(key, photoOf(key)), alt: `Photo of ${name}` }), quiet("It is deleted from this computer, for everyone at home."), sheetForm("Remove it", [], () => removePhoto(key), () => $("sheet").close())) });
+  return [make("figure", { className: "photo-now" },
+    make("button", { type: "button", className: "photo-open", title: "Show it larger", ariaLabel: `Show the photo of ${name} larger`, onclick: () => openSheet(name, make("img", { className: "photo large", src: photoAddress(key, photoOf(key)), alt: `Photo of ${name}` })) },
+      make("img", { className: "photo", src: photoAddress(key, photoOf(key)), alt: `Photo of ${name}`, decoding: "sync" })),
+    make("figcaption", {}, photoButton(key, "Change photo", "plain"), remove))];
+}
+
+/** Whatever shows one now, draws it again. The lists do that by themselves. */
+function photoChanged() {
+  const box = $("sheet").open && $("sheet-body");
+  if (box && box.querySelector(".radio-cards")) showRadios();
+  else if (box && box.querySelector(".device-now")) showDevice(box.querySelector(".device-now").dataset.key);
+  refreshGuide();
+}
+
 /** One card for each radio: which is active, and what one can do with it. */
 function radioCard(r) {
   const status = r.now ? (state.radio.status === "connected" ? "Active" : `Active · ${RADIO[state.radio.status].toLowerCase()}`) : "Not active";
   return make("section", { className: `radio-card${r.now ? " active" : ""}`, data: { colour: r.colour } },
     make("div", {}, make("b", { textContent: radioName(r) }), make("small", { textContent: status })),
+    ...photoPart(r.key, radioName(r)),
     make("div", { className: "report-actions" },
       ...(r.now ? [] : [activateButton(r)]),
       make("button", { type: "button", className: "secondary", textContent: "Set up", onclick: () => (r.now ? showRadioSettings() : visitRadio(r)) }),
@@ -171,7 +207,7 @@ let radiosDrawn = ""; // so that the cards, and the focus on them, stay until so
 
 /** At the top of My equipment. */
 function drawRadios() {
-  const key = JSON.stringify([state.radios, state.radio.status]);
+  const key = JSON.stringify([state.radios, state.radio.status, state.photos]);
   if (key === radiosDrawn) return;
   radiosDrawn = key;
   const cards = radioCards();
@@ -196,6 +232,6 @@ function drawRadios() {
 
 function removeRadio(r) {
   openSheet(`Remove ${radioName(r)}?`,
-    make("p", { className: "warning", textContent: "Its messages on this computer are deleted for everyone at home. That can’t be undone. The radio itself keeps its people and groups." }),
+    make("p", { className: "warning", textContent: "Its messages and its photo on this computer are deleted for everyone at home. That can’t be undone. The radio itself keeps its people and groups." }),
     sheetForm("Remove it", [], () => api("DELETE", `/radios/${r.id}`), () => $("sheet").close()));
 }
