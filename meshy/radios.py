@@ -22,7 +22,7 @@ from .db import Database
 from .devices import REPEATER
 from .errors import Refused
 from .photos import Photos
-from .radio_setup import RadioSetup
+from .radio_setup import NONE, RadioSetup
 from .service import ChatService, channel_id, radio_change
 
 log = logging.getLogger("meshy")
@@ -64,15 +64,16 @@ class Radios:
         self.restoring: dict | None = None  # how far it is, or how the last one ended
         known = json.loads(self.home.get("radios") or "[]")
         self.known: dict[int, dict] = {entry["id"]: entry for entry in known}
-        if FIRST not in self.known:
+        if not self.known:  # the first one can have been removed
             name, key = self.home.get("radio_name") or "", self.home.get("radio_key") or ""
             self.known[FIRST] = {"id": FIRST, "name": name, "key": key}
         self.photos = Photos(path.with_name(f"{path.stem}-photos"))
         self._old_photo = path.with_name(f"{path.stem}-radio.jpg")
-        self.photos.adopt(self._old_photo, self.known[FIRST]["key"])
-        self._real = FIRST  # what comes back after looking around
+        if FIRST in self.known:
+            self.photos.adopt(self._old_photo, self.known[FIRST]["key"])
         now = int(self.home.get("radio_now") or FIRST)
-        self._open(now if now in self.known else FIRST)
+        self._real = now if now in self.known else min(self.known)  # after looking around
+        self._open(self._real)
 
     def _file(self, id: int) -> Path:
         extra = "" if id == FIRST else f"-radio{id}"
@@ -611,19 +612,56 @@ class Radios:
                 await self._switch(id)
 
     async def forget(self, id: int) -> None:
-        """Deletes what this PC keeps for a radio. The radio itself is not touched."""
+        """Deletes what this PC keeps for a radio. The radio itself is not touched, and need
+        not be in reach. If it is the active one, another takes over, or none is left."""
+        self._is_idle()
         async with self._lock:
-            if id == FIRST or id == self.now:
-                raise Refused("in_use", "Meshy still needs that one.", 409)
+            self._must_know(id)
             await self._leave()
-            gone = self.known.pop(id, None)
-            if not gone:
-                raise Refused("not_found", "Meshy does not know that radio.", 404)
-            if gone["key"]:
-                self.remove_photo(gone["key"])
-            self._save()
-            self._delete(id)
+            photos = self._photos_of(id)
+            others = [other for other in self.known if other != id]
+            for other in others:
+                photos -= self._photos_of(other)
+            if id == self.now:
+                self.alerts.seen()  # nobody could answer them any more
+                if not others and id != FIRST:
+                    self.known[FIRST] = {"id": FIRST, "name": "", "key": ""}
+                    others = [FIRST]
+                if others:
+                    await self._switch(others[0])
+            if others:
+                self.known.pop(id)
+                self._save()
+            if id == FIRST:
+                await self._empty_first(alone=not others)
+            else:
+                self._delete(id)
+            for key in photos:
+                self.photos.remove(key)
+            self._photos_changed()
             self._tell("radios", {"radios": self.overview()})
+            if not others:
+                self._tell("switched", {"simulation": False, "real": False})
+
+    def _photos_of(self, id: int) -> set[str]:
+        """Of the radio, and of the repeaters that one looks after with it."""
+        with self._database(id) as db:
+            return {key for key in (self.known[id]["key"], *self._repeaters(db)) if key}
+
+    async def _empty_first(self, alone: bool) -> None:
+        """Its database stays, because it is also the home of what is not about one radio."""
+        if alone:
+            self.service.stopping = True
+            if self._task:
+                self._task.cancel()
+                await asyncio.gather(self._task, return_exceptions=True)
+        self.home.forget_radio()
+        RadioSetup(self.config, self.home).choose_none()
+        if alone:
+            self.known = {FIRST: {"id": FIRST, "name": "", "key": ""}}
+            self._open(FIRST)
+            self._save()
+            self.start()
 
     def _delete(self, id: int) -> None:
         file = self._file(id)
@@ -640,6 +678,8 @@ class Radios:
             other = Database(self._file(id))
             saved = other.get("radio_choice")
             other.close()
+        if saved == NONE:
+            return None
         if not saved:
             # The first one can also come from config.toml.
             at = {"ble": self.config.ble_address, "serial": self.config.serial_port}

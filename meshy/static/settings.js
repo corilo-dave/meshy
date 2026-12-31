@@ -30,7 +30,7 @@ function drawSettings() {
     // What is done once is under "Set up and share" (the plan, in guide.js), and only there.
     ...(ADVANCED ? [] : [card("Your radio", none
       ? choice("Connect your radio", radioWords, () => showGuide("radio"))
-      : choice(radioWords, "Its name, region, place and colour, or add another", showRadios))]),
+      : choice(radioWords, "Its name, region and place, or add or remove one", showRadios))]),
     card("Check-ins", gets, practicePeriod()),
     card("Alerts", ...alarmSettings(), ...(ADVANCED ? [gotIt] : [])),
     card("At home",

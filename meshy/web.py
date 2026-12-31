@@ -301,7 +301,13 @@ def make_radio_factory(setup: RadioSetup, id: int = 1, demos: dict | None = None
             demos.pop(id, None)
         if id not in demos:
             demos[id] = DemoRadio(name)
-        return lambda: demos[id]
+
+        def pretend() -> radio.Radio:
+            if setup.current() is None:
+                raise radio.RadioLost("The simulated radio was removed.")
+            return demos[id]
+
+        return pretend
 
     def make() -> radio.Radio:
         chosen = setup.current()

@@ -587,7 +587,7 @@ function drawFacts() {
   drawRadios();
   $("active-radio").hidden = noRadio();
   $("announce").hidden = radio.status !== "connected";
-  $("active-radio").dataset.colour = state.radios.find((r) => r.now).colour;
+  $("active-radio").dataset.colour = state.radios.length > 1 ? state.radios.find((r) => r.now).colour : "";
   $("active-title").textContent = `${state.radios.length > 1 ? "The active radio" : "How it is doing"}: ${radio.name || RADIO[radio.status]}`;
   const { stats } = radio;
   // What tells whether it works comes first. A dash keeps the place of what is not known yet.

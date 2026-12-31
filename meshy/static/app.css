@@ -507,6 +507,7 @@ nav button:focus-visible { outline-offset: -3px; }
 .add-radio { align-self: center; justify-self: start; padding: 0 1.4rem; }
 .radio-cards { display: grid; gap: .6rem; }
 .radio-card { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: .6rem .9rem; overflow: hidden; padding: .9rem 1rem .9rem 2.3rem; border: 1.5px solid var(--line); border-radius: var(--round-large); background: var(--panel); }
+.radio-card.single { padding-left: 1rem; }
 .radio-card > :is(.radio-more, .swatches) { grid-column: 1 / -1; }
 .radio-more { display: flex; align-items: center; gap: .6rem; }
 .radio-more .doing { flex: 1; }
@@ -627,6 +628,7 @@ dialog h2 { flex: 1; font-size: 1.4rem; overflow-wrap: anywhere; }
 .hold.holding::before { transform: none; transition: transform 3s linear; }
 .hold.holding { border-color: var(--rose) !important; }
 .hold.holding small { color: var(--ink); }
+.points { display: grid; gap: .3rem; padding-left: 1.2rem; list-style: disc; }
 .choice small { display: block; color: var(--quiet); font-size: .875rem; overflow-wrap: anywhere; }
 .key { font: 1rem/1.6 ui-monospace, Consolas, monospace; overflow-wrap: anywhere; background: var(--raised); border-radius: var(--round); padding: .8rem; user-select: all; -webkit-user-select: all; }
 dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .4rem 1rem; margin: 0; font-size: .875rem; }

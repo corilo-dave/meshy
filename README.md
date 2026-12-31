@@ -105,11 +105,16 @@ hides in them, such as the place. They stay in `data` on your PC, and are never 
 the place of a broken one keeps its own photo. The one photo from before now belongs to your first radio.
 
 **More than one radio.** Press *Add a radio* in *My equipment* (*Advanced*), or in *Settings*, your radio (*Basic*). One is in
-active at a time, and is marked so: a bar on top of every page has its name and its colour. Press it
-to see your radios. Press the coloured edge of its card to change it, also for a single radio. *Activate* changes over, and every open page follows. Each
+active at a time, and is marked so: with two radios or more, a bar on top of every page has its name and its colour. Press it
+to see your radios. Press the coloured edge of its card to change the colour. *Activate* changes over, and every open page follows. Each
 radio keeps its own messages, people and groups, in a file of its own in `data`. For a radio that is
 not active, new messages wait on the radio, as many as it can hold. *Set up* changes the name,
 region and place of any of them: Meshy visits it for a moment, and the active one stays connected.
+
+**Remove a radio** with *Set up*, *Remove this radio*, also if it is the only one, or broken and out of reach. The page lists what
+happens first. The radio keeps its name, key, contacts, groups, settings and the messages that Meshy has not fetched yet. Meshy deletes that
+radio's messages and bulletins, the names you gave people, the passwords of repeaters and rooms, and the photos. Your own name, your neighbourhood,
+the access code and your settings stay. Save a backup first if you may want the names back.
 
 Firmware for Bluetooth and for USB is not the same. With the Bluetooth one, a cable only
 gives power. Meshy takes waiting messages off the radio, so they no longer reach the phone
