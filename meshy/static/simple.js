@@ -13,7 +13,7 @@ function placeButtons() {
   if (ADVANCED) return;
   if (roomForHome.matches) $("plain-home").firstElementChild.append($("plain-do"), $("practise"), $("plain-foot"));
   else {
-    $("plain-urgent").after($("plain-do"), $("practise"));
+    $("plain-invites").after($("plain-do"), $("practise"));
     $("plain").append($("plain-foot"));
   }
   drawPlain();

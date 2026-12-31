@@ -204,6 +204,11 @@ internet.
 heard there. Press one for their messages in the group and what is known about them. MeshCore has no
 member list, so someone who only reads is not on it.
 
+**Invitations.** Under a group's name you see who you invited and who has not shown up yet; the list has
+*Invite again*. That is what your radio saw, not proof: whoever only reads stays there until they write.
+When someone invites you, it is at the top of your chats until you join or say *Not now*. After joining,
+a hello waits in the message box, because MeshCore does not tell them that you came in.
+
 **Replies.** MeshCore only sends the name that a reply is for, not which message. Meshy shows the latest
 message of that name before the reply above it; press it to go there. That is a guess: your radio may
 have missed the one that was meant. Press any *@name* for their latest messages in the chat, and to

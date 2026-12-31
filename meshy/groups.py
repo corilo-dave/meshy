@@ -46,10 +46,14 @@ class Groups:
         self.chat.private_group(id)
         contacts = {person["public_key"]: person for person in self.db.people()}
         matches = self.db.matches(id)
+        names = {row["name"] for row in self.db.names_heard(id)}
+        invited = [self._invited(row, contacts, matches) for row in self.db.invited(id)]
+        for person in invited:
+            person["seen"] = self._seen(person, contacts, names)
         return {
             "id": id,
             "you": self.chat.name,
-            "invited": [self._invited(row, contacts, matches) for row in self.db.invited(id)],
+            "invited": invited,
             "heard": [self._heard(row, contacts, matches) for row in self.db.names_heard(id)],
         }
 
@@ -70,6 +74,17 @@ class Groups:
             "hops": known["hops"] if known else None,
             "shares_position": bool(known) and known["lat"] is not None,
         }
+
+    @staticmethod
+    def _seen(person: dict, contacts: dict, names: set[str]) -> str | None:
+        """Why we think that someone we invited came in. MeshCore never says, so None only means
+        that nothing shows it: they may be reading along."""
+        if person["marked_at"]:
+            return "marked"
+        if person["matched"]:
+            return "matched"
+        same = [p for p in contacts.values() if p["radio_name"] == person["radio_name"]]
+        return "name" if person["radio_name"] in names and len(same) == 1 else None
 
     def _heard(self, row: dict, contacts: dict, matches: list[dict]) -> dict:
         yours = row["name"] == self.chat.name

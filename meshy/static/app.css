@@ -614,6 +614,15 @@ dd { margin: 0; overflow-wrap: anywhere; }
 #open-group { margin: -.5rem 0 -.7rem -.4rem; cursor: pointer; }
 #show-group { width: auto; display: inline-flex; align-items: center; gap: .3rem; padding: 0 .5rem; font-weight: 700; }
 .group-people { display: grid; gap: .8rem; }
+#invites:not(:empty) { padding: .8rem 1rem; border-bottom: 1px solid var(--line); }
+#invites, #plain-invites { display: grid; gap: .6rem; }
+#plain-invites:empty { display: none; }
+.invitation { display: grid; gap: .3rem; padding: .8rem 1rem; border-radius: var(--round-large); background: var(--sky); }
+.invitation small { color: var(--quiet); }
+.invitation .report-actions { display: grid; grid-template-columns: 1fr 1fr; margin-top: .3rem; }
+.invitation .primary { width: 100%; }
+.who-waits { flex: 1; min-width: 0; padding: 0; border-radius: 0; text-align: left; }
+.who-waits :is(b, small) { display: block; }
 .written { display: grid; gap: .4rem; }
 .group-people h3 { margin-top: .6rem; }
 .group-people li { padding: .7rem 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }

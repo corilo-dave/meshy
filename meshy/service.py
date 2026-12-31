@@ -2,6 +2,7 @@
 
 import asyncio
 import hashlib
+import json
 import logging
 import re
 import secrets
@@ -500,6 +501,8 @@ class ChatService:
         )
         if saved:
             self.publish("message", self.with_receipts(conversation, [saved])[0])
+            if saved["invite"]:
+                self.publish("invites", {"invites": self.open_invites()})
             target = self.db.get("emergency_target")
             self.alarm(saved, self.db.conversation(conversation), target)
             if saved["service"]:
@@ -548,6 +551,42 @@ class ChatService:
 
     async def accept(self, id: int) -> dict:
         """Join the channel that a received message invites the owner to."""
+        joined = await self._accept(id)
+        self.publish("invites", {"invites": self.open_invites()})
+        return joined
+
+    def open_invites(self) -> list[dict]:
+        """What others invited us to, and nobody has answered yet: one for each group."""
+        declined = json.loads(self.db.get("invites_declined") or "[]")
+        found: dict[str, dict] = {}
+        for message in self.db.invites_received():
+            invite = message["invite"]
+            group = invite["group"]
+            known = self.db.conversation(group)
+            if group in found or message["id"] in declined or (known and known["active"]):
+                continue
+            # After leaving a group, only a new invitation counts.
+            if known and message["id"] < self.db.latest_id(group):
+                continue
+            if invite["kind"] == "private" and not self.db.kept_key(group):
+                continue  # used before
+            found[group] = {
+                "message": message["id"],
+                "group": group,
+                "name": invite["name"],
+                "kind": invite["kind"],
+                "from": self.db.conversation(message["conversation_id"])["title"],
+                "at": message["created_at"],
+            }
+        return list(found.values())
+
+    def decline_invite(self, id: int) -> None:
+        """Nobody is told. The message stays, with its button."""
+        declined = json.loads(self.db.get("invites_declined") or "[]")
+        self.db.set("invites_declined", json.dumps([*declined, id][-200:]))
+        self.publish("invites", {"invites": self.open_invites()})
+
+    async def _accept(self, id: int) -> dict:
         message = self.db.message(id)
         invite = message and message["invite"]
         if not invite:

@@ -122,6 +122,11 @@ const onUpdate = {
     drawAlarm();
     refreshHome(0);
   },
+  invites({ invites }) {
+    if (!state) return;
+    state.invites = invites;
+    drawInvites();
+  },
   awake(awake) {
     if (!state) return;
     state.awake = awake;
@@ -385,6 +390,7 @@ function drawList() {
   const left = state.conversations.filter((c) => !c.active && c.last_message);
   $("conversations").replaceChildren(...state.conversations.filter((c) => c.active).map(draw));
   $("left-list").replaceChildren(...left.map(draw));
+  drawInvites();
   countFold("left", left.length);
   drawResults();
   drawPlain();
@@ -539,7 +545,7 @@ function drawChatFrame() {
   const about = {
     public: "Public channel · anyone can read it",
     hashtag: "Open channel · anyone who knows the name can read it",
-    private: "Private group",
+    private: `Private group${groupWaits.id === c.id ? groupWaits.words : ""}`,
   };
   const device = deviceOf(c);
   $("chat-about").textContent = c.device ? `${c.device === "room" ? "Room" : "Sensor"} · ${device ? deviceWords(device) : "no longer in your contacts"}` : c.kind === "dm" ? (c.radio_name && c.radio_name !== c.title ? `Radio name: ${c.radio_name}` : "Direct message") : c.active ? about[c.channel_kind] : `You left this ${groupWord(c)}`;
@@ -632,7 +638,9 @@ function drawMessages() {
   $("messages").replaceChildren(...rows);
   $("older").hidden = !hasOlder;
   $("no-messages").hidden = shown.size > 0;
-  $("no-messages").textContent = channel
+  $("no-messages").textContent = justJoined && justJoined === current
+    ? "You’re in. Send the hello below, so that they know: MeshCore does not tell them."
+    : channel
     ? "No messages here since Meshy started keeping them. New ones appear by themselves."
     : "No messages yet. Write the first one below.";
   drawPickedBar();
@@ -794,7 +802,7 @@ function inviteCard({ id, text, invite }) {
   if (invite.region) card.append(make("small", { textContent: REGION }));
   const button = joinedAlready
     ? make("button", { type: "button", textContent: "Open", onclick: () => openChat(invite.group) })
-    : act("Join", async () => joined(await api("POST", `/messages/${id}/join`)));
+    : act("Join", () => acceptInvite(id));
   button.className = joinedAlready ? "secondary" : "primary";
   card.append(button);
   return words ? [make("div", { className: "bubble", textContent: words }), card] : [card];

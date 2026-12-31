@@ -716,6 +716,17 @@ class Database:
             " AND text LIKE '%meshcore://channel/add%'"
         )
 
+    def invites_received(self) -> list[dict]:
+        """Those in private messages, the latest first. In a channel anyone could post one."""
+        return self._messages(
+            "WHERE direction = 'in' AND invite IS NOT NULL AND conversation_id LIKE 'dm-%'"
+            " ORDER BY id DESC LIMIT 50"
+        )
+
+    def latest_id(self, conversation: str) -> int:
+        where = "SELECT coalesce(max(id), 0) AS id FROM messages WHERE conversation_id = ?"
+        return self._one(where, conversation)["id"]
+
     def replace_link(self, id: int, text: str, invite: dict | None, key: str) -> None:
         if not invite:
             return

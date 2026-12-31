@@ -118,21 +118,39 @@ function entryWords({ invited, heard }) {
   if (heard.some((n) => n.yours)) return "Someone else is using your name";
   const count = heard.reduce((sum, n) => sum + n.messages, 0);
   if (count) return `${count} ${count === 1 ? "message" : "messages"} · last ${on(Math.max(...heard.map((n) => n.last_at)))}${heard[0].maybe ? " · perhaps your contact" : ""}`;
-  return `${invited.marked_at ? "In the group, as you marked" : "Invited by you"} · nothing written yet`;
+  return `${invited.marked_at ? "In the group, as you marked" : invited.seen === "name" ? "Invited by you · probably here under that name" : "Invited by you"}${invited.seen === "name" ? "" : " · nothing written yet"}`;
+}
+
+/** Invited, and nothing shows that they came in. They may still be reading along. */
+const isWaiting = (entry) => Boolean(entry.invited) && !entry.invited.seen && !entry.heard.length;
+
+function waitingRow(c, { id, name, invited }) {
+  const contact = state.people.contacts.some((p) => p.public_key === id);
+  const how = invited.how === "qr" ? "You showed them the code" : `Invitation ${INVITE_STATUS[invited.status] ?? "sent"}`;
+  const about = make("button", { type: "button", className: "who-waits", data: { focus: `waits ${id}` }, onclick: () => showGroupPerson(c, { id, name, heard: [] }) }, make("b", { textContent: name || "No name" }), make("small", { textContent: `${how}, ${on(invited.invited_at)}` }));
+  const row = make("li", { className: "found" }, about);
+  if (contact && c.invite_fits) row.append(doing(make("button", { type: "button", className: "secondary", textContent: "Invite again" }), async () => {
+    await api("POST", `/channels/${c.id}/invites`, { public_key: id, how: "message", client_id: uuid() });
+    toast(`${name} gets a new invitation.`);
+    refreshGroup(c.id);
+  }));
+  return row;
 }
 
 function drawGroup(box, people) {
   const c = state.conversations.find((other) => other.id === people.id);
   const entries = groupEntries(people);
-  if (c.id === current) showGroupCount(entries.length + 1);
+  const waiting = entries.filter(isWaiting);
+  if (c.id === current) showGroupCount(entries);
   const focused = document.activeElement?.dataset?.focus ?? groupFocus;
   groupFocus = null;
   if (box.dataset.person) drawGroupPerson(box, c, entries);
   else {
     box.replaceChildren(
       make("div", { className: "group-list" },
-        ...entries.map((entry) => choice(entry.name || "No name", entryWords(entry), () => showGroupPerson(c, entry))),
+        ...entries.filter((entry) => !waiting.includes(entry)).map((entry) => choice(entry.name || "No name", entryWords(entry), () => showGroupPerson(c, entry))),
         choice(`${people.you} (you)`, "Your radio", () => openSheet(people.you, writtenBy(people.you), backToGroup(c)))),
+      ...(waiting.length ? [make("h3", { textContent: `Invited, not seen here yet (${waiting.length})` }), make("ul", {}, ...waiting.map((entry) => waitingRow(c, entry))), quiet("Nobody is told when somebody joins. Whoever only reads stays here too, until they write or you mark them as in the group.")] : []),
       make("button", { type: "button", className: "primary", textContent: "Invite someone", onclick: () => showInvite(c) }),
       quiet("MeshCore has no member list. These are the people you invited and the names your radio heard. Others may have the key."),
     );
@@ -182,16 +200,22 @@ function drawGroupPerson(box, c, entries) {
 
 // The button above the chat, with how many are on the list
 
-function showGroupCount(count) {
+let groupWaits = { id: null, words: "" }; // who has not shown up yet, for the line under the name
+
+function showGroupCount(entries) {
+  const waiting = entries.filter(isWaiting);
+  const count = entries.length - waiting.length + 1;
   $("group-count").textContent = count;
-  $("show-group").ariaLabel = `People in this group: ${count}`;
+  $("show-group").ariaLabel = `People in this group: ${count}${waiting.length ? `, and ${waiting.length} invited` : ""}`;
+  groupWaits = { id: current, words: waiting.length ? ` · waiting for ${waiting.length > 2 ? `${waiting.length} people` : listed.format(waiting.map((entry) => entry.name))}` : "" };
+  $("chat-about").textContent = `Private group${groupWaits.words}`;
 }
 
 async function countGroup() {
   const c = conversation();
   if (c?.channel_kind !== "private" || !c.active) return;
   const people = await api("GET", `/channels/${c.id}/people`).catch(() => null);
-  if (people && c.id === current) showGroupCount(groupEntries(people).length + 1);
+  if (people && c.id === current) showGroupCount(groupEntries(people));
 }
 
 /** A small button that changes something on the PC. The list is then drawn again. */
@@ -297,4 +321,32 @@ function showMatch(c, n) {
     }
   };
   openSheet(`Who is ${n.name}?`, quiet("This is only a label for you on this list. It does not change how messages are shown."), error, ...contactPicker(pick));
+}
+
+// Invitations that others sent. Without this they are only a message among others.
+
+let justJoined = null; // the group whose empty chat says what the hello is for
+
+async function acceptInvite(id) {
+  const channel = await api("POST", `/messages/${id}/join`);
+  // The one who invited you is not told that you came in, so offer to say it.
+  if (channel.channel_kind === "private" && !localStorage.getItem(draftKey(channel.id))) {
+    saveDraft(channel.id, "Hello, I’m in the group now.");
+    justJoined = channel.id;
+  }
+  joined(channel, channel.region);
+}
+
+function openInvites() {
+  const inIt = (id) => state.conversations.some((c) => c.id === id && c.active); // joined another way
+  return state.invites.filter((invite) => !inIt(invite.group)).map((invite) => make("section", { className: "invitation" },
+    make("b", { textContent: `${invite.from} invited you to ${invite.name}` }),
+    make("small", { textContent: `${invite.kind === "private" ? "A private group" : "An open channel, which strangers can read"} · ${ago(invite.at)}` }),
+    make("div", { className: "report-actions" },
+      doing(make("button", { type: "button", className: "primary", textContent: "Join" }), () => acceptInvite(invite.message)),
+      make("button", { type: "button", className: "secondary", textContent: "Not now", onclick: () => api("POST", `/messages/${invite.message}/decline`).then(() => toast("It stays in the chat, if you change your mind."), (error) => toast(error.message)) }))));
+}
+
+function drawInvites() {
+  $(ADVANCED ? "invites" : "plain-invites").replaceChildren(...openInvites());
 }

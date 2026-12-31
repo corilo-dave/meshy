@@ -471,6 +471,7 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
             "simulated": config.radio.transport == "fake",
             "conversations": chat().conversations(),
             "people": chat().people(),
+            "invites": chat().open_invites(),
             "signals": list(chat().signals),
             "maps": {
                 "world": (maps / "world.pmtiles").is_file(),
@@ -667,6 +668,10 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
     @api.post("/messages/{id}/join")
     async def accept(id: int) -> dict:
         return await chat().accept(id)
+
+    @api.post("/messages/{id}/decline", status_code=204)
+    async def decline(id: int) -> None:
+        chat().decline_invite(id)
 
     @api.delete("/messages/{id}", status_code=204)
     async def cancel(id: int) -> None:

@@ -265,6 +265,14 @@ Open it with the button above the chat, which counts the people, at both levels;
 - Someone can be taken off the list, with the words “This only removes your note. They can still read the group.”
 - For a group the owner joined through someone else’s invite, the list starts with only *You* and the names heard.
 
+### Invitations that wait
+
+Added 30 December 2026, at the owner’s request.
+
+- **Sent:** someone invited counts as seen (`Groups._seen`) once they are marked, matched, or a name heard there equals the radio name of exactly that one contact. Everyone else is under *Invited, not seen here yet*, with *Invite again*, which is always by hand. Never say that they did not join: they may be reading along.
+- **Received:** `open_invites` lists those from private messages, one for each group, until the owner joins or says *Not now*, which tells nobody. A newer one shows again. Never those from a channel, where anyone can post one.
+- **After joining,** a hello is put in the message box and never sent by itself. It is the only way for the other side to learn of it.
+
 ### Removing someone
 
 Offer *Start again with a new key* in the group’s menu. Explain first that people keep the messages they already have, and that everyone else needs a new invite.
