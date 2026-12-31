@@ -363,7 +363,9 @@ nav button:focus-visible { outline-offset: -3px; }
 .shut { opacity: var(--shut, 0); }
 .asleep { --awake: 0; --shut: 1; }
 .punk { opacity: var(--punk, 0); }
-[data-bulletins=protest] { --punk: 1; }
+.mohawk { opacity: var(--mohawk, 0); transition: opacity .12s; }
+[data-level=advanced] { --mohawk: 1; } /* the robot always has one */
+[data-bulletins=protest] { --punk: 1; --mohawk: 1; }
 #pigeon, #robot-pigeon { overflow: visible; } /* its hair */
 [data-bulletins=protest] .empty .pigeon, [data-bulletins=protest] #login .pigeon { margin-top: 1rem; }
 #home-body, #home-body section { display: grid; gap: .7rem; }

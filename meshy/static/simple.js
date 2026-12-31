@@ -127,8 +127,8 @@ const PIGEON = ADVANCED ? "#robot-pigeon" : "#pigeon";
 for (const drawn of document.querySelectorAll(".pigeon use")) drawn.setAttribute("href", PIGEON);
 const pigeon = (asleep) => draw("svg", { viewBox: "0 0 132 100", class: asleep ? "pigeon asleep" : "pigeon", "aria-hidden": "true" }, draw("use", { href: PIGEON }));
 
-/** The pigeon under the sun or the moon, which lights it. Pressing the pigeon leads to the other screen, where its double lives. Under the mouse it
- *  tries on a hat of the other one. */
+/** The pigeon, with the sun or the moon above it. Pressing the pigeon leads to the other screen, where its double lives. Under the mouse it
+ *  has the hair of the other one: a mohawk, or none. */
 function pigeonButton(asleep) {
   const words = ADVANCED ? "Back to the basic screen" : "Show the advanced screen";
   const bird = make("button", { type: "button", className: "pigeon-button", title: words, ariaLabel: words, onclick: () => changeView("level", ADVANCED ? "simple" : "advanced") }, pigeon(asleep));
