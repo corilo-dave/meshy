@@ -12,13 +12,16 @@ const TICK = "M5 12.5l4.5 4.5L19 7";
 
 const tick = () => draw("svg", { viewBox: "0 0 24 24", "aria-hidden": "true" }, draw("path", { d: TICK }));
 
+const isOpenChannel = (c) => c?.kind === "channel" && c.channel_kind !== "private";
+/** An open channel is full of strangers who share the airtime, so there it is a setting. */
+const answersIn = (c) => !isOpenChannel(c) || localStorage.getItem("got in channels") === "on";
+
 /** Whether "Got it" makes sense: once for each message, unless ours did not get through. */
 function canConfirm(m) {
   const c = conversation();
-  if (m.direction !== "in" || m.service || m.invite || m.receipt || !c?.can_send) return false;
+  if (m.direction !== "in" || m.service || m.invite || m.receipt || !c?.can_send || !answersIn(c)) return false;
   if (m.i_got && m.i_got !== "failed") return false;
-  const open = c.kind === "channel" && c.channel_kind !== "private";
-  return !open || (m.got ?? []).length < ENOUGH;
+  return !isOpenChannel(c) || (m.got ?? []).length < ENOUGH;
 }
 
 /** One that is shown with the messages it is about needs no line of its own. */

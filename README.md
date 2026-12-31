@@ -198,8 +198,9 @@ internet.
 **Got it** below a message chooses it. Choose several, or *Add all new*, and send one short answer
 for all of them. You see the exact message first, and nothing goes out until you press *Send*. Its sender sees *Got by Bob*. Others read `GOT IT - 3 messages from Alice [k3f9a2bq07xw]`,
 where every four characters stand for one message. Tick *Ask them to confirm* when it matters.
-It is never sent by itself, only once for each message, and not in an open channel after three
-answers, because everyone shares the airtime.
+It is for private messages and groups. In an open channel everyone shares the airtime, so *Got it*,
+*I got this* and *Ask them to confirm* are not offered there, unless you turn them on under All
+settings; and then not after three answers. An alert can always be answered. Nothing is ever sent by itself.
 
 **Telemetry** (*Advanced*), below a message, tells its sender how it arrived at your radio: hops, signal,
 repeaters, distance, and your place if you choose so. In Meshy it is a card, a sign on the map with
@@ -273,7 +274,7 @@ In any chat, *Bulletin* beside the message box sends one there. In the chat it i
 *I got this* or *Update* on it, and an *i* that explains what people without Meshy see.
 
 Each of your reports shows where it went and what became of it: *Delivered*, *Not confirmed*
-(then press *Send again*), or who pressed *I got this*. A group or channel never confirms
+(then press *Send again*), or who pressed *I got this*. In an open channel that button is off unless someone turns it on. A group or channel never confirms
 by itself, so *Sent* only means that it left your radio. After a while Meshy asks you whether
 an open-ended report is still true.
 

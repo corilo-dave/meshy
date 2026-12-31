@@ -228,7 +228,7 @@ function reportNews(s) {
   if (s.status === "failed") return chat?.kind === "dm" && /confirm/.test(s.error ?? "") ? ["Not confirmed, so it may not have arrived", "late"] : ["Not sent", "late"];
   if (confirmed) return [confirmed, "good"];
   if (s.status === "delivered") return [chat?.device ? "Posted" : "Delivered", "good"];
-  return [chat?.kind === "dm" ? "Sent, waiting for confirmation" : "Sent. Nobody has said they got it yet", ""];
+  return [chat?.kind === "dm" ? "Sent, waiting for confirmation" : !answersIn(chat) && s.kind !== "alert" ? "Sent" : "Sent. Nobody has said they got it yet", ""];
 }
 
 /** Where it went, or where it came from. */
@@ -259,8 +259,8 @@ function reportButton(s, words, className, action, done) {
  *  report that comes again by itself needs none. */
 function gotButton(s, className) {
   const chat = chatOf(s);
-  const open = chat?.kind === "channel" && chat.channel_kind !== "private";
-  if (s.mine || s.ended || s.every || s.kind === "telemetry" || !chat?.can_send || (s.confirmed && s.confirmed !== "failed") || (open && s.got.length >= 3)) return [];
+  if (!answersIn(chat) && s.kind !== "alert") return []; // someone may be waiting for an answer to that
+  if (s.mine || s.ended || s.every || s.kind === "telemetry" || !chat?.can_send || (s.confirmed && s.confirmed !== "failed") || (isOpenChannel(chat) && s.got.length >= ENOUGH)) return [];
   return [make("button", { type: "button", className, textContent: "I got this", data: { focus: `I got this ${s.id}` }, onclick: () => showGot(s, chat) })];
 }
 

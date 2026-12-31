@@ -871,7 +871,7 @@ $("older").onclick = async () => {
 
 /** "Please confirm" is only words, so that anyone can ask it and everyone understands. */
 function withRequest(text) {
-  const wanted = $("ask-confirm").querySelector("input").checked && text.trim() && !PLEASE.test(text.trim());
+  const wanted = answersIn(conversation()) && $("ask-confirm").querySelector("input").checked && text.trim() && !PLEASE.test(text.trim());
   return wanted ? `${text.trim().replace(/[.!?]?$/, (end) => end || ".")} Please confirm` : text;
 }
 
@@ -882,7 +882,7 @@ function fitText() {
   box.style.height = `${box.scrollHeight + 2}px`;
   const limit = conversation()?.limit ?? 0;
   const left = limit - new TextEncoder().encode(withRequest(box.value)).length;
-  $("ask-confirm").hidden = !box.value.trim() || PLEASE.test(box.value.trim());
+  $("ask-confirm").hidden = !answersIn(conversation()) || !box.value.trim() || PLEASE.test(box.value.trim());
   $("counter").hidden = left > 30;
   $("counter").textContent = left < 0 ? `${-left} over the limit` : `${left} left`;
   $("counter").classList.toggle("over", left < 0);
@@ -1170,12 +1170,17 @@ function drawSettings() {
       choice("Share Meshy", "A link to download it, for a neighbour’s computer", showShareMeshy),
     ),
     card("Alerts", ...alarmSettings()),
+    card("Got it",
+      settingSwitch("Also in open channels", "Private messages and groups always have it. In a channel, every answer takes airtime from everyone nearby", localStorage.getItem("got in channels") === "on", (on) => {
+        localStorage.setItem("got in channels", on ? "on" : "off");
+        refreshServices(0);
+      })),
     card("When something is wrong",
       choice("Check everything", "Tests the radio, this computer and your setup", () => showGuide("checkup")),
       choice("Get help", "Works without internet", () => showGuide("trouble")),
       choice("How MeshCore works", "Two-way radios and messages, in plain words", showPrimer),
     ),
-    quiet("The colours, the basic or advanced screen, and which bulletins are offered are in the menu under the cog. They only change on this device."),
+    quiet("The colours, the basic or advanced screen, and which bulletins are offered are in the menu under the cog. They only change on this device, and so does “Got it”."),
   ));
 }
 
