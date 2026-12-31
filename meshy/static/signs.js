@@ -34,6 +34,18 @@ function inkOn(colour) {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.3 ? "#17130a" : "#ffffff";
 }
 
+const SIREN = "M6 18v-5a6 6 0 0 1 12 0v5M4 18h16v3H4zM12 2.5v1.5M4.5 5.5l1.2 1.2M19.5 5.5l-1.2 1.2M12 13v5";
+/** An alarm is rare and serious (the owner), so whoever starts one must see it before sending:
+ *  one note and one red button, the same everywhere. */
+function warnOfAlarm(note, button, loud, open) {
+  note.hidden = !loud;
+  note.classList.toggle("quieter", open);
+  if (loud) note.replaceChildren(lineIcon(SIREN), make("span", {}, bold(open ? "Hardly anyone gets an alarm here" : "This sounds an alarm"), open ? "In an open channel it stays silent in most homes. Your circle or a private group is better." : "Loudly, for up to five minutes, in every home that gets it and has Meshy running."));
+  button.classList.toggle("sounds-alarm", loud && !open);
+}
+/** The same reading as on the PC (signs.py): a call for help, also when it is typed by hand. */
+const callsForHelp = (text) => labelOf(writerOf(text.trim()).words.replace(/^@\[[^\]\n]{1,40}\]\s*/, "")).label === "help";
+
 function signChip(key) {
   const [title, colour] = SIGNS[key];
   const chip = make("span", { className: "sign" }, signIcon(key), title);
@@ -41,6 +53,8 @@ function signChip(key) {
   chip.style.color = inkOn(colour);
   return chip;
 }
+
+const alarmMark = () => make("span", { className: "alarm-mark" }, lineIcon(SIREN), "Sounds an alarm");
 
 /** The label at the start of a message, and the words after it. */
 function labelOf(words) {
@@ -79,7 +93,7 @@ function drawSigns() {
     make("ul", {}, ...options.map((key) => {
       const on = chosen.includes(key);
       const row = make("button", { type: "button", className: `sign-row${on ? " on" : ""}`, ariaPressed: String(on), disabled: fixed.includes(key), title: fixed.includes(key) ? "Always there, so that anyone can call for help and say that they are fine" : "", data: { focus: `${name} ${key}` }, onclick: () => save({ [name]: on ? chosen.filter((one) => one !== key) : [...chosen, key] }) },
-        signChip(key), make("small", { textContent: name === "labels" ? `[${words[key]}]` : "" }), make("i", {}));
+        signChip(key), make("small", {}, name === "labels" ? `[${words[key]}]` : "", ...(name === "labels" && key === "help" ? [alarmMark()] : [])), make("i", {}));
       return make("li", {}, row);
     })));
   box.replaceChildren(

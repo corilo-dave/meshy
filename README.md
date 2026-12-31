@@ -273,8 +273,8 @@ for it. Strangers can read it in an open channel.
 everyone at home. They go in a hello, and with a message if you choose them under *Place*, below the message box: `(Dave) [HELP] Tree on the road (Kitsilano, Vancouver)`.
 That choice stays. A long message drops the city first, then the neighbourhood. *Exact, from my radio* adds the radio's position, for one message only.
 
-**Labels.** A message can have a label: `Oak Street: (Dave) [OK] Home by six`. Meshy shows it with its colour and picture. *HELP* sounds an alarm in
-every Meshy that gets it. In *Advanced*, *Settings*, *Labels and bulletins*, you choose which labels and which pins for bulletins everyone at home
+**Labels.** A message can have a label: `Oak Street: (Dave) [OK] Home by six`. Meshy shows it with its colour and picture. Only *HELP* sounds an alarm,
+and a bulletin with *Sound an alarm*. Before you send one, a red note says so and the button turns red. In *Advanced*, *Settings*, *Labels and bulletins*, you choose which labels and which pins for bulletins everyone at home
 is offered: the *Emergency* set, the *Protest* set, or your own. *OK* and *HELP* are always there, and you always see every label that others send.
 **A Meshy from before 2027 does not know this form:** it shows the message as plain text and sounds no alarm, so update everyone's.
 

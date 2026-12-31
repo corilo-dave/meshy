@@ -68,6 +68,8 @@ function bulletinForm(before, done) {
   const text = make("p", { className: "key" });
   const room = make("p", { className: "quiet" });
   const strangers = make("p", { className: "warning" });
+  const loudNote = make("p", { className: "alarm-note", hidden: true });
+  loudNote.setAttribute("role", "status");
   const [clientId, endId] = [uuid(), uuid()];
   const chat = () => chatBy(to.input.value);
 
@@ -113,6 +115,9 @@ function bulletinForm(before, done) {
       : "In an open channel it is shown as an alert, but sounds no alarm, because strangers write there";
     strangers.hidden = !open;
     strangers.textContent = open ? `Anyone can read ${chat().title}, and see the place.` : "";
+    const button = form.querySelector(".primary");
+    warnOfAlarm(loudNote, button, alarm.checked, open);
+    button.textContent = `${alarm.checked && !open ? "Sound the alarm and send" : before.replaces ? "Send the change" : "Send"}`;
     const mine = ++turn;
     const shown_ = await api("POST", "/services", values()).catch(() => null);
     if (mine !== turn || !shown_) return;
@@ -129,7 +134,7 @@ function bulletinForm(before, done) {
     title.row, make("div", {}, make("b", { textContent: "Pin" }), pins), spot, to.row,
     ...(before.fixed ? [make("p", {}, "Goes to ", make("b", { textContent: chat()?.title ?? "them" }))] : []),
     make("label", { className: "switch" }, alarm, make("span", {}, make("b", { textContent: "Sound an alarm" }), alarmWords)),
-    strangers, more, room,
+    loudNote, strangers, more, room,
   ], async () => {
     const sent = values();
     await api("POST", "/services", { ...sent, conversation_id: to.input.value, client_id: clientId });

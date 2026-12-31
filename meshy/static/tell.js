@@ -65,7 +65,11 @@ function drawLabels() {
     fitTell();
     $("tell-text").focus();
   } }, content);
-  box.replaceChildren(pick("", make("span", { className: "sign none", textContent: "None" })), ...labels.map((key) => pick(key, signChip(key))));
+  box.replaceChildren(pick("", make("span", { className: "sign none", textContent: "None" })), ...labels.map((key) => {
+    const button_ = pick(key, signChip(key));
+    if (key === "help") button_.append(alarmMark());
+    return button_;
+  }));
 }
 
 /** The neighbourhood, the exact place of the radio, or none. */
@@ -109,10 +113,12 @@ function fitTell() {
   $("tell-preview").querySelector("small").textContent = "They will read:";
   $("tell-left").textContent = left < 0 ? `${-left} characters too long` : left < 30 ? `${left} left` : "";
   $("tell-911").hidden = !["help", "heads", "warning"].includes(quickLabel); // the owner's wish: only when it matters
-  $("tell-warning").textContent = [state.looking_around ? "This is a simulation: nobody gets it." : "", quickLabel === "help" ? (open ? "In an open channel, most people get no alarm: a group is better." : "It sounds an alarm in every Meshy that gets it.") : "", open ? `Anyone can read ${chat.title}${placeChosen() === "exact" ? ", and see exactly where you are" : ""}.` : "", state.radio.status === "connected" ? "" : "The radio is not connected. Your message waits, and goes out when it is."].filter(Boolean).join(" ");
+  $("tell-warning").textContent = [state.looking_around ? "This is a simulation: nobody gets it." : "", open ? `Anyone can read ${chat.title}${placeChosen() === "exact" ? ", and see exactly where you are" : ""}.` : "", state.radio.status === "connected" ? "" : "The radio is not connected. Your message waits, and goes out when it is."].filter(Boolean).join(" ");
   $("tell").classList.toggle("started", written);
   $("tell-send").disabled = !to || left < 0 || !written;
-  $("tell-send").textContent = `Send to your circle${state.looking_around ? " (pretend)" : ""}`;
+  const loud = callsForHelp(text);
+  warnOfAlarm($("tell-alarm"), $("tell-send"), loud, open);
+  $("tell-send").textContent = `${loud && !open ? "Sound the alarm in your circle" : "Send to your circle"}${state.looking_around ? " (pretend)" : ""}`;
   $("tell-sent").hidden = !told;
   if (told) $("tell-sent").replaceChildren(`Sent to ${told.title}. ${isOpenChannel(chat) ? "" : chat?.kind === "dm" ? "The ring closes when it arrives. " : ADVANCED ? "The lights show who got it. " : "The ring shows who got it. "}`, make("button", { type: "button", className: "plain", textContent: "Open the chat", onclick: () => openChat(told.to) }));
 }
