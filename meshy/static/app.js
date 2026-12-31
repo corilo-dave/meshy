@@ -76,7 +76,7 @@ async function api(method, path, body) {
 function setReachable(yes) {
   $("banner").hidden = yes;
   $("banner").textContent = yes ? "" : "Can’t reach the PC. Check your Wi-Fi.";
-  drawHomeStatus();
+  drawStatusPanels();
 }
 
 function connect() {
@@ -155,7 +155,6 @@ const onUpdate = {
     Object.assign(state.radio, { heard_at: signal.at, heard_count });
     drawRadio();
     drawSignals();
-    drawTelemetry();
     heardOnMap();
   },
   conversation(conversation) {
@@ -320,7 +319,7 @@ function drawRadio() {
   drawRadioBar();
   drawListening();
   drawFacts();
-  drawHomeStatus();
+  drawStatusPanels();
 }
 setInterval(() => {
   if (state && !document.hidden) drawRadio();
@@ -416,11 +415,11 @@ function openChat(id) {
   followAddress();
 }
 
-// The tools of the advanced level: the map and the equipment, in a panel beside the chat or over
-// it on a small screen, and the settings, which are a page. One is open at a time.
+// The tools of the advanced level. The map is a panel beside the chat, or over it on a small
+// screen. The equipment and the settings are pages.
 
 const wide = matchMedia("(min-width: 72rem)");
-const PANELS = ["map", "radio"];
+const PANELS = ["map"];
 const isOpen = (name) => $("app").classList.contains(`${name}-open`);
 let panel = null; // the one that this device wants open
 let cover = null; // the one that covers a small screen
@@ -453,7 +452,6 @@ function showPanel(name) {
   setPanel(name);
   if (!wide.matches) $(`close-${name}`).focus(); // it covers the button that opened it
   if (name === "map") openMap();
-  if (name === "radio" && state) reload().catch(() => {}); // the last check for messages is not sent live
 }
 
 function closePanel(name) {
@@ -486,17 +484,21 @@ function followAddress() {
   const homing = id === "home";
   const guiding = id === "guide";
   const setting = id === "settings";
+  const peopling = ADVANCED && id === "people";
   reading = ADVANCED && id?.startsWith("bulletin-") ? readBulletin(Number(id.slice(9))) : null;
-  if (homing || setting || guiding || id?.startsWith("bulletin-")) id = null;
-  for (const [name, open] of [["setting", setting], ["homing", homing], ["reading", Boolean(reading)], ["chatting", Boolean(id)]]) $("app").classList.toggle(name, open);
+  if (homing || peopling || setting || guiding || id?.startsWith("bulletin-")) id = null;
+  for (const [name, open] of [["setting", setting], ["homing", homing], ["peopling", peopling], ["reading", Boolean(reading)], ["chatting", Boolean(id)]]) $("app").classList.toggle(name, open);
   showGuidePane(guiding);
   $("open-settings").ariaPressed = String(setting);
+  $("open-radio").ariaPressed = String(homing);
+  if (peopling) showList("people");
   drawPanels();
   drawSettings();
-  if (homing) {
+  if (homing || peopling) {
     drawHome();
     refreshHome(0);
   }
+  if (homing && state) reload().catch(() => {}); // the last check for messages is not sent live
   drawBulletins();
   if (reading) centreOnReport(readingNow());
   if (id === current) return;
@@ -1042,13 +1044,13 @@ function showPrimer() {
 function changeView(key, value) {
   localStorage.setItem(key, value);
   // These pages are only there at one level.
-  if (key === "level" && ["#home", "#map"].includes(location.hash)) history.replaceState(null, "", "/");
+  if (key === "level" && ["#home", "#people", "#map"].includes(location.hash)) history.replaceState(null, "", "/");
   location.reload();
 }
 
 
 function goHome() {
-  if (ADVANCED) return openPage("home");
+  if (ADVANCED && roomForHome.matches) return openPage("home");
   if (!location.hash) return;
   history.replaceState(null, "", "/");
   followAddress();
@@ -1503,7 +1505,7 @@ function showList(name) {
 }
 $("leave-home").onclick = leaveHome;
 $("open-settings").onclick = () => ($("app").classList.contains("setting") ? goHome() : openPage("settings"));
-$("home-settings").onclick = () => openPage("settings");
+$("open-radio").onclick = () => openPage("home");
 startTell();
 $("open-guide").onclick = () => showGuide();
 $("close-guide").onclick = closeGuide;
@@ -1541,9 +1543,14 @@ $("alarm").oncancel = (event) => {
 };
 $("report-something").setAttribute("aria-haspopup", "true");
 $("bulletins-help").onclick = showAboutBulletins;
-$("show-chats").onclick = () => showList("chats");
-$("show-people").onclick = () => showList("people");
-$("show-bulletins").onclick = () => showList("bulletins");
+// People has a page of its own. The other lists go with whatever is open, or with the radio.
+$("show-people").onclick = showPeople;
+for (const name of ["chats", "bulletins"]) {
+  $(`show-${name}`).onclick = () => {
+    if ($("app").classList.contains("peopling")) goHome();
+    showList(name);
+  };
+}
 $("leave-bulletin").onclick = () => $("back").onclick();
 for (const name of PANELS) {
   $(`open-${name}`).onclick = () => (isOpen(name) ? closePanel(name) : showPanel(name));
@@ -1764,7 +1771,7 @@ function foundRow(p) {
 
 // The parts of the People list open and close. Each device remembers which are open.
 for (const fold of document.querySelectorAll(".fold")) {
-  const equipment = Boolean(fold.closest("#radio")); // all of it is worth seeing at once
+  const equipment = Boolean(fold.closest("#home")); // all of it is worth seeing at once
   const key = equipment ? `equipment ${fold.id}` : fold.id;
   fold.open = (localStorage.getItem(key) ?? (equipment || fold.id === "people-fold" ? "open" : "closed")) === "open";
   fold.ontoggle = () => localStorage.setItem(key, fold.open ? "open" : "closed");
@@ -2050,7 +2057,7 @@ function showLeave(c) {
   openSheet(`Leave ${c.title}?`, form);
 }
 
-// My equipment: beside the chat on a wide screen, over it on a smaller one
+// My equipment: the page that the advanced level opens with
 
 function duration(seconds) {
   if (seconds < 3600) return `${Math.floor(seconds / 60)} min`;
@@ -2060,48 +2067,42 @@ function duration(seconds) {
 
 function drawFacts() {
   const { radio, simulated } = state;
-  drawRadioSettings();
   drawRadios();
-  $("own-fold").querySelector(".count").textContent = noRadio() ? "None yet" : radio.name || RADIO[radio.status];
-  $("own-fold").querySelector("h2").textContent = state.radios.length > 1 ? "Active radio" : "Your radio";
-  const stats = radio.stats;
+  $("active-title").hidden = state.radios.length < 2;
+  $("active-title").textContent = `Active now: ${radio.name || RADIO[radio.status]}`;
+  const { stats } = radio;
+  // What tells whether it works comes first. A dash keeps the place of what is not known yet.
   const tiles = [
+    ["Last heard", radio.heard_at ? ago(radio.heard_at) : "–", ""],
     ["Heard", radio.heard_count.toLocaleString(), "since Meshy started"],
-    ["Last heard", radio.heard_at ? ago(radio.heard_at) : "Nothing yet", ""],
-    ["Last delivered", radio.last_delivery ? ago(radio.last_delivery.at) : "Nothing yet", radio.last_delivery ? `to ${radio.last_delivery.name}` : "your private messages"],
-    ["Last announced", radio.announced_at ? ago(radio.announced_at) : "Not yet", "from Meshy"],
+    ["Last delivered", radio.last_delivery ? ago(radio.last_delivery.at) : "–", radio.last_delivery ? `to ${radio.last_delivery.name}` : "your private messages"],
+    ["Last announced", radio.announced_at ? ago(radio.announced_at) : "–", "from Meshy"],
+    ["Battery", stats ? `${(stats.battery_mv / 1000).toFixed(2)} V` : "–", stats?.battery_mv < 3500 ? "low: plug it in" : ""],
+    ["Background noise", stats ? `${stats.noise_floor} dBm`.replace("-", "−") : "–", "lower is better"],
+    ["Received / sent", stats ? `${stats.received.toLocaleString()} / ${stats.sent.toLocaleString()}` : "–", "since it was switched on"],
+    ["Radio on for", stats ? duration(stats.uptime) : "–", ""],
+    ["Frequency", radio.frequency ? `${radio.frequency} MHz` : "–", radio.frequency ? `${radio.bandwidth} kHz, SF${radio.spreading}` : ""],
+    ["Transmit power", radio.power ? `${radio.power} dBm` : "–", radio.max_power ? `of at most ${radio.max_power}` : ""],
   ];
-  if (stats) {
-    tiles.push(
-      ["Battery", `${(stats.battery_mv / 1000).toFixed(2)} V`, stats.battery_mv < 3500 ? "Low" : ""],
-      ["Background noise", `${stats.noise_floor} dBm`.replace("-", "−"), "lower is better"],
-      ["Radio on for", duration(stats.uptime), ""],
-      ["Received / sent", `${stats.received.toLocaleString()} / ${stats.sent.toLocaleString()}`, "since it was switched on"],
-    );
-  }
   $("tiles").replaceChildren(
     ...tiles.map(([label, value, note]) =>
       make("div", { className: "tile" }, make("span", { textContent: label }), make("b", { textContent: value }), make("small", { textContent: note })),
     ),
   );
-  const rows = [
-    ["Status", RADIO[radio.status] + (radio.detail ? `. ${radio.detail}` : "") + (simulated ? ". Simulated, so nothing goes on the air" : "")],
-    ["Checked for messages", radio.checked_at ? ago(radio.checked_at) : "Not yet"],
-    ["Frequency", radio.frequency ? `${radio.frequency} MHz, ${radio.bandwidth} kHz, SF${radio.spreading}` : "Unknown"],
-    ["Model", radio.model || "Unknown"],
-    ["Firmware", radio.version || "Unknown"],
-  ];
-  const list = make("dl");
-  for (const [name, value] of rows) list.append(make("dt", { textContent: name }), make("dd", { textContent: value }));
-  $("facts").replaceChildren(list);
-  $("announced").textContent = radio.announced_at ? `Last announced ${ago(radio.announced_at)}.` : "Not announced from Meshy yet.";
+  $("facts").textContent = [
+    RADIO[radio.status] + (radio.detail ? `. ${radio.detail}` : ""),
+    simulated ? "Simulated, so nothing goes on the air" : "",
+    `Checked for messages ${radio.checked_at ? ago(radio.checked_at) : "not yet"}`,
+    radio.model && !simulated ? radio.model : "",
+    radio.version ? `Firmware ${radio.version}` : "",
+  ].filter(Boolean).join(" · ");
 }
 
 // A wide screen shows the panel until it is closed, and remembers that. A smaller one
 // shows it only when asked. The width matches app.css.
 // Each device remembers its panel. On a small screen they start closed.
 if (ADVANCED) {
-  const saved = localStorage.getItem("panel") ?? (localStorage.getItem("radio-closed") === "yes" ? "none" : "radio");
+  const saved = localStorage.getItem("panel") ?? "none";
   panel = PANELS.find((name) => saved.split(" ").includes(name)) ?? null;
   drawPanels();
   wide.onchange = () => {
@@ -2114,21 +2115,6 @@ addEventListener("keydown", (event) => {
   if (mapOpen() && !mapPicker && (chosen || selected)) clearMap();
   else if (!wide.matches && cover) closePanel(cover);
 });
-
-$("announce").onsubmit = async (event) => {
-  event.preventDefault();
-  const button = $("announce").querySelector("button");
-  button.disabled = true;
-  $("announce-error").textContent = "";
-  try {
-    await api("POST", "/advert");
-    await reload();
-  } catch (error) {
-    $("announce-error").textContent = error.message;
-  } finally {
-    button.disabled = false;
-  }
-};
 
 // Keep the text box above the phone's keyboard, which does not resize the page on iOS.
 function fitScreen() {
@@ -2161,8 +2147,8 @@ startMap();
 // A scanned code brings the access code along. The part after # never leaves the phone
 // by itself, and it is taken out of the address at once.
 const given = location.hash.startsWith("#code=") ? decodeURIComponent(location.hash.slice(6)) : "";
-// The emergency page comes first, for someone who opens this once a year.
-if (given || !location.hash) history.replaceState(null, "", ADVANCED ? "#home" : "/");
+// On a phone, the lists come first.
+if (given || !location.hash) history.replaceState(null, "", ADVANCED && roomForHome.matches ? "#home" : "/");
 followAddress();
 api("GET", "/state").then(connect, (error) => {
   if (!(error instanceof Unreachable)) {

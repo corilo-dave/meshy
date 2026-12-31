@@ -511,10 +511,10 @@ function servicesBlock() {
   return box;
 }
 
-/** The list is beside the home page on a wide screen, and takes its place on a small one. */
+/** The list is beside the page on a wide screen, and takes its place on a small one. */
 function openBulletins() {
+  if (!roomForHome.matches) leaveHome();
   showList("bulletins");
-  if (!matchMedia("(min-width: 48rem)").matches) leaveHome();
   $("report-something").focus();
 }
 

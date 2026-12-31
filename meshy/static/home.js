@@ -1,8 +1,7 @@
 "use strict";
 
-// The emergency page of the advanced level, and the check-in forms that both levels use:
-// am I connected, tell my people, who has been heard. It opens first,
-// and must make sense to someone who has never seen it. Loaded before app.js, which
+// What the People tab of the advanced level opens with: the form of tell.js, and who has been
+// heard. Also what both levels need for check-ins and practice. Loaded before app.js, which
 // provides the helpers used here.
 
 let emergency = null;
@@ -11,8 +10,6 @@ let homeTurn = 0;
 
 const PERIODS = [[1, "1 day"], [7, "1 week"], [14, "2 weeks"], [30, "1 month"], [90, "3 months"], [182, "6 months"]];
 const periodWords = (days) => PERIODS.find(([n]) => n === days)?.[1] ?? `${days} days`;
-
-const homeOpen = () => $("app").classList.contains("homing");
 
 /** Ask the PC again, soon. Several changes often come together. */
 function refreshHome(wait = 300) {
@@ -32,67 +29,33 @@ setInterval(() => {
   if (state && !document.hidden) refreshHome(0); // "3 min ago" and reminders move on
 }, 60000);
 
-/** The radio's figures and the latest transmissions, for the advanced level. */
-function drawTelemetry() {
-  if (!ADVANCED || !state || !homeOpen()) return;
-  const { radio } = state;
-  const figures = [
-    ["Last heard", radio.heard_at ? ago(radio.heard_at) : "–"],
-    ["Heard", radio.heard_count.toLocaleString()],
-    ["Battery", radio.stats ? `${(radio.stats.battery_mv / 1000).toFixed(2)} V` : "–"],
-    ["Noise", radio.stats ? `${radio.stats.noise_floor} dBm`.replace("-", "−") : "–"],
-    ["Last delivered", radio.last_delivery ? ago(radio.last_delivery.at) : "–"],
-    ["Frequency", radio.frequency ? `${radio.frequency} MHz` : "–"],
-  ];
-  const recent = recentSignals();
-  const low = signalFloor();
-  const shade = shadeByHops(recent);
-  const columns = recent.map((s) => {
-    const column = make("i", { title: `${clock(s.at)} · ${decibels(s.snr)}${s.hops === null ? " · hops not known" : ` · ${hopWords(s.hops)}`}` });
-    shade(column, s);
-    column.style.height = `${Math.max(4, Math.min(100, ((s.snr - low) / (15 - low)) * 100))}%`;
-    return column;
-  });
-  const latest = recent.at(-1);
-  const words = latest ? `${strength(latest.snr)[1]} ${decibels(latest.snr)}${latest.hops === null ? "" : ` · ${hopWords(latest.hops)}`}` : "Nothing heard yet";
-  $("telemetry").replaceChildren(
-    make("dl", {}, ...figures.map(([name, value]) => make("div", {}, make("dt", { textContent: name }), make("dd", { textContent: value })))),
-    make("figure", {},
-      make("figcaption", {}, make("span", { textContent: "Live traffic: taller is stronger" }), make("span", { textContent: words })),
-      make("div", { id: "live", role: "img", ariaLabel: `The last ${recent.length} transmissions heard. Latest: ${words}` }, ...Array.from({ length: SHOWN - recent.length }, () => make("i", { className: "none" })), ...columns),
-      ...(recent.length ? [hopKey(recent)] : [])),
-  );
-}
-
-function drawHomeStatus() {
-  if (!state) return;
-  if (ADVANCED) drawTelemetry();
-  drawStatusPanels();
-}
-
 function drawHome() {
   if (!ADVANCED) return drawPlain();
   if (!state || !emergency) return;
   const { target, mine, people } = emergency;
   const helping = people.some((p) => p.help);
-  if (!homeOpen()) return;
-  drawHomeStatus();
-  const unread = state.conversations.reduce((sum, c) => sum + c.unread, 0);
-  $("leave-home").textContent = unread ? `Messages · ${unread} new` : "Messages";
+  // On the page of the radio, only what cannot wait: an alert, or a bulletin that did not get out.
+  $("home-news").replaceChildren(...(services.some((s) => (s.kind === "alert" && !s.ended) || unsent(s)) ? [servicesBlock()] : []));
   const focused = document.activeElement?.dataset?.focus;
   const recent = mine && Date.now() / 1000 + clockGap - mine.created_at < 7 * DAY;
   drawTell();
   const latest = recent ? [myLast(mine)] : [];
-  const everyone = target ? [peopleBlock(target, people)] : [];
-  everyone[0]?.classList.toggle("dot-help", helping);
-  const parts = helping ? [...latest, ...everyone, servicesBlock()] : [servicesBlock(), ...latest, ...everyone];
-  // They sit in pairs, and whatever has no partner, or needs the room, goes across, so that
-  // there are no gaps.
-  const many = everyone[0] && people.length > 2 ? everyone[0] : null;
-  const pairs = parts.filter((part) => part !== many);
-  for (const part of [many, pairs.length % 2 ? pairs.at(-1) : null]) part?.classList.add("across");
+  // On a phone the list itself comes below, so it only has room for a call for help.
+  const everyone = target && (helping || roomForHome.matches) ? [peopleBlock(target, people)] : [];
+  const parts = helping ? [...everyone, ...latest] : [...latest, ...everyone];
+  if (parts.length === 1 || people.length > 2) for (const part of parts) part.classList.add("across");
   $("home-body").replaceChildren(...parts);
   if (focused) $("home-body").querySelector(`[data-focus="${CSS.escape(focused)}"]`)?.focus();
+}
+
+/** The People tab, with its page beside it if there is room. */
+function showPeople() {
+  if (roomForHome.matches) openPage("people");
+  else if (location.hash) {
+    history.replaceState(null, "", "/");
+    followAddress();
+  }
+  showList("people");
 }
 
 const block = (title, ...content) => make("section", {}, ...(title ? [make("h3", { textContent: title })] : []), ...content);

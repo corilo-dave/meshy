@@ -10,7 +10,11 @@ const roomForHome = matchMedia("(min-width: 48rem)"); // as in simple.css
 
 /** On a phone it is all one page. Beside the list there is room for a home page. */
 function placeButtons() {
-  if (ADVANCED) return $("telemetry").after($("tell-box")); // the same form on its home page
+  if (ADVANCED) { // the same form, with the people
+    $("people-now").prepend($("tell-box"));
+    (roomForHome.matches ? $("people-page") : $("people")).prepend($("people-now"));
+    return drawHome();
+  }
   if (roomForHome.matches) $("plain-home").firstElementChild.append($("plain-do"), $("practise"), $("plain-foot"));
   else {
     $("plain-invites").after($("plain-do"), $("practise"));
@@ -174,7 +178,7 @@ function drawStatusPanels() {
     box.dataset.key = key;
     for (const [name_, on_] of [["ready", ready && !low], ["alarm", Boolean(helping)]]) box.classList.toggle(name_, on_);
     // The way home from anywhere: beside the list, no other button is needed for it.
-    const words = make("button", { type: "button", className: "words", title: "Home", onclick: goHome }, make("span", { role: "status" }, make("b", { textContent: word }), make("small", { textContent: detail })));
+    const words = make("button", { type: "button", className: "words", title: helping ? "Read it" : "Home", onclick: helping ? showPeople : goHome }, make("span", { role: "status" }, make("b", { textContent: word }), make("small", { textContent: detail })));
     const fix = make("button", { type: "button", className: "secondary", textContent: missing ? "Connect my radio" : "Help me fix it", onclick: () => (missing ? showGuide("radio", {}, true) : showGuide(reachable ? "fix" : "unreachable")) });
     box.replaceChildren(words, pigeonButton(!ready), ...(missing || !reachable || (!ready && status !== "connecting") ? [fix] : []));
   }

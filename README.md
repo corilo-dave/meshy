@@ -6,7 +6,7 @@ sends and receives short text messages with no network. Meshy runs on a PC besid
 radio, and phones at home open it in their browser over Wi-Fi. Once installed, it needs no
 internet.
 
-- **Let your people know:** write to them from the home page, with a quick *I'm OK*, *Heads up* or
+- **Let your people know:** write to them from the first page (in *Advanced*, under *People*), with a quick *I'm OK*, *Heads up* or
   *I need help*.
 - **Practise:** Meshy checks that it works, and reminds you to try again.
 - **Bulletins:** put a name on a pin, for everyone to see on the map (*Advanced*).
@@ -265,8 +265,8 @@ posts.
 
 ## A repeater you look after
 
-At the *Advanced* level, open *My equipment*, the button beside
-*Find a name*, press *Manage a repeater*, and log in
+*Advanced* opens with *My equipment*: your radios, the figures and live traffic of the active one, and
+your repeaters and sensors. The button beside *Find a name* leads back to it. There, press *Manage a repeater*, and log in
 with its admin password. Then you can check its battery, noise and traffic, see whom it hears,
 make it announce itself, set its clock, change its name, place and transmit power, stop or start
 repeating, and restart it. It all goes over the air, so your radio must be able to reach it, and
@@ -339,8 +339,8 @@ The files are not committed. The maps are made by
 [Protomaps](https://protomaps.com) from OpenStreetMap data, and the page must keep the
 credit it shows.
 
-The map is a panel beside the chat, like *My equipment*: the buttons next to *Find a name*
-open and close them, and *Settings*, one at a time. A phone shows it in full. It follows the open chat. You see a line to that person
+The map is a panel beside whatever is open: the button next to *Find a name* opens and closes it.
+A phone shows it in full. It follows the open chat. You see a line to that person
 or room, and the chat's bulletins, and the rest is faint. Routes are only drawn when you ask for one. In
 a group, it shows the people you matched or marked. In an open channel it never guesses who
 is writing, because anyone can use any name. Click the hops of a message, or open

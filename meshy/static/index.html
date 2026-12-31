@@ -340,14 +340,55 @@
     <div id="guide-body"></div>
   </section>
 
-  <section id="home" aria-label="Overview">
+  <section id="home" aria-label="My equipment">
+    <header>
+      <button id="leave-home" class="icon" aria-label="Back to the list">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+      </button>
+      <h2>My equipment</h2>
+    </header>
     <div id="home-page">
-      <header class="status-panel"></header>
-      <h2>Overview</h2>
-      <div id="telemetry"></div>
+      <div id="home-news"></div>
+      <div id="radio-list"></div>
+      <h3 id="active-title"></h3>
+      <div id="tiles"></div>
+      <div id="signal-charts">
+    <figure id="signal-figure">
+      <figcaption><h3>Live traffic</h3><p id="signal-about"></p></figcaption>
+      <div id="signal-plot">
+        <div id="signal-bars" tabindex="0" role="img"></div>
+        <div id="signal-axis" aria-hidden="true"></div>
+        <p id="signal-tip" role="status" hidden></p>
+      </div>
+      <div id="signal-key"></div>
+      <details><summary>Show as a table</summary><div id="signal-table"></div></details>
+    </figure>
+    <figure>
+      <figcaption><h3>Hops</h3><p id="hops-about"></p></figcaption>
+      <div id="hops-plot">
+        <span id="hops-most" aria-hidden="true"></span>
+        <div id="hops-bars" role="img"></div>
+        <div id="hops-axis" aria-hidden="true"></div>
+        <p id="hops-tip" role="status" hidden></p>
+      </div>
+    </figure>
+      </div>
+      <p id="facts" class="quiet"></p>
+      <details id="repeater-fold" class="fold">
+        <summary><h2>Repeaters you manage</h2> <span class="count"></span></summary>
+        <ul id="repeater-list"></ul>
+        <div class="fold-foot"><button id="add-repeater" type="button" class="secondary">Manage a repeater</button></div>
+      </details>
+      <details id="sensor-fold" class="fold">
+        <summary><h2>Sensors</h2> <span class="count"></span></summary>
+        <ul id="sensor-list"></ul>
+      </details>
+    </div>
+  </section>
+
+  <section id="people-page" aria-label="Your people">
+    <div id="people-now">
       <div id="home-body"></div>
-      <button id="leave-home" type="button" class="secondary">Messages</button>
-      <button id="home-settings" type="button" class="plain">Settings</button>
     </div>
   </section>
 
@@ -379,60 +420,6 @@
     </div>
   </section>
 
-  <section id="radio" aria-label="My equipment">
-    <header>
-      <h2>My equipment</h2>
-      <button id="close-radio" class="icon" aria-label="Close my equipment">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
-      </button>
-    </header>
-    <div id="radio-body">
-      <div id="radio-list"></div>
-      <details id="own-fold" class="fold">
-        <summary><h2>Your radio</h2> <span class="count"></span></summary>
-        <div class="own-radio">
-          <div id="tiles"></div>
-          <div id="radio-settings"></div>
-          <figure id="signal-figure">
-            <figcaption><h3>Signal strength</h3><p id="signal-about"></p></figcaption>
-            <div id="signal-plot">
-              <div id="signal-bars" tabindex="0" role="img"></div>
-              <div id="signal-axis" aria-hidden="true"></div>
-              <p id="signal-tip" role="status" hidden></p>
-            </div>
-            <div id="signal-key"></div>
-            <details><summary>Show as a table</summary><div id="signal-table"></div></details>
-          </figure>
-          <figure>
-            <figcaption><h3>Hops</h3><p id="hops-about"></p></figcaption>
-            <div id="hops-plot">
-              <span id="hops-most" aria-hidden="true"></span>
-              <div id="hops-bars" role="img"></div>
-              <div id="hops-axis" aria-hidden="true"></div>
-              <p id="hops-tip" role="status" hidden></p>
-            </div>
-          </figure>
-          <div id="facts"></div>
-          <form id="announce">
-            <h3>Announce</h3>
-            <p id="announced"></p>
-            <p class="quiet">Sends your radio’s name across the mesh, so others can add you. Once in a while is enough.</p>
-            <p id="announce-error" class="error" role="alert"></p>
-            <button class="primary">Announce me</button>
-          </form>
-        </div>
-      </details>
-      <details id="repeater-fold" class="fold">
-        <summary><h2>Repeaters you manage</h2> <span class="count"></span></summary>
-        <ul id="repeater-list"></ul>
-        <div class="fold-foot"><button id="add-repeater" type="button" class="secondary">Manage a repeater</button></div>
-      </details>
-      <details id="sensor-fold" class="fold">
-        <summary><h2>Sensors</h2> <span class="count"></span></summary>
-        <ul id="sensor-list"></ul>
-      </details>
-    </div>
-  </section>
 </div>
 
 <div id="toast" role="status" hidden></div>
