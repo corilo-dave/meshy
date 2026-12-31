@@ -717,6 +717,9 @@ dd { margin: 0; overflow-wrap: anywhere; }
 .primer dl { display: block; font-size: inherit; }
 .primer dt { color: var(--ink); font-weight: 700; }
 .primer dd { color: var(--quiet); margin-bottom: .6rem; }
+.primer .watch { display: flex; align-items: center; gap: .9rem; padding: .7rem 1rem; border: 1.5px solid var(--edge); border-radius: var(--round-large); background: var(--panel); color: var(--quiet); text-decoration: none; }
+.primer .watch svg { flex: none; width: 4rem; height: auto; stroke: none; }
+.primer .watch b { display: block; color: var(--accent); font: 700 1.15rem/1.25 var(--label); }
 .primer .leg { min-height: 2rem; }
 .primer .leg b { color: var(--accent); }
 

@@ -21,7 +21,7 @@ This began as the spec for version 1, a simple chat app, and has grown with the 
 - Joining a hashtag channel, and creating, joining or leaving a private channel.
 - “Active near you”: open `#` channels found by trying likely names on overheard messages (`nearby.py`). It never transmits, and never keeps the text. (Added 30 December 2026.)
 - Inviting people to a private group, and seeing who was invited and who has been heard in it. See [Private groups](#private-groups). (Added December 2026.)
-- “How MeshCore works”, a primer on MeshCore’s words, opened from *Settings*. Use its words on screen, and change it when a screen or feature it describes changes. (Added December 2026.)
+- “How MeshCore works”, a primer on MeshCore’s words, opened from *Settings*. Use its words on screen, and change it when a screen or feature it describes changes. (Added December 2026.) At its top is “When the pigeons fly”, a slideshow for people who are new to all this (`/slides`; `slides.html`, `slides.css`, `slides.js`; the owner’s wish, 31 December 2026). It explains a route with carrier pigeons, with the words to say below each slide, or only the slides in full screen. It works offline and without the access code, because it holds nothing of the household. Its drawings are not screenshots, but keep its words true too.
 - An “Announce my radio” button, so other people’s radios can discover this one.
 - Message history kept on the PC, and automatic recovery when the radio or phone drops off.
 
