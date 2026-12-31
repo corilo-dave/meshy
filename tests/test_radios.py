@@ -158,16 +158,25 @@ def test_each_radio_has_its_colour(tmp_path):
         async with started() as radios:
             assert colours(radios) == [""]  # one alone needs none
             two = (await radios.add("ble", TWO))["id"]
-            assert colours(radios) == ["blue", "orange"]
-            radios.paint(1, "teal")
-            assert colours(radios) == ["teal", "orange"]  # the other keeps its own
+            assert colours(radios) == ["cyan", "orange"]
+            radios.paint(1, "green")
+            assert colours(radios) == ["green", "orange"]  # the other keeps its own
             radios.paint(two, "")
             assert events[-1][0] == "radios"
             await radios.use(two)
             await using(radios, "Two")
         async with started() as radios:
-            assert colours(radios) == ["teal", ""]  # also after a restart
+            assert colours(radios) == ["green", ""]  # also after a restart
             with pytest.raises(Refused):
-                radios.paint(9, "blue")
+                radios.paint(9, "cyan")
+
+    run(tmp_path, script)
+
+
+def test_colours_from_before_become_the_nearest_bright_one(tmp_path):
+    async def script(started, found, events):
+        async with started() as radios:
+            radios.known[1]["colour"] = "teal"
+            assert radios.overview()[0]["colour"] == "green"
 
     run(tmp_path, script)

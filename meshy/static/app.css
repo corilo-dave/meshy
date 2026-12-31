@@ -147,18 +147,20 @@ svg { display: block; fill: none; stroke: currentColor; stroke-width: 2; stroke-
   display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
 }
 /* Which radio is active: a bar above everything, and an edge on its card */
-[data-colour=blue] { --radio: #2563b0; --on-radio: #fff; }
-[data-colour=orange] { --radio: #b4500b; --on-radio: #fff; }
-[data-colour=purple] { --radio: #7a3fb4; --on-radio: #fff; }
-[data-colour=teal] { --radio: #0d6f68; --on-radio: #fff; }
-[data-colour=yellow] { --radio: #e6b52e; --on-radio: #1c1a12; }
-[data-colour=grey] { --radio: #56616b; --on-radio: #fff; }
+/* Bright secondary colours: one shade for light and dark, always with dark words on it */
+[data-colour] { --on-radio: #17130a; }
+[data-colour=cyan] { --radio: #4cc9f0; }
+[data-colour=orange] { --radio: #ff9f45; }
+[data-colour=purple] { --radio: #b99cff; }
+[data-colour=yellow] { --radio: #ffd43b; }
+[data-colour=green] { --radio: #6fd66f; }
+[data-colour=magenta] { --radio: #ff85c2; }
 [data-colour=""] { --radio: transparent; }
-:root:not([data-radio=""])[data-radio] { --bar: calc(2rem + env(safe-area-inset-top)); }
+:root:not([data-radio=""])[data-radio] { --bar: calc(32px + env(safe-area-inset-top)); }
 :root:not([data-radio=""])[data-radio] #app { --top: 0px; }
-#radio-bar { position: fixed; z-index: 2; inset: 0 0 auto; display: flex; align-items: center; justify-content: center; gap: .5rem; height: var(--bar); min-height: 0; padding: env(safe-area-inset-top) 1rem 0; border-radius: 0; background: var(--radio); color: var(--on-radio); font-size: .9375rem; line-height: 1; }
+#radio-bar { position: fixed; z-index: 2; inset: 0 0 auto; display: flex; align-items: center; justify-content: center; gap: 8px; height: var(--bar); min-height: 0; padding: env(safe-area-inset-top) 16px 0; border-radius: 0; background: var(--radio); color: var(--on-radio); font: 600 15px/1 system-ui, -apple-system, "Segoe UI", sans-serif; } /* pixels: the same at both levels */
 #radio-bar b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#radio-bar i { flex: none; width: .6rem; height: .6rem; border: 2px solid currentcolor; border-radius: 50%; background: currentcolor; }
+#radio-bar i { flex: none; width: 10px; height: 10px; border: 2px solid currentcolor; border-radius: 50%; background: currentcolor; }
 #radio-bar:has(span:not(:empty)) i { background: none; }
 .colours { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; }
 .colours button { display: flex; align-items: center; gap: .7rem; padding: .5rem .8rem; border: 1.5px solid var(--edge); border-radius: var(--round); font-weight: 600; }
