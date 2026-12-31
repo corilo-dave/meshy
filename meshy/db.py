@@ -650,6 +650,27 @@ class Database:
             int(time.time()) - seconds,
         )[::-1]
 
+    def latest_from(
+        self, conversation: str, name: str, own: bool, before: int | None, limit: int
+    ) -> list[dict]:
+        """What somebody of this name wrote there, the latest first. In a channel a message has
+        the name itself, and in a room the start of its author's key."""
+        before = before if before is not None else 2**62
+        start = "WHERE conversation_id = ? AND id < ? AND "
+        if own:
+            end = "direction = 'out' ORDER BY id DESC LIMIT ?"
+            return self._messages(start + end, conversation, before, limit)
+        keys = " UNION ".join(
+            f"SELECT substr(public_key, 1, 8) FROM {table} WHERE name = ? COLLATE NOCASE"
+            for table in ("contacts", "found_people")
+        )
+        return self._messages(
+            f"{start}direction = 'in' AND CASE WHEN coalesce(author, '') = ''"
+            f" THEN trim(sender_name) = ? COLLATE NOCASE ELSE author IN ({keys}) END"
+            " ORDER BY id DESC LIMIT ?",
+            *(conversation, before, name, name, name, limit),
+        )
+
     def find_messages(self, conversation: str, words: str, limit: int) -> list[dict]:
         """The latest that contain every word, in the text or the sender's name, oldest first."""
         each = [re.sub(r"([%_^])", r"^\1", word) for word in words.split()]

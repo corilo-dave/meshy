@@ -743,13 +743,14 @@ function drawFiltered() {
 }
 
 function drawMessage(m, channel, room) {
-  const row = make("li", { className: `message ${m.direction}` });
+  const row = make("li", { className: `message ${m.direction}`, data: { id: String(m.id) } });
   if (m.direction === "in" && (channel || room)) {
     const name = m.sender_name;
     row.append(make("p", { className: "sender" }, name && channel ? linkButton(name, "Who is this?", () => showMention(name)) : name || "Unknown"));
   }
   row.classList.toggle("picked", confirming.has(m.id));
-  row.append(...(m.invite ? inviteCard(m) : m.service ? [chatReport(m)] : m.receipt ? [receiptNote(m)] : [make("div", { className: "bubble" }, ...richText(m.text))]));
+  row.classList.toggle("spotlit", Boolean(spotlight) && isFrom(m, spotlight));
+  row.append(...(m.invite ? inviteCard(m) : m.service && bulletinLook() === "cards" ? [chatReport(m)] : m.receipt ? [receiptNote(m)] : [make("div", { className: "bubble" }, ...quoteOf(m), ...richText(m.text))]));
   const meta = make("p", { className: "meta" }, make("time", { textContent: clock(m.created_at) }));
   if (m.direction === "in") meta.append(...signalDetail(m));
   if (m.direction === "out") {
@@ -833,6 +834,8 @@ function markRead() {
 
 function leaveChat() {
   clearPicked();
+  spotlight = null;
+  drawSpotlight();
   if (filter) filter.found = null; // it stays on for the next chat
   if (readTimer && seenTo) tellRead(current, seenTo);
   clearTimeout(readTimer);
@@ -1088,6 +1091,7 @@ function toggleMenu(cog) {
     pair("Colours", "theme", THEME, [["light", "Light"], ["dark", "Dark"]]),
     pair("Screen", "level", LEVEL, [["simple", "Basic"], ["advanced", "Advanced"]]),
     pair("Bulletins", "bulletins", reportSet(), [["emergency", "Emergency"], ["protest", "Protest"]], chooseSet),
+    pair("Bulletins in chats", "bulletin look", bulletinLook(), [["cards", "Cards"], ["text", "Text"]], chooseLook),
     make("button", { type: "button", className: "menu-page", textContent: "All settings", onclick: () => {
       closeMenu();
       openPage("settings");
@@ -1180,7 +1184,7 @@ function drawSettings() {
       choice("Get help", "Works without internet", () => showGuide("trouble")),
       choice("How MeshCore works", "Two-way radios and messages, in plain words", showPrimer),
     ),
-    quiet("The colours, the basic or advanced screen, and which bulletins are offered are in the menu under the cog. They only change on this device, and so does “Got it”."),
+    quiet("The colours, the basic or advanced screen, which bulletins are offered and whether chats show them as cards or as text are in the menu under the cog. They only change on this device, and so does “Got it”."),
   ));
 }
 
@@ -1511,6 +1515,7 @@ $("filter").onkeydown = (event) => {
 };
 $("add-repeater").onclick = chooseRepeater;
 $("send-picked").onclick = sendPicked;
+$("clear-spotlight").onclick = () => highlight(null);
 $("clear-picked").onclick = () => {
   clearPicked();
   drawPicked();

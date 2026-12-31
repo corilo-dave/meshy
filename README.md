@@ -195,6 +195,11 @@ two numbers such as `49.2827, -123.1207` show how far that is, and a pin on the 
 addresses, email addresses, phone numbers and MeshCore links do what they say. Web links need the
 internet.
 
+**Replies.** MeshCore only sends the name that a reply is for, not which message. Meshy shows the latest
+message of that name before the reply above it; press it to go there. That is a guess: your radio may
+have missed the one that was meant. Press any *@name* for their latest messages in the chat, and to
+highlight them all.
+
 **Got it** below a message chooses it. Choose several, or *Add all new*, and send one short answer
 for all of them. You see the exact message first, and nothing goes out until you press *Send*. Its sender sees *Got by Bob*. Others read `GOT IT - 3 messages from Alice [k3f9a2bq07xw]`,
 where every four characters stand for one message. Tick *Ask them to confirm* when it matters.
@@ -270,7 +275,8 @@ proves who sent a report, so Meshy always shows the name.
 of them, whichever it offers. The protest ones count as old after two hours without an update,
 instead of a day. Radios can be located while they send, and anyone can read an open channel.
 
-In any chat, *Bulletin* beside the message box sends one there. In the chat it is a card, with
+In any chat, *Bulletin* beside the message box sends one there. (The menu under the cog can show
+bulletins in chats as the plain text that was sent.) In the chat it is a card, with
 *I got this* or *Update* on it, and an *i* that explains what people without Meshy see.
 
 Each of your reports shows where it went and what became of it: *Delivered*, *Not confirmed*

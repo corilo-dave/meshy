@@ -21,6 +21,7 @@
 <script src="/static/devices.js" defer></script>
 <script src="/static/services.js" defer></script>
 <script src="/static/receipts.js" defer></script>
+<script src="/static/replies.js" defer></script>
 <script src="/static/links.js" defer></script>
 <script src="/static/radio.js" defer></script>
 <script src="/static/alarm.js" defer></script>
@@ -204,6 +205,7 @@
         <button id="close-filter" type="button" class="icon" aria-label="Close the filter"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
         <p id="filter-note" role="status"></p>
       </form>
+      <div id="spotlight" role="status" hidden><span id="spotlight-name"></span><button id="clear-spotlight" type="button" class="plain">Clear</button></div>
       <div id="scroll">
         <button id="older" class="plain" hidden>Show earlier messages</button>
         <p id="no-messages" class="empty" hidden></p>

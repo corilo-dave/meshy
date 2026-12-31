@@ -68,11 +68,12 @@ function showChannel(name) {
 }
 
 function showMention(name) {
-  if (name === state.radio.name) return openSheet(`@${name}`, make("p", { textContent: "That is your radio: someone means you." }));
+  if (name === state.radio.name) return openSheet(`@${name}`, make("p", { textContent: "That is your radio: someone means you." }), ...(conversation() ? [writtenBy(name)] : []));
   const people = state.people.contacts.filter((p) => p.radio_name === name);
   const parts = [quiet("In a channel anyone can use any name, so it may be someone else.")];
   if (people.length) parts.unshift(make("p", { textContent: people.length === 1 ? "One of your contacts has a radio with this name." : `${people.length} of your contacts have a radio with this name.` }), make("div", {}, ...people.map((p) => choice(p.name, heardWords(p), () => showPerson(p)))));
   else parts.unshift(make("p", { textContent: state.people.found.some((p) => p.radio_name === name) ? "Your radio has heard a radio with this name. It is not one of your contacts." : "None of your contacts has a radio with this name." }));
+  if (conversation()) parts.unshift(writtenBy(name));
   if (conversation()?.can_send) parts.push(make("button", { type: "button", className: "secondary", textContent: "Mention them", onclick: () => mention(name) }));
   openSheet(`@${name}`, ...parts);
 }

@@ -565,6 +565,17 @@ const reportKinds = (then) => [
 ];
 
 /** Which bulletins are at hand on this device. For a protest, say what a radio gives away. */
+/** How a chat shows bulletins: drawn, or the sentence that was sent. The list and the map are
+ *  about what is happening, so they stay as they are. */
+const bulletinLook = () => (localStorage.getItem("bulletin look") === "text" ? "text" : "cards");
+
+function chooseLook(look) {
+  closeMenu();
+  localStorage.setItem("bulletin look", look);
+  if (current) drawMessages();
+  toast(look === "text" ? "Chats now show bulletins as the text that was sent." : "Chats now show bulletins as cards.");
+}
+
 function chooseSet(set) {
   closeMenu();
   localStorage.setItem("bulletins", set);

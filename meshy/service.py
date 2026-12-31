@@ -10,7 +10,7 @@ from collections import deque
 from collections.abc import Callable
 from dataclasses import asdict
 
-from . import bulletins, receipts, regions
+from . import bulletins, receipts, regions, replies
 from .automatic import Automatic
 from .cards import LINK, BadLink, ChannelLink, channel_link, read_link, short_name
 from .db import Database
@@ -213,7 +213,16 @@ class ChatService:
         return bool(contact) and contact["type"] == ROOM
 
     def with_receipts(self, id: str, messages: list[dict]) -> list[dict]:
-        return receipts.annotate(self.db, id, messages, self._is_room(self.conversation(id)))
+        """With who got each message, and what it answers."""
+        receipts.annotate(self.db, id, messages, self._is_room(self.conversation(id)))
+        return replies.annotate(self.db, messages, self.name)
+
+    def messages_from(self, id: str, name: str) -> list[dict]:
+        """The latest that somebody of this name wrote there."""
+        self.conversation(id)
+        own = name.casefold() == self.name.casefold()
+        found = self.db.latest_from(id, name.strip(), own, None, 20)
+        return [message for message in found if replies.is_post(message)][:5]
 
     def confirm(self, id: str, message_ids: list[int], client_id: str | None) -> dict:
         """Say in one message that a person here has seen all of these. Without a client_id it
@@ -490,7 +499,7 @@ class ChatService:
             message.author if kind == ROOM else "",
         )
         if saved:
-            self.publish("message", saved)
+            self.publish("message", self.with_receipts(conversation, [saved])[0])
             target = self.db.get("emergency_target")
             self.alarm(saved, self.db.conversation(conversation), target)
             if saved["service"]:
@@ -672,7 +681,7 @@ class ChatService:
         return self._queue(self.db.add_outgoing(conversation_id, text, client_id))
 
     def _queue(self, message: dict) -> dict:
-        self.publish("message", message)
+        self.publish("message", self.with_receipts(message["conversation_id"], [message])[0])
         self.conversation_changed(message["conversation_id"])
         self._start_sender(message["conversation_id"])
         if message["invite_to"]:

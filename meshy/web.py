@@ -628,6 +628,10 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
         page = app.state.radios.db.messages(id, before, max(1, min(limit, 200)))
         return {"messages": chat().with_receipts(id, page)}
 
+    @api.get("/conversations/{id}/from")
+    async def messages_from(id: str, name: str) -> dict:
+        return {"messages": chat().messages_from(id, name[:40])}
+
     @api.post("/conversations/{id}/got", status_code=202)
     async def got(id: str, body: GotIt) -> dict:
         return chat().confirm(id, body.message_ids, body.client_id)
