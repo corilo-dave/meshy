@@ -505,6 +505,7 @@ $("report-something").setAttribute("aria-haspopup", "true");
 $("bulletins-help").onclick = showAboutBulletins;
 // People has a page of its own. The other lists go with whatever is open, or with the radio.
 $("show-people").onclick = showPeople;
+$("show-radio").onclick = () => openPage("home"); // only on a phone: elsewhere that page is where one starts
 for (const name of ["chats", "bulletins"]) {
   $(`show-${name}`).onclick = () => {
     if ($("app").classList.contains("peopling")) goHome();

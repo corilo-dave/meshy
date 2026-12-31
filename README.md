@@ -271,7 +271,7 @@ posts.
 ## A repeater you look after
 
 *Advanced* opens with *My equipment*: your radios, the figures and live traffic of the active one, and
-your repeaters and sensors. Pressing *Ready*, at the top left, leads back to it. There, press *Manage a repeater*, and log in
+your repeaters and sensors. Pressing *Ready*, at the top left, leads back to it, and on a phone the tab *Radio* does. There, press *Manage a repeater*, and log in
 with its admin password. Then you can check its battery, noise and traffic, see whom it hears,
 make it announce itself, set its clock, change its name, place and transmit power, stop or start
 repeating, and restart it. It all goes over the air, so your radio must be able to reach it, and

@@ -848,3 +848,5 @@ dd { margin: 0; overflow-wrap: anywhere; }
 .services > .show-removed { grid-column: 1 / -1; }
 .report-actions .secondary, .report-actions .primary { flex: 1; white-space: nowrap; }
 @media (max-width: 30rem) { #home > header .secondary { margin: 0; padding: 0 .7rem; white-space: nowrap; } #home > header .secondary svg { display: none; } }
+@media (min-width: 48rem) { #show-radio { display: none; } }
+@media (max-width: 47.99rem) { #tabs button { padding: 0 .35rem; letter-spacing: .03em; } }
