@@ -6,9 +6,10 @@ sends and receives short text messages with no network. Meshy runs on a PC besid
 radio, and phones at home open it in their browser over Wi-Fi. Once installed, it needs no
 internet.
 
-- **Check in:** *I'm OK* and *I need help* reach your people at once.
+- **Let your people know:** write to them from the home page, with a quick *I'm OK*, *Heads up* or
+  *I need help*.
 - **Practise:** Meshy checks that it works, and reminds you to try again.
-- **Report** power, water, food, shelters, phones, roads and the weather, on a map.
+- **Report** power, water, food, shelters, phones, roads and the weather, on a map (*Advanced*).
 - **Two screens:** *Basic*, with a guide for everything, and *Advanced*, with radio figures.
 
 **It does not reach 911 or any emergency service.** Messages can get lost, and depend on
@@ -40,7 +41,7 @@ Meshy needs from the internet. After that it starts Meshy and opens the page, wi
 internet needed. For an icon on the desktop, right-click `start.bat`, choose *Show more
 options*, *Send to*, *Desktop (create shortcut)*, and name it Meshy.
 
-**For the rest of the household,** open *Settings*, under the cog, and choose
+**For the rest of the household,** open *Settings* (*Advanced*: under the cog; *Basic*: *Everything else*) and choose
 *Print emergency instructions*. That is one sheet, filled in with your own radio, address
 and access code, for someone who has never used it. You can add a photo of your radio to it.
 The photo stays in `data` on your PC.
@@ -71,7 +72,8 @@ pairs it with the number on its screen. If that fails, it opens the Bluetooth se
 Windows.
 
 **More than one radio.** *Settings*, *Add a radio*, or the same button in *My equipment*. One is in
-active at a time, and is marked so. *Activate* changes over, and every open page follows. Each
+active at a time, and is marked so: a bar on top of every page has its name and its colour. Press it
+to see your radios. *Colour* changes it, also for a single radio. *Activate* changes over, and every open page follows. Each
 radio keeps its own messages, people and groups, in a file of its own in `data`. For a radio that is
 not active, new messages wait on the radio, as many as it can hold. *Set up* changes the name,
 region and place of any of them: Meshy visits it for a moment, and the active one stays connected.
@@ -93,7 +95,8 @@ so sign your messages. On the phone, *Settings* also shows how to put an icon on
 screen.
 
 An older `config.toml` may say `host = "127.0.0.1"`, which keeps Meshy to this PC. Change
-it to `"0.0.0.0"`. Turn off sleep in Windows while you use it. If the router gives the PC
+it to `"0.0.0.0"`. While the PC is plugged in, Meshy keeps it
+awake (*Settings*, *Keep it awake*). On battery Windows still puts it to sleep, and then no alarm sounds. If the router gives the PC
 a new address, printed codes stop working, so reserve its address in the router if you
 can. Never forward this port from the internet.
 
@@ -163,7 +166,8 @@ the sender's name is only text that they chose, so your names are not used there
 ## Display
 
 There are two separate choices, kept on each device: *Basic* or *Advanced*, and *Light* or
-*Dark*. They are in the menu under the cog, beside *Ready*. Basic is one screen and a
+*Dark*. The sun or moon in the header changes the colours. Press the pigeon beside it for *Advanced*, and
+the robot pigeon there to come back. Basic is one screen and a
 guide. Advanced adds the map, signal strength, hops, routes, rooms, sensors and live radio
 figures, in a compact layout.
 
@@ -195,6 +199,10 @@ above a message in a channel, shows which of your contacts uses that name, and l
 two numbers such as `49.2827, -123.1207` show how far that is, and a pin on the map; and web
 addresses, email addresses, phone numbers and MeshCore links do what they say. Web links need the
 internet.
+
+**People in a group.** The button with a number above a group lists everyone you invited and every name
+heard there. Press one for their messages in the group and what is known about them. MeshCore has no
+member list, so someone who only reads is not on it.
 
 **Replies.** MeshCore only sends the name that a reply is for, not which message. Meshy shows the latest
 message of that name before the reply above it; press it to go there. That is a guess: your radio may
@@ -254,8 +262,9 @@ switching it off. Do those with a cable. This has only been tried with the simul
 ## Bulletins
 
 People can report the power, water, food, shelters, phones, roads and the weather. Open
-*Bulletins*, on the main screen (*Basic*) or beside *Chats* and *People* (*Advanced*), and press *Report
-something*. For anything else, such as "Store closed", choose *Other*: say what it is, and pick a
+*Bulletins*, beside *Chats* and *People* (*Advanced*), and press *Report something*. *Basic* leaves them
+out, because they need the map: turn them on for a device under *All settings*, and they are on its
+main screen. Without that, received ones can still be read in the chats, and an alert still sounds. For anything else, such as "Store closed", choose *Other*: say what it is, and pick a
 symbol for the map. Others with Meshy see a card, and a sign on the map until the report ends. In
 the MeshCore app it is a normal sentence:
 
@@ -271,13 +280,13 @@ card, the map, the sums or the buttons, and earlier messages stay in their chat.
 Anyone can also type one by hand. The shape is described in `meshy/bulletins.py`. Nothing
 proves who sent a report, so Meshy always shows the name.
 
-**Two sets.** The menu under the cog says which bulletins are at hand on a device: *Emergency*, or
+**Two sets.** The menu under the cog (*Basic*: *All settings*) says which bulletins are at hand on a device: *Emergency*, or
 *Protest* with gatherings, police, surveillance, ways out, medics and the air. Every Meshy shows all
 of them, whichever it offers. The protest ones count as old after two hours without an update,
 instead of a day. Radios can be located while they send, and anyone can read an open channel.
 
-In any chat, *Bulletin* beside the message box sends one there. (The menu under the cog can show
-bulletins in chats as the plain text that was sent.) In the chat it is a card, with
+In any chat, *Bulletin* beside the message box sends one there. In the chat it is a card. *View as text* below it
+shows the sentence that was sent, and *View as card* goes back. The card comes with
 *I got this* or *Update* on it, and an *i* that explains what people without Meshy see.
 
 Each of your reports shows where it went and what became of it: *Delivered*, *Not confirmed*

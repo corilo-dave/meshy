@@ -81,7 +81,10 @@ function showGroup(c) {
 
 /** Draws the list again if it is open, for one group or for whichever is shown. */
 function refreshGroup(id) {
-  if (!id || id === current) relateGroup();
+  if (!id || id === current) {
+    relateGroup();
+    countGroup();
+  }
   const box = $("sheet-body").querySelector(".group-people");
   if ($("sheet").open && box && (!id || id === box.dataset.id)) loadGroup(box);
 }
@@ -98,21 +101,97 @@ async function loadGroup(box) {
 
 const on = (seconds) => (now() - seconds < DAY ? ago(seconds) : `${dayName(seconds)} at ${clock(seconds)}`);
 
-function drawGroup(box, { id, you, invited, heard }) {
-  const c = state.conversations.find((other) => other.id === id);
+/** One entry for each person: whoever you invited, with the names that you matched to them, and
+ *  then every other name. The latest to write comes first. */
+function groupEntries({ invited, heard }) {
+  const entries = new Map(invited.map((p) => [p.public_key, { id: p.public_key, name: p.name, invited: p, heard: [] }]));
+  for (const n of heard) {
+    const id = n.match?.public_key ?? `name ${n.name}`;
+    if (!entries.has(id)) entries.set(id, { id, name: n.match?.name ?? n.name, invited: null, heard: [] });
+    entries.get(id).heard.push(n);
+  }
+  const last = (entry) => Math.max(0, ...entry.heard.map((n) => n.last_at));
+  return [...entries.values()].sort((x, y) => last(y) - last(x) || x.name.localeCompare(y.name));
+}
+
+function entryWords({ invited, heard }) {
+  if (heard.some((n) => n.yours)) return "Someone else is using your name";
+  const count = heard.reduce((sum, n) => sum + n.messages, 0);
+  if (count) return `${count} ${count === 1 ? "message" : "messages"} · last ${on(Math.max(...heard.map((n) => n.last_at)))}${heard[0].maybe ? " · perhaps your contact" : ""}`;
+  return `${invited.marked_at ? "In the group, as you marked" : "Invited by you"} · nothing written yet`;
+}
+
+function drawGroup(box, people) {
+  const c = state.conversations.find((other) => other.id === people.id);
+  const entries = groupEntries(people);
+  if (c.id === current) showGroupCount(entries.length + 1);
   const focused = document.activeElement?.dataset?.focus ?? groupFocus;
   groupFocus = null;
-  const names = `${heard.length} ${heard.length === 1 ? "name" : "names"} heard`;
-  const section = (title, rows, empty) => [make("h3", { textContent: title }), rows.length ? make("ul", {}, ...rows) : quiet(empty)];
-  box.replaceChildren(
-    make("p", {}, make("b", { textContent: c.title }), ` · ${invited.length} invited · ${names}`),
-    quiet("MeshCore has no member list. This is what you did and what your radio heard. Others may have the key."),
-    make("button", { type: "button", className: "primary", textContent: "Invite someone", onclick: () => showInvite(c) }),
-    ...section("You", [make("li", {}, make("b", { textContent: you }))], ""),
-    ...section("Invited by you", invited.map((p) => invitedRow(c, p)), "Nobody yet from Meshy. Someone else may have invited people."),
-    ...section("Names heard here", heard.map((name) => heardRow(c, name)), "Nobody has written here since Meshy started keeping messages."),
-  );
+  if (box.dataset.person) drawGroupPerson(box, c, entries);
+  else {
+    box.replaceChildren(
+      make("div", { className: "group-list" },
+        ...entries.map((entry) => choice(entry.name || "No name", entryWords(entry), () => showGroupPerson(c, entry))),
+        choice(`${people.you} (you)`, "Your radio", () => openSheet(people.you, writtenBy(people.you), backToGroup(c)))),
+      make("button", { type: "button", className: "primary", textContent: "Invite someone", onclick: () => showInvite(c) }),
+      quiet("MeshCore has no member list. These are the people you invited and the names your radio heard. Others may have the key."),
+    );
+  }
   if (focused) box.querySelector(`[data-focus="${CSS.escape(focused)}"]`)?.focus();
+}
+
+const backToGroup = (c) => make("button", { type: "button", className: "secondary", textContent: "Everyone in this group", onclick: () => showGroup(c) });
+
+/** One of them: what they wrote here, and what is known about them. */
+function showGroupPerson(c, { id, name, heard }) {
+  const box = make("div", { className: "group-people", data: { id: c.id, person: id, heard: heard[0]?.name ?? "" } }, quiet("Loading…"));
+  openSheet(name || "No name", box);
+  loadGroup(box);
+}
+
+function drawGroupPerson(box, c, entries) {
+  // A match that was just made or undone puts the name under another entry.
+  const { person, heard } = box.dataset;
+  const entry = (heard && entries.find((one) => one.heard.some((n) => n.name === heard))) || entries.find((one) => one.id === person);
+  if (!entry) return showGroup(c);
+  $("sheet-title").textContent = entry.name || "No name";
+  const names = entry.heard.map((n) => n.name);
+  // Kept if it is still right, so that it does not flicker when something else changes.
+  const before = names.length ? box.querySelector(".written") : null;
+  const perhaps = entries.find((one) => one.heard.some((n) => n.maybe?.public_key === entry.id));
+  const written = before?.dataset.names === names.join("\n") ? before : make("div", { className: "written", data: { names: names.join("\n") } }, ...(names.length ? names.map(writtenBy) : perhaps ? [
+    make("p", { textContent: `Somebody writes here as ${perhaps.heard[0].name}, the name of their radio. Anyone can use a name, so Meshy does not decide that it is them.` }),
+    make("button", { type: "button", className: "secondary", textContent: "See if it’s them", onclick: () => showGroupPerson(c, perhaps) }),
+  ] : [quiet("Nothing from them in this group yet. If they write under another name, it is on the list as that name.")]));
+  const contact = state.people.contacts.find((p) => p.public_key === entry.id);
+  const home = me();
+  const facts = contact ? [["Radio last heard", contact.last_heard ? on(contact.last_heard) : "Never"]] : [];
+  if (contact && ADVANCED && home && contact.lat !== null) facts.push(["Distance", `${kilometres(distance(home, contact))} ${compass(bearing(home, contact))}`]);
+  const list = make("dl", {}, ...facts.flatMap(([name, value]) => [make("dt", { textContent: name }), make("dd", { textContent: value })]));
+  const rows = [...(entry.invited ? [invitedRow(c, entry.invited)] : []), ...entry.heard.map((n) => heardRow(c, n))];
+  box.replaceChildren(
+    written,
+    make("h3", { textContent: "About them" }),
+    ...(facts.length ? [list] : []),
+    make("ul", {}, ...rows),
+    ...(contact ? [make("button", { type: "button", className: "primary", textContent: "Message privately", onclick: () => startDirect(contact) }), choice("More about this person", "Their name, key and route", () => showPerson(contact))]
+      : names.length && c.can_send ? [make("button", { type: "button", className: "primary", textContent: "Mention them", onclick: () => mention(names[0]) })] : []),
+    backToGroup(c),
+  );
+}
+
+// The button above the chat, with how many are on the list
+
+function showGroupCount(count) {
+  $("group-count").textContent = count;
+  $("show-group").ariaLabel = `People in this group: ${count}`;
+}
+
+async function countGroup() {
+  const c = conversation();
+  if (c?.channel_kind !== "private" || !c.active) return;
+  const people = await api("GET", `/channels/${c.id}/people`).catch(() => null);
+  if (people && c.id === current) showGroupCount(groupEntries(people).length + 1);
 }
 
 /** A small button that changes something on the PC. The list is then drawn again. */
@@ -139,10 +218,9 @@ function invitedRow(c, p) {
   const contact = state.people.contacts.find((other) => other.public_key === p.public_key);
   const row = make("li");
   const line = (textContent, className = "") => row.append(make("p", { className, textContent }));
-  row.append(contact ? make("button", { type: "button", className: "about", textContent: p.name, data: { focus: `about ${p.public_key}` }, onclick: () => showPerson(contact) }) : make("b", { textContent: p.name }));
   if (p.radio_name !== p.name) line(`Radio name: ${p.radio_name}`);
   line(p.how === "qr" ? `You showed them the QR code, ${on(p.invited_at)}` : `Invited by direct message, ${on(p.invited_at)}${p.status ? ` · ${INVITE_STATUS[p.status]}` : ""}`);
-  line(contact ? [heardWords(contact), ...(p.hops === null || !ADVANCED ? [] : [`last known route: ${hopWords(p.hops).toLowerCase()}`])].join(" · ") : "No longer in your contacts");
+  line(contact ? p.hops === null || !ADVANCED ? "In your contacts" : `Last known route: ${hopWords(p.hops).toLowerCase()}` : "No longer in your contacts");
   if (p.matched.length) line(`Matched by you to the name ${p.matched.join(", ")}`, "told");
 
   const tick = make("input", { type: "checkbox", checked: Boolean(p.marked_at), data: { focus: `mark ${p.public_key}` } });
@@ -186,7 +264,7 @@ function heardRow(c, n) {
   const row = make("li");
   const match = (public_key) => () => api("PUT", `/channels/${c.id}/names`, { name: n.name, public_key });
   const line = (textContent, className = "") => row.append(make("p", { className, textContent }));
-  row.append(make("b", { textContent: n.name }));
+  row.append(make("b", { textContent: `Writes as ${n.name}` }));
   if (n.yours) line("Someone else is using your name", "alarm");
   line(`${n.messages} ${n.messages === 1 ? "message" : "messages"} · ${n.messages === 1 ? "" : `first ${on(n.first_at)}, `}last ${on(n.last_at)}`);
   const signal = [n.hops === null ? "" : hopWords(n.hops), n.snr === null ? "" : `${strength(n.snr)[1].toLowerCase()} signal, ${decibels(n.snr)}`].filter(Boolean);
@@ -213,7 +291,7 @@ function showMatch(c, n) {
   const pick = async (p) => {
     try {
       await api("PUT", `/channels/${c.id}/names`, { name: n.name, public_key: p.public_key });
-      showGroup(c);
+      showGroupPerson(c, { id: p.public_key, name: p.name, heard: [n] });
     } catch (problem) {
       error.textContent = problem.message;
     }

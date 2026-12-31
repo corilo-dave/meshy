@@ -122,9 +122,15 @@ const onUpdate = {
     drawAlarm();
     refreshHome(0);
   },
+  awake(awake) {
+    if (!state) return;
+    state.awake = awake;
+    drawSettings();
+  },
   radios({ radios }) {
     if (!state) return;
     state.radios = radios;
+    drawRadioBar();
     drawFacts();
     drawSettings();
   },
@@ -306,13 +312,7 @@ function ago(seconds) {
 }
 
 function drawRadio() {
-  const { name, status, heard_at } = state.radio;
-  let line = RADIO[status];
-  if (state.simulated) line += " · simulated";
-  if (status === "connected" && ADVANCED) line += heard_at ? ` · heard ${ago(heard_at)}` : " · listening";
-  $("radio-name").textContent = name || "Meshy";
-  $("radio-status").replaceChildren(line);
-  $("radio-status").dataset.status = status;
+  drawRadioBar();
   drawListening();
   drawFacts();
   drawHomeStatus();
@@ -482,7 +482,7 @@ function followAddress() {
   if (homing || setting || guiding || id?.startsWith("bulletin-")) id = null;
   for (const [name, open] of [["setting", setting], ["homing", homing], ["reading", Boolean(reading)], ["chatting", Boolean(id)]]) $("app").classList.toggle(name, open);
   showGuidePane(guiding);
-  lightIcons(); // before anything is drawn, so that they are right even if that fails
+  lightCog(...document.querySelectorAll(".cog"));
   drawSettings();
   if (homing) {
     drawHome();
@@ -500,6 +500,8 @@ function followAddress() {
   $("no-messages").hidden = true;
   $("send-error").textContent = "";
   $("new-below").hidden = true;
+  $("show-group").hidden = true; // until it is known whether this is a group
+  $("group-count").textContent = "";
   $("text").value = id ? localStorage.getItem(draftKey(id)) || "" : "";
   relateMap(true);
   if (!state) return;
@@ -526,6 +528,8 @@ function drawChatFrame() {
   const group = c.active && c.channel_kind === "private";
   $("chat-title").classList.toggle("only-heard", Boolean(person || group)); // a button shows it
   $("open-group").hidden = !group;
+  if ($("show-group").hidden && group) countGroup();
+  $("show-group").hidden = !group;
   $("open-group").firstElementChild.textContent = c.title;
   $("open-group").ariaLabel = `${c.title}. People in this group`;
   $("edit-name").hidden = !person || !$("name-edit").hidden;
@@ -596,6 +600,7 @@ function addMessages(messages) {
   }
   const follow = atBottom() || messages.some((m) => m.direction === "out");
   for (const message of messages) shown.set(message.id, message);
+  countGroup(); // it may be from a new name
   drawMessages();
   if (follow) toBottom();
   else $("new-below").hidden = false;
@@ -750,7 +755,7 @@ function drawMessage(m, channel, room) {
   }
   row.classList.toggle("picked", confirming.has(m.id));
   row.classList.toggle("spotlit", Boolean(spotlight) && isFrom(m, spotlight));
-  row.append(...(m.invite ? inviteCard(m) : m.service && bulletinLook() === "cards" ? [chatReport(m)] : m.receipt ? [receiptNote(m)] : [make("div", { className: "bubble" }, ...quoteOf(m), ...richText(m.text))]));
+  row.append(...(m.invite ? inviteCard(m) : m.service && !asText.has(m.id) ? [chatReport(m)] : m.receipt ? [receiptNote(m)] : [make("div", { className: "bubble" }, ...quoteOf(m), ...richText(m.text))]));
   const meta = make("p", { className: "meta" }, make("time", { textContent: clock(m.created_at) }));
   if (m.direction === "in") meta.append(...signalDetail(m));
   if (m.direction === "out") {
@@ -770,7 +775,7 @@ function drawMessage(m, channel, room) {
       meta.append(" · ", act("Cancel", () => api("DELETE", `/messages/${m.id}`)));
     }
   }
-  const receipts = receiptParts(m);
+  const receipts = [...(m.service ? [viewButton(m)] : []), ...receiptParts(m)];
   row.append(meta, ...(receipts.length ? [make("div", { className: "receipts" }, ...receipts)] : []));
   return row;
 }
@@ -1025,42 +1030,21 @@ function changeView(key, value) {
   location.reload();
 }
 
-const HOME_PATH = "M3.5 11.5 12 4l8.5 7.5M6 9.5V20h4.5v-5.5h3V20H18V9.5";
 const COG_PATH = "M12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8zM10.3 3h3.4l.5 2.6 1.7.9 2.5-.9 1.7 2.9-2 1.8v1.9l2 1.8-1.7 2.9-2.5-.9-1.7.9-.5 2.6h-3.4l-.5-2.6-1.7-.9-2.5.9-1.7-2.9 2-1.8v-1.9l-2-1.8 1.7-2.9 2.5.9 1.7-.9z";
 
-/** Two quiet icons beside "Ready", at both levels. Each is lit while its page is open. */
-function headerIcons() {
-  const icon = (page, words, path, onclick) =>
-    make("button", { type: "button", className: page, title: words, ariaLabel: words, onclick }, draw("svg", { viewBox: "0 0 24 24", "aria-hidden": "true" }, draw("path", { d: path })));
-  const cog = icon("cog", "Settings", COG_PATH, () => toggleMenu(cog));
+/** The cog in the header of the advanced level. It is lit while the settings are open. */
+function cogButton() {
+  const cog = make("button", { type: "button", className: "cog", title: "Settings", ariaLabel: "Settings", onclick: () => toggleMenu(cog) }, draw("svg", { viewBox: "0 0 24 24", "aria-hidden": "true" }, draw("path", { d: COG_PATH })));
   cog.setAttribute("aria-haspopup", "true");
   cog.ariaExpanded = "false";
-  const box = make("span", { className: "header-icons" }, icon("home", "Home", HOME_PATH, goHome), cog);
-  lightIcons(box);
-  return box;
+  lightCog(cog);
+  return cog;
 }
 
-function homeDot() {
-  const helping = Boolean(emergency?.people.some((p) => p.help));
-  return { helping, due: Boolean(emergency?.practice.due) && !helping };
-}
-
-function lightIcons(place = document) {
-  const page = $("app").classList;
-  const home = ADVANCED ? page.contains("homing") : !["chatting", "guiding", "setting"].some((name) => page.contains(name));
-  for (const [name, open] of [["home", home], ["cog", page.contains("setting")]]) {
-    for (const button of place.querySelectorAll(`.header-icons .${name}`)) {
-      if (open) button.setAttribute("aria-current", "page");
-      else button.removeAttribute("aria-current");
-    }
-  }
-  // A dot on the way home: red when someone needs help, amber when it is time to practise.
-  // The same dot marks the section that it is about.
-  const { helping, due } = homeDot();
-  for (const button of place.querySelectorAll(".header-icons .home")) {
-    button.classList.toggle("alarm", helping);
-    button.classList.toggle("due", due);
-    button.ariaLabel = button.title = helping ? "Home, someone needs help" : due ? "Home, time to practise" : "Home";
+function lightCog(...cogs) {
+  for (const cog of cogs) {
+    if ($("app").classList.contains("setting")) cog.setAttribute("aria-current", "page");
+    else cog.removeAttribute("aria-current");
   }
 }
 
@@ -1088,10 +1072,7 @@ function toggleMenu(cog) {
     make("div", { className: "menu-pair", role: "group", ariaLabel: words }, make("span", { textContent: words }), ...options.map(([value, name]) =>
       make("button", { type: "button", textContent: name, ariaPressed: String(value === now), onclick: () => (value === now ? closeMenu() : change(value)) })));
   menu = make("div", { className: "menu" },
-    pair("Colours", "theme", THEME, [["light", "Light"], ["dark", "Dark"]]),
-    pair("Screen", "level", LEVEL, [["simple", "Basic"], ["advanced", "Advanced"]]),
-    pair("Bulletins", "bulletins", reportSet(), [["emergency", "Emergency"], ["protest", "Protest"]], chooseSet),
-    pair("Bulletins in chats", "bulletin look", bulletinLook(), [["cards", "Cards"], ["text", "Text"]], chooseLook),
+    ...(BULLETINS ? [pair("Bulletins", "bulletins", reportSet(), [["emergency", "Emergency"], ["protest", "Protest"]], chooseSet)] : []),
     make("button", { type: "button", className: "menu-page", textContent: "All settings", onclick: () => {
       closeMenu();
       openPage("settings");
@@ -1161,6 +1142,7 @@ function drawSettings() {
       ...(none ? [] : [make("p", { className: "settings-state", textContent: RADIO[radio.status] })]),
       ...(none || working ? [] : [make("button", { type: "button", className: "primary", textContent: "Help me fix it", onclick: () => showGuide("fix") })]),
       ...(working ? [make("button", { type: "button", className: "secondary", textContent: "Name, region and place", onclick: () => showRadioSettings() })] : []),
+      ...(none ? [] : [make("button", { type: "button", className: "secondary", textContent: "Colour", onclick: () => chooseColour(activeRadio()) })]),
       make("button", { type: "button", className: none ? "primary" : "plain", textContent: none ? "Connect your radio" : "Add a radio", onclick: () => showGuide(none ? "radio" : "find") }),
     ),
     ...(state.radios.length > 1 ? [make("section", { className: "radio-cards" }, make("h3", { textContent: "Other radios" }), ...radioCards(false))] : []),
@@ -1174,6 +1156,8 @@ function drawSettings() {
       choice("Share Meshy", "A link to download it, for a neighbour’s computer", showShareMeshy),
     ),
     card("Alerts", ...alarmSettings()),
+    ...(state.awake.can ? [card("The computer that runs Meshy", settingSwitch("Keep it awake", awakeWords(), state.awake.wanted, (on) => api("PUT", "/awake", { marked: on }).catch((error) => toast(error.message))))] : []),
+    ...(ADVANCED ? [] : [card("Bulletins", ...(BULLETINS ? [settingSwitch("For a protest", "Offers gatherings, police and medics, instead of power and water", reportSet() === "protest", (on) => chooseSet(on ? "protest" : "emergency"))] : []), settingSwitch("Use bulletins on this screen", "Report power, water, roads and more. Advanced always has them, with a map", BULLETINS, (on) => changeView("basic bulletins", on ? "on" : "off")))]),
     card("Got it",
       settingSwitch("Also in open channels", "Private messages and groups always have it. In a channel, every answer takes airtime from everyone nearby", localStorage.getItem("got in channels") === "on", (on) => {
         localStorage.setItem("got in channels", on ? "on" : "off");
@@ -1184,9 +1168,17 @@ function drawSettings() {
       choice("Get help", "Works without internet", () => showGuide("trouble")),
       choice("How MeshCore works", "Two-way radios and messages, in plain words", showPrimer),
     ),
-    quiet("The colours, the basic or advanced screen, which bulletins are offered and whether chats show them as cards or as text are in the menu under the cog. They only change on this device, and so does “Got it”."),
+    quiet(ADVANCED ? "The sun or moon changes the colours, and the robot pigeon leads back to the basic screen. Which bulletins are offered is in the menu under the cog. All of that only changes on this device, and so does “Got it”." : "The sun or moon changes the colours, and the pigeon leads to the advanced screen. They only change on this device, and so do bulletins and “Got it”."),
     make("p", { className: "version", textContent: /^\d/.test(state.version) ? `Meshy ${state.version}` : `Meshy · ${state.version}` }),
   ));
+}
+
+/** Say only what is so: on battery, Windows does as it likes. */
+function awakeWords() {
+  const { wanted, plugged_in: plugged, holding } = state.awake;
+  if (!plugged) return "It is on battery now, so Windows can put it to sleep, and then no alarm sounds. Plug it in";
+  if (!wanted) return "When it sleeps, no message comes in and no alarm sounds";
+  return holding ? "It stays awake while it is plugged in and Meshy runs. The screen can still turn off" : "Windows did not agree. Turn off sleep in the settings of Windows";
 }
 
 const DOWNLOAD = "https://github.com/corilo-dave/meshy/releases/latest";
@@ -1491,12 +1483,8 @@ function showList(name) {
   }
 }
 $("leave-home").onclick = leaveHome;
-$("plain-ok").onclick = () => plainCheckIn("ok");
-$("plain-help").onclick = () => plainCheckIn("help");
-$("go-home").onclick = goHome;
-for (const place of document.querySelectorAll("[data-view-switch]")) place.replaceWith(headerIcons());
+startTell();
 $("open-guide").onclick = () => showGuide();
-$("plain-change").onclick = () => showSetting("checkins");
 $("close-guide").onclick = closeGuide;
 $("close-settings").onclick = goHome;
 placeButtons();
@@ -1516,6 +1504,7 @@ $("filter").onkeydown = (event) => {
 };
 $("add-repeater").onclick = chooseRepeater;
 $("send-picked").onclick = sendPicked;
+$("radio-bar").onclick = showRadios;
 $("clear-spotlight").onclick = () => highlight(null);
 $("clear-picked").onclick = () => {
   clearPicked();
@@ -1633,7 +1622,7 @@ function editChatName() {
   $("edit-name").hidden = true;
 }
 $("edit-name").onclick = editChatName;
-$("open-group").onclick = () => showGroup(conversation());
+$("open-group").onclick = $("show-group").onclick = () => showGroup(conversation());
 
 async function showNames(person, box) {
   const { changes } = await api("GET", `/contacts/${person.public_key}/names`).catch(() => ({ changes: [] }));
@@ -1844,8 +1833,9 @@ $("find").onkeydown = (event) => {
 // Adding people, and your own card
 
 function clearFind() {
-  $("find").value = "";
+  $("find").value = $("plain-find").value = "";
   drawResults();
+  drawFindPeople();
 }
 
 function added(person) {
@@ -2028,7 +2018,7 @@ $("open-channel").onclick = () => {
     return openSheet(c.title, make("div", {}, ...(person ? [about] : []), rename, choice("Send them my card", "They need it to read your messages", () => showCard()), remove));
   }
   if (c.channel_kind === "private") rows.push(choice("Invite someone", "In a direct message, or with a QR code", () => showInvite(c)));
-  if (c.channel_kind === "private") rows.push(choice("People in this group", "Who you invited, and names heard", () => showGroup(c)));
+  if (c.channel_kind === "private") rows.push(choice("People in this group", "What each of them wrote, and what is known", () => showGroup(c)));
   rows.push(choice(`Leave this ${groupWord(c)}`, "Its messages stay under Left, until you delete them", () => showLeave(c)));
   openSheet(c.title, make("div", {}, ...rows));
 };

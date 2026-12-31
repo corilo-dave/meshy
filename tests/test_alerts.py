@@ -55,6 +55,17 @@ async def test_ok_from_the_same_person_ends_it(chat):
 
 
 @scenario
+async def test_a_heads_up_is_silent_and_ends_nothing(chat):
+    async with chat.running():
+        alarm, played = listen(chat)
+        chat.radio.deliver(dm("HEADS UP - Ann: smoke", now()), dm("NEED HELP - Ben", now() + 1))
+        await until(lambda: names(alarm) == ["Ben"])
+        chat.radio.deliver(dm("HEADS UP - Ben: fire", now() + 2), dm("later", now() + 3))
+        await until(lambda: "later" in chat.texts(DM))
+        assert names(alarm) == ["Ben"] and played == [True]
+
+
+@scenario
 async def test_an_alert_about_anything(chat):
     async with chat.running():
         alarm, played = listen(chat)

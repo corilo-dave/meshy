@@ -138,6 +138,20 @@ function reportCard(report, at, ...more) {
 
 const NOTE_PATHS = { got: "M5 12.5l4.5 4.5L19 7", ended: "M6 6l12 12M18 6L6 18" };
 
+const asText = new Set(); // the bulletins that are shown as the sentence that was sent
+
+/** Below a bulletin in a chat: the other way to see that one. */
+function viewButton(m) {
+  const text = asText.has(m.id);
+  const words = text ? "View as card" : "View as text";
+  const button = make("button", { type: "button", className: "got-it", title: text ? "As Meshy draws it" : "What was sent, as other apps show it", data: { focus: `view ${m.id}` } }, draw("svg", { viewBox: "0 0 24 24", "aria-hidden": "true" }, draw("path", { d: text ? "M4 5h16v14H4zM4 10h16" : "M5 7h14M5 12h14M5 17h9" })), words);
+  button.onclick = () => {
+    if (!asText.delete(m.id)) asText.add(m.id);
+    drawPicked(); // in place, with the focus kept
+  };
+  return button;
+}
+
 /** A bulletin in a chat, at both levels: what it says, what became of it, and what one can do.
  *  With an open map, the mouse lights it up there, and a click keeps it. */
 function chatReport(m) {
@@ -157,8 +171,9 @@ function chatReport(m) {
     const [news, tone] = reportNews(now);
     if (news) more.push(make("small", { className: `reached ${tone}`, textContent: news }));
     const button = (words, onclick) => make("button", { type: "button", className: "secondary", textContent: words, onclick });
-    const buttons = now.removed ? [] : [...gotButton(now, "secondary"), ...(mine && service.kind !== "telemetry" ? [button("Update", () => showReportSheet({ ...fromService(now), fixed: true }))] : [])];
-    more.push(make("div", { className: "report-actions" }, ...buttons, button("More", () => showBulletin(now))));
+    const buttons = now.removed || (!BULLETINS && now.kind !== "alert") ? [] : [...gotButton(now, "secondary"), ...(mine && service.kind !== "telemetry" ? [button("Update", () => showReportSheet({ ...fromService(now), fixed: true }))] : [])];
+    if (BULLETINS) buttons.push(button("More", () => showBulletin(now)));
+    if (buttons.length) more.push(make("div", { className: "report-actions" }, ...buttons));
   }
   const card = reportCard(service, m.created_at, ...more);
   const onIt = () => {
@@ -166,8 +181,8 @@ function chatReport(m) {
     return ADVANCED && report?.position && !report.ended && !report.removed ? { report } : null;
   };
   tieToMap(card, onIt).dataset.message = m.id;
-  card.classList.add("live");
-  card.onclick = (event) => {
+  card.classList.toggle("live", BULLETINS);
+  if (BULLETINS) card.onclick = (event) => {
     if (event.target.closest("button") || !getSelection().isCollapsed) return; // its own button, or copying
     const s = find();
     if (!s) return toast("This bulletin is no longer current.");
@@ -565,17 +580,6 @@ const reportKinds = (then) => [
 ];
 
 /** Which bulletins are at hand on this device. For a protest, say what a radio gives away. */
-/** How a chat shows bulletins: drawn, or the sentence that was sent. The list and the map are
- *  about what is happening, so they stay as they are. */
-const bulletinLook = () => (localStorage.getItem("bulletin look") === "text" ? "text" : "cards");
-
-function chooseLook(look) {
-  closeMenu();
-  localStorage.setItem("bulletin look", look);
-  if (current) drawMessages();
-  toast(look === "text" ? "Chats now show bulletins as the text that was sent." : "Chats now show bulletins as cards.");
-}
-
 function chooseSet(set) {
   closeMenu();
   localStorage.setItem("bulletins", set);

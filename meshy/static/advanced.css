@@ -16,7 +16,7 @@
 [data-level=advanced] .primary { font-size: 1rem; }
 [data-level=advanced] .conversation { padding-top: .45rem; padding-bottom: .45rem; }
 [data-level=advanced] #messages { gap: .55rem; }
-[data-level=advanced] #radio-status::before, [data-level=advanced] .last.recent::before { border-radius: 0; }
+[data-level=advanced] .last.recent::before { border-radius: 0; }
 [data-level=advanced] #chat, [data-level=advanced] #home {
   background:
     linear-gradient(var(--grid) 1px, transparent 1px) 0 0 / 100% 3rem,
@@ -29,10 +29,6 @@
 [data-level=advanced] #leave-home { margin-top: 0; }
 [data-level=advanced] #home h2 { font-size: 1.15rem; }
 [data-level=advanced] #home h3 { font-size: 1rem; color: var(--quiet); }
-[data-level=advanced] #home-status { min-height: 0; padding: .7rem .9rem; background: var(--panel); border: 1px solid var(--line); border-left: 5px solid var(--bad); }
-[data-level=advanced] #home-status.ready { border-left-color: var(--good); }
-[data-level=advanced] #home-status::before { display: none; }
-[data-level=advanced] #home-status b { font-size: 1.4rem; margin: 0; }
 [data-level=advanced] .check-in { min-height: 4rem; font-size: 1.4rem; }
 [data-level=advanced] #home-body { gap: 1rem; }
 [data-level=advanced] #home-body > section { align-content: start; padding: .9rem; border: 1px solid var(--line); background: var(--panel); }
@@ -45,7 +41,7 @@
   [data-level=advanced] .across { grid-column: 1 / -1; }
   [data-level=advanced] #home-body > section > button:last-child { margin-top: auto; } /* level with its neighbour's */
   [data-level=advanced] .across > ul { display: grid; grid-template-columns: 1fr 1fr; gap: 0 1.5rem; }
-  .check-in-pair { grid-template-columns: 1fr 1fr; }
+  .check-in-pair { grid-template-columns: repeat(3, 1fr); }
 }
 
 #telemetry { display: grid; gap: .5rem; }
@@ -87,12 +83,8 @@
 .readings { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: .5rem; }
 .person .conversation.with-face .when { white-space: nowrap; }
 
-/* The header leads home, and the two switches are always beside it */
-#go-home { cursor: pointer; }
-#go-home h1 button { display: block; max-width: 100%; min-height: 0; padding: 0; font: inherit; text-align: left; overflow: hidden; text-overflow: ellipsis; }
-#go-home:hover h1 { text-decoration: underline; text-decoration-color: var(--accent); text-underline-offset: .2em; }
 #finder { display: flex; align-items: center; gap: .1rem; }
 #finder input { flex: 1; min-width: 0; margin-right: .3rem; }
 [data-level=advanced] #finder { padding-right: .5rem; }
-@media (min-width: 48rem) { #home header .header-icons { display: none; } }
-[data-level=advanced] #home-status .primary { align-self: center; }
+#home .status-panel { margin: calc(-1 * (var(--top, env(safe-area-inset-top)) + .4rem)) -1rem 0; } /* to the edges, as on the basic screen */
+@media (min-width: 48rem) { #home .status-panel { display: none !important; } }

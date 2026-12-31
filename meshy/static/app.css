@@ -50,6 +50,8 @@
   --round-mine: 1.15rem 1.15rem .3rem;
   --tap: 2.75rem;
   --label: Gabarito, "Arial Rounded MT Bold", system-ui, sans-serif;
+  --panel-font: Gabarito, "Arial Rounded MT Bold", system-ui, sans-serif;
+  --list: 320px; /* the column with the panel and the list, the same at both levels */
   font: 100%/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 [data-theme=dark] {
@@ -141,9 +143,27 @@ svg { display: block; fill: none; stroke: currentColor; stroke-width: 2; stroke-
 
 /* Frame. The script sets --height so the text box stays above the phone's keyboard. */
 #app {
-  position: fixed; inset: 0 0 auto; height: var(--height, 100dvh);
+  position: fixed; inset: var(--bar, 0px) 0 auto; height: calc(var(--height, 100dvh) - var(--bar, 0px));
   display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
 }
+/* Which radio is active: a bar above everything, and an edge on its card */
+[data-colour=blue] { --radio: #2563b0; --on-radio: #fff; }
+[data-colour=orange] { --radio: #b4500b; --on-radio: #fff; }
+[data-colour=purple] { --radio: #7a3fb4; --on-radio: #fff; }
+[data-colour=teal] { --radio: #0d6f68; --on-radio: #fff; }
+[data-colour=yellow] { --radio: #e6b52e; --on-radio: #1c1a12; }
+[data-colour=grey] { --radio: #56616b; --on-radio: #fff; }
+[data-colour=""] { --radio: transparent; }
+:root:not([data-radio=""])[data-radio] { --bar: calc(2rem + env(safe-area-inset-top)); }
+:root:not([data-radio=""])[data-radio] #app { --top: 0px; }
+#radio-bar { position: fixed; z-index: 2; inset: 0 0 auto; display: flex; align-items: center; justify-content: center; gap: .5rem; height: var(--bar); min-height: 0; padding: env(safe-area-inset-top) 1rem 0; border-radius: 0; background: var(--radio); color: var(--on-radio); font-size: .9375rem; line-height: 1; }
+#radio-bar b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#radio-bar i { flex: none; width: .6rem; height: .6rem; border: 2px solid currentcolor; border-radius: 50%; background: currentcolor; }
+#radio-bar:has(span:not(:empty)) i { background: none; }
+.colours { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; }
+.colours button { display: flex; align-items: center; gap: .7rem; padding: .5rem .8rem; border: 1.5px solid var(--edge); border-radius: var(--round); font-weight: 600; }
+.colours button[aria-pressed=true] { border: 3px solid var(--ink); }
+.colours i { width: 1.8rem; height: 1.8rem; border: 1.5px solid var(--edge); border-radius: 50%; background: var(--radio); }
 #banner {
   grid-column: 1 / -1; text-align: center; font-size: .875rem; font-weight: 600;
   padding: calc(.45rem + env(safe-area-inset-top)) 1rem .45rem; background: var(--alert); color: #fff;
@@ -172,9 +192,6 @@ svg { display: block; fill: none; stroke: currentColor; stroke-width: 2; stroke-
 .titles h1, .titles h2 { font-size: 1.2rem; line-height: 1.25; letter-spacing: .02em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .titles p { font-size: .8125rem; color: var(--quiet); }
 
-#radio-status::before { content: ""; display: inline-block; width: .55rem; height: .55rem; border-radius: 50%; margin-right: .4rem; background: var(--accent); }
-#radio-status[data-status=connected]::before { background: var(--good); }
-#radio-status[data-status=disconnected]::before { background: none; box-shadow: inset 0 0 0 2px var(--bad); }
 
 /* Lists */
 nav { flex: none; display: flex; border-bottom: 1px solid var(--line); }
@@ -266,6 +283,7 @@ nav button:focus-visible { outline-offset: -3px; }
 #scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: .75rem max(.75rem, env(safe-area-inset-right)) .75rem max(.75rem, env(safe-area-inset-left)); }
 .quote { display: grid; justify-items: start; gap: .1rem; width: 100%; min-height: 0; margin: .1rem 0 .4rem; padding: .3rem .6rem; border-left: 3px solid var(--data); border-radius: .25rem; background: var(--raised); text-align: left; font-size: .9375rem; white-space: normal; }
 .version { margin: 0; color: var(--quiet); font-size: .875rem; user-select: all; }
+.report:has(> .report-icons) { position: relative; }
 .highlight-all { margin: .6rem 0; }
 .quote small { color: var(--quiet); }
 .quote span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; color: var(--quiet); }
@@ -327,25 +345,17 @@ nav button:focus-visible { outline-offset: -3px; }
 .homing #home { display: block; }
 .homing #list, .homing #chat { display: none; }
 #home-page { display: flex; flex-direction: column; gap: .7rem; min-height: 100%; max-width: 36rem; margin: 0 auto; padding: calc(var(--top, env(safe-area-inset-top)) + .4rem) 1rem calc(.8rem + env(safe-area-inset-bottom)); }
-#app #home header { min-height: 0; padding: 0; border: 0; background: none; }
 #home header h2 { flex: 1; }
 #home h2 { font-size: 1.35rem; }
 #home h3 { font-size: 1.2rem; }
-#home-status { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 0 .8rem; min-height: 7rem; padding: .8rem 1.1rem; border-radius: var(--round-large); background: var(--honey); overflow: hidden; isolation: isolate; }
-#home-status::before { content: ""; position: absolute; z-index: -1; right: -3rem; bottom: -7.6rem; width: 17rem; height: 9.5rem; border-radius: 50%; background: var(--dusk); }
-#home-status.ready { background: var(--sky); }
-#home-status.ready::before { background: var(--hill); }
-#home-status > div { align-self: center; }
-#home-status b { display: block; font: 700 1.9rem/1.1 var(--label); margin-bottom: .3rem; }
 .pigeon { width: 6.4rem; height: auto; stroke: none; overflow: visible; }
-#home-status .pigeon { margin-bottom: -.35rem; }
 /* Rules reach inside a symbol, but only custom properties tell two uses of it apart. */
 .awake { opacity: var(--awake, 1); }
 .shut { opacity: var(--shut, 0); }
 .asleep { --awake: 0; --shut: 1; }
 .punk { opacity: var(--punk, 0); }
 [data-bulletins=protest] { --punk: 1; }
-#pigeon { overflow: visible; } /* its hair */
+#pigeon, #robot-pigeon { overflow: visible; } /* its hair */
 [data-bulletins=protest] .empty .pigeon, [data-bulletins=protest] #login .pigeon { margin-top: 1rem; }
 #home-body, #home-body section { display: grid; gap: .7rem; }
 #home-body { gap: .8rem; }
@@ -355,12 +365,13 @@ nav button:focus-visible { outline-offset: -3px; }
 .check-in::before { content: ""; flex: none; width: .75em; height: .75em; background: currentcolor; }
 .check-in.ok { color: var(--good); }
 .check-in.ok::before { border-radius: 50%; }
+.check-in.heads { color: var(--warn); }
+.check-in.heads::before { clip-path: polygon(50% 0, 100% 100%, 0 100%); }
 .check-in.help { color: var(--bad); }
 .goes-to { display: flex; flex-wrap: wrap; align-items: center; gap: 0 .35rem; overflow-wrap: anywhere; }
 .said { overflow-wrap: anywhere; }
 #home .good { color: var(--good); font-weight: 600; }
 .warning { padding: .7rem .95rem; border-radius: var(--round); background: var(--honey); color: var(--warn); font-weight: 600; }
-#home .is-due { padding: 1rem; border: 1px solid var(--line); border-radius: var(--round-large); background: var(--panel); }
 .heard-from li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .2rem .8rem; padding: .7rem 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
 .heard-from small { color: var(--quiet); }
 .heard-from li > p, .heard-from li > button { grid-column: 1 / -1; }
@@ -381,10 +392,8 @@ nav button:focus-visible { outline-offset: -3px; }
 .line.needs-help { border: 2px solid var(--bad); }
 .line.needs-help b { color: var(--bad); }
 .line.needs-help span { color: var(--ink); white-space: normal; }
-.header-icons .alarm::after, .header-icons .due::after { position: absolute; top: .3rem; right: .3rem; box-shadow: 0 0 0 2px var(--panel); content: ""; display: inline-block; width: .55rem; height: .55rem; border-radius: 50%; background: var(--due); }
-.header-icons .alarm::after { background: var(--bad); }
 /* The same dot, on what it is about */
-:is(.dot-due, .dot-help) > h3::after, .line.dot-due b::after, #open-guide.dot-due::after { content: ""; display: inline-block; width: .55rem; height: .55rem; margin-left: .5rem; border-radius: 50%; background: var(--due); }
+.dot-help > h3::after { content: ""; display: inline-block; width: .55rem; height: .55rem; margin-left: .5rem; border-radius: 50%; background: var(--due); }
 .dot-help > h3::after { background: var(--bad); }
 #map-tools { flex: none; padding: .5rem 1rem; border-bottom: 1px solid var(--line); }
 #map-grow { display: none; }
@@ -444,6 +453,7 @@ nav button:focus-visible { outline-offset: -3px; }
 #radio-list { display: grid; gap: .6rem; padding: .9rem 1rem; }
 .radio-cards { display: grid; gap: .6rem; }
 .radio-card { display: grid; gap: .6rem; padding: .8rem 1rem; border: 1.5px solid var(--line); border-radius: var(--round-large); background: var(--panel); }
+.radio-card:not([data-colour=""]) { box-shadow: inset .5rem 0 0 var(--radio); padding-left: 1.5rem; }
 .radio-card.active { border: 2px solid var(--good); background: var(--sky); }
 .radio-card b { display: block; font: 700 1.1rem/1.25 var(--label); overflow-wrap: anywhere; }
 .radio-card small { display: inline-flex; align-items: center; gap: .4rem; color: var(--quiet); font-size: .875rem; }
@@ -517,7 +527,7 @@ dt { color: var(--quiet); font-weight: 400; }
 dd { margin: 0; overflow-wrap: anywhere; }
 
 @media (min-width: 48rem) {
-  #app { grid-template-columns: minmax(18rem, 22rem) minmax(0, 1fr); }
+  #app { grid-template-columns: var(--list) minmax(0, 1fr); }
   #list, .chatting #list { display: flex; border-right: 1px solid var(--line); }
   #chat, .chatting #chat { display: block; grid-column: 2; }
   #radio { grid-column: 2; justify-self: end; width: min(100%, 22rem); border-left: 1px solid var(--line); }
@@ -527,26 +537,28 @@ dd { margin: 0; overflow-wrap: anywhere; }
   #bulletin header { padding-left: 1.25rem; }
   .homing #home { grid-column: 2; }
   #leave-home, #home header .icon { display: none; }
-  #back, #chat-map, #leave-bulletin { display: none; }
+  [data-level=advanced] #back, #chat-map, #leave-bulletin { display: none; }
   #map header { padding-left: 1.25rem; }
   #chat header { padding-left: 1.25rem; }
   .conversation.current, .bulletin.current { background: var(--raised); box-shadow: inset 4px 0 0 var(--pink); }
   dialog { margin: auto; border-radius: var(--round-large); }
 }
+@media (min-width: 72rem) { :root { --list: 340px; } }
+@media (min-width: 90rem) { :root { --list: 384px; } }
 @media (min-width: 72rem) {
-  #app { grid-template-columns: 20rem minmax(0, 1fr); }
-  #app.radio-open { grid-template-columns: 20rem minmax(0, 1fr) 21rem; }
-  #app.map-open { grid-template-columns: 20rem minmax(0, 1fr) minmax(24rem, 38%); }
+  #app { grid-template-columns: var(--list) minmax(0, 1fr); }
+  #app.radio-open { grid-template-columns: var(--list) minmax(0, 1fr) 21rem; }
+  #app.map-open { grid-template-columns: var(--list) minmax(0, 1fr) minmax(24rem, 38%); }
   #radio, #map { grid-column: 3; width: auto; justify-self: stretch; border-left: 1px solid var(--line); }
   #map-grow { display: grid; }
-  #app.map-open.map-wide { grid-template-columns: 20rem minmax(0, 1fr); }
+  #app.map-open.map-wide { grid-template-columns: var(--list) minmax(0, 1fr); }
   .map-wide #map { grid-column: 2; border-left: 0; }
   .map-wide > :is(#chat, #home, #guide, #settings, #bulletin) { display: none !important; }
 }
 @media (min-width: 100rem) {
-  #app.map-open.radio-open { grid-template-columns: 20rem minmax(0, 1fr) minmax(24rem, 34%) 21rem; }
+  #app.map-open.radio-open { grid-template-columns: var(--list) minmax(0, 1fr) minmax(24rem, 34%) 21rem; }
   .map-open #radio { grid-column: 4; }
-  #app.map-open.radio-open.map-wide { grid-template-columns: 20rem minmax(0, 1fr) 21rem; }
+  #app.map-open.radio-open.map-wide { grid-template-columns: var(--list) minmax(0, 1fr) 21rem; }
   .map-wide #radio { grid-column: 3; }
 }
 
@@ -605,7 +617,9 @@ dd { margin: 0; overflow-wrap: anywhere; }
 
 /* People in this group */
 #open-group { margin: -.5rem 0 -.7rem -.4rem; cursor: pointer; }
+#show-group { width: auto; display: inline-flex; align-items: center; gap: .3rem; padding: 0 .5rem; font-weight: 700; }
 .group-people { display: grid; gap: .8rem; }
+.written { display: grid; gap: .4rem; }
 .group-people h3 { margin-top: .6rem; }
 .group-people li { padding: .7rem 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
 .group-people li p { color: var(--quiet); font-size: .875rem; }

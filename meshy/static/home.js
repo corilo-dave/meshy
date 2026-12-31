@@ -11,10 +11,11 @@ let homeTurn = 0;
 
 const CHECK_INS = {
   ok: { button: "I’m OK", title: "Tell them you’re OK", hint: "Where you are, who is with you" },
+  heads: { button: "Heads up", title: "Give them a heads up", hint: "What they should know" },
   help: { button: "I need help", title: "Ask for help", hint: "What you need, and where you are" },
   test: { button: "Practise now", title: "Send a practice message", hint: "" },
 };
-const PERIODS = [[7, "1 week"], [14, "2 weeks"], [30, "1 month"], [90, "3 months"], [182, "6 months"]];
+const PERIODS = [[1, "1 day"], [7, "1 week"], [14, "2 weeks"], [30, "1 month"], [90, "3 months"], [182, "6 months"]];
 const periodWords = (days) => PERIODS.find(([n]) => n === days)?.[1] ?? `${days} days`;
 
 const homeOpen = () => $("app").classList.contains("homing");
@@ -28,7 +29,7 @@ function refreshHome(wait = 300) {
     if (!fresh || turn !== homeTurn) return;
     emergency = fresh;
     drawHome();
-    lightIcons();
+    drawStatusPanels();
     drawSettings();
   }, wait);
 }
@@ -70,56 +71,26 @@ function drawTelemetry() {
 
 function drawHomeStatus() {
   if (!state) return;
-  if (!ADVANCED) return drawPlainStatus();
-  drawTelemetry();
-  const { status, name, stats, detail } = state.radio;
-  const reachable = $("banner").hidden;
-  const ready = reachable && status === "connected";
-  const box = $("home-status");
-  const parts = [];
-  let word = "Ready";
-  if (!reachable) {
-    word = "Can’t reach the computer";
-    parts.push("Is the computer on, and is this phone on the home Wi-Fi?");
-  } else if (ready) {
-    parts.push(`Connected to your two-way radio, ${name}.`);
-    if (stats?.battery_mv < 3500) parts.push("Its battery is low. Plug it in.");
-  } else {
-    if (noRadio()) word = "No radio yet";
-    else word = status === "connecting" ? "Looking for the radio…" : "Radio not connected";
-    if (noRadio()) parts.push("Meshy helps you connect it.");
-    else parts.push("Is its screen on? Bring it near the computer, and turn off Bluetooth on phones nearby. Meshy keeps trying.");
-    if (/different radio/.test(detail)) parts.splice(0, 1, detail);
-  }
-  const key = [word, ...parts, state.simulated].join("|");
-  if (box.dataset.key === key) return; // so that it is read aloud only when it changes
-  box.dataset.key = key;
-  box.className = ready ? "ready" : "not-ready";
-  if (state.simulated) parts.push("This one is simulated, for trying things out. Nothing is really sent.");
-  box.replaceChildren(
-    make("div", {}, make("b", { textContent: word }), ...parts.map((textContent) => make("p", { textContent }))),
-    ...(!noRadio() ? [] : [make("button", { type: "button", className: "primary", textContent: "Connect my radio", onclick: () => showGuide("radio") })]),
-  );
+  if (ADVANCED) drawTelemetry();
+  drawStatusPanels();
 }
 
 function drawHome() {
   if (!ADVANCED) return drawPlain();
   if (!state || !emergency) return;
-  const { target, mine, people, practice, active } = emergency;
+  const { target, mine, people } = emergency;
   const helping = people.some((p) => p.help);
   if (!homeOpen()) return;
   drawHomeStatus();
   const unread = state.conversations.reduce((sum, c) => sum + c.unread, 0);
   $("leave-home").textContent = unread ? `Messages · ${unread} new` : "Messages";
   const focused = document.activeElement?.dataset?.focus;
-  // While something is really going on, nobody needs a reminder to practise.
-  const busy = helping || active;
   const recent = mine && Date.now() / 1000 + clockGap - mine.created_at < 7 * DAY;
   const parts = [target?.can_send ? checkInButtons(target) : chooseFirst(target)];
   const latest = recent ? [myLast(mine)] : [];
   const everyone = target ? [peopleBlock(target, people)] : [];
   everyone[0]?.classList.toggle("dot-help", helping);
-  parts.push(...(busy ? [...latest, ...everyone, practiceBlock(target, practice, true), servicesBlock()] : [practiceBlock(target, practice, false), ...latest, servicesBlock(), ...everyone]));
+  parts.push(...(helping ? [...latest, ...everyone, servicesBlock()] : [servicesBlock(), ...latest, ...everyone]));
   // The first card goes across. The others sit in pairs, and whatever has no partner, or
   // needs the room, goes across too, so that there are no gaps.
   const many = everyone[0] && people.length > 2 ? everyone[0] : null;
@@ -143,7 +114,7 @@ function checkInButtons(target) {
   const button = (kind) => make("button", { type: "button", className: `check-in ${kind}`, textContent: CHECK_INS[kind].button, data: { focus: kind }, onclick: () => showCheckIn(kind) });
   return block(
     "",
-    make("div", { className: "check-in-pair" }, button("ok"), button("help")),
+    make("div", { className: "check-in-pair" }, button("ok"), button("heads"), button("help")),
     make("p", { className: "goes-to" }, "Goes to ", make("b", { textContent: target.title }), " ", make("button", { type: "button", className: "plain", textContent: "Change", ariaLabel: `Goes to ${target.title}. Change`, data: { focus: "choose" }, onclick: () => showSetting("checkins") })),
   );
 }
@@ -200,24 +171,10 @@ function openTarget(target, draft) {
   startDirect(state.people.contacts.find((p) => `dm-${p.public_key}` === target.id));
 }
 
-function practiceBlock(target, practice, later) {
-  const { days, due, last_success: success, last_try: last } = practice;
-  const lines = [];
-  if (success) lines.push(make("p", {}, "Last successful practice: ", make("b", { textContent: daysAgo(success.at) }), success.how === "delivered" ? `. It reached ${success.by}’s radio.` : `. ${success.by} wrote back.`));
-  else lines.push(make("p", { textContent: "You have not had a successful practice yet." }));
-  if (last && !last.answer) lines.push(make("p", { textContent: `Latest try, ${ago(last.created_at)}: ${outcomeWords(last)}` }));
-  if (due && !later) lines.unshift(make("p", { className: "warning", textContent: success ? `It has been more than ${periodWords(days)}. Time to practise again.` : "Practise once now, so that you know it works." }));
-  const go = make("button", { type: "button", className: due && !later ? "primary" : "secondary", textContent: CHECK_INS.test.button, disabled: !target?.can_send, data: { focus: "test" }, onclick: () => showCheckIn("test") });
-  const box = block("Practice", ...lines, go);
-  box.classList.toggle("is-due", due && !later);
-  box.classList.toggle("dot-due", homeDot().due);
-  return box;
-}
-
 /** After how long to be reminded to practise. */
 function practicePeriod() {
   const { days } = emergency.practice;
-  const period = make("select", { ariaLabel: "Remind me to practise after" }, ...PERIODS.map(([n, words]) => make("option", { value: n, textContent: words })));
+  const period = make("select", { ariaLabel: "Remind me to practise in" }, ...PERIODS.map(([n, words]) => make("option", { value: n, textContent: words })));
   if (!PERIODS.some(([n]) => n === days)) period.append(make("option", { value: days, textContent: periodWords(days) }));
   period.value = days;
   period.onchange = async () => {
@@ -229,7 +186,7 @@ function practicePeriod() {
     }
     drawHome();
   };
-  return make("label", { className: "period" }, "Remind me to practise after ", period);
+  return make("label", { className: "period" }, "Remind me to practise in ", period);
 }
 
 function daysAgo(seconds) {

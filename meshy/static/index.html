@@ -22,6 +22,7 @@
 <script src="/static/services.js" defer></script>
 <script src="/static/receipts.js" defer></script>
 <script src="/static/replies.js" defer></script>
+<script src="/static/tell.js" defer></script>
 <script src="/static/links.js" defer></script>
 <script src="/static/radio.js" defer></script>
 <script src="/static/alarm.js" defer></script>
@@ -58,6 +59,32 @@
     </g>
     <path class="shut" fill="none" stroke="#25332c" stroke-width="2.4" stroke-linecap="round" d="M84.5 20c2.5 3 6.5 3 9 0"/>
   </symbol>
+  <!-- Its robot, for the advanced screen -->
+  <symbol id="robot-pigeon" viewBox="0 0 132 100">
+    <g class="awake"><path fill="#ff9138" d="M7 61-9 69 7 77z"/><path fill="#ffe59a" d="M7 65-1 69l8 4z"/></g>
+    <path fill="#3c4954" d="M15 58H6v22h9z"/>
+    <path fill="#66788a" d="M38 54 14 60v18l24 3z"/>
+    <path fill="none" stroke="#3c4954" stroke-width="2" d="M20 59v20M26 57.500v22"/>
+    <path fill="none" stroke="#8b9bab" stroke-width="4" stroke-linejoin="round" d="M56 80v7l-4 6M70 80v7l4 6"/>
+    <path fill="none" stroke="#4d5c69" stroke-width="4.5" stroke-linecap="round" d="M45 96h13M68 96h14"/>
+    <circle cx="56" cy="87" r="2.6" fill="#3c4954"/><circle cx="70" cy="87" r="2.6" fill="#3c4954"/>
+    <path fill="#36d6f2" stroke="#0f7f97" stroke-width="1.6" stroke-linejoin="round" d="M70 28 55 17l14-1L60 0l15 7-4-18 13 13 5-16 6 17 11-10-4 20z"/>
+    <path fill="#b4c2ce" stroke="#66788a" stroke-width="2" d="M27 60c0-20 18-29 38-28 2-19 12-26 23-24 11 2 15 12 13 24-1 9-5 17-7 27-4 19-20 28-37 28-18 0-30-11-30-27z"/>
+    <path fill="#8b9bab" d="M66 34c8 8 22 9 34 3-1 8-4 14-6 22-10 3-23-2-30-13z"/>
+    <path fill="none" stroke="#4d5c69" stroke-width="2" d="M66 33c9 8 23 9 34 3M65 39c9 8 22 9 33 4"/>
+    <circle cx="84" cy="53" r="6" fill="#26323b"/><circle class="awake" cx="84" cy="53" r="3.6" fill="#36d6f2"/>
+    <path fill="#66788a" stroke="#4d5c69" stroke-width="1.6" d="M33 57c8-12 30-12 43 5-9 13-29 16-42 9-4-3-4-9-1-14z"/>
+    <path class="awake" fill="none" stroke="#36d6f2" stroke-width="2.4" stroke-linecap="round" d="M44 67h17M42 60h20"/>
+    <g fill="#4d5c69"><circle cx="38" cy="50" r="1.5"/><circle cx="48" cy="81" r="1.5"/><circle cx="60" cy="83" r="1.5"/><circle cx="72" cy="80" r="1.5"/><circle cx="83" cy="70" r="1.5"/></g>
+    <circle cx="74" cy="21" r="4.2" fill="#8b9bab" stroke="#4d5c69" stroke-width="1.6"/>
+    <path fill="#e0a043" stroke="#8f6518" stroke-width="1.2" stroke-linejoin="round" d="M101 18h6l7 7-7 4h-6zM101 24h12"/>
+    <rect x="80" y="13" width="22" height="12" rx="6" fill="#26323b"/>
+    <g class="awake">
+      <circle cx="92" cy="19" r="4" fill="#36d6f2"/><circle cx="93.4" cy="17.6" r="1.3" fill="#fff"/>
+      <g transform="rotate(9 114 34)"><rect x="101" y="28" width="25" height="17" rx="1.5" fill="#12303a" stroke="#36d6f2" stroke-width="2"/><path fill="none" stroke="#36d6f2" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="m102.5 30 11 8.5 11-8.5"/></g>
+    </g>
+    <path class="shut" fill="none" stroke="#66788a" stroke-width="2.4" stroke-linecap="round" d="M85 19h12"/>
+  </symbol>
 </svg>
 
 <main id="login" hidden>
@@ -72,16 +99,12 @@
   </form>
 </main>
 
+<button id="radio-bar" type="button" title="Your radios" hidden><i></i><b></b><span></span></button>
+
 <div id="app" hidden>
   <p id="banner" role="status" hidden></p>
   <section id="list" aria-label="Conversations">
-    <header>
-      <div id="go-home" class="titles">
-        <h1><button type="button" title="Home"><span id="radio-name">Meshy</span></button></h1>
-        <p id="radio-status" role="status"></p>
-      </div>
-      <span data-view-switch></span>
-    </header>
+    <header class="status-panel"></header>
     <div id="finder">
       <input id="find" type="search" aria-label="Find a person or channel, or paste a link" placeholder="Find a name" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
       <button id="open-map" class="icon" title="Map" aria-label="Map" aria-pressed="false">
@@ -152,22 +175,44 @@
   </section>
 
   <section id="plain" aria-label="Your people, groups and channels">
-    <div id="plain-status"></div>
-    <div id="plain-list"></div>
+    <div class="status-panel"></div>
+    <div id="plain-list">
+      <div id="plain-urgent"></div>
+      <div id="plain-do">
+        <section aria-labelledby="find-title">
+          <h2 id="find-title">Find your people</h2>
+          <input id="plain-find" type="search" aria-label="A name, a radio, or a link they sent you" placeholder="A name, a radio, or their link" autocomplete="off" autocapitalize="off" spellcheck="false">
+          <div id="plain-found"></div>
+          <button id="add-another-way" type="button" class="plain">Add a person another way</button>
+        </section>
+        <section aria-labelledby="tell-title">
+          <h2 id="tell-title">Let your people know</h2>
+          <form id="tell">
+            <label class="to">To <select id="tell-to"></select></label>
+            <div id="tell-labels" role="group" aria-label="Add a quick label"></div>
+            <label id="tell-name-row" hidden>Your first name <input id="tell-name" maxlength="30" autocapitalize="words" autocomplete="off"></label>
+            <textarea id="tell-text" rows="1" aria-label="Message" autocapitalize="sentences"></textarea>
+            <p id="tell-preview" class="said"></p>
+            <p id="tell-warning" class="warning"></p>
+            <p id="tell-left" class="quiet"></p>
+            <p id="tell-error" class="error" role="alert"></p>
+            <button id="tell-send" class="primary">Send</button>
+            <p id="tell-sent" role="status" hidden></p>
+          </form>
+          <p class="no-911"><b>This does not reach 911 or emergency responders.</b> It is a community messaging platform. Always make sure that your message was acknowledged.</p>
+        </section>
+        <div id="plain-news"></div>
+      </div>
+      <section id="practise" aria-labelledby="practise-title" hidden></section>
+      <div id="plain-rows"></div>
+    </div>
     <div id="plain-foot">
-      <button id="plain-ok" type="button" class="check-in ok">I’m OK</button>
-      <button id="plain-help" type="button" class="check-in help">I need help</button>
-      <p id="plain-goes"><span id="plain-to"></span> <button id="plain-change" type="button" class="plain" aria-label="Change who your check-ins go to">Change</button></p>
-      <p class="no-911"><b>This does not reach 911 or emergency responders.</b> It is a community messaging platform. Always make sure that your message was acknowledged.</p>
-      <button id="open-guide" type="button" class="secondary">Help me get set up</button>
+      <button id="open-guide" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8zM10.3 3h3.4l.5 2.6 1.7.9 2.5-.9 1.7 2.9-2 1.8v1.9l2 1.8-1.7 2.9-2.5-.9-1.7.9-.5 2.6h-3.4l-.5-2.6-1.7-.9-2.5.9-1.7-2.9 2-1.8v-1.9l-2-1.8 1.7-2.9 2.5.9 1.7-.9z"/></svg><span><b>Everything else</b><small>Set up, groups, names, phones, settings and help</small></span><svg class="on" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
     </div>
   </section>
 
   <section id="plain-home" aria-label="Home">
-    <div>
-      <h2>Let your people know</h2>
-      <div id="plain-news"></div>
-    </div>
+    <div></div>
   </section>
 
   <section id="chat" aria-label="Chat">
@@ -187,6 +232,10 @@
           <div id="name-edit" hidden></div>
           <p id="chat-about"></p>
         </div>
+        <button id="show-group" class="icon" title="People in this group" aria-label="People in this group" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20a6.5 6.5 0 0 1 13 0M16 4.3a3.5 3.5 0 0 1 0 6.4M18 14a6.5 6.5 0 0 1 3.5 6"/></svg>
+          <span id="group-count"></span>
+        </button>
         <button id="open-filter" class="icon" title="Filter messages" aria-label="Filter messages" aria-pressed="false">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16l-6.5 7.5V19l-3 1.5v-8z"/></svg>
         </button>
@@ -269,16 +318,13 @@
     <div id="guide-body"></div>
   </section>
 
-  <section id="home" aria-label="Emergency check-in">
+  <section id="home" aria-label="Overview">
     <div id="home-page">
-      <header>
-        <h2>Emergency check-in</h2>
-        <span data-view-switch></span>
-      </header>
-      <div id="home-status" role="status"></div>
-      <p class="no-911"><b>This does not reach 911 or emergency responders.</b> It is a community messaging platform. Always make sure that your message was acknowledged.</p>
-      <div id="home-body"></div>
+      <header class="status-panel"></header>
+      <h2>Overview</h2>
       <div id="telemetry"></div>
+      <div id="home-body"></div>
+      <p class="no-911"><b>This does not reach 911 or emergency responders.</b> It is a community messaging platform. Always make sure that your message was acknowledged.</p>
       <button id="leave-home" type="button" class="secondary">Messages</button>
     </div>
   </section>
@@ -388,7 +434,7 @@
 
 <template id="about-bulletins">
   <div class="primer">
-    <p>A bulletin tells others what is happening: power, water, food, shelters, phones, roads or the weather. In the menu under the cog you choose which are at hand: for an emergency, or for a protest. You see all that others send, whichever you chose. <b>Bulletins are a feature of Meshy, not of MeshCore.</b> But each one travels as an ordinary message, so nobody is left out.</p>
+    <p>A bulletin tells others what is happening: power, water, food, shelters, phones, roads or the weather. In the menu under the cog (in Basic, under All settings) you choose which are at hand: for an emergency, or for a protest. You see all that others send, whichever you chose. <b>Bulletins are a feature of Meshy, not of MeshCore.</b> But each one travels as an ordinary message, so nobody is left out.</p>
     <h3>With Meshy</h3>
     <p>They see a card, a place on the map, how far it reaches, and how many people say the same.</p>
     <h3>With the MeshCore app, or anything else</h3>
