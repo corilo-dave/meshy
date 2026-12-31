@@ -54,7 +54,7 @@ Emergency preparedness. Most people will open it rarely, and only when other com
 
 **Going back** is one thing everywhere: the arrow at the top left, and the phone’s gesture, lead one step back in the guide, and from a page on top of it back into it (`goneBack`, `openSheet`). Explanations asked for in the guide are steps of it, never boxes.
 
-**The core** is the one group or person that hears the check-ins (`target` in `emergency.py`). Say what it is for before asking who it is (`coreWords`). A *check-in* says OK or asks for help; a *practice* is a check-in only to try it. Use these three words and no others.
+**The circle** (“your circle”; the owner’s choice over “core”, 31 December 2026: keep it friendly and easy) is the one group or person that hears the check-ins (`target` in `emergency.py`). Say what it is for before asking who it is (`circleWords`). A *check-in* says OK or asks for help; a *practice* is a check-in only to try it. Use these three words and no others.
 
 **Who is on the air** (`names` in `setup.js`; the owner’s wish, 31 December 2026). The network knows radios, not people. So one page asks for both names, the radio’s and that of the person who uses it, with what others read as a live example. Do not ask for either again later in the walk. The practice shows the exact message before it goes.
 

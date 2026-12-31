@@ -10,7 +10,7 @@ let guide = null; // {step, data, walk, trail}
 const WHERE_REGION = ADVANCED ? "in My equipment, under Set up" : "in Settings, under your radio";
 /** What is walked through in one go, each with a word that stays in sight. Few, because a
  *  household does this once and wants to be done. The rest of the plan is offered at the end. */
-const SETUP_WORDS = { radio: "Radio", names: "Names", people: "People", group: "Core", practice: "Practice" };
+const SETUP_WORDS = { radio: "Radio", names: "Names", people: "People", group: "Circle", practice: "Practice" };
 const SETUP = Object.keys(SETUP_WORDS);
 const privateGroups = () => state.conversations.filter((c) => c.active && c.channel_kind === "private");
 const isDone = {
@@ -28,7 +28,7 @@ const isDone = {
 const PLAN = {
   radio: ["A radio that works", "From what to look for to the first connection", () => state.radio.name],
   people: ["Your people", "Who matters most when nothing else works", () => countWords(state.people.contacts.length, "contact", "contacts")],
-  group: ["Your core", "The group or person that hears your check-ins", () => emergency.target.title],
+  group: ["Your circle", "The people you check in with first", () => emergency.target.title],
   practice: ["A practice that worked", "A check-in, only to try it", () => `The last one was ${daysAgo(emergency.practice.last_success.at)}`],
   backup: ["A backup of the radio", "If it breaks, a new one takes its place", () => "Save a new one when you join a group"],
   phones: ["Meshy on your phones", "For everyone at home, over Wi-Fi", () => "Add another whenever you like"],
@@ -165,9 +165,9 @@ function doing(button, action) {
 }
 
 /** What it is all for. Said before anybody is asked to choose. */
-const coreWords = () => [
-  say("Every plan has a core: the family, friends or neighbours you turn to first."),
-  say("When something happens, you check in with them. One message tells them all that you are OK, or that you need help. Now and then you practise that, so that it works when it matters."),
+const circleWords = () => [
+  say("Your circle is the people you’d think of first: family, friends, the neighbours next door."),
+  say("When something happens, you check in with them. One message, and they all know that you’re OK, or that you need a hand. Now and then you practise together, so that it’s easy when it counts."),
 ];
 
 /** There is a group, and nobody has said yet that it should hear from them. */
@@ -405,8 +405,8 @@ const STEPS = {
       });
       const first = !emergency.target?.can_send;
       return [
-        ...(first ? coreWords() : []),
-        say(`${first ? "A private group is best for this: one" : "In a group, one"} message reaches everyone, and only people you invite can read it.`),
+        ...(first ? circleWords() : []),
+        say(`${first ? "The easiest way is a private group: one" : "In a group, one"} message reaches everyone, and only people you invite can read it.`),
         sheetForm("Make the group", [name.row, ...(ticks.length ? [make("b", { textContent: "Who belongs in it?" }), make("div", { className: "pick-people" }, ...ticks.map((t) => t.row)), quiet("Those you tick get a message that lets them in. You can invite more later.")] : [])],
           () => api("POST", "/channels", { kind: "private", name: name.input.value }), async (made) => {
             if (first) emergency = await api("PUT", "/emergency", { target: made.id }).catch(() => emergency);
@@ -422,7 +422,7 @@ const STEPS = {
             guide.data = { then };
             guideOn();
           }),
-        ...(guide.walk ? [other("My core is just one person", () => guideTo("checkins"))] : []),
+        ...(guide.walk ? [other("It’s just one person", () => guideTo("checkins"))] : []),
       ];
     },
   },
@@ -480,7 +480,7 @@ const STEPS = {
 
   checkins: {
     part: "group",
-    title: "Who is your core?",
+    title: "Who is in your circle?",
     draw(data) {
       const error = make("p", { className: "error", role: "alert" });
       const row = (id, name, about) => choice(name, about, async () => {
@@ -498,8 +498,8 @@ const STEPS = {
       const now = emergency?.target?.id;
       const mark = (id, about) => (id === now ? "Chosen now" : about);
       return [
-        ...coreWords(),
-        say(groups.length ? "Which one is it? A group is best, because everyone hears you at once." : "A private group is best, because everyone hears you at once."),
+        ...circleWords(),
+        say(groups.length ? "Which group is it?" : "A private group is easiest: everyone hears you at once."),
         error,
         ...(groups.length ? [make("div", {}, ...groups.map((c) => row(c.id, c.title, mark(c.id, "Everyone in the group"))))] : [other("Make a group first", () => guideTo("group", { then: "checkins", after: data.then }))]),
         ...(people.length ? [quiet("Or just one person:"), make("div", {}, ...people.map((p) => row(`dm-${p.public_key}`, p.name, mark(`dm-${p.public_key}`, ""))))] : [other("Add the person first", () => guideTo("people", { then: "checkins" }))]),
@@ -524,7 +524,7 @@ const STEPS = {
       example();
       const clientId = uuid();
       return [
-        say(`This is a check-in, only marked TEST. It goes to your core, ${target.title}, and shows whether they hear you, and you them.`),
+        say(`Let’s try it. This is a check-in marked TEST, so nobody worries. It goes to your circle, ${target.title}.`),
         ...(target.kind === "dm" ? [] : [say("Tell them it’s coming, if you can, so that somebody answers.")]),
         signed.row,
         make("div", {}, quiet(`${target.title} will read:`), seen),
@@ -550,7 +550,7 @@ const STEPS = {
       if (!target?.can_send) return [];
       if (!last) return success ? [quiet(`It last worked ${daysAgo(success.at)}.`)] : [];
       const single = target.kind === "dm";
-      if (last.answer) return [good("It worked!", outcomeWords(last).replace(" Open the chat to read it.", "")), say("Your core hears you, and you hear them. Meshy reminds you to practise again."), big("Continue", guideOn), again];
+      if (last.answer) return [good("It worked!", outcomeWords(last).replace(" Open the chat to read it.", "")), say("Your circle hears you. Meshy reminds you to practise again."), big("Continue", guideOn), again];
       const lost = ["failed", "unanswered"].includes(last.status);
       const step = (className, title, words) => make("li", { className }, bold(title), make("small", { textContent: words }));
       const gone = !["queued", "sending", "failed"].includes(last.status);
@@ -769,7 +769,7 @@ const STEPS = {
     title: "When the power is out",
     draw: () => [
       make("ol", { className: "steps" },
-        make("li", { textContent: "Check in with your core now, while everything still runs. Say when you will be on again." }),
+        make("li", { textContent: "Check in with your circle now, while everything still runs. Say when you will be on again." }),
         make("li", { textContent: "Keep the radio on. It needs very little: a power bank lasts it a long time." }),
         make("li", { textContent: "The computer needs far more. When its battery runs low, turn it off and use the radio with a phone." }),
         make("li", { textContent: "Your Wi-Fi box is probably off, so phones can’t open Meshy. The computer itself still can." }),
@@ -852,8 +852,8 @@ function checks(health) {
   if (health.waiting) add(connected ? "poor" : "bad", "Your messages", `${health.waiting} ${health.waiting === 1 ? "is" : "are"} waiting to be sent.`, connected ? null : "fix");
   else if (health.failed) add("poor", "Your messages", `${health.failed} in the last day ${health.failed === 1 ? "was" : "were"} not confirmed.`, "notConfirmed", "What it means");
   if (!state.people.contacts.length) add("poor", "Your people", "You have nobody to write to yet.", "people", "Add someone");
-  if (!emergency?.target?.can_send) add("bad", "Your core", "Nobody hears your check-ins yet.", "checkins", "Choose");
-  else add("good", "Your core", `Your check-ins go to ${emergency.target.title}.`);
+  if (!emergency?.target?.can_send) add("bad", "Your circle", "Nobody hears your check-ins yet.", "checkins", "Choose");
+  else add("good", "Your circle", `Your check-ins go to ${emergency.target.title}.`);
   const { practice } = emergency;
   if (practice.due || !practice.last_success) add("poor", "Practice", practice.last_success ? `It last worked ${daysAgo(practice.last_success.at)}.` : "You have never had an answer. Try it before you need it.", "practice", "Practise");
   else add("good", "Practice", `It last worked ${daysAgo(practice.last_success.at)}.`);
