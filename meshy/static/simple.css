@@ -14,18 +14,16 @@
 #plain-status .words span { display: block; font-size: .9375rem; overflow-wrap: anywhere; }
 #plain-status b { font: 700 1.5rem/1.1 var(--label); }
 #plain-status > .secondary { flex: 1 0 100%; margin-bottom: .3rem; }
-/* The pigeon stands on the switch, under the sun or the moon. */
-.perch { flex: none; display: grid; justify-items: center; }
-.perch .pigeon { width: 4rem; margin-bottom: -.12rem; }
-.sky-button { flex: none; align-self: start; display: grid; place-items: center; width: var(--tap); height: var(--tap); margin: -.1rem -1rem 0 0; }
+/* A picture to press: the pigeon on its hill */
+.pigeon-button { position: relative; flex: none; display: grid; justify-items: center; align-content: end; width: 7.4rem; height: 5.6rem; padding: 0 0 .3rem; overflow: hidden; isolation: isolate; border: 2px solid var(--accent); border-radius: var(--round-large); background: var(--tint); color: var(--ink); box-shadow: 0 3px 0 var(--accent); }
+.pigeon-button::before { content: ""; position: absolute; z-index: -1; inset: 58% -20% -40%; border-radius: 50%; background: var(--hill); }
+.pigeon-button .pigeon { width: 4.7rem; margin: 0 0 .1rem; transition: transform .2s; }
+.pigeon-button span { font: 700 .875rem/1.1 var(--label); }
+.pigeon-button:active { transform: translateY(3px); box-shadow: none; }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) { .pigeon-button:hover .pigeon { transform: translateY(-.2rem) rotate(-4deg); } }
+#plain-status .sky-button { flex: none; align-self: start; display: grid; place-items: center; width: var(--tap); height: var(--tap); margin: -.1rem -.7rem 0 0; }
 .sky-button svg { width: 1.7rem; height: 1.7rem; stroke: var(--due); fill: var(--due); fill-opacity: .35; }
 [data-theme=dark] .sky-button svg { stroke: #dfe3ec; fill: #dfe3ec; }
-.level-switch { position: relative; display: inline-flex; align-items: center; gap: .4rem; min-height: 0; padding: .25rem .6rem .25rem .3rem; border: 1.5px solid var(--edge); border-radius: 1rem; background: var(--panel); color: var(--ink); font-size: .8125rem; font-weight: 600; line-height: 1; }
-.level-switch::after { content: ""; position: absolute; inset: -.6rem -.4rem; } /* room for a finger */
-.level-switch i { width: 1.7rem; height: 1rem; border-radius: 1rem; background: var(--off); }
-.level-switch i::before { content: ""; display: block; width: .8rem; height: .8rem; margin: .1rem; border-radius: 50%; background: var(--panel); box-shadow: 0 1px 2px var(--shadow); }
-.level-switch[aria-checked=true] i { background: var(--accent); }
-.level-switch[aria-checked=true] i::before { margin-left: .8rem; }
 #plain-list .home { position: relative; display: flex; align-items: center; gap: .7rem; padding: .3rem 1rem; border: 1px solid var(--line); border-radius: var(--round-large); background: var(--panel); font: 700 1.0625rem/1.2 var(--label); }
 #plain-list .home svg { width: 1.4rem; height: 1.4rem; stroke-width: 1.8; }
 #plain-list .home[aria-current] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
@@ -73,11 +71,10 @@
 
 /* The icons of the advanced header, and the menu under the cog */
 .header-icons { flex: none; display: flex; gap: .15rem; align-self: center; color: var(--quiet); }
-.header-icons button:not(.level-switch) { position: relative; display: grid; place-items: center; width: var(--tap); height: var(--tap); border-radius: var(--round); }
-.header-icons .level-switch { align-self: center; padding: .2rem; border-color: transparent; background: none; }
+.header-icons button { position: relative; display: grid; place-items: center; width: var(--tap); height: var(--tap); border-radius: var(--round); }
 .header-icons svg { width: 1.35rem; height: 1.35rem; stroke-width: 1.8; }
 .header-icons [aria-current] { background: var(--accent); color: var(--on-accent); }
-@media (pointer: fine) { .header-icons button:not(.level-switch) { width: 2.4rem; height: 2.4rem; min-height: 0; } }
+@media (pointer: fine) { .header-icons button { width: 2.4rem; height: 2.4rem; min-height: 0; } }
 @media (hover: hover) { .header-icons button:not([aria-current]):hover { color: var(--ink); background: var(--shadow); } }
 /* Left out where home is already open and nothing else can be */
 #home .header-icons .home { display: none; }

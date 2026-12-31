@@ -122,7 +122,27 @@ function plainNews() {
   return [...news, ...reports];
 }
 
-const pigeon = (asleep) => draw("svg", { viewBox: "0 0 132 100", class: asleep ? "pigeon asleep" : "pigeon", "aria-hidden": "true" }, draw("use", { href: "#pigeon" }));
+/** On the advanced screen it is a robot. */
+const PIGEON = ADVANCED ? "#robot-pigeon" : "#pigeon";
+for (const drawn of document.querySelectorAll(".pigeon use")) drawn.setAttribute("href", PIGEON);
+const pigeon = (asleep) => draw("svg", { viewBox: "0 0 132 100", class: asleep ? "pigeon asleep" : "pigeon", "aria-hidden": "true" }, draw("use", { href: PIGEON }));
+
+/** The pigeon as a big button: it leads to the other screen, where its double lives. */
+function pigeonButton(asleep) {
+  const words = ADVANCED ? "Back to the basic screen" : "Show the advanced screen";
+  return make("button", { type: "button", className: "pigeon-button", title: words, ariaLabel: words, onclick: () => changeView("level", ADVANCED ? "simple" : "advanced") }, pigeon(asleep), make("span", { textContent: ADVANCED ? "Basic" : "Advanced" }));
+}
+
+/** In the headers of the advanced screen: beside the lists, and on a phone also at home. Drawn again only when it falls asleep or wakes up. */
+function drawMascot() {
+  const asleep = state.radio.status !== "connected";
+  for (const place of document.querySelectorAll(".mascot")) {
+    place.closest("header").classList.toggle("ready", !asleep);
+    if (place.dataset.asleep === String(asleep)) continue;
+    place.dataset.asleep = asleep;
+    place.replaceChildren(pigeonButton(asleep));
+  }
+}
 
 /** The sun by day, the moon by night: pressing it changes the colours. */
 function skyButton() {
@@ -153,7 +173,7 @@ function drawPlainStatus() {
   box.className = ready && !low ? "ready" : "not-ready";
   const words = make("div", { className: "words", role: "status" }, make("b", { textContent: word }), make("span", { textContent: detail }));
   const fix = make("button", { type: "button", className: "secondary", textContent: missing ? "Connect my radio" : "Help me fix it", onclick: () => (missing ? showGuide("radio", {}, true) : showGuide(reachable ? "fix" : "unreachable")) });
-  box.replaceChildren(words, skyButton(), make("div", { className: "perch" }, pigeon(!ready), levelSwitch()), ...(missing || !reachable || (!ready && status !== "connecting") ? [fix] : []));
+  box.replaceChildren(words, skyButton(), pigeonButton(!ready), ...(missing || !reachable || (!ready && status !== "connecting") ? [fix] : []));
 }
 
 function plainCheckIn(kind) {

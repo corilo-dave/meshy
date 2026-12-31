@@ -315,6 +315,7 @@ function drawRadio() {
   $("radio-status").replaceChildren(line);
   $("radio-status").dataset.status = status;
   drawRadioBar();
+  drawMascot();
   drawListening();
   drawFacts();
   drawHomeStatus();
@@ -1035,12 +1036,6 @@ function changeView(key, value) {
 const HOME_PATH = "M3.5 11.5 12 4l8.5 7.5M6 9.5V20h4.5v-5.5h3V20H18V9.5";
 const COG_PATH = "M12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8zM10.3 3h3.4l.5 2.6 1.7.9 2.5-.9 1.7 2.9-2 1.8v1.9l2 1.8-1.7 2.9-2.5-.9-1.7.9-.5 2.6h-3.4l-.5-2.6-1.7-.9-2.5.9-1.7-2.9 2-1.8v-1.9l-2-1.8 1.7-2.9 2.5.9 1.7-.9z";
 
-/** The way to the advanced screen and back: a slide, the same one on both. */
-function levelSwitch() {
-  const words = ADVANCED ? "Advanced screen: on. Press for the basic one" : "Show the advanced screen";
-  return make("button", { type: "button", className: "level-switch", role: "switch", ariaChecked: String(ADVANCED), title: words, ariaLabel: words, onclick: () => changeView("level", ADVANCED ? "simple" : "advanced") }, make("i"), ...(ADVANCED ? [] : ["Advanced"]));
-}
-
 /** Quiet icons in the header of the advanced level. Each is lit while its page is open. */
 function headerIcons() {
   const icon = (page, words, path, onclick) =>
@@ -1048,7 +1043,7 @@ function headerIcons() {
   const cog = icon("cog", "Settings", COG_PATH, () => toggleMenu(cog));
   cog.setAttribute("aria-haspopup", "true");
   cog.ariaExpanded = "false";
-  const box = make("span", { className: "header-icons" }, levelSwitch(), icon("home", "Home", HOME_PATH, goHome), cog);
+  const box = make("span", { className: "header-icons" }, skyButton(), icon("home", "Home", HOME_PATH, goHome), cog);
   lightIcons(box);
   return box;
 }
@@ -1101,8 +1096,6 @@ function toggleMenu(cog) {
     make("div", { className: "menu-pair", role: "group", ariaLabel: words }, make("span", { textContent: words }), ...options.map(([value, name]) =>
       make("button", { type: "button", textContent: name, ariaPressed: String(value === now), onclick: () => (value === now ? closeMenu() : change(value)) })));
   menu = make("div", { className: "menu" },
-    pair("Colours", "theme", THEME, [["light", "Light"], ["dark", "Dark"]]),
-    pair("Screen", "level", LEVEL, [["simple", "Basic"], ["advanced", "Advanced"]]),
     ...(BULLETINS ? [pair("Bulletins", "bulletins", reportSet(), [["emergency", "Emergency"], ["protest", "Protest"]], chooseSet)] : []),
     make("button", { type: "button", className: "menu-page", textContent: "All settings", onclick: () => {
       closeMenu();
@@ -1198,7 +1191,7 @@ function drawSettings() {
       choice("Get help", "Works without internet", () => showGuide("trouble")),
       choice("How MeshCore works", "Two-way radios and messages, in plain words", showPrimer),
     ),
-    quiet(ADVANCED ? "The colours, the basic or advanced screen, and which bulletins are offered are in the menu under the cog. They only change on this device, and so does “Got it”." : "The sun or moon beside the pigeon changes the colours, and the switch under it shows the advanced screen. They only change on this device, and so do bulletins and “Got it”."),
+    quiet(ADVANCED ? "The sun or moon changes the colours, and the robot pigeon leads back to the basic screen. Which bulletins are offered is in the menu under the cog. All of that only changes on this device, and so does “Got it”." : "The sun or moon changes the colours, and the pigeon leads to the advanced screen. They only change on this device, and so do bulletins and “Got it”."),
     make("p", { className: "version", textContent: /^\d/.test(state.version) ? `Meshy ${state.version}` : `Meshy · ${state.version}` }),
   ));
 }

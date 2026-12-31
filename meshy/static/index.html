@@ -58,6 +58,34 @@
     </g>
     <path class="shut" fill="none" stroke="#25332c" stroke-width="2.4" stroke-linecap="round" d="M84.5 20c2.5 3 6.5 3 9 0"/>
   </symbol>
+  <!-- Its robot, for the advanced screen -->
+  <symbol id="robot-pigeon" viewBox="0 0 132 100">
+    <g class="awake"><path fill="#ff9138" d="M7 61-9 69 7 77z"/><path fill="#ffe59a" d="M7 65-1 69l8 4z"/></g>
+    <path fill="#3c4954" d="M15 58H6v22h9z"/>
+    <path fill="#66788a" d="M38 54 14 60v18l24 3z"/>
+    <path fill="none" stroke="#3c4954" stroke-width="2" d="M20 59v20M26 57.500v22"/>
+    <path fill="none" stroke="#8b9bab" stroke-width="4" stroke-linejoin="round" d="M56 80v7l-4 6M70 80v7l4 6"/>
+    <path fill="none" stroke="#4d5c69" stroke-width="4.5" stroke-linecap="round" d="M45 96h13M68 96h14"/>
+    <circle cx="56" cy="87" r="2.6" fill="#3c4954"/><circle cx="70" cy="87" r="2.6" fill="#3c4954"/>
+    <path fill="none" stroke="#66788a" stroke-width="2.6" stroke-linecap="round" d="M82 11 77-7"/>
+    <circle cx="76.5" cy="-9" r="4.2" fill="#66788a"/><circle class="awake" cx="76.5" cy="-9" r="3" fill="#ffd24a"/>
+    <path class="punk" fill="#36d6f2" stroke="#0f7f97" stroke-width="1.6" stroke-linejoin="round" d="M70 28 55 17l14-1L60 0l15 7-4-18 13 13 5-16 6 17 11-10-4 20z"/>
+    <path fill="#b4c2ce" stroke="#66788a" stroke-width="2" d="M27 60c0-20 18-29 38-28 2-19 12-26 23-24 11 2 15 12 13 24-1 9-5 17-7 27-4 19-20 28-37 28-18 0-30-11-30-27z"/>
+    <path fill="#8b9bab" d="M66 34c8 8 22 9 34 3-1 8-4 14-6 22-10 3-23-2-30-13z"/>
+    <path fill="none" stroke="#4d5c69" stroke-width="2" d="M66 33c9 8 23 9 34 3M65 39c9 8 22 9 33 4"/>
+    <circle cx="84" cy="53" r="6" fill="#26323b"/><circle class="awake" cx="84" cy="53" r="3.6" fill="#36d6f2"/>
+    <path fill="#66788a" stroke="#4d5c69" stroke-width="1.6" d="M33 57c8-12 30-12 43 5-9 13-29 16-42 9-4-3-4-9-1-14z"/>
+    <path class="awake" fill="none" stroke="#36d6f2" stroke-width="2.4" stroke-linecap="round" d="M44 67h17M42 60h20"/>
+    <g fill="#4d5c69"><circle cx="38" cy="50" r="1.5"/><circle cx="48" cy="81" r="1.5"/><circle cx="60" cy="83" r="1.5"/><circle cx="72" cy="80" r="1.5"/><circle cx="83" cy="70" r="1.5"/></g>
+    <circle cx="74" cy="21" r="4.2" fill="#8b9bab" stroke="#4d5c69" stroke-width="1.6"/>
+    <path fill="#e0a043" stroke="#8f6518" stroke-width="1.2" stroke-linejoin="round" d="M101 18h6l7 7-7 4h-6zM101 24h12"/>
+    <rect x="80" y="13" width="22" height="12" rx="6" fill="#26323b"/>
+    <g class="awake">
+      <circle cx="92" cy="19" r="4" fill="#36d6f2"/><circle cx="93.4" cy="17.6" r="1.3" fill="#fff"/>
+      <g transform="rotate(9 114 34)"><rect x="101" y="28" width="25" height="17" rx="1.5" fill="#12303a" stroke="#36d6f2" stroke-width="2"/><path fill="none" stroke="#36d6f2" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="m102.5 30 11 8.5 11-8.5"/></g>
+    </g>
+    <path class="shut" fill="none" stroke="#66788a" stroke-width="2.4" stroke-linecap="round" d="M85 19h12"/>
+  </symbol>
 </svg>
 
 <main id="login" hidden>
@@ -83,6 +111,7 @@
         <p id="radio-status" role="status"></p>
       </div>
       <span data-view-switch></span>
+      <span class="mascot"></span>
     </header>
     <div id="finder">
       <input id="find" type="search" aria-label="Find a person or channel, or paste a link" placeholder="Find a name" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
@@ -281,6 +310,7 @@
       <header>
         <h2>Emergency check-in</h2>
         <span data-view-switch></span>
+        <span class="mascot"></span>
       </header>
       <div id="home-status" role="status"></div>
       <p class="no-911"><b>This does not reach 911 or emergency responders.</b> It is a community messaging platform. Always make sure that your message was acknowledged.</p>

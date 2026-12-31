@@ -164,8 +164,8 @@ the sender's name is only text that they chose, so your names are not used there
 ## Display
 
 There are two separate choices, kept on each device: *Basic* or *Advanced*, and *Light* or
-*Dark*. In *Basic*, the sun or moon beside the pigeon changes the colours, and the pigeon stands on the switch to
-*Advanced*. In *Advanced*, the same switch leads back, and the colours are in the menu under the cog. Basic is one screen and a
+*Dark*. The sun or moon in the header changes the colours. The pigeon beside it is a button: it leads to
+*Advanced*, where a robot pigeon leads back. Basic is one screen and a
 guide. Advanced adds the map, signal strength, hops, routes, rooms, sensors and live radio
 figures, in a compact layout.
 
