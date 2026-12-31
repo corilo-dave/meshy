@@ -76,6 +76,22 @@ class Groups:
         person = target.startswith("dm-") and self.db.contact(target.removeprefix("dm-"))
         return [self._circle_of_one(target, person), *groups] if person else groups
 
+    def in_my_circle(self, conversation: dict) -> bool:
+        """Whether an alarm that comes in there is for this home: from the chat that is its
+        circle, or in private from somebody who belongs to that group. A home that has not
+        chosen a circle yet hears its private groups and contacts, and never strangers."""
+        target = self.db.get("emergency_target") or ""
+        if conversation["id"] == target:
+            return True
+        chosen = self.db.conversation(target)
+        if not (chosen and chosen["active"]) and not target.startswith("dm-"):
+            return conversation["kind"] == "dm" or conversation["channel_kind"] == "private"
+        if conversation["kind"] != "dm" or not chosen or chosen["channel_kind"] != "private":
+            return False
+        key = conversation["id"].removeprefix("dm-")
+        people = self._circle(self.chat.describe(chosen))["people"]
+        return any(p["in"] and p["public_key"] == key for p in people)
+
     def _circle_of_one(self, id: str, person: dict) -> dict:
         """Their radio confirms a message by itself, so nobody has to press "Got it"."""
         chat = self.db.conversation(id)  # none before the first message

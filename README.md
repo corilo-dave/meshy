@@ -232,11 +232,16 @@ more in the app. Private groups have random keys, so they cannot be found.
 
 ## Alerts
 
-An **alert** is a bulletin with *Sound an alarm* turned on, for what cannot wait: a flood, a fire, a gas leak.
-It is orange, unless you choose another colour. An alert sounds an alarm, and so does *I need help*. The computer that runs Meshy
+**An alarm is rare and serious, and only for your circle.** You turn it on for one message or bulletin that cannot wait: *Sound an alarm*, on
+*My circle* or on a bulletin that goes to your circle. No label sounds one by itself. *I need help* turns the switch on, where you see it, and you can
+turn it off again. Before you send, a red note says that it will sound, and the button turns red. In the message it is an exclamation mark: `[HELP!]`, `[WARNING!]`
+or just `[!]`.
+
+A home sounds it only for its own circle: in that chat, or in private from somebody who belongs to it. Anyone else's message is shown, and stays silent.
+A home that has not chosen a circle yet hears its private groups and contacts. The computer that runs Meshy
 sounds it for up to five minutes, even with no page open, and every open page shows it. It stops when
-someone at home presses *I've seen it* or *I got this*, or when its sender takes it back or sends OK. Private messages, your groups, and
-whoever gets your check-ins can set it off. Other open channels cannot, because strangers write there.
+someone at home presses *I've seen it* or *I got this*, or when its sender takes it back or sends *OK* or *All clear*. A bulletin with an alarm is
+called an **alert**, and is orange unless you choose another colour.
 
 **A phone only joins in while Meshy is open and its screen is on.** Without the internet, no web page
 can wake a locked phone. So leave the computer on, with its volume up. Try it in *Settings*, *Alerts*.
@@ -270,11 +275,10 @@ channel, and Meshy adds the name of who wrote it in parentheses: `Oak Street: (D
 for it. Strangers can read it in an open channel.
 
 **Your neighbourhood.** You can give your neighbourhood and city during setup, or later under *Me*. They are the same for
-everyone at home. They go in a hello, and with a message if you choose them under *Place*, below the message box: `(Dave) [HELP] Tree on the road (Kitsilano, Vancouver)`.
+everyone at home. They go in a hello, and with a message if you choose them under *Place*, below the message box: `(Dave) [HELP!] Tree on the road (Kitsilano, Vancouver)`.
 That choice stays. A long message drops the city first, then the neighbourhood. *Exact, from my radio* adds the radio's position, for one message only.
 
-**Labels.** A message can have a label: `Oak Street: (Dave) [OK] Home by six`. Meshy shows it with its colour and picture. Only *HELP* sounds an alarm,
-and a bulletin with *Sound an alarm*. Before you send one, a red note says so and the button turns red. In *Advanced*, *Settings*, *Labels and bulletins*, you choose which labels and which pins for bulletins everyone at home
+**Labels.** A message can have a label: `Oak Street: (Dave) [OK] Home by six`. Meshy shows it with its colour and picture. In *Advanced*, *Settings*, *Labels and bulletins*, you choose which labels and which pins for bulletins everyone at home
 is offered: the *Emergency* set, the *Protest* set, or your own. *OK* and *HELP* are always there, and you always see every label that others send.
 **A Meshy from before 2027 does not know this form:** it shows the message as plain text and sounds no alarm, so update everyone's.
 

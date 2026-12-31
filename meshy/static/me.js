@@ -17,7 +17,7 @@ const OWN_FORM = /meshcore:\/\/|^[A-Z][A-Z ]+ - /;
 const WRITER = /^(@\[[^\]\n]{1,40}\]\s*)?\(([^()\n]{1,30})\) (?=\S)/;
 
 // How Meshy wrote a label until the end of 2026: "NEED HELP - Dave: Tree on the house"
-const OLD_LABELS = { OK: "OK", "HEADS UP": "HEADS UP", "NEED HELP": "HELP", TEST: "TEST", "CAN HELP": "CAN HELP", "ON MY WAY": "COMING", "MEET HERE": "MEET", QUESTION: "QUESTION", UPDATE: "UPDATE" };
+const OLD_LABELS = { OK: "OK", "HEADS UP": "HEADS UP", "NEED HELP": "HELP!", TEST: "TEST", "CAN HELP": "CAN HELP", "ON MY WAY": "COMING", "MEET HERE": "MEET", QUESTION: "QUESTION", UPDATE: "UPDATE" };
 const OLD_FORM = new RegExp(`^(${Object.keys(OLD_LABELS).join("|")}) - ([^:\\n]+)(?:: *([\\s\\S]*))?$`);
 
 /** Who wrote it, and the words without that, with the label in front if there is one. */

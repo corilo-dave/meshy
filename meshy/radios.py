@@ -22,6 +22,7 @@ from .db import Database
 from .devices import REPEATER
 from .errors import Refused
 from .fake_town import FAMILY, group_secret
+from .groups import Groups
 from .photos import Photos
 from .radio_setup import NONE, RadioSetup
 from .service import ChatService, channel_id, radio_change
@@ -90,7 +91,10 @@ class Radios:
         self.service.radio_chosen = lambda setup=self.setup: setup.current() is not None
         self.service.is_known_elsewhere = lambda key: self._is_elsewhere(id, key)
         if id != PRETEND:  # nobody may be alarmed by pretend people
-            self.service.alarm = self.alerts.hear
+            circle = Groups(self.service)
+            self.service.alarm = lambda message, chat: self.alerts.hear(
+                message, chat, lambda: circle.in_my_circle(chat)
+            )
 
     def start(self) -> None:
         work = radio.supervise(

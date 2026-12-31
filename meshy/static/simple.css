@@ -359,6 +359,8 @@ button:focus-visible > .face.bird::after { opacity: 1; }
 #composer .alarm-note { margin-bottom: .5rem; }
 #app .sounds-alarm:not(:disabled) { border-color: #a3231b; background: #c62f25; color: #fff; }
 .alarm-mark { display: inline-flex; align-items: center; gap: .25rem; margin-left: .4rem; color: var(--bad); font: 700 .8125rem/1.3 system-ui, sans-serif; }
+#tell-loud { display: flex; align-items: flex-start; }
+#tell-loud[hidden], .switch[hidden] { display: none !important; }
 .alarm-mark svg { flex: none; width: 1.05rem; height: 1.05rem; }
 
 /* On the group that is one's circle, and on who belongs to it */

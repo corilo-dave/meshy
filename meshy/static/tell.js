@@ -4,8 +4,9 @@
 // Loaded before app.js, which provides the helpers.
 
 /** The label on the message, if any. The last one is kept, but never a call for help: the next
- *  ordinary message would sound everyone's alarm. */
+ *  ordinary message would look like one. */
 let quickLabel = localStorage.getItem("last label") ?? "";
+let tellLoud = false; // whether this message sounds an alarm. Never kept for the next one
 let chosenLabel = false; // by hand, for this message: then it can go without any words
 let tellId = null; // {text, id}: so that pressing Send twice sends one message
 let told = null; // {to, title}: what was just sent, until the next one is written
@@ -43,7 +44,7 @@ function withPlace(text, room = 99) {
 function tellText() {
   const text = $("tell-text").value.trim();
   const limit = chatBy(tellTo())?.limit ?? 160;
-  const label = quickLabel ? `[${signWord(quickLabel)}]` : "";
+  const label = quickLabel || tellLoud ? `[${quickLabel ? signWord(quickLabel) : ""}${tellLoud ? "!" : ""}]` : "";
   const room = limit - bytes(signed(`${label} ${text}`.trim()));
   return signed(`${label} ${withPlace(text, room)}`.trim(), limit);
 }
@@ -58,6 +59,9 @@ function drawLabels() {
   button.ariaExpanded = String(!box.hidden);
   if (box.hidden) return;
   const pick = (key, content) => make("button", { type: "button", ariaPressed: String(key === quickLabel), onclick: () => {
+    // A call for help turns it on, in sight, and it can be turned off again.
+    if (key === "help") tellLoud = true;
+    else if (quickLabel === "help") tellLoud = false;
     quickLabel = key;
     chosenLabel = true;
     told = null;
@@ -67,7 +71,7 @@ function drawLabels() {
   } }, content);
   box.replaceChildren(pick("", make("span", { className: "sign none", textContent: "None" })), ...labels.map((key) => {
     const button_ = pick(key, signChip(key));
-    if (key === "help") button_.append(alarmMark());
+    if (key === "help") button_.append(alarmMark("Turns the alarm on"));
     return button_;
   }));
 }
@@ -104,7 +108,7 @@ function fitTell() {
   const chat = chatBy(to);
   const limit = chat?.limit ?? 160;
   const text = tellText();
-  const written = Boolean($("tell-text").value.trim()) || (chosenLabel && Boolean(quickLabel));
+  const written = Boolean($("tell-text").value.trim()) || (chosenLabel && Boolean(quickLabel)) || (tellLoud && Boolean(quickLabel));
   const left = limit - bytes(text);
   const open = isOpenChannel(chat);
   // A label, a place or a name changes what they read. In a group or channel the radio puts its name in front.
@@ -116,9 +120,9 @@ function fitTell() {
   $("tell-warning").textContent = [state.looking_around ? "This is a simulation: nobody gets it." : "", open ? `Anyone can read ${chat.title}${placeChosen() === "exact" ? ", and see exactly where you are" : ""}.` : "", state.radio.status === "connected" ? "" : "The radio is not connected. Your message waits, and goes out when it is."].filter(Boolean).join(" ");
   $("tell").classList.toggle("started", written);
   $("tell-send").disabled = !to || left < 0 || !written;
-  const loud = callsForHelp(text);
-  warnOfAlarm($("tell-alarm"), $("tell-send"), loud, open);
-  $("tell-send").textContent = `${loud && !open ? "Sound the alarm in your circle" : "Send to your circle"}${state.looking_around ? " (pretend)" : ""}`;
+  $("tell-loud").querySelector("input").checked = tellLoud;
+  warnOfAlarm($("tell-alarm"), $("tell-send"), tellLoud, true);
+  $("tell-send").textContent = `${tellLoud ? "Sound the alarm in your circle" : "Send to your circle"}${state.looking_around ? " (pretend)" : ""}`;
   $("tell-sent").hidden = !told;
   if (told) $("tell-sent").replaceChildren(`Sent to ${told.title}. ${isOpenChannel(chat) ? "" : chat?.kind === "dm" ? "The ring closes when it arrives. " : ADVANCED ? "The lights show who got it. " : "The ring shows who got it. "}`, make("button", { type: "button", className: "plain", textContent: "Open the chat", onclick: () => openChat(told.to) }));
 }
@@ -138,7 +142,7 @@ async function sendTell(event) {
     told = { to, title };
     if (quickLabel === "help") quickLabel = "";
     localStorage.setItem("last label", quickLabel);
-    chosenLabel = false;
+    chosenLabel = tellLoud = false;
     if (tellPlace === "exact") tellPlace = localStorage.getItem("tell place") ?? "";
     $("tell-text").value = "";
     refreshHome(0);
@@ -162,6 +166,9 @@ function startTell() {
     tellPlace = $("tell-place").value;
     if (tellPlace !== "exact") localStorage.setItem("tell place", tellPlace);
     fitTell();
+  };
+  $("tell-loud").querySelector("input").oninput = (event) => { // before the form hears of it, which draws it again
+    tellLoud = event.target.checked;
   };
   $("tell").onsubmit = sendTell;
   $("tell").oninput = () => {

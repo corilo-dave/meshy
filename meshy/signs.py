@@ -1,10 +1,13 @@
 """The core list: what a message can be labelled with and what a bulletin's pin can show.
 
     (Dave) [OK] Home by six
-    (Dave) [HELP] Tree on the house, two of us (Kitsilano, Vancouver)
+    (Dave) [HELP!] Tree on the house, two of us (Kitsilano, Vancouver)
+    (Dave) [!] Come here now
 
 Both draw from one list, and each entry has a word, a colour and a picture (signs.js). A home
 chooses which of them its own forms offer. Every Meshy shows all of them, whoever sends them.
+The exclamation mark sounds an alarm in the homes of one's circle (alerts.py), with any label or
+none.
 """
 
 import re
@@ -57,7 +60,7 @@ SETS = {
 
 WORDS = {word: kind for kind, word in LABELS.items()} | {TEST: "test"}
 LABELLED = re.compile(
-    r"(?:@\[[^\]\n]{1,40}\]\s*)?(?:\(([^()\n]{1,30})\) )?\[([A-Z ]{2,10})\](?:\s+(.*))?", re.S
+    r"(?:@\[[^\]\n]{1,40}\]\s*)?(?:\(([^()\n]{1,30})\) )?\[([A-Z ]{2,10})?(!)?\](?:\s+(.*))?", re.S
 )
 # How Meshy wrote them until the end of 2026: "NEED HELP - Dave: Tree on the house"
 BEFORE = {word: WORDS[word] for word in ("OK", "HEADS UP", "CAN HELP", "QUESTION", "UPDATE")}
@@ -65,13 +68,22 @@ BEFORE |= {"NEED HELP": "help", "ON MY WAY": "way", "MEET HERE": "people", TEST:
 OLD = re.compile(rf"({'|'.join(BEFORE)}) - ([^:]+)(?:: *(.*))?", re.S)
 
 
-def read(text: str) -> tuple[str, str] | None:
-    """The label of a message and who wrote it, or "" if that is only the radio."""
+def parse(text: str) -> tuple[str, str, bool] | None:
+    """The label of a message, or "" for an alarm without one; who wrote it, or "" if that is
+    only the radio; and whether it is an alarm."""
     found = LABELLED.fullmatch(text.strip())
-    if found and found[2] in WORDS:
-        return WORDS[found[2]], (found[1] or "").strip()
+    if found and (found[2] in WORDS or (not found[2] and found[3])):
+        return WORDS.get(found[2], ""), (found[1] or "").strip(), bool(found[3])
     found = OLD.fullmatch(text.strip())
-    return (BEFORE[found[1]], found[2].strip()) if found else None
+    if not found:
+        return None
+    kind = BEFORE[found[1]]
+    return kind, found[2].strip(), kind == "help"  # then, every call for help was one
+
+
+def read(text: str) -> tuple[str, str] | None:
+    found = parse(text)
+    return found and found[:2]
 
 
 def write(kind: str, name: str, note: str) -> str:

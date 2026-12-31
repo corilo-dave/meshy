@@ -88,8 +88,8 @@ function peopleBlock(target, people) {
     const row = make("li", { className: p.help ? "needs-help" : "" }, make("b", {}, ...whoParts(p.name)), make("small", { textContent: ago(p.at) }));
     const said = (text) => {
       const { writer, words } = writerOf(text);
-      const { label, rest } = labelOf(words);
-      return [...(writer ? [`(${writer}) `] : []), ...(label ? [signChip(label), " "] : []), rest];
+      const found = labelOf(words);
+      return [...(writer ? [`(${writer}) `] : []), ...labelParts(found), found.rest];
     };
     if (p.help) row.append(make("p", { className: "said" }, make("b", { textContent: "Needs help" }), ` · ${ago(p.help.at)}`, make("br"), ...said(p.help.text)));
     if (!p.help || p.text !== p.help.text) row.append(make("p", { className: "said" }, ...(/^GOT IT - /.test(p.text) ? ["Got it"] : said(p.text))));
