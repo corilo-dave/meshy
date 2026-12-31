@@ -35,6 +35,11 @@ echo Meshy is starting. Keep this window open: closing it stops Meshy.
 %PY% -m meshy --open
 rem After an update, swap.py puts the old version back.
 if errorlevel 1 if defined MESHY_UPDATED exit /b 1
+rem 3: another copy is running already. Its words must stay in sight.
+if errorlevel 3 (
+  pause
+  exit /b
+)
 if errorlevel 1 (
   echo.
   echo Meshy stopped because of a problem. Help is opening in another window.

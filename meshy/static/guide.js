@@ -278,18 +278,20 @@ const STEPS = {
   people: {
     title: "Find your people",
     draw(data) {
-      const button = data.called ? other("Call out again") : big("Call out");
+      const button = data.called ? other("Announce again") : big("Announce my radio");
       const link = field("Paste their link here", { placeholder: "meshcore://…", required: true });
       const mine = myCardLink();
       return [
-        say("Everyone you want to reach needs a two-way radio of their own. Press this, and ask them to press Announce in Meshy, or Advert in the MeshCore app. Then you find each other here."),
+        say("Radios are silent until they announce themselves. This tells every radio in reach that yours is here, so that others can add you."),
         doing(button, async () => {
           await api("POST", "/advert");
           data.called = true;
-          button.textContent = "Call out again";
+          button.textContent = "Announce again";
           button.className = "secondary"; // what matters now is who answers
           refreshGuide();
         }),
+        quiet(`It sends your radio’s name, ${state.radio.name}${state.radio.shares_position ? ", and its place" : ""}, and no message.`),
+        say("Ask your people to do the same now: this button in their Meshy, or Advert in the MeshCore app. They appear here, and you add them."),
         make("div", { className: "live" }),
         make("details", { className: "far-away" }, make("summary", { textContent: "They aren’t nearby? Swap links" }),
           sheetForm("Add them", [link.row], () => api("POST", "/contacts", { link: link.input.value }), async (result) => {
@@ -460,7 +462,7 @@ const STEPS = {
       const now = emergency?.target?.id;
       const mark = (id, about) => (id === now ? "Chosen now" : about);
       return [
-        say("When you press “I’m OK” or “I need help”, who should get the message? A group is best, because everyone hears you at once."),
+        say("When you send “I’m OK” or “I need help”, who should get the message? A group is best, because everyone hears you at once."),
         error,
         ...(groups.length ? [make("div", {}, ...groups.map((c) => row(c.id, c.title, mark(c.id, "Everyone in the group"))))] : [other("Make a group first", () => guideTo("group", { then: "checkins", after: data.then }))]),
         ...(people.length ? [quiet("Or just one person:"), make("div", {}, ...people.map((p) => row(`dm-${p.public_key}`, p.name, mark(`dm-${p.public_key}`, ""))))] : []),
@@ -554,7 +556,7 @@ const STEPS = {
 
   reports: {
     title: "Bulletins",
-    draw: () => [say("What others have reported. To tell your people something, use Heads up on the first screen."), make("button", { type: "button", className: "plain", textContent: "How bulletins work", onclick: showAboutBulletins })],
+    draw: () => [say("What others have reported. To tell your people something, write to them on the first screen, with the label Heads up."), make("button", { type: "button", className: "plain", textContent: "How bulletins work", onclick: showAboutBulletins })],
     live() {
       const rows = [...reportRows(), ...removedPart((s) => reportRow(s))];
       return [...(services.length ? [] : [quiet("Nothing is reported now.")]), ...(rows.length ? [make("ul", { className: "services" }, ...rows)] : [])];
@@ -712,7 +714,7 @@ const STEPS = {
         make("li", { textContent: "Keep the radio on. It needs very little: a power bank lasts it a long time." }),
         make("li", { textContent: "The computer needs far more. When its battery runs low, turn it off and use the radio with a phone." }),
         make("li", { textContent: "Your Wi-Fi box is probably off, so phones can’t open Meshy. The computer itself still can." }),
-        make("li", { textContent: ADVANCED ? "Report the power cut, so that others know how far it reaches." : "Tell others where the power is out, with Heads up on the first screen." })),
+        make("li", { textContent: ADVANCED ? "Report the power cut, so that others know how far it reaches." : "Tell others where the power is out, on the first screen, with the label Heads up." })),
       ...(ADVANCED ? [big("Report it", () => addBulletin({ title: "Power is out", symbol: "power" }))] : []),
       other("Use the radio with a phone", () => guideTo("withoutPC")),
       other("I hear nobody", () => guideTo("repeaters")),

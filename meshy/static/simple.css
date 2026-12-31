@@ -89,25 +89,20 @@
 #tell textarea { resize: vertical; }
 #tell label { font-weight: 600; }
 #tell .to { display: flex; align-items: center; gap: .6rem; }
+#tell .to { white-space: nowrap; }
 #tell .to select { flex: 1; min-width: 0; min-height: var(--tap); padding: 0 .7rem; border: 1px solid var(--edge); border-radius: var(--round); background: var(--panel); color: var(--ink); font: 600 1rem/1.2 system-ui, sans-serif; }
 #add-another-way { justify-self: start; min-height: 2.2rem; margin-top: -.3rem; padding: 0 .3rem; font-weight: 600; text-decoration: underline; text-underline-offset: .2em; }
 #tell p:empty { display: none; }
-#tell-labels { display: grid; grid-template-columns: repeat(3, 1fr); gap: .4rem; }
-.label { display: flex; align-items: center; justify-content: center; gap: .4rem; padding: 0 .3rem; border: 1.5px solid var(--edge); font-size: .9375rem; font-weight: 600; white-space: nowrap; }
-.label::before { content: ""; flex: none; width: .75rem; height: .75rem; background: var(--shade); }
-/* One shade for light and dark, on the shape and the edge. The words stay readable in ink. */
-.label.ok { --shade: #3a9b60; }
-.label.ok::before { border-radius: 50%; }
-.label.heads { --shade: #e1ad01; }
-.label.heads::before { clip-path: polygon(50% 0, 100% 100%, 0 100%); }
-.label.help { --shade: #dc3b30; }
-.label[aria-pressed=true] { border-color: var(--shade); box-shadow: inset 0 0 0 1.5px var(--shade); background: var(--raised); }
-#tell-help, #tell-left, #tell-preview small { font-size: .875rem; color: var(--quiet); }
+/* One shade for light and dark, on the edge. The words stay readable in ink. */
+#tell-label[data-label=ok] { --shade: #3a9b60; }
+#tell-label[data-label=heads] { --shade: #e1ad01; }
+#tell-label[data-label=help] { --shade: #dc3b30; }
+#tell #tell-label:not([data-label=""]) { border-color: var(--shade); box-shadow: inset 5px 0 0 var(--shade); padding-left: 1rem; }
+#tell-left, #tell-preview small { font-size: .875rem; color: var(--quiet); }
 #tell-preview .key { margin: .2rem 0 0; padding: .5rem .8rem; font-size: .9375rem; line-height: 1.45; }
 #tell-sent { color: var(--good); font-weight: 600; }
 #tell-sent .plain { min-height: 0; padding: 0; text-decoration: underline; }
 @media (max-width: 47.99rem) {
-  .label { gap: .3rem; font-size: .875rem; }
   #plain-do { gap: 1rem; }
   #plain-do section { gap: .5rem; }
   #tell { padding: .7rem; }

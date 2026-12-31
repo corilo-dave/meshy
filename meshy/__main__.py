@@ -1,6 +1,7 @@
 """Start the server: python -m meshy --config config.toml"""
 
 import argparse
+import json
 import logging
 import os
 import socket
@@ -19,6 +20,8 @@ import uvicorn
 from .config import load
 from .web import create_app, database_path
 
+ALREADY_RUNNING = 3  # start.bat then keeps its window open, so that this can be read
+
 
 def answers(port: int) -> bool:
     with socket.socket() as trial:
@@ -32,6 +35,15 @@ def is_meshy(port: int) -> bool:
             return b"<title>Meshy</title>" in page.read(5000)
     except (OSError, ValueError):
         return False
+
+
+def running_copy(port: int) -> dict:
+    """Which copy answers there: its version and folder. Older ones do not say."""
+    try:
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/running", timeout=5) as answer:
+            return json.loads(answer.read(5000))
+    except (OSError, ValueError):
+        return {}
 
 
 def give_up(*words: str) -> None:
@@ -98,10 +110,17 @@ def main() -> None:
                 f"Another program on this computer uses port {port}.",
                 "Restart the computer, or write another number after port in config.toml.",
             )
-        print("Meshy is already running.")
+        other = running_copy(port)
+        if other.get("folder") == str(Path.cwd()):
+            print("\nMeshy is already running, in another window. Its page is opening.\n")
+        else:
+            which = f": version {other['version']}, in {other['folder']}" if other else ""
+            print(f"\nAnother copy of Meshy is already running on this computer{which}.")
+            print("Its page is opening now, and not that of this copy.")
+            print("To use this one, close the window of the other. Then start this one again.\n")
         if args.open:  # started twice: show the copy that is already running
             webbrowser.open(f"http://localhost:{port}/")
-        return
+        sys.exit(ALREADY_RUNNING)
     check_history(database_path(config))
     if args.open and "MESHY_UPDATED" not in os.environ:
         threading.Thread(target=open_when_ready, args=(port,), daemon=True).start()

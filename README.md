@@ -6,7 +6,7 @@ sends and receives short text messages with no network. Meshy runs on a PC besid
 radio, and phones at home open it in their browser over Wi-Fi. Once installed, it needs no
 internet.
 
-- **Let your people know:** write to them from the first page (in *Advanced*, under *People*), with a quick *I'm OK*, *Heads up* or
+- **Let your people know:** write to them from the first page (in *Advanced*, under *People*), with a label if you like: *I'm OK*, *Heads up* or
   *I need help*.
 - **Practise:** Meshy checks that it works, and reminds you to try again.
 - **Bulletins:** put a name on a pin, for everyone to see on the map (*Advanced*). *Basic* lists them in words, with how far away they are.
@@ -308,7 +308,7 @@ long it holds (a day, unless you change it), details and the place in words.
 
 **In *Basic* they are to read**, in a short list on the first screen: *Road closed, 1.2 km north-east of you, until
 18:00*. Alerts are at the top. Press one for the details, *I got this* or its chat. There is no map there, and
-nothing to add one with: *Heads up* tells your people. The distance is from your radio, if it has a position.
+nothing to add one with: a message with the label *Heads up* tells your people. The distance is from your radio, if it has a position.
 
 In the MeshCore app it is a normal sentence:
 

@@ -5,13 +5,10 @@
 
 const LABELS = { ok: "I’m OK", heads: "Heads up", help: "I need help" };
 const LABEL_HINTS = { ok: "Where you are, who is with you", heads: "What they should know", help: "What you need, and where you are" };
-const LABEL_HELP = {
-  "": "A label makes it stand out, and is not needed.",
-  ok: "Say where you are, and who is with you.",
-  heads: "A warning. It sounds no alarm. Say what they should know.",
-  help: "It sounds an alarm in every Meshy that gets it. Say what you need, and where you are.",
-};
-let quickLabel = ""; // the quick label on the message, if any
+/** The label on the message, if any. The last one is kept, but never a call for help: the next
+ *  ordinary message would sound everyone's alarm. */
+let quickLabel = localStorage.getItem("last label") ?? "";
+let chosenLabel = false; // by hand, for this message: then it can go without any words
 let tellId = null; // {text, id}: so that pressing Send twice sends one message
 let told = null; // {to, title}: what was just sent, until the next one is written
 
@@ -56,24 +53,25 @@ function drawTell() {
 
 /** What depends on what is written and chosen. */
 function fitTell() {
-  for (const button of $("tell-labels").children) button.ariaPressed = String(button.dataset.label === quickLabel);
+  $("tell-label").value = quickLabel;
+  $("tell-label").dataset.label = quickLabel;
   $("tell-name-row").hidden = !quickLabel || Boolean(localStorage.getItem("my name"));
   $("tell-text").placeholder = quickLabel ? LABEL_HINTS[quickLabel] : "Write a message";
   const to = tellTo();
   const chat = chatBy(to);
   const limit = chat?.limit ?? 160;
   const text = tellText();
+  const written = Boolean($("tell-text").value.trim()) || (chosenLabel && Boolean(quickLabel));
   const left = limit - new TextEncoder().encode(text).length;
   const open = isOpenChannel(chat);
-  $("tell-help").textContent = open && quickLabel === "help" ? "In an open channel most people get no alarm. A group is better. Say what you need, and where you are." : LABEL_HELP[quickLabel];
   // In a group or channel the radio puts its name in front.
-  $("tell-preview").hidden = !text;
+  $("tell-preview").hidden = !written;
   $("tell-preview").querySelector("p").textContent = `${chat?.kind === "channel" ? `${state.radio.name}: ` : ""}${text}`;
   $("tell-preview").querySelector("small").textContent = `They will see:${ADVANCED && left >= 0 ? ` (${limit - left} of ${limit} bytes)` : ""}`;
   $("tell-left").textContent = left < 0 ? `${-left} characters too long` : left < 30 && !ADVANCED ? `${left} left` : "";
-  $("tell-warning").textContent = [quickLabel === "help" ? "This does not reach 911. If any phone works, call 911 first." : "", open ? `Anyone can read ${chat.title}.` : "", state.radio.status === "connected" ? "" : "The radio is not connected. Your message waits, and goes out when it is."].filter(Boolean).join(" ");
-  $("tell").classList.toggle("started", Boolean(text));
-  $("tell-send").disabled = !to || left < 0 || !text;
+  $("tell-warning").textContent = [quickLabel === "help" ? `This does not reach 911. If any phone works, call 911 first. ${open ? "In an open channel, most people get no alarm: a group is better." : "It sounds an alarm in every Meshy that gets it."}` : "", open ? `Anyone can read ${chat.title}.` : "", state.radio.status === "connected" ? "" : "The radio is not connected. Your message waits, and goes out when it is."].filter(Boolean).join(" ");
+  $("tell").classList.toggle("started", written);
+  $("tell-send").disabled = !to || left < 0 || !written;
   $("tell-send").textContent = to ? `Send to ${tellTitle()}` : "Send";
   $("tell-sent").hidden = !told;
   if (told) $("tell-sent").replaceChildren(`Sent to ${told.title}. `, make("button", { type: "button", className: "plain", textContent: "Open the chat", onclick: () => openChat(told.to) }));
@@ -101,7 +99,9 @@ async function sendTell(event) {
     if (!emergency.target?.can_send) emergency = await api("PUT", "/emergency", { target: to }).catch(() => emergency);
     tellId = null;
     told = { to, title };
-    quickLabel = "";
+    if (quickLabel === "help") quickLabel = "";
+    localStorage.setItem("last label", quickLabel);
+    chosenLabel = false;
     $("tell-text").value = "";
     refreshHome(0);
   } catch (problem) {
@@ -129,18 +129,19 @@ function drawFindPeople() {
     ...(heard.length ? [quiet("Heard by your radio:"), make("ul", {}, ...heard.map(foundRow))] : []),
     ...(known.length || heard.length ? [] : [
       make("p", { className: "looking", role: "status", textContent: `Listening for “${text}”…` }),
-      quiet("Ask them to press Announce in Meshy, or Advert in the MeshCore app. They appear here as soon as your radio hears them."),
+      quiet("Ask them to press “Announce my radio” in Meshy, or Advert in the MeshCore app. They appear here as soon as your radio hears them."),
     ]));
 }
 
 function startTell() {
   $("tell-name").value = localStorage.getItem("my name") ?? "";
-  $("tell-labels").replaceChildren(...Object.entries(LABELS).map(([key, words]) => make("button", { type: "button", className: `label ${key}`, textContent: words, ariaPressed: "false", data: { label: key }, onclick: () => {
-    quickLabel = quickLabel === key ? "" : key;
+  $("tell-label").replaceChildren(...Object.entries({ "": "No label", ...LABELS }).map(([value, textContent]) => make("option", { value, textContent })));
+  $("tell-label").oninput = () => { // before the form hears of it, which draws it again
+    quickLabel = $("tell-label").value;
+    chosenLabel = true;
     told = null;
     fitTell();
-    $("tell-text").focus();
-  } })));
+  };
   $("tell").onsubmit = sendTell;
   $("tell").oninput = () => {
     if ($("tell-text").value) told = null;
