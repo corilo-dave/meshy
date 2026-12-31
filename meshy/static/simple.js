@@ -84,7 +84,11 @@ function drawPlain() {
   // On a phone the list starts low, so say at the top who wrote. Channels can wait.
   const wrote = roomForHome.matches ? [] : [...people, ...groups].filter((item) => item.unread);
   if (wrote.length) urgent.push(plainLine(`New from ${listed.format(wrote.length > 3 ? [...wrote.slice(0, 2).map((item) => item.name), `${wrote.length - 2} more`] : wrote.map((item) => item.name))}`, wrote[0].text, "", () => openChat(wrote[0].id)));
+  // One next step until the household is prepared. Without a radio, the panel above has it.
+  const [next] = emergency ? planLeft() : [];
+  if (next && !noRadio() && !state.plan.includes("rest") && !emergency.active) urgent.push(plainLine(`Next: ${PLAN[next][0].replace(/^(A|The|Your) /, (word) => word.toLowerCase())}`, `Your emergency plan: ${7 - planLeft().length} of 7 done`, "next-step", () => showGuide(next, { then: "plan" }, SETUP.includes(next))));
   $("plain-urgent").replaceChildren(...urgent);
+  if (emergency) placeJobs();
   $("plain-news").replaceChildren(...news.filter((line) => !urgent.includes(line)), ...bulletinsNow());
   const parts = [];
   const section = (title, kind, items, ...more) => {
@@ -107,6 +111,15 @@ function drawPlain() {
   if (emergency) drawPractise();
   refocus($("plain"), focused);
   refreshGuide();
+}
+
+/** Finding people comes first until there is somebody to tell. After that, telling them does. */
+function placeJobs() {
+  const [box, find, tell] = [$("plain-do"), $("find-people"), $("tell-box")];
+  const first = emergency.target?.can_send ? tell : find;
+  if (box.firstElementChild === first || box.contains(document.activeElement)) return;
+  if (first === tell) box.append(find); // below the bulletins
+  else box.prepend(find);
 }
 
 const plainLine = (title, detail, className, onclick) => make("button", { type: "button", className: `line ${className}`, data: { focus: `line ${title}` }, onclick }, make("b", { textContent: title }), make("span", { textContent: detail }));
@@ -223,8 +236,10 @@ function drawPractise() {
   const box = $("practise");
   const { practice, target, active, people } = emergency;
   const { last_success: success, last_try: last, due, remind_at: next } = practice;
+  // Only when it is time, or while one has no answer yet. When the next one is, is in the settings.
   // With nobody to write to, or while something is really going on, it would be in the way.
-  box.hidden = !target?.can_send || active || people.some((p) => p.help);
+  const waiting = last && !last.answer && now() - last.created_at < 2 * DAY;
+  box.hidden = !target?.can_send || active || people.some((p) => p.help) || !(waiting || (due && success));
   if (box.hidden || box.contains(document.activeElement)) return;
   box.classList.toggle("due", due);
   const later = make("select", { ariaLabel: "Remind me to practise in" }, make("option", { value: "", textContent: "Remind me in…" }), ...PERIODS.map(([n, words]) => make("option", { value: n, textContent: words })));

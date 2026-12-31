@@ -213,3 +213,14 @@
 .way:has(:checked) { border-color: var(--accent); }
 #guide-body .way input { flex: none; width: 1.25rem; height: 1.25rem; min-height: 0; margin: .15rem 0 0; accent-color: var(--accent); }
 .way small { display: block; color: var(--quiet); font-weight: 400; }
+
+/* The plan: a list of what is done, and what comes next */
+.line.next-step { border-color: transparent; background: var(--raised); }
+.line.next-step b { color: var(--accent); }
+.choice.part { position: relative; padding-left: 3rem; }
+.part > i { position: absolute; left: .35rem; top: .8rem; display: grid; place-items: center; width: 1.7rem; height: 1.7rem; border: 1.5px solid var(--edge); border-radius: 50%; color: var(--quiet); font: 700 .875rem/1 var(--label); }
+.part.is-next > i { border-color: var(--accent); background: var(--accent); color: var(--panel); }
+.part.is-done > i { border-color: transparent; background: var(--raised); }
+.part.is-done > i::before { content: ""; width: .4rem; height: .75rem; margin-top: -.15rem; border: solid var(--good); border-width: 0 2.5px 2.5px 0; transform: rotate(45deg); }
+#more-figures summary { cursor: pointer; font-weight: 600; color: var(--accent); }
+#more-figures[open] summary { margin-bottom: .7rem; }

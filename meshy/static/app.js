@@ -70,6 +70,12 @@ const onUpdate = {
     drawHome();
     drawUpdate();
   },
+  plan({ plan }) {
+    if (!state) return;
+    state.plan = plan;
+    drawHome();
+    refreshGuide();
+  },
   awake(awake) {
     if (!state) return;
     state.awake = awake;
@@ -481,7 +487,7 @@ function showList(name) {
 }
 $("leave-home").onclick = leaveHome;
 $("open-settings").onclick = () => openPage("settings");
-$("share-meshy").onclick = showShareMeshy;
+$("open-plan").onclick = () => showGuide("plan");
 $("check-everything").onclick = () => showGuide("checkup");
 $("change-topic").append(`Topic: ${TOPICS[topic()]}`, make("small", { textContent: "Decides which pins are offered" }));
 $("change-topic").onclick = showTopic;
@@ -491,8 +497,7 @@ $("close-guide").onclick = closeGuide;
 $("close-settings").onclick = () => (ADVANCED ? openPage("home") : goHome()); // where its button is
 placeButtons();
 $("more-primer").onclick = showPrimer;
-$("add-repeater").onclick = chooseRepeater;
-$("add-room").onclick = $("manage-room").onclick = chooseRoom;
+$("add-device").onclick = chooseKind;
 $("send-picked").onclick = sendPicked;
 $("radio-bar").onclick = showRadios;
 $("clear-spotlight").onclick = () => highlight(null);
@@ -565,11 +570,9 @@ function drawFacts() {
     ["Frequency", radio.frequency ? `${radio.frequency} MHz` : "–", radio.frequency ? `${radio.bandwidth} kHz, SF${radio.spreading}` : ""],
     ["Transmit power", radio.power ? `${radio.power} dBm` : "–", radio.max_power ? `of at most ${radio.max_power}` : ""],
   ];
-  $("tiles").replaceChildren(
-    ...tiles.map(([label, value, note]) =>
-      make("div", { className: "tile" }, make("span", { textContent: label }), make("b", { textContent: value }), make("small", { textContent: note })),
-    ),
-  );
+  const drawn = tiles.map(([label, value, note]) => make("div", { className: "tile" }, make("span", { textContent: label }), make("b", { textContent: value }), make("small", { textContent: note })));
+  $("tiles").replaceChildren(...drawn.slice(0, 5));
+  $("more-tiles").replaceChildren(...drawn.slice(5));
   $("facts").textContent = [
     RADIO[radio.status] + (radio.detail ? `. ${radio.detail}` : ""),
     simulated ? "Simulated, so nothing goes on the air" : "",

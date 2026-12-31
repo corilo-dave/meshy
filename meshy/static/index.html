@@ -137,10 +137,7 @@
       <button id="show-radio" title="My equipment" aria-pressed="false">Radio</button>
     </nav>
     <div id="chats">
-      <div class="pair">
-        <button id="add-chat-person" type="button" class="secondary">Add a person</button>
-        <button id="add-group" type="button" class="secondary">Add a group</button>
-      </div>
+      <div class="pair"><button id="add-group" type="button" class="secondary">Add a group or channel</button></div>
       <div id="invites"></div>
       <p id="listening" class="note" hidden></p>
       <ul id="conversations"></ul>
@@ -172,11 +169,6 @@
         <summary><h2>Not heard for over a month</h2> <span class="count"></span></summary>
         <ul id="silent-list"></ul>
       </details>
-      <details id="room-fold" class="fold">
-        <summary><h2>Rooms</h2> <span class="count"></span></summary>
-        <ul id="room-list"></ul>
-        <div class="fold-foot"><button id="add-room" type="button" class="secondary">Add a room</button></div>
-      </details>
       <details id="found-fold" class="fold">
         <summary><h2>Heard, not added yet</h2> <span class="count"></span></summary>
         <ul id="found-list"></ul>
@@ -201,7 +193,7 @@
       <div id="plain-urgent"></div>
       <div id="plain-invites"></div>
       <div id="plain-do">
-        <section aria-labelledby="find-title">
+        <section id="find-people" aria-labelledby="find-title">
           <h2 id="find-title">Find your people</h2>
           <input id="plain-find" type="search" aria-label="A name, a radio, or a link they sent you" placeholder="A name, a radio, or their link" autocomplete="off" autocapitalize="off" spellcheck="false">
           <div id="plain-found"></div>
@@ -230,7 +222,7 @@
       <div id="plain-rows"></div>
     </div>
     <div id="plain-foot">
-      <button id="open-guide" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8zM10.3 3h3.4l.5 2.6 1.7.9 2.5-.9 1.7 2.9-2 1.8v1.9l2 1.8-1.7 2.9-2.5-.9-1.7.9-.5 2.6h-3.4l-.5-2.6-1.7-.9-2.5.9-1.7-2.9 2-1.8v-1.9l-2-1.8 1.7-2.9 2.5.9 1.7-.9z"/></svg><span><b>Everything else</b><small>Set up, groups, names, phones, settings and help</small></span><svg class="on" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+      <button id="open-guide" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8zM10.3 3h3.4l.5 2.6 1.7.9 2.5-.9 1.7 2.9-2 1.8v1.9l2 1.8-1.7 2.9-2.5-.9-1.7.9-.5 2.6h-3.4l-.5-2.6-1.7-.9-2.5.9-1.7-2.9 2-1.8v-1.9l-2-1.8 1.7-2.9 2.5.9 1.7-.9z"/></svg><span><b>Everything else</b><small>Set up, share, settings and help</small></span><svg class="on" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
     </div>
   </section>
 
@@ -349,7 +341,7 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
       </button>
       <h2>My equipment</h2>
-      <button id="share-meshy" type="button" class="secondary"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3.5M7.5 8 12 3.5 16.5 8M5 12v8.5h14V12"/></svg>Share Meshy</button>
+      <button id="open-plan" type="button" class="secondary"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5l1.8 1.8L9 5M4 15.5l1.8 1.8L9 14M12.5 7H20M12.5 16H20"/></svg>Set up and share</button>
       <button id="open-settings" type="button" class="secondary"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8zM10.3 3h3.4l.5 2.6 1.7.9 2.5-.9 1.7 2.9-2 1.8v1.9l2 1.8-1.7 2.9-2.5-.9-1.7.9-.5 2.6h-3.4l-.5-2.6-1.7-.9-2.5.9-1.7-2.9 2-1.8v-1.9l-2-1.8 1.7-2.9 2.5.9 1.7-.9z"/></svg>Settings</button>
     </header>
     <div id="home-page">
@@ -357,7 +349,7 @@
       <div id="radio-list"></div>
       <section id="active-radio" aria-labelledby="active-title">
         <header><div><h3 id="active-title"></h3><p id="facts" class="quiet"></p></div><button id="check-everything" type="button" class="secondary">Check everything</button></header>
-        <div id="tiles"></div>
+        <div id="tiles" class="tiles"></div>
         <div id="signal-charts">
       <figure id="signal-figure">
         <figcaption><h3>Live traffic</h3><p id="signal-about"></p></figcaption>
@@ -379,20 +371,13 @@
         </div>
       </figure>
         </div>
+        <details id="more-figures"><summary>More figures</summary><div id="more-tiles" class="tiles"></div></details>
       </section>
-      <details id="repeater-fold" class="fold">
-        <summary><h2>Repeaters you manage</h2> <span class="count"></span></summary>
-        <ul id="repeater-list"></ul>
-        <div class="fold-foot"><button id="add-repeater" type="button" class="secondary">Manage a repeater</button></div>
-      </details>
-      <details id="own-room-fold" class="fold">
-        <summary><h2>Rooms you manage</h2> <span class="count"></span></summary>
-        <ul id="own-room-list"></ul>
-        <div class="fold-foot"><button id="manage-room" type="button" class="secondary">Add or manage a room</button></div>
-      </details>
-      <details id="sensor-fold" class="fold">
-        <summary><h2>Sensors</h2> <span class="count"></span></summary>
-        <ul id="sensor-list"></ul>
+      <details id="device-fold" class="fold">
+        <summary><h2>Repeaters, rooms and sensors</h2> <span class="count"></span></summary>
+        <p class="note">Radios that work by themselves. You see those that you logged in to, and those that you added.</p>
+        <ul id="device-list"></ul>
+        <div class="fold-foot"><button id="add-device" type="button" class="secondary">Add or manage one</button></div>
       </details>
     </div>
   </section>

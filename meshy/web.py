@@ -480,6 +480,7 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
             "alert": app.state.radios.alerts.overview(),
             "awake": app.state.radios.awake.overview(),
             "update": app.state.updates.overview(),
+            "plan": app.state.radios.plan(),
             "on_pc": _on_this_pc(request),
             "radio": chat().radio_state(),
             "radios": app.state.radios.overview(),
@@ -513,6 +514,10 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
     @api.put("/awake", status_code=204)
     async def set_awake(body: Marked) -> None:
         app.state.radios.awake.set_wanted(body.marked)
+
+    @api.put("/plan/{part}", status_code=204)
+    async def mark_plan(part: Literal["phones", "paper", "rest"], body: Marked) -> None:
+        app.state.radios.mark_plan(part, body.marked)
 
     @api.put("/update", status_code=204)
     async def look_for_updates(body: Marked) -> None:

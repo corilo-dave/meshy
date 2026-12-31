@@ -24,7 +24,7 @@ radio, and the other tests by hand in [docs/spec.md](docs/spec.md), are still to
 get *Meshy-Windows.zip*, extract all of it, and double-click `start.bat`. It has everything
 inside. [The steps, and the warning Windows may show](docs/download.md).
 
-**Share it:** *Share Meshy* (on *My equipment* in *Advanced*, in *Settings* in *Basic*, and under *Me*, at the top of *People*) shows that page as a code to scan. Never give anyone
+**Share it:** *Set up and share*, *Give a neighbour Meshy* (also under *Me*, at the top of *People*) shows that page as a code to scan. Never give anyone
 your own Meshy folder: it holds your messages and your access code.
 
 **New versions.** GitHub builds the ZIP from the files in the repository, runs all tests, and
@@ -68,16 +68,22 @@ Then, each time, with no internet needed:
 Open http://localhost:8080/ and enter the access code that it prints. Press Ctrl+C to
 stop it. On Mac or Linux, use `.venv/bin/` in place of `.venv\Scripts\`.
 
+**Set up and share** is the one place for all that is done once, in *Everything else* (*Basic*) or at the top of
+*My equipment* (*Advanced*). First **your emergency plan**, in seven steps that show what is done: a radio, your people, a
+group, a practice, a backup, your phones and the printed sheet. *Basic* shows the next step on its first screen. Then
+**bring others in**: invite someone, give a neighbour Meshy, help them choose a radio, find people nearby, and in
+*Advanced* put up a repeater or make a room. *Settings* only has how Meshy behaves.
+
 **Your radio.** You can start Meshy without one. It leads you through all of it: what to look for, putting
 MeshCore on a new radio, connecting it, its name and region, your people, a group and a first practice.
-Later, it is *Settings*, *Set up a new radio*. Only one part needs the internet: MeshCore's own
+Later, press *Add a radio*. Only one part needs the internet: MeshCore's own
 [flasher](https://flasher.meshcore.io) puts the *companion* firmware on the radio, over a USB cable, in Chrome or Edge.
 Meshy tells you what to press there, and whether the cable and the internet work. It then finds the radio, and
 pairs it with the number on its screen. If that fails, it opens the Bluetooth settings of
 Windows. Everyone you want to reach needs the same region setting. *Set up* on your
 radio changes it, in *My equipment* (*Advanced*) or in *Settings* (*Basic*). Close the MeshCore app, if you use it: a radio talks to one thing at a time.
 
-**Back up your radio.** *Settings*, *Back up or restore a radio* saves one file with all that makes it yours: its
+**Back up your radio.** *Set up and share*, *A backup of the radio* saves one file with all that makes it yours: its
 identity, name, region, groups and people. If it breaks, put the file on a new radio, which takes its place: for
 everyone else it is the same radio, and your messages go on in Meshy. Or only add the groups, people and region, for a
 second radio. What is on that radio already stays. *Check everything* tells you when a backup is missing, or older than your groups.
@@ -159,7 +165,7 @@ radio confirms the message.
 
 ## When something is wrong
 
-All help works without the internet. In Meshy, *Check everything* (on *My equipment*, or in *Settings* in *Basic*)
+All help works without the internet. In Meshy, *Check everything* (on *My equipment*, or in *Basic* under *Everything else*, *Fix something*)
 tests the radio, the PC and your setup, and *Get help*. If Meshy does not start, read
 `help.txt`: `start.bat` opens it by itself after a problem. The printed sheet has the most
 important parts.
@@ -267,17 +273,16 @@ menu can delete its history.
 
 ## Rooms and sensors
 
-At the *Advanced* level, *People* also lists the room servers your radio knows, and *My
-equipment* the sensors.
-Press a heading to open or close its list.
+At the *Advanced* level, *My equipment* lists the repeaters, rooms and sensors that you use, all in one
+list. A room that you are logged in to is also among your chats.
 Open one and log in with the password from its owner. A room then sends the posts you
 missed; press *Log in* again later to catch up. A sensor answers when you press *Get
-readings*. *Add a room*, below the rooms (or *Settings*, *Rooms*), lists those that your radio heard, takes a link, and
+readings*. *Add or manage one*, on *My equipment*, lists those that your radio heard, takes a link, and
 explains how to make one of your own on a second radio. *Remove this room* is at the bottom of its page. The password is kept in the database on your PC. No answer can mean a wrong
 password or too great a distance: the radio cannot tell which. A room keeps its latest 32
 posts.
 
-**A room you look after:** log in with its admin password. *Rooms you manage*, on *My equipment*, then shows its battery,
+**A room you look after:** log in with its admin password. *My equipment* then shows its battery,
 signal and posts. You can change its name, place, power and the password for everyone, let people read without one,
 make it announce itself, set its clock and restart it. A new password does not send away those who are in already.
 Meshy does not show who is in: the room only tells that about its admins. This has only been tried with the simulated radio.
@@ -285,7 +290,7 @@ Meshy does not show who is in: the room only tells that about its admins. This h
 ## A repeater you look after
 
 *Advanced* opens with *My equipment*: your radios, the figures and live traffic of the active one, and
-your repeaters and sensors. Pressing *Ready*, at the top left, leads back to it, and on a phone the tab *Radio* does. There, press *Manage a repeater*, and log in
+your repeaters and sensors. Pressing *Ready*, at the top left, leads back to it, and on a phone the tab *Radio* does. There, press *Add or manage one*, *A repeater*, and log in
 with its admin password. Then you can check its battery, noise and traffic, see whom it hears,
 make it announce itself, set its clock, change its name, place and transmit power, stop or start
 repeating, and restart it. It all goes over the air, so your radio must be able to reach it, and

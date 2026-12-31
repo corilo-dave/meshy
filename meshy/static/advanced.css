@@ -44,7 +44,7 @@
   [data-level=advanced] #tell > :not(.to, #tell-labels) { grid-column: 1 / -1; }
 }
 @container (min-width: 46rem) {
-  #tiles { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .tiles { grid-template-columns: repeat(5, minmax(0, 1fr)); }
   #signal-charts { grid-template-columns: 3fr 2fr; }
 }
 

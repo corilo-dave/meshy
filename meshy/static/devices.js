@@ -22,9 +22,8 @@ function deviceWords(d) {
   return `${d.kind === "room" ? ROLES[d.role] : d.kind === "repeater" ? (d.role === ADMIN ? "You are its admin" : "You can look, but not change it") : "Logged in"} · ${ago(d.logged_in_at)}`;
 }
 
-/** A room or repeater that somebody here looks after. A room has two rows: one for its chat, with
- *  the people, and one here, with the equipment. */
-function deviceRow(d, looksAfter = d.kind === "repeater") {
+function deviceRow(d) {
+  const looksAfter = d.kind === "repeater" || (d.kind === "room" && d.role === ADMIN);
   const open = () => (d.kind === "room" && d.logged_in_at && !looksAfter ? openChat(`dm-${d.public_key}`) : showDevice(d.public_key));
   const status = d.facts?.status;
   const quietNow = looksAfter && !d.doing && !d.problem && !d.news;
@@ -45,14 +44,12 @@ function deviceFace(kind) {
 function drawDevices() {
   if (!ADVANCED || !state) return;
   const { devices } = state.people;
-  $("add-repeater").textContent = devices.some((d) => d.kind === "repeater") ? "Manage another repeater" : "Manage a repeater";
-  for (const kind of ["room", "own-room", "sensor", "repeater"]) {
-    const rows = devices.filter((d) => (kind === "own-room" ? d.kind === "room" && d.role === ADMIN : d.kind === kind));
-    countFold(kind, rows.length, kind !== "sensor");
-    const focused = focusedIn($(`${kind}-list`));
-    $(`${kind}-list`).replaceChildren(...rows.map((d) => deviceRow(d, ["own-room", "repeater"].includes(kind))));
-    refocus($(`${kind}-list`), focused);
-  }
+  const order = ["repeater", "room", "sensor"];
+  const rows = [...devices].sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind));
+  countFold("device", rows.length, true);
+  const focused = focusedIn($("device-list"));
+  $("device-list").replaceChildren(...rows.map(deviceRow));
+  refocus($("device-list"), focused);
   const box = $("sheet").open && $("sheet-body").querySelector(".device-now");
   if (box) {
     const d = deviceBy(box.dataset.key);
@@ -100,25 +97,30 @@ function repeaterSummary(d) {
 /** Since it started: it keeps the latest 32, and older firmware does not say. */
 const postCount = (status) => (status.posts === undefined ? "–" : status.posts.toLocaleString());
 
-/** Every room that is known, and every way to another one. */
-function chooseRoom() {
-  const { devices, found } = state.people;
-  const rooms = devices.filter((d) => d.kind === "room");
-  const heard = found.filter((p) => p.type === 3);
-  openSheet("Rooms",
-    quiet("A room is a radio that keeps the latest messages for everyone who logs in. So nobody misses what was said while their own radio was off."),
-    ...(rooms.length ? [make("h3", { textContent: "On your radio" }), make("div", {}, ...rooms.map((d) => choice(d.name, deviceWords(d), () => showDevice(d.public_key))))] : []),
+const chooseKind = () => openSheet("Which kind?", make("div", {},
+  choice("A repeater", "Passes on everyone’s messages. For one that you look after", chooseRepeater),
+  choice("A room", "Keeps the latest messages for everyone who logs in", () => chooseDevice("room")),
+  choice("A sensor", "Measures something, such as the temperature", () => chooseDevice("sensor"))));
+
+/** Every room or sensor that is known, and every way to another one. */
+function chooseDevice(kind) {
+  const room = kind === "room";
+  const known = state.people.devices.filter((d) => d.kind === kind);
+  const heard = state.people.found.filter((p) => p.type === (room ? 3 : 4));
+  openSheet(room ? "Rooms" : "Sensors",
+    quiet(room ? "A room is a radio that keeps the latest messages for everyone who logs in. So nobody misses what was said while their own radio was off." : "A sensor is a radio that measures something, and answers those who log in."),
+    ...(known.length ? [make("h3", { textContent: "On your radio" }), make("div", {}, ...known.map((d) => choice(d.name, deviceWords(d), () => showDevice(d.public_key))))] : []),
     make("h3", { textContent: "Heard, not added yet" }),
-    ...(heard.length ? [make("ul", {}, ...heard.map(foundRow))] : [quiet("None now. A room appears here when your radio hears it announce itself, which can take some hours.")]),
+    ...(heard.length ? [make("ul", {}, ...heard.map(foundRow))] : [quiet(`None now. A ${kind} appears here when your radio hears it announce itself, which can take some hours.`)]),
     make("div", {},
       choice("I have its link", "Its owner can send you one", () => {
         const link = field("The link", { required: true, placeholder: "meshcore://contact/add?…" });
-        openSheet("Add a room from its link", sheetForm("Add it", [link.row], () => api("POST", "/contacts", { link: link.input.value }), (result) => (result.person ? added(result.person) : $("sheet").close())));
+        openSheet(`Add a ${kind} from its link`, sheetForm("Add it", [link.row], () => api("POST", "/contacts", { link: link.input.value }), (result) => (result.person ? added(result.person) : $("sheet").close())));
       }),
-      choice("Make a room of my own", "On a second radio, which then does only that", () => {
+      ...(room ? [choice("Make a room of my own", "On a second radio, which then does only that", () => {
         $("sheet").close();
         showGuide("ownRoom");
-      })));
+      })] : [])));
 }
 
 function chooseRepeater() {
@@ -133,7 +135,10 @@ function chooseRepeater() {
   };
   find.input.oninput = draw;
   draw();
-  openSheet("Manage a repeater", quiet("For a repeater that you look after. You need its admin password."), find.row, list);
+  openSheet("Manage a repeater", quiet("For a repeater that you look after. You need its admin password."), find.row, list, choice("Put up a repeater of my own", "On a second radio, which then does only that", () => {
+    $("sheet").close();
+    showGuide("ownRepeater");
+  }));
 }
 
 /** One job. The answer comes later, and draws the sheet again. */

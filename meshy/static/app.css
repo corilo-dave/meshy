@@ -529,7 +529,7 @@ nav button:focus-visible { outline-offset: -3px; }
 #home h3 { font-size: .9375rem; }
 #home figcaption { margin-bottom: .7rem; }
 #home figcaption p, #facts { font-size: .875rem; color: var(--quiet); }
-#tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
+.tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
 .tile { display: grid; align-content: start; border-radius: var(--round); padding: .6rem .8rem; }
 .tile span { font-size: .8125rem; color: var(--quiet); font-weight: 400; }
 .tile b { font: 700 1.25rem/1.35 var(--label); }

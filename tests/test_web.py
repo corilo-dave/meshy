@@ -260,3 +260,12 @@ def test_sharing_weather(client):
     assert client.post("/api/services", json=body).json()["text"].startswith("POWER - Hope: out,")
     body["values"] = {"sky": "raining frogs"}
     assert client.post("/api/services", json=body).status_code == 422
+
+
+def test_the_plan_is_the_same_on_every_device(client_factory):
+    with client_factory() as client:
+        assert client.get("/api/state").json()["plan"] == []
+        for part, marked in (("paper", True), ("phones", True), ("paper", False)):
+            assert client.put(f"/api/plan/{part}", json={"marked": marked}).status_code == 204
+        assert client.get("/api/state").json()["plan"] == ["phones"]
+        assert client.put("/api/plan/radio", json={"marked": True}).status_code == 422

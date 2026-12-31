@@ -1,6 +1,6 @@
 "use strict";
 
-// The settings page, at both levels. Keep it short: one row for each thing.
+// The settings page, at both levels: only how Meshy behaves. Keep it short: one row for each thing.
 
 /** The theme and level are read before anything is drawn, so the page starts again, where it
  *  was. Drafts are saved. */
@@ -27,29 +27,20 @@ function drawSettings() {
     refreshServices(0);
   });
   $("settings-body").replaceChildren(make("div", {},
-    // The advanced level has My equipment for this, for checking everything and for sharing Meshy.
+    // What is done once is under "Set up and share" (the plan, in guide.js), and only there.
     ...(ADVANCED ? [] : [card("Your radio", none
       ? choice("Connect your radio", radioWords, () => showGuide("radio"))
       : choice(radioWords, "Its name, region, place and colour, or add another", showRadios))]),
     card("Check-ins", gets, practicePeriod()),
-    card("Phones, radios and neighbours",
+    card("Alerts", ...alarmSettings(), ...(ADVANCED ? [gotIt] : [])),
+    card("At home",
       ...(canInstall ? [choice("Add Meshy to this phone", "Puts an icon on its home screen", showInstall)] : []),
       choice("Connect a phone", "Shows a code for its camera", showConnectPhone),
-      choice("Set up a new radio", "From what to look for to its first message", () => showGuide("radio")),
-      choice("Back up or restore a radio", "If it breaks, a new one takes its place", () => showGuide("backup")),
-      ...(ADVANCED ? [choice("Rooms", "Add, remove or manage a room server", chooseRoom)] : []),
-      choice("Print emergency instructions", "One sheet, for anyone in the house", () => (location.href = "/card")),
-      ...(ADVANCED ? [] : [shareMeshyRow()]),
-    ),
-    // The topic is under Bulletins, at the advanced level.
-    card("Alerts and answers", ...alarmSettings(),
-      ...(state.awake.can ? [settingSwitch("Keep the computer awake", awakeWords(), state.awake.wanted, (on) => api("PUT", "/awake", { marked: on }).catch((error) => toast(error.message)))] : []),
-      gotIt),
-    card("When something is wrong",
-      ...(ADVANCED ? [] : [choice("Check everything", "Tests the radio, this computer and your setup", () => showGuide("checkup"))]),
-      choice("Get help", "Works without internet", () => showGuide("trouble")),
-      choice("How MeshCore works", "Two-way radios and messages, in plain words", showPrimer),
-    ),
+      ...(state.awake.can ? [settingSwitch("Keep the computer awake", awakeWords(), state.awake.wanted, (on) => api("PUT", "/awake", { marked: on }).catch((error) => toast(error.message)))] : [])),
+    // Basic has these behind the same button as this page.
+    ...(ADVANCED ? [card("Help",
+      choice("Fix something", "Works without internet", () => showGuide("trouble")),
+      choice("How MeshCore works", "Two-way radios and messages, in plain words", showPrimer))] : []),
     quiet(ADVANCED ? "The sun or moon changes the colours, and the pigeon with the headset leads back to the basic screen. Both only on this device." : "The sun or moon changes the colours, and the pigeon leads to the advanced screen. Both only on this device."),
     ...(state.update.can ? [make("div", { className: "settings-card" },
       ...(state.update.new ? [choice("A new version is ready", state.update.new, showUpdate)] : []),
@@ -100,8 +91,6 @@ function awakeWords() {
 const DOWNLOAD = "https://github.com/corilo-dave/meshy/releases/latest";
 const FLASHER = "https://flasher.meshcore.io";
 const outsideLink = (href) => make("a", { href, target: "_blank", rel: "noopener noreferrer", textContent: href.replace("https://", "") });
-
-const shareMeshyRow = () => choice("Share Meshy", "A link to download it, for a neighbour’s computer", showShareMeshy);
 
 const showShareMeshy = () => showMe("meshy");
 

@@ -196,6 +196,16 @@ class Radios:
                 self._save()
             self._tell("radios", {"radios": self.overview()})
 
+    # The household's plan: what only a person can say is done. The rest shows by itself.
+
+    def plan(self) -> list[str]:
+        return json.loads(self.home.get("plan") or "[]")
+
+    def mark_plan(self, part: str, done: bool) -> None:
+        others = [one for one in self.plan() if one != part]
+        self.home.set("plan", json.dumps([*others, part] if done else others))
+        self._tell("plan", {"plan": self.plan()})
+
     # A radio in a file (backup.py)
 
     async def _use(self, id: int, command: str, *values):
@@ -245,6 +255,8 @@ class Radios:
                 if key:
                     seen = [channel_id(secret) for _, secret in channels]
                     db.set("backup", json.dumps({"at": int(time.time()), "channels": seen}))
+            if id == self.now:
+                self._tell("radio", self.service.radio_state())
             return file
 
     def inspect(self, file: backup.Backup) -> dict:

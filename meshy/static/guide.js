@@ -10,15 +10,32 @@ let guide = null; // {step, data, walk, trail}
 // offered at the end.
 const WHERE_REGION = ADVANCED ? "in My equipment, under Set up" : "in Settings, under your radio";
 const SETUP = ["radio", "people", "group", "practice"];
-const did = (step) => localStorage.getItem(`guide ${step}`) === "done";
 const privateGroups = () => state.conversations.filter((c) => c.active && c.channel_kind === "private");
 const isDone = {
   radio: () => !noRadio(),
   people: () => state.people.contacts.length > 0,
   group: () => Boolean(emergency?.target?.can_send),
   practice: () => Boolean(emergency?.practice.last_success),
+  backup: () => state.radio.backed_up,
+  phones: () => state.plan.includes("phones"),
+  paper: () => state.plan.includes("paper"),
 };
-const setupLeft = () => (did("setup") ? [] : SETUP.filter((step) => !isDone[step]()));
+/** The emergency plan of a household, in the order that makes sense: what it is called, why, and
+ *  how it is once it is done. The first four are walked through in one go. */
+const PLAN = {
+  radio: ["A radio that works", "From what to look for to the first connection", () => state.radio.name],
+  people: ["Your people", "Who matters most when nothing else works", () => countWords(state.people.contacts.length, "contact", "contacts")],
+  group: ["A group that hears you", "One message, and everyone knows", () => `Your messages go to ${emergency.target.title}`],
+  practice: ["A practice that worked", "So that you know it does", () => `The last one was ${daysAgo(emergency.practice.last_success.at)}`],
+  backup: ["A backup of the radio", "If it breaks, a new one takes its place", () => "Save a new one when you join a group"],
+  phones: ["Meshy on your phones", "For everyone at home, over Wi-Fi", () => "Add another whenever you like"],
+  paper: ["The printed sheet", "For whoever is at home when no screen works", () => "Print it again when something changes"],
+};
+const planLeft = () => Object.keys(PLAN).filter((part) => !isDone[part]());
+const markPlan = (part) => {
+  if (!state.plan.includes(part)) state.plan.push(part);
+  api("PUT", `/plan/${part}`, { marked: true }).catch((error) => toast(error.message));
+};
 
 function showGuide(step = "start", data = {}, walk = false) {
   guide = { step, data, walk, trail: [] };
@@ -61,7 +78,7 @@ function guideOn() {
   if (!guide.walk) return closeGuide();
   const at = SETUP.indexOf(STEPS[guide.step].part ?? guide.step);
   const next = SETUP.slice(at + 1).find((step) => !isDone[step]());
-  guideTo(next ?? "ready");
+  guideTo(next ?? "plan");
 }
 
 function drawGuide() {
@@ -135,24 +152,52 @@ const STEPS = {
 
   start: {
     title: "What would you like to do?",
-    draw() {
-      const left = setupLeft();
-      const parts = [];
-      if (left.length) {
-        parts.push(say(left.length === SETUP.length ? "Let’s get you ready, one small step at a time. You can stop whenever you like." : "Let’s carry on getting you ready, one small step at a time."));
-        parts.push(big(left.length === SETUP.length ? "Start" : "Carry on", () => showGuide(left[0], {}, true)));
-        parts.push(quiet("Or tell me what you need:"));
-      }
-      parts.push(make("div", {},
-        ...(ADVANCED ? [choice("I want to report what’s happening", "A name on a pin, for everyone to see", () => addBulletin())] : []),
-        choice("I want to reach someone", "Add a person, start a group, or find a local channel", () => guideTo("reach")),
-        choice("I want to be ready for an emergency", "Practise, choose who hears from you, print the instructions", () => guideTo("prepare")),
-        choice("I want to change or remove something", "Names, people, groups, and how Meshy looks", () => guideTo("change")),
-        choice("Settings", "Your radio, phones, sound and more", () => openPage("settings")),
-        choice("Something isn’t working", "We’ll find out what, together", () => guideTo("trouble")),
-        choice("How does this work?", "Two-way radios and messages, in plain words", showPrimer),
-      ));
-      return parts;
+    draw: () => [make("div", {},
+      choice("Set up and share", planLeft().length ? `Your emergency plan: ${7 - planLeft().length} of 7 done` : "Your emergency plan, and how to bring others in", () => guideTo("plan")),
+      choice("Reach someone", "Add a person, start a group, or find a local channel", () => guideTo("reach")),
+      choice("Change or remove something", "Names, people, groups, and how Meshy looks", () => guideTo("change")),
+      choice("Fix something", "We’ll find out what is wrong, together", () => guideTo("trouble")),
+      choice("Settings", "Your radio, check-ins and sound", () => openPage("settings")),
+      choice("How does this work?", "Two-way radios and messages, in plain words", showPrimer))],
+  },
+  // The one place for everything that is done once: a household that is prepared, and then a
+  // neighbourhood. What is done shows by itself, except for phones and paper.
+  plan: {
+    title: "Set up and share",
+    draw: () => [],
+    live() {
+      const left = planLeft();
+      const row = (part, i) => {
+        const [title, why, done] = PLAN[part];
+        const open = left.includes(part) ? "" : " is-done";
+        const button = choice(title, open ? done() : why, () => (part === "group" && open ? guideTo("checkins", { then: "plan" }) : part === "radio" && open ? showRadios() : guideTo(part, { then: "plan" })));
+        button.className += ` part${open}${part === left[0] ? " is-next" : ""}`;
+        button.prepend(make("i", { textContent: open ? "" : i + 1, ariaHidden: "true" }));
+        if (open) button.ariaLabel = `${title}, done`;
+        return button;
+      };
+      const next = left.find((part) => SETUP.includes(part));
+      return [
+        make("h3", { textContent: "Your emergency plan" }),
+        left.length ? quiet(`${7 - left.length} of 7 done. Stop whenever you like: this list waits.`) : make("div", { className: "worked" }, pigeon(), make("div", {}, bold("You’re ready!"), say("Practise now and then. Meshy reminds you."))),
+        ...(next ? [big(left.length === 7 ? "Start" : "Carry on", () => showGuide(next, {}, true))] : []),
+        make("div", {}, ...Object.keys(PLAN).map(row)),
+        ...(!ADVANCED && left.length && !state.plan.includes("rest") ? [make("button", { type: "button", className: "plain", textContent: "Stop reminding me of the rest", onclick: () => {
+          markPlan("rest");
+          drawHome();
+          refreshGuide();
+        } })] : []),
+        make("h3", { textContent: "Bring others in" }),
+        quiet("The more radios there are around you, the further your messages reach."),
+        make("div", {},
+          ...(privateGroups().length ? [choice("Invite someone to your group", "Anyone who has a radio", () => guideTo("whichGroup"))] : []),
+          choice("Give a neighbour Meshy", "It is free. A code to scan, and the steps", showShareMeshy),
+          choice("Help someone choose a radio", "What they need, and what to avoid", () => guideTo("buy")),
+          choice("Find people nearby", "Open channels in use around you", () => guideTo("channel")),
+          ...(ADVANCED ? [
+            choice("Put up a repeater", "It passes on everyone’s messages, so all of you reach further", () => guideTo("ownRepeater")),
+            choice("Make a room", "It keeps messages for those whose radio was off", () => guideTo("ownRoom"))] : [])),
+      ];
     },
   },
   reach: {
@@ -162,16 +207,6 @@ const STEPS = {
       choice("Several people at once", "Start a private group", () => guideTo("group")),
       ...(privateGroups().length ? [choice("Bring someone into a group", "Send them an invitation", () => guideTo("whichGroup"))] : []),
       choice("People nearby I don’t know", "Find an open channel in use near you", () => guideTo("channel")),
-    )],
-  },
-  prepare: {
-    title: "Let’s get you ready",
-    draw: () => [make("div", {},
-      choice("Practise", emergency?.practice.last_success ? `Last worked ${daysAgo(emergency.practice.last_success.at)}` : "Not done yet", () => guideTo("practice")),
-      choice("Choose who hears from me", emergency?.target ? `Now: ${emergency.target.title}` : "Nobody chosen yet", () => guideTo("checkins")),
-      choice("Back up your radio", "A file, so that a new one can take its place", () => guideTo("backup")),
-      choice("Use Meshy on a phone", "Yours, or anyone’s at home", () => guideTo("phones")),
-      choice("Print the instructions", "One sheet that anyone at home can follow", () => guideTo("paper")),
     )],
   },
   change: {
@@ -481,7 +516,7 @@ const STEPS = {
         box.replaceChildren(...parts);
       }, (error) => box.replaceChildren(make("p", { className: "error", textContent: error.message })));
       const go = () => {
-        localStorage.setItem("guide phones", "done");
+        markPlan("phones");
         guideOn();
       };
       return [
@@ -509,37 +544,12 @@ const STEPS = {
     draw: () => [
       say("Print one sheet that anyone at home can follow, even if they have never used this. It has your radio’s name, the address and the access code. You can add a photo of the radio."),
       big("Open the sheet", () => {
-        localStorage.setItem("guide paper", "done");
+        markPlan("paper");
         location.href = "/card";
       }),
       quiet("Keep it with the radio."),
     ],
   },
-  ready: {
-    title: "You’re ready",
-    draw() {
-      const left = setupLeft();
-      return [
-        make("div", { className: "worked" }, pigeon(), make("div", {}, make("b", { textContent: left.length ? "Good work!" : "All done!" }), say(left.length ? "You can come back for the parts you skipped." : "Practise now and then. Meshy reminds you."))),
-        quiet("Three more things, if you like:"),
-        make("div", {},
-          choice("Back up your radio", "A file, in case it ever breaks", () => guideTo("backup", { then: "ready" })),
-          choice("Use it on your phones", did("phones") ? "Done" : "At home, over Wi-Fi", () => guideTo("phones", { then: "ready" })),
-          choice("Print the instructions", did("paper") ? "Done" : "One sheet that anyone at home can follow", () => guideTo("paper", { then: "ready" }))),
-        big("Finish", () => {
-          if (!left.length) localStorage.setItem("guide setup", "done");
-          closeGuide();
-          drawPlain();
-        }),
-        ...(left.length ? [other("I don’t need the rest", () => {
-          localStorage.setItem("guide setup", "done");
-          closeGuide();
-          drawPlain();
-        })] : []),
-      ];
-    },
-  },
-
   // All bulletins, for the basic level. The advanced one has a tab for them.
 
   reports: {
@@ -798,7 +808,7 @@ function checks(health) {
   if (!backup && !noRadio()) add("poor", "A backup of the radio", "There is none. If the radio breaks, you start again as somebody new.", "backup", "Save it");
   else if (backup?.new_groups) add("poor", "A backup of the radio", `Saved ${daysAgo(backup.at)}. Since then you joined ${countWords(backup.new_groups, "group or channel", "groups and channels")}.`, "backup", "Save it again");
   else if (backup) add("good", "A backup of the radio", `Saved ${daysAgo(backup.at)}.`);
-  if (!did("paper")) add("poor", "The printed sheet", "You may need it when no screen works.", "paper", "Print it");
+  if (!isDone.paper()) add("poor", "The printed sheet", "You may need it when no screen works.", "paper", "Print it");
   return found;
 }
 

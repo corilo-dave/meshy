@@ -183,6 +183,7 @@ class ChatService:
             "power": self.info.power if self.info else 0,
             "max_power": self.info.max_power if self.info else 0,
             "shares_position": bool(self.info and self.info.shares_position),
+            "backed_up": self.db.get("backup") is not None,
             "last_delivery": self.db.last_delivery(),
             "stats": self.stats,
             "position": self.info.position if self.info else None,

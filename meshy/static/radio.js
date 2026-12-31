@@ -24,6 +24,7 @@ function radioChoices(radio) {
     choice("Name", radio.name || "Not known yet", () => changeRadio(radio, "name")),
     choice("Region", regionWords(radio), () => changeRadio(radio, "region")),
     choice("Place", place, () => changeRadio(radio, "position")),
+    choice("Colour", RADIO_COLOURS[state.radios.find((r) => r.id === radio.id)?.colour ?? ""], () => chooseColour(radio)),
     choice("Backup", "Save it to a file, or put one on it", () => {
       $("sheet").close();
       showGuide("backup", { radio });
@@ -154,7 +155,6 @@ function radioCard(r) {
     make("div", { className: "report-actions" },
       ...(r.now ? [] : [activateButton(r)]),
       make("button", { type: "button", className: "secondary", textContent: "Set up", onclick: () => (r.now ? showRadioSettings() : visitRadio(r)) }),
-      make("button", { type: "button", className: "secondary", textContent: "Colour", onclick: () => chooseColour(r) }),
       ...(r.now || r.id === 1 ? [] : [make("button", { type: "button", className: "plain", textContent: "Remove", onclick: () => removeRadio(r) })])));
 }
 

@@ -2,10 +2,9 @@
 
 // Adding people, starting and joining groups and channels, and leaving them.
 
-$("add-chat-person").onclick = () => showAdd();
 $("add-group").onclick = () =>
   openSheet(
-    "Add a group",
+    "Add a group or channel",
     make(
       "div",
       {},
