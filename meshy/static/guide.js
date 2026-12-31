@@ -745,7 +745,7 @@ const STEPS = {
       return [
         make("div", {},
           THEME === "light" ? choice("Darker, for the night", "The same screen in dark colours", set("theme", "dark")) : choice("Lighter, for the day", "The same screen in pink and sage", set("theme", "light")),
-          choice("Show me everything", "The advanced screen, with a map and radio figures. The robot pigeon brings you back.", set("level", "advanced"))),
+          choice("Show me everything", "The advanced screen, with a map and radio figures. The pigeon with the headset brings you back.", set("level", "advanced"))),
         quiet("Only this device changes."),
       ];
     },

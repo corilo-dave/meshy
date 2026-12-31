@@ -130,8 +130,8 @@ function plainNews() {
   return [...news, ...reports];
 }
 
-/** On the advanced screen it is a robot. */
-const [PIGEON, ITS_DOUBLE] = ADVANCED ? ["#robot-pigeon", "#pigeon"] : ["#pigeon", "#robot-pigeon"];
+/** On the advanced screen it is on duty in the control room. */
+const [PIGEON, ITS_DOUBLE] = ADVANCED ? ["#duty-pigeon", "#pigeon"] : ["#pigeon", "#duty-pigeon"];
 for (const drawn of document.querySelectorAll(".pigeon use")) drawn.setAttribute("href", PIGEON);
 const pigeon = (asleep, which = PIGEON) => draw("svg", { viewBox: "0 0 132 100", class: asleep ? "pigeon asleep" : "pigeon", "aria-hidden": "true" }, draw("use", { href: which }));
 

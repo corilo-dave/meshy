@@ -410,7 +410,7 @@ nav button:focus-visible { outline-offset: -3px; }
 .punk { opacity: var(--punk, 0); }
 [data-topic=protest] { --punk: 1; --calm: 0; }
 .calm { opacity: var(--calm, 1); }
-#pigeon, #robot-pigeon { overflow: visible; } /* its hair */
+#pigeon, #duty-pigeon { overflow: visible; } /* its hair */
 [data-topic=protest] .empty .pigeon, [data-topic=protest] #login .pigeon { margin-top: 1rem; }
 #home-body, #home-body section { display: grid; gap: .7rem; }
 #home-body { gap: .8rem; }
