@@ -42,7 +42,7 @@ function keepAsking(data, path, seconds) {
 const steps = (...lines) => make("ol", { className: "steps" }, ...lines.map((line) => make("li", {}, ...[line].flat())));
 const bold = (textContent) => make("b", { textContent });
 const looking = (textContent) => make("p", { className: "looking", role: "status", textContent });
-const good = (title, words) => make("div", { className: "worked" }, pigeon(), make("div", {}, bold(title), say(words)));
+const good = (title, words) => make("div", { className: "worked" }, emu(), make("div", {}, bold(title), say(words)));
 
 /** Puts a file in the browser's folder for downloads. */
 function saveFile(name, text) {
@@ -264,8 +264,9 @@ const RADIO_STEPS = {
     live(data) {
       if (state.radio.status === "connected") {
         const done = good("It’s connected!", `Your radio is called ${state.radio.name}.`);
-        if (data.restore) return [done, big("Put my backup on it", () => guideTo("restore", trip(data)))];
-        return [done, big("Continue", () => guideTo("basics", trip(data))), other("I have a backup to put on it", () => guideTo("restore", trip(data)))];
+        if (data.restore) return [done, big("Restore my backup to it", () => guideTo("restore", trip(data)))];
+        return [done, big("Continue", () => guideTo("names", trip(data))),
+          choice("Restore a backup instead", "Did you save an earlier radio to a file? This one then takes its place, with the same name, groups and people. If you don’t know, you have none", () => guideTo("restore", trip(data)))];
       }
       const parts = [looking("Talking to your radio. This can take a minute…")];
       if (state.radio.status === "disconnected" && state.radio.detail) parts.push(quiet(`Last try: ${state.radio.detail}`), other("Help me fix it", () => guideTo("fix")), other("Choose another radio", () => guideTo("find", trip(data))));
@@ -282,9 +283,9 @@ const RADIO_STEPS = {
       return [
         good(radio.name, "It is in your list, and not active yet."),
         say(`${state.radio.name || "Your other radio"} stays active until you change it.`),
-        ...(data.restore ? [big("Put my backup on it", restore)] : data.fresh ? [big("Name it, and set its region", () => guideTo("basics", { ...trip(data), radio }))] : [activateButton(radio), other("Set it up first", () => visitRadio(radio))]),
+        ...(data.restore ? [big("Restore my backup to it", restore)] : data.fresh ? [big("Name it, and set its region", () => guideTo("names", { ...trip(data), radio }))] : [activateButton(radio), other("Set it up first", () => visitRadio(radio))]),
         ...(data.restore || data.fresh ? [activateButton(radio, "secondary")] : []),
-        ...(data.restore ? [] : [other("I have a backup to put on it", restore)]),
+        ...(data.restore ? [] : [other("Restore a backup to it", restore)]),
         other("Later", closeGuide),
       ];
     },
@@ -292,8 +293,7 @@ const RADIO_STEPS = {
   /** Who is on the air: the radio, and the person who uses it. On one page, because one name after
    *  the other looked like the same question twice (the owner). A new radio is set for Europe, so
    *  somebody elsewhere would hear nobody and not know why. */
-  basics: {
-    part: "radio",
+  names: {
     title: "Who is on the air?",
     draw({ radio, ...data }) {
       const box = make("div", { className: "guide" });
@@ -312,7 +312,7 @@ const RADIO_STEPS = {
         const part = (title, words, ...rows) => make("section", { className: "who-part" }, make("h3", { textContent: title }), quiet(words), ...rows);
         const all = sheetForm("Continue", [
           part("The radio", "This is who you are to everyone else. The whole home shares it, whoever is writing. Some use a street, others a nickname. Strangers see it too.", name.row),
-          part("The person using it", "This is you, on this device. It signs your check-ins, so that they know which of you is writing.", person.row),
+          part("The person using it", "This is you, on this device. It signs your check-ins, the messages that say you are OK or need help, so that they know which of you is writing.", person.row),
           make("div", {}, quiet("In a group, they read:"), seen),
           part("Its region", "Radios only hear each other with the same region setting. If your neighbours use another one, choose theirs. The law sets which frequencies are allowed where you are.", region.row),
         ], async () => {
@@ -381,7 +381,7 @@ const RADIO_STEPS = {
   backup: {
     title: "Back up your radio",
     draw(data) {
-      if (noRadio()) return [say("Connect your radio first."), big("Set up a radio", () => guideTo("radio")), other("I have a backup to put on it", () => guideTo("radio", { restore: true }))];
+      if (noRadio()) return [say("Connect your radio first."), big("Set up a radio", () => guideTo("radio")), other("I want to restore a backup", () => guideTo("radio", { restore: true }))];
       const which = select("Which radio?", state.radios.map((r) => [r.id, radioName(r)]), data.radio?.id ?? activeRadio().id);
       which.row.hidden = state.radios.length < 2;
       const save = doing(big("Save it to a file", () => {}), async () => {
@@ -406,13 +406,13 @@ const RADIO_STEPS = {
         make("p", { className: "warning", textContent: "Whoever has this file can write as you and read your groups. Move it to a USB stick, and keep that where you keep your papers. Don’t send it to anyone." }),
         which.row, save, result,
         quiet("Your messages are not in it: they stay on this computer. Save a new file when you have joined a group."),
-        other("Put a backup on a radio", () => guideTo("restore", { radio: data.radio })),
+        other("Restore a backup", () => guideTo("restore", { radio: data.radio })),
       ];
     },
   },
   restore: {
     part: "radio",
-    title: "Put a backup on a radio",
+    title: "Restore a backup",
     draw(data) {
       if (noRadio()) return [say("Connect the radio first. Then choose the file."), big("Set up the radio", () => guideTo("radio", { ...trip(data), restore: true }))];
       const input = make("input", { type: "file", accept: ".json,application/json" });
@@ -432,13 +432,13 @@ const RADIO_STEPS = {
         }
       };
       const choose = make("label", {}, data.about ? "Another file" : "The file", input);
-      if (!data.about) return [say("Choose the file that you saved. It is called meshy-radio, with a name and a date. A backup from the MeshCore app may work too."), choose, problem, quiet("Nothing is changed yet: you first see what is in it.")];
+      if (!data.about) return [say("A backup makes a new radio take the place of an old one that broke or got lost. Your people and groups are back at once, and to everyone else you are the same as before. It can also fill a second radio with your groups and people."), say("Choose the file that you saved. It is called meshy-radio, with a name and a date. A backup from the MeshCore app may work too."), choose, problem, quiet("Nothing is changed yet: you first see what is in it.")];
       return [backupCard(data.about), restoreForm(data), choose, problem];
     },
   },
   restoring: {
     part: "radio",
-    title: "Putting it on the radio",
+    title: "Restoring the backup",
     draw() {
       api("GET", "/restore").then((news) => {
         restoring = news.restore;
@@ -480,7 +480,7 @@ function restoreForm(data) {
   const old = about.name || "the old one";
   const way = (value, title, words) => make("label", { className: "way" }, make("input", { type: "radio", name: "way", value, checked: value === (about.has_identity ? "whole" : "part") }), make("span", {}, bold(title), make("small", { textContent: words })));
   const warning = make("p", { className: "warning" });
-  const form = sheetForm("Put it on the radio", [
+  const form = sheetForm("Restore it", [
     which.row,
     ...(about.has_identity ? [
       way("whole", `It takes the place of ${old}`, "The same name, groups and people. To everyone else it is the same radio"),

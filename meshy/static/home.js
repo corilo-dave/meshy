@@ -151,8 +151,8 @@ function showTargets() {
   const open = channels.filter(isOpenChannel);
   const rows = (title, list) => (list.length ? [make("h3", { textContent: title }), make("div", {}, ...list)] : []);
   openSheet(
-    "Who should get your check-ins?",
-    quiet("A private group is best: everyone hears you at once, and only people you invite can read it."),
+    "Who is your core?",
+    quiet("Your core hears your check-ins, and your practices. A private group is best: everyone hears you at once, and only people you invite can read it."),
     error,
     ...rows("Private groups", groups.map((c) => choice(c.title, "Everyone in the group", pick(c.id)))),
     ...(groups.length ? [] : [make("button", { type: "button", className: "secondary", textContent: "Create a private group", onclick: () => showPrivate(false) })]),

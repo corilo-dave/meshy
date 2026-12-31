@@ -15,11 +15,11 @@ function changeView(key, value) {
 function drawSettings() {
   if (!$("app").classList.contains("setting") || !state || !emergency) return;
   if ($("settings-body").contains(document.activeElement) && document.activeElement.tagName === "SELECT") return;
-  const { target } = emergency;
+  const { target } = emergency; // the core: whoever hears the check-ins
   const { radio } = state;
   const none = noRadio();
   const card = (title, ...rows) => make("section", {}, make("h3", { textContent: title }), make("div", { className: "settings-card" }, ...rows));
-  const gets = choice("Who gets them", target ? target.title : "Nobody chosen yet", showTargets);
+  const gets = choice("Your core", target ? target.title : "Nobody chosen yet", showTargets);
   gets.classList.toggle("undone", !target);
   const radioWords = none ? "None yet" : `${radio.name || "Not reached yet"} · ${RADIO[radio.status].toLowerCase()}`;
   const gotIt = settingSwitch("“Got it” in open channels too", "Every answer there takes airtime from everyone nearby", localStorage.getItem("got in channels") === "on", (on) => {
@@ -41,7 +41,7 @@ function drawSettings() {
     ...(ADVANCED ? [card("Help",
       choice("Fix something", "Works without internet", () => showGuide("trouble")),
       choice("How MeshCore works", "Two-way radios and messages, in plain words", showPrimer))] : []),
-    quiet(ADVANCED ? "The sun or moon changes the colours, and the pigeon with the headset leads back to the basic screen. Both only on this device." : "The sun or moon changes the colours, and the pigeon leads to the advanced screen. Both only on this device."),
+    quiet(ADVANCED ? "The sun or moon changes the colours, and the emu with the goggles leads back to the basic screen. Both only on this device." : "The sun or moon changes the colours, and the emu leads to the advanced screen. Both only on this device."),
     ...(state.update.can ? [card("New versions",
       ...(state.update.new ? [choice("A new version is ready", `${state.update.new}. Press to install it`, showUpdate)] : []),
       checkRow(),

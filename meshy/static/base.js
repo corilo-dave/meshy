@@ -118,6 +118,9 @@ function openSheet(title, ...content) {
   $("sheet").scrollTop = 0;
   if ($("sheet").open) return;
   sheetFrom = document.activeElement;
+  // From the guide, the way out is back to it.
+  $("sheet-back").hidden = !guide;
+  $("close-sheet").hidden = Boolean(guide);
   // An entry that an earlier one left behind is used again.
   if (history.state?.spare) history.replaceState({ ...history.state, spare: false, sheet: true }, "");
   else history.pushState({ ...history.state, sheet: true }, "");
@@ -135,7 +138,7 @@ function coverPage() {
 
 /** Closed by the person, and not because something else opens. */
 const leaveSheet = () => (history.state?.sheet ? history.back() : $("sheet").close());
-$("close-sheet").onclick = leaveSheet;
+$("close-sheet").onclick = $("sheet-back").onclick = leaveSheet;
 $("sheet").addEventListener("close", () => {
   if (history.state?.sheet) history.replaceState({ ...history.state, sheet: false, spare: true }, "");
   coverPage();

@@ -187,8 +187,8 @@ so look at the small name too when it matters.
 ## Display
 
 There are two separate choices, kept on each device: *Basic* or *Advanced*, and *Light* or
-*Dark*. The sun or moon in the header changes the colours. Press the pigeon beside it for *Advanced*, and
-the pigeon with the headset there to come back. Basic is one screen and a
+*Dark*. The sun or moon in the header changes the colours. Press the emu beside it for *Advanced*, and
+the emu with the goggles there to come back. Basic is one screen and a
 guide. Advanced adds the map, signal strength, hops, routes, rooms, sensors and live radio
 figures, in a compact layout.
 
@@ -327,7 +327,7 @@ proves who sent a report, so Meshy always shows the name.
 
 **The topic** says which pins are at hand on a device: *Emergency*, which it starts with, or *Protest*.
 It is changed only at the bottom of *Bulletins* in *Advanced*, which asks first, and it holds for
-*Basic* too. The pigeons dress for it. Radios can be located while they send, and anyone can read an open channel.
+*Basic* too. The emus dress for it. Radios can be located while they send, and anyone can read an open channel.
 
 In any chat, *Bulletin* (*Advanced*) beside the message box sends one there. **It is pinned at the top of that chat**, so it
 does not scroll away, and always shows how things are now. Press it for the details, *I got this* or *Update*,

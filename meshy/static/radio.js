@@ -25,7 +25,7 @@ function radioChoices(radio) {
     choice("Region", regionWords(radio), () => changeRadio(radio, "region")),
     choice("Place", place, () => changeRadio(radio, "position")),
     choice("Colour", RADIO_COLOURS[state.radios.find((r) => r.id === radio.id)?.colour ?? ""], () => chooseColour(radio)),
-    choice("Backup", "Save it to a file, or put one on it", () => {
+    choice("Backup", "Save it to a file, or restore one", () => {
       $("sheet").close();
       showGuide("backup", { radio });
     }),

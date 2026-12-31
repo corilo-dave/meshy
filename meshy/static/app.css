@@ -137,7 +137,7 @@ svg { display: block; fill: none; stroke: currentColor; stroke-width: 2; stroke-
 .error:empty { display: none; }
 #send-error { padding: 0 .3rem .5rem; }
 .empty { color: var(--quiet); text-align: center; padding: 3rem 1.5rem; }
-.empty .pigeon { display: block; margin: 0 auto 1rem; }
+.empty .emu { display: block; margin: 0 auto 1rem; }
 
 /* Login */
 #login { height: 100%; display: grid; place-items: center; overflow: auto; padding: 1.5rem; }
@@ -412,15 +412,14 @@ nav button:focus-visible { outline-offset: -3px; }
 #home > header .secondary svg { width: 1.2rem; height: 1.2rem; }
 #home h2 { font-size: 1.2rem; }
 #home h3 { font-size: 1.2rem; }
-.pigeon { width: 6.4rem; height: auto; stroke: none; overflow: visible; }
+.emu { width: 4.4rem; height: auto; stroke: none; overflow: visible; }
 /* Rules reach inside a symbol, but only custom properties tell two uses of it apart. */
 .awake { opacity: var(--awake, 1); }
 .shut { opacity: var(--shut, 0); }
 .asleep { --awake: 0; --shut: 1; }
 .punk { opacity: var(--punk, 0); }
+.hair { opacity: calc(1 - var(--punk, 0)); }
 [data-topic=protest] { --punk: 1; }
-#pigeon, #duty-pigeon { overflow: visible; } /* its hair */
-[data-topic=protest] .empty .pigeon, [data-topic=protest] #login .pigeon { margin-top: 1rem; }
 #home-body, #home-body section { display: grid; gap: .7rem; }
 #home-body { gap: .8rem; }
 .said { overflow-wrap: anywhere; }
