@@ -30,6 +30,7 @@ your own Meshy folder: it holds your messages and your access code.
 tries it. A merge to `main` then puts it on the download page. A push to `staging` replaces the
 [preview](https://github.com/corilo-dave/meshy/releases/tag/preview), which is for testing and
 may be half finished. Nothing updates by itself: extract the new ZIP over the old folder.
+The bottom of *Settings* says which version you have.
 
 ## Run it from the repository
 

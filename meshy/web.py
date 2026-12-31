@@ -38,6 +38,7 @@ from .groups import Groups
 from .radio_setup import RadioSetup, open_windows_settings
 from .radios import Radios
 from .service import ChatService, Refused
+from .version import version
 
 log = logging.getLogger("meshy")
 
@@ -367,6 +368,7 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
     hub = app.state.hub = Hub()
     maps = maps_path(config)
     pages = Pages(STATIC)
+    version()  # now, before the files can change
     started = int(time.time())
     # Browsers share cookies between ports, and one PC can run two copies.
     cookie = f"meshy_{re.sub('[^a-z0-9]', '_', config.environment.lower())}"
@@ -456,6 +458,7 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
             "radios": app.state.radios.overview(),
             "environment": config.environment,
             "page": pages.version,
+            "version": version(),
             "simulated": config.radio.transport == "fake",
             "conversations": chat().conversations(),
             "people": chat().people(),

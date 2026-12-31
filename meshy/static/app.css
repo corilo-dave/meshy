@@ -265,6 +265,7 @@ nav button:focus-visible { outline-offset: -3px; }
 #chat { background: var(--page); }
 #scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: .75rem max(.75rem, env(safe-area-inset-right)) .75rem max(.75rem, env(safe-area-inset-left)); }
 .quote { display: grid; justify-items: start; gap: .1rem; width: 100%; min-height: 0; margin: .1rem 0 .4rem; padding: .3rem .6rem; border-left: 3px solid var(--data); border-radius: .25rem; background: var(--raised); text-align: left; font-size: .9375rem; white-space: normal; }
+.version { margin: 0; color: var(--quiet); font-size: .875rem; user-select: all; }
 .highlight-all { margin: .6rem 0; }
 .quote small { color: var(--quiet); }
 .quote span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; color: var(--quiet); }

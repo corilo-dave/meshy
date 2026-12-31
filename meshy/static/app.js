@@ -1185,6 +1185,7 @@ function drawSettings() {
       choice("How MeshCore works", "Two-way radios and messages, in plain words", showPrimer),
     ),
     quiet("The colours, the basic or advanced screen, which bulletins are offered and whether chats show them as cards or as text are in the menu under the cog. They only change on this device, and so does “Got it”."),
+    make("p", { className: "version", textContent: /^\d/.test(state.version) ? `Meshy ${state.version}` : `Meshy · ${state.version}` }),
   ));
 }
 
