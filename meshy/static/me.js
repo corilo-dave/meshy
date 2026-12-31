@@ -33,7 +33,8 @@ function showMe(withCode = false) {
       make("button", { type: "button", className: "primary", textContent: "Share who I am", onclick: () => showShareMe() }),
       make("details", { className: "my-code", open: withCode }, make("summary", { textContent: "Show my code" }),
         quiet("They scan it in the MeshCore app, or you send them the link. It holds only your radio’s name and public key."), qrPicture(myCardLink(), "QR code of your contact card"), ...linkRows(myCardLink())),
-    ] : [quiet("Once a radio is connected, you can share here how to reach you.")]));
+    ] : [quiet("Once a radio is connected, you can share here how to reach you.")]),
+    make("div", {}, shareMeshyRow()));
 }
 
 /** "I'm Dave: meshcore://…", as short as it can be, because a message holds 160 bytes. Without

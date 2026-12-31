@@ -470,6 +470,10 @@ function showList(name) {
 }
 $("leave-home").onclick = leaveHome;
 $("open-settings").onclick = () => openPage("settings");
+$("share-meshy").onclick = showShareMeshy;
+$("check-everything").onclick = () => showGuide("checkup");
+$("change-topic").append(`Topic: ${TOPICS[topic()]}`, make("small", { textContent: "Decides which pins are offered" }));
+$("change-topic").onclick = showTopic;
 startTell();
 $("open-guide").onclick = () => showGuide();
 $("close-guide").onclick = closeGuide;
@@ -531,8 +535,9 @@ function drawFacts() {
   if (!equipmentOpen()) return;
   const { radio, simulated } = state;
   drawRadios();
-  $("active-title").hidden = state.radios.length < 2;
-  $("active-title").textContent = `Active now: ${radio.name || RADIO[radio.status]}`;
+  $("active-radio").hidden = noRadio();
+  $("active-radio").dataset.colour = state.radios.find((r) => r.now).colour;
+  $("active-title").textContent = `${state.radios.length > 1 ? "The active radio" : "How it is doing"}: ${radio.name || RADIO[radio.status]}`;
   const { stats } = radio;
   // What tells whether it works comes first. A dash keeps the place of what is not known yet.
   const tiles = [

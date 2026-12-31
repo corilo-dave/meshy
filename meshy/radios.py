@@ -25,8 +25,8 @@ log = logging.getLogger("meshy")
 
 FIRST = 1
 # To tell radios apart at a glance. The page has the shades. No red: that is for help.
-COLOURS = ("cyan", "orange", "purple", "yellow", "green", "magenta")
-OLD_COLOURS = {"blue": "cyan", "teal": "green", "grey": "magenta"}  # chosen on 30 December 2026
+BRIGHT = ("cyan", "orange", "purple", "yellow", "green", "magenta")  # given in this order
+COLOURS = (*BRIGHT, "blue", "teal", "violet", "rust", "grey")
 REACH_SECONDS = 60  # Bluetooth can take a while
 VISIT_SECONDS = 60  # without a request, before Meshy lets go of a radio that is not in use
 
@@ -99,11 +99,7 @@ class Radios:
     def _colour(self, id: int) -> str:
         """The one that was chosen, or with several radios, the first that is free. One radio
         alone has none until somebody wants it."""
-        chosen = {
-            i: OLD_COLOURS.get(entry["colour"], entry["colour"])
-            for i, entry in self.known.items()
-            if "colour" in entry
-        }
+        chosen = {i: entry["colour"] for i, entry in self.known.items() if "colour" in entry}
         if id in chosen or len(self.known) == 1:
             return chosen.get(id, "")
         free = [colour for colour in COLOURS if colour not in chosen.values()] or COLOURS

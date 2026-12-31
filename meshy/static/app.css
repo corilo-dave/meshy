@@ -153,7 +153,7 @@ svg { display: block; fill: none; stroke: currentColor; stroke-width: 2; stroke-
   display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
 }
 /* Which radio is active: a bar above everything, and an edge on its card */
-/* Bright secondary colours: one shade for light and dark, always with dark words on it */
+/* One shade for light and dark. Bright ones, with dark words on them */
 [data-colour] { --on-radio: #17130a; }
 [data-colour=cyan] { --radio: #4cc9f0; }
 [data-colour=orange] { --radio: #ff9f45; }
@@ -161,6 +161,13 @@ svg { display: block; fill: none; stroke: currentColor; stroke-width: 2; stroke-
 [data-colour=yellow] { --radio: #ffd43b; }
 [data-colour=green] { --radio: #6fd66f; }
 [data-colour=magenta] { --radio: #ff85c2; }
+/* and deep ones, with white words */
+:is([data-colour=blue], [data-colour=teal], [data-colour=violet], [data-colour=rust], [data-colour=grey]) { --on-radio: #fff; }
+[data-colour=blue] { --radio: #2563b0; }
+[data-colour=teal] { --radio: #0d6f68; }
+[data-colour=violet] { --radio: #7a3fb4; }
+[data-colour=rust] { --radio: #b4500b; }
+[data-colour=grey] { --radio: #56616b; }
 [data-colour=""] { --radio: transparent; }
 :root:not([data-radio=""])[data-radio] { --bar: calc(32px + env(safe-area-inset-top)); }
 :root:not([data-radio=""])[data-radio] #app { --top: 0px; }
@@ -341,6 +348,8 @@ nav button:focus-visible { outline-offset: -3px; }
 .fresh .bubble { box-shadow: -4px 0 0 var(--rose); }
 #automatic-list { display: grid; }
 #automatic-list .automatic { border-radius: 0; border-bottom: 1px solid var(--line); }
+#change-topic { padding: .7rem 1rem; border-top: 1px solid var(--line); font-weight: 600; }
+#change-topic small { font-weight: 400; }
 #bulletins-help { margin: .3rem .2rem; font-weight: 600; }
 .day { align-self: center; font-size: .8125rem; color: var(--quiet); padding-top: .5rem; }
 .message { max-width: min(85%, 34rem); align-self: flex-start; }
@@ -398,8 +407,8 @@ nav button:focus-visible { outline-offset: -3px; }
 #people > #people-now { border-bottom: 1px solid var(--line); }
 #home :is(#home-news, #active-title):empty, #home-body:empty { display: none; }
 #home header h2 { flex: 1; }
-#open-settings { display: flex; align-items: center; gap: .5rem; margin-right: .5rem; }
-#open-settings svg { width: 1.2rem; height: 1.2rem; }
+#home > header .secondary { display: flex; align-items: center; gap: .5rem; margin-right: .5rem; }
+#home > header .secondary svg { width: 1.2rem; height: 1.2rem; }
 #home h2 { font-size: 1.2rem; }
 #home h3 { font-size: 1.2rem; }
 .pigeon { width: 6.4rem; height: auto; stroke: none; overflow: visible; }
@@ -490,6 +499,11 @@ nav button:focus-visible { outline-offset: -3px; }
 .switch b { display: block; font-weight: 600; }
 .switch small { color: var(--quiet); }
 /* My equipment */
+/* All of this is about the active radio, so it has its colour */
+#active-radio { display: grid; gap: 1rem; padding: .9rem 1rem 1rem; border: 1px solid var(--line); border-radius: var(--round); box-shadow: inset 0 5px 0 var(--radio); background: var(--raised); }
+#home #active-radio header { flex-wrap: wrap; gap: .4rem 1rem; min-height: 0; padding: .3rem 0 0; border: 0; background: none; }
+#active-radio header h3 { font-size: 1.15rem; }
+#active-radio header > div { flex: 1 1 16rem; min-width: 0; }
 #signal-charts { display: grid; gap: 1rem; }
 #signal-charts figure, .tile { border: 1px solid var(--line); background: var(--panel); }
 #signal-charts figure { min-width: 0; padding: .8rem; }
@@ -830,3 +844,4 @@ dd { margin: 0; overflow-wrap: anywhere; }
 #bulletins .show-removed { padding: 0 1rem; border-bottom: 1px solid var(--line); }
 .services > .show-removed { grid-column: 1 / -1; }
 .report-actions .secondary, .report-actions .primary { flex: 1; white-space: nowrap; }
+@media (max-width: 30rem) { #home > header .secondary { margin: 0; padding: 0 .7rem; white-space: nowrap; } #home > header .secondary svg { display: none; } }

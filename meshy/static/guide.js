@@ -253,12 +253,13 @@ const STEPS = {
     part: "radio",
     title: "Prepare a new radio, once",
     draw: () => [
-      say("A new radio needs three things before Meshy can use it. The MeshCore app or website does them, with internet."),
+      say("A new radio first needs MeshCore, the software inside it. Some are sold with it. If yours is not, a page on the internet puts it there. That is the only step that Meshy can’t do."),
       make("ol", { className: "steps" },
-        make("li", { textContent: "MeshCore’s companion firmware, for Bluetooth. Some radios are sold with it. If not, install it at flasher.meshcore.io." }),
-        make("li", { textContent: "The same region setting as the people you want to reach. With another one, you hear nobody. Ask a neighbour or your local MeshCore group which it is." }),
-        make("li", { textContent: "A name that your people will recognise." })),
-      quiet("Then close the MeshCore app, so that Meshy can use the radio."),
+        make("li", { textContent: "Connect the radio to a computer with a USB cable that also carries data." }),
+        make("li", {}, "Open ", outsideLink(FLASHER), " in Chrome or Edge." ),
+        make("li", { textContent: "Choose your radio, then “Companion”, with Bluetooth. That is the kind that Meshy uses. “Repeater” and “Room server” are for radios that work by themselves." }),
+        make("li", { textContent: "Follow its steps until the radio starts again." })),
+      quiet("You don’t need the MeshCore app. Meshy sets the region and the name."),
       big("It’s ready", () => guideTo("find")),
     ],
   },
@@ -341,7 +342,7 @@ const STEPS = {
     title: "Connecting",
     draw: () => [],
     live(data) {
-      if (state.radio.status === "connected") return [make("div", { className: "worked" }, pigeon(), make("div", {}, make("b", { textContent: "It’s connected!" }), say(`Your radio is called ${state.radio.name}.`))), big("Continue", () => guideOn())];
+      if (state.radio.status === "connected") return [make("div", { className: "worked" }, pigeon(), make("div", {}, make("b", { textContent: "It’s connected!" }), say(`Your radio is called ${state.radio.name}, and is set for ${regionWords(state.radio)}. With another region than the people around you, it hears nobody.`))), big("Continue", () => guideOn()), other("Change its name or region", () => showRadioSettings())];
       const parts = [make("p", { className: "looking", role: "status", textContent: "Talking to your radio. This can take a minute…" })];
       if (state.radio.status === "disconnected" && state.radio.detail) parts.push(quiet(`Last try: ${state.radio.detail}`), other("Help me fix it", () => guideTo("fix")), other("Choose another radio", () => guideTo("find", { then: data.then })));
       return parts;

@@ -112,7 +112,7 @@ async function visitRadio(r) {
 // A colour for each radio, the same on every device. The bar on top of every page has the one
 // of the active radio, with its name: a colour alone would not do for everyone.
 
-const RADIO_COLOURS = { orange: "Orange", green: "Green", purple: "Purple", cyan: "Sky blue", magenta: "Pink", yellow: "Yellow", "": "No colour" };
+const RADIO_COLOURS = { cyan: "Sky blue", blue: "Blue", teal: "Teal", green: "Green", yellow: "Yellow", orange: "Orange", rust: "Rust", magenta: "Pink", purple: "Lilac", violet: "Purple", grey: "Grey", "": "No colour" };
 
 function drawRadioBar() {
   const active = state.radios.find((r) => r.now);
@@ -178,6 +178,7 @@ function drawRadios() {
   };
   if (state.radio.status === "connected") cards[0]?.querySelector(".report-actions").prepend(announce);
   $("radio-list").replaceChildren(
+    make("h3", { textContent: state.radios.length > 1 ? `Your radios (${state.radios.length})` : "Your radio" }),
     make("div", { className: "radio-cards" }, ...(noRadio() ? [] : cards), make("button", { type: "button", className: "secondary add-radio", textContent: noRadio() ? "Connect your radio" : "Add a radio", onclick: () => showGuide(noRadio() ? "radio" : "find") })),
     ...(state.radios.length > 1 ? [quiet("You see the messages, people and groups of the active one. For the others, new messages wait on the radio itself.")] : []));
 }

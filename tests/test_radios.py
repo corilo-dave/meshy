@@ -171,12 +171,3 @@ def test_each_radio_has_its_colour(tmp_path):
                 radios.paint(9, "cyan")
 
     run(tmp_path, script)
-
-
-def test_colours_from_before_become_the_nearest_bright_one(tmp_path):
-    async def script(started, found, events):
-        async with started() as radios:
-            radios.known[1]["colour"] = "teal"
-            assert radios.overview()[0]["colour"] == "green"
-
-    run(tmp_path, script)

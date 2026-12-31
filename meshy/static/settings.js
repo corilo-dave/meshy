@@ -22,29 +22,32 @@ function drawSettings() {
   const gets = choice("Who gets them", target ? target.title : "Nobody chosen yet", showTargets);
   gets.classList.toggle("undone", !target);
   const radioWords = none ? "None yet" : `${radio.name || "Not reached yet"} · ${RADIO[radio.status].toLowerCase()}`;
+  const gotIt = settingSwitch("“Got it” in open channels too", "Every answer there takes airtime from everyone nearby", localStorage.getItem("got in channels") === "on", (on) => {
+    localStorage.setItem("got in channels", on ? "on" : "off");
+    refreshServices(0);
+  });
   $("settings-body").replaceChildren(make("div", {},
-    // The advanced level has My equipment for this.
+    // The advanced level has My equipment for this, for checking everything and for sharing Meshy.
     ...(ADVANCED ? [] : [card("Your radio", none
       ? choice("Connect your radio", radioWords, () => showGuide("radio"))
       : choice(radioWords, "Its name, region, place and colour, or add another", showRadios))]),
     card("Check-ins", gets, practicePeriod()),
-    card("Phones, paper and neighbours",
+    card("Phones, radios and neighbours",
       ...(canInstall ? [choice("Add Meshy to this phone", "Puts an icon on its home screen", showInstall)] : []),
       choice("Connect a phone", "Shows a code for its camera", showConnectPhone),
+      choice("Prepare a new radio", "Puts MeshCore on it, once. Meshy does the rest", () => showGuide("newRadio")),
       choice("Print emergency instructions", "One sheet, for anyone in the house", () => (location.href = "/card")),
-      choice("Share Meshy", "A link to download it, for a neighbour’s computer", showShareMeshy),
+      ...(ADVANCED ? [] : [shareMeshyRow()]),
     ),
-    card("Alerts", ...alarmSettings(),
-      ...(state.awake.can ? [settingSwitch("Keep the computer awake", awakeWords(), state.awake.wanted, (on) => api("PUT", "/awake", { marked: on }).catch((error) => toast(error.message)))] : [])),
-    card("On this device",
-      ADVANCED ? choice(`Topic: ${TOPICS[topic()]}`, "Decides which pins are offered, on both screens", showTopic)
-        : settingSwitch("Use bulletins on this screen", "Report what is happening around you. Advanced always has them, with a map", BULLETINS, (on) => changeView("basic bulletins", on ? "on" : "off")),
-      settingSwitch("“Got it” in open channels too", "Every answer there takes airtime from everyone nearby", localStorage.getItem("got in channels") === "on", (on) => {
-        localStorage.setItem("got in channels", on ? "on" : "off");
-        refreshServices(0);
-      })),
+    card(ADVANCED ? "Alerts and answers" : "Alerts", ...alarmSettings(),
+      ...(state.awake.can ? [settingSwitch("Keep the computer awake", awakeWords(), state.awake.wanted, (on) => api("PUT", "/awake", { marked: on }).catch((error) => toast(error.message)))] : []),
+      ...(ADVANCED ? [gotIt] : [])),
+    // Its topic is under Bulletins, at the advanced level.
+    ...(ADVANCED ? [] : [card("On this device",
+      settingSwitch("Use bulletins on this screen", "Report what is happening around you. Advanced always has them, with a map", BULLETINS, (on) => changeView("basic bulletins", on ? "on" : "off")),
+      gotIt)]),
     card("When something is wrong",
-      choice("Check everything", "Tests the radio, this computer and your setup", () => showGuide("checkup")),
+      ...(ADVANCED ? [] : [choice("Check everything", "Tests the radio, this computer and your setup", () => showGuide("checkup"))]),
       choice("Get help", "Works without internet", () => showGuide("trouble")),
       choice("How MeshCore works", "Two-way radios and messages, in plain words", showPrimer),
     ),
@@ -61,7 +64,12 @@ function awakeWords() {
   return holding ? "It stays awake while it is plugged in and Meshy runs. The screen can still turn off" : "Windows did not agree. Turn off sleep in the settings of Windows";
 }
 
+// The only two places outside. They are links to press: the page itself loads nothing from them.
 const DOWNLOAD = "https://github.com/corilo-dave/meshy/releases/latest";
+const FLASHER = "https://flasher.meshcore.io";
+const outsideLink = (href) => make("a", { href, target: "_blank", rel: "noopener noreferrer", textContent: href.replace("https://", "") });
+
+const shareMeshyRow = () => choice("Share Meshy", "A link to download it, for a neighbour’s computer", showShareMeshy);
 
 function showShareMeshy() {
   openSheet("Share Meshy",

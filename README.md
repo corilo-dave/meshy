@@ -24,7 +24,7 @@ radio, and the other tests by hand in [docs/spec.md](docs/spec.md), are still to
 get *Meshy-Windows.zip*, extract all of it, and double-click `start.bat`. It has everything
 inside. [The steps, and the warning Windows may show](docs/download.md).
 
-**Share it:** *Settings*, *Share Meshy* shows that page as a code to scan. Never give anyone
+**Share it:** *Share Meshy* (on *My equipment* in *Advanced*, in *Settings* in *Basic*, and under *Me*) shows that page as a code to scan. Never give anyone
 your own Meshy folder: it holds your messages and your access code.
 
 **New versions.** GitHub builds the ZIP from the files in the repository, runs all tests, and
@@ -146,7 +146,7 @@ radio confirms the message.
 
 ## When something is wrong
 
-All help works without the internet. In Meshy, *Settings* has *Check everything*, which
+All help works without the internet. In Meshy, *Check everything* (on *My equipment*, or in *Settings* in *Basic*)
 tests the radio, the PC and your setup, and *Get help*. If Meshy does not start, read
 `help.txt`: `start.bat` opens it by itself after a problem. The printed sheet has the most
 important parts.
@@ -298,7 +298,7 @@ Anyone can also type one by hand. The shape is described in `meshy/bulletins.py`
 proves who sent a report, so Meshy always shows the name.
 
 **The topic** says which pins are at hand on a device: *Emergency*, which it starts with, or *Protest*.
-It is changed only in the settings of *Advanced*, which asks first, and it holds for
+It is changed only at the bottom of *Bulletins* in *Advanced*, which asks first, and it holds for
 *Basic* too. The pigeons dress for it. Radios can be located while they send, and anyone can read an open channel.
 
 In any chat, *Bulletin* beside the message box sends one there. **It is pinned at the top of that chat**, so it

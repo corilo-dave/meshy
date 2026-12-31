@@ -393,7 +393,7 @@ function paint(now) {
     if (pins.includes(p)) continue;
     const [x, y] = toScreen(p);
     if (x < -20 || y < -20 || x > width + 20 || y > height + 20) continue;
-    c.globalAlpha = fades() && !isRelated(p) ? FAINT : 1;
+    c.globalAlpha = p.public_key === chosen ? 1 : fades() && !isRelated(p) ? FAINT : freshness(p);
     if (p.type === 1) drawFace(c, p.name, x, y, FACE, font);
     else drawMarker(c, p.type, x, y);
     c.globalAlpha = 1;
@@ -427,7 +427,7 @@ function paint(now) {
   for (const p of shownPlaces.reverse().sort((a, b) => near(b) - near(a))) {
     const [x, y] = toScreen(p);
     if (p === target || pins.includes(p) || x < 0 || y < 0 || x > width || y > height) continue;
-    c.globalAlpha = fades() && !near(p) ? FAINT : 1;
+    c.globalAlpha = fades() && !near(p) ? FAINT : Math.max(0.55, freshness(p)); // a name must stay readable
     label(c, p.name, x, y, taken, font, related?.keys.has(p.public_key) ?? false, p.type === 1 ? FACE + 5 : 11);
     c.globalAlpha = 1;
   }
@@ -571,6 +571,18 @@ function markerPath(c, type, x, y) {
     c.lineTo(x - 7, y + 5);
     c.closePath();
   } else c.rect(x - 5, y - 5, 10, 10);
+}
+
+/** When a repeater, room or sensor last announced itself, or null if nobody can tell. Until this
+ *  PC has heard it itself, there is only the time by its own clock, which is often wrong. */
+const announcedAt = (p) => p.heard_at ?? (p.last_advert > now() + 600 ? null : p.last_advert);
+
+/** The longer it is silent, the fainter: from two days, to the faintest after two months. */
+function freshness(p) {
+  const at = announcedAt(p);
+  if (p.type === 1 || at === null) return 1;
+  const days = Math.max(0, now() - at) / DAY;
+  return Math.max(0.3, Math.min(1, 1 - (0.7 * Math.log(days / 2)) / Math.log(30)));
 }
 
 function drawMarker(c, type, x, y) {
@@ -827,7 +839,9 @@ function drawMapCard() {
       const degrees = bearing(home, p);
       facts.push(`${kilometres(distance(home, p))} ${compass(degrees)} (${degrees}°)`);
     }
-    if (p.last_advert) facts.push(`last announced ${dayName(p.last_advert)}`);
+    const at = announcedAt(p);
+    if (at) facts.push(`last announced ${dayName(at)}`);
+    else if (at === null) facts.push("its clock is wrong, so it is not known when it last announced");
     card.push(make("b", {}, ...withRadio(p.name || "No name", p.type === 1 ? p.radio_name : null)), make("p", { textContent: facts.join(" · ") }), make("p", {}, ...route(p.hops)));
     if (p.type === 1) card.push(make("button", { type: "button", className: "primary", textContent: "Message", onclick: () => startDirect(p) }));
     if (p.type === 2 && !deviceBy(p.public_key) && state.people.manageable.some((r) => r.public_key === p.public_key)) card.push(make("button", { type: "button", className: "secondary", textContent: "Manage it", onclick: () => showDevice(p.public_key) }));
@@ -892,7 +906,7 @@ function drawLayers() {
   box.hidden = !radios.length && !chats.length;
   box.querySelector("summary").textContent = off ? `Layers · ${off} off` : "Layers";
   const focused = focusedIn(box);
-  box.querySelector("div").replaceChildren(...part("Radios", radios), ...part("Bulletins", [...chats, ...reaches]));
+  box.querySelector("div").replaceChildren(...part("Radios", radios), ...(places().some((p) => freshness(p) < 1) ? [quiet("Faint ones have not announced themselves for a while.")] : []), ...part("Bulletins", [...chats, ...reaches]));
   refocus(box, focused);
 }
 
