@@ -233,8 +233,6 @@
   [data-level=simple] #app:not(.chatting, .guiding, .setting) #plain-home { display: grid; grid-row: 2; grid-column: 2; align-content: start; min-height: 0; overflow-y: auto; }
   #plain-home > div { display: grid; gap: 1.6rem; width: 100%; max-width: 36rem; margin: 0 auto; padding: 1.5rem 1.5rem 2rem; }
   #plain-home > header { padding-left: 1.25rem; }
-  #plain-circles .circles:not(.one) { grid-template-columns: 1fr 1fr; }
-  #plain-circles .circle.large { grid-column: auto; }
   #leave-circle { display: none; }
   #app .top-card.me-row { box-shadow: none; }
   :is(.on-me .top-card.me-row, #app:not(.chatting, .guiding, .setting, .on-page) .top-card.circle-card) { border-color: var(--accent); background: var(--raised); }
@@ -318,6 +316,11 @@
 .circle.lost .middle span { color: var(--bad); }
 .circle.whole .middle svg { stroke: var(--good); stroke-width: 3; }
 #sheet-body .circle { max-width: 20rem; margin: 0 auto; }
+/* The other groups are small, in as many columns as fit: two on a phone (the owner's wish). */
+:is(#plain-circles, #overview-groups) .circles { grid-template-columns: repeat(auto-fill, minmax(min(50% - .5rem, 10rem), 1fr)); justify-content: start; gap: 1.1rem .6rem; }
+:is(#plain-circles, #overview-groups) .circle { grid-column: auto; max-width: 14rem; margin: 0 auto; }
+/* No room for that many names: the faces have them for a mouse and a screen reader, and the page of the group lists them. */
+@container (max-width: 14rem) { .crowd .point small { display: none; } }
 
 /* Somebody who says hello (hello.js) */
 .hello-card .hello-who { display: flex; align-items: center; gap: .8rem; }

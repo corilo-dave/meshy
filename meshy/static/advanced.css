@@ -47,8 +47,6 @@
 #main-circle, #overview-groups { display: grid; align-content: start; gap: .5rem; }
 :is(#main-circle, #overview-groups, #overview-state)[hidden] { display: none; }
 #main-circle > button { justify-self: start; padding: 0 1.2rem; }
-#overview-groups .circles { grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr)); }
-#overview-groups .circle.large { grid-column: auto; max-width: none; }
 .todo { border: 1px solid var(--line); background: var(--panel); }
 .todo h3 { padding: .6rem .8rem .3rem; font-size: .9375rem !important; }
 .todo ul { display: grid; }
