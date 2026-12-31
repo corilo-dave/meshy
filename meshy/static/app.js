@@ -408,49 +408,49 @@ function openChat(id) {
   followAddress();
 }
 
-// The side panels of the advanced level: the map and the radio's status. Both fit beside the
-// chat on a very wide screen, one on a wide screen, and on a small one they cover it.
+// The tools of the advanced level: the map and the equipment, in a panel beside the chat or over
+// it on a small screen, and the settings, which are a page. One is open at a time.
 
 const wide = matchMedia("(min-width: 72rem)");
-const roomy = matchMedia("(min-width: 100rem)");
 const PANELS = ["map", "radio"];
 const isOpen = (name) => $("app").classList.contains(`${name}-open`);
-let panels = []; // what this device wants open, the latest last
+let panel = null; // the one that this device wants open
 let cover = null; // the one that covers a small screen
 
 function drawPanels() {
-  const open = roomy.matches ? panels : wide.matches ? panels.slice(-1) : cover ? [cover] : [];
+  // The settings take its place for as long as they are open.
+  const open = $("app").classList.contains("setting") ? null : wide.matches ? panel : cover;
   for (const name of PANELS) {
-    $("app").classList.toggle(`${name}-open`, open.includes(name));
-    $(`open-${name}`).ariaPressed = String(open.includes(name));
+    $("app").classList.toggle(`${name}-open`, name === open);
+    $(`open-${name}`).ariaPressed = String(name === open);
   }
-  if (!open.includes("map")) {
+  if (open !== "map") {
     growMap(false);
     mapPicker = null;
   }
 }
 
+/** Without a name, it closes whichever is open. */
+function setPanel(name = null) {
+  if (wide.matches) {
+    panel = name;
+    localStorage.setItem("panel", panel ?? "none");
+  } else cover = name;
+  drawPanels();
+}
+
 function showPanel(name) {
   if (!ADVANCED) return;
-  if (wide.matches) panels = [...(roomy.matches ? panels.filter((other) => other !== name) : []), name];
-  else cover = name;
-  drawPanels();
-  keepPanels();
+  if ($("app").classList.contains("setting")) goHome();
+  setPanel(name);
   if (!wide.matches) $(`close-${name}`).focus(); // it covers the button that opened it
   if (name === "map") openMap();
   if (name === "radio" && state) reload().catch(() => {}); // the last check for messages is not sent live
 }
 
 function closePanel(name) {
-  if (wide.matches) panels = roomy.matches ? panels.filter((other) => other !== name) : [];
-  else cover = null;
-  drawPanels();
-  keepPanels();
+  setPanel();
   $(`open-${name}`).focus();
-}
-
-function keepPanels() {
-  if (wide.matches) localStorage.setItem("panel", panels.join(" ") || "none");
 }
 
 function growMap(on) {
@@ -483,6 +483,7 @@ function followAddress() {
   for (const [name, open] of [["setting", setting], ["homing", homing], ["reading", Boolean(reading)], ["chatting", Boolean(id)]]) $("app").classList.toggle(name, open);
   showGuidePane(guiding);
   $("open-settings").ariaPressed = String(setting);
+  drawPanels();
   drawSettings();
   if (homing) {
     drawHome();
@@ -993,20 +994,16 @@ function field(label, props = {}) {
   return { input, row: make("label", {}, label, input) };
 }
 
-$("open-new").onclick = () =>
+$("add-chat-person").onclick = () => showAdd();
+$("add-group").onclick = () =>
   openSheet(
-    "New conversation",
+    "Add a group",
     make(
       "div",
       {},
-      choice("Add a person", "With their link, or by showing them yours", () => showAdd()),
-      choice("Message a person", "Anyone your radio already knows", () => {
-        $("sheet").close();
-        showList("people");
-      }),
-      choice("Join a channel", "By name, or one that is active near you", showJoin),
       choice("Create a private group", "Only people you invite can read it", () => showPrivate(false)),
       choice("Join a private group", "With a key someone gave you", () => showPrivate(true)),
+      choice("Join a channel", "By name, or one that is active near you. Strangers can read it", showJoin),
     ),
   );
 
@@ -2051,12 +2048,12 @@ function drawFacts() {
 
 // A wide screen shows the panel until it is closed, and remembers that. A smaller one
 // shows it only when asked. The width matches app.css.
-// Each device remembers its panels. On a small screen they start closed.
+// Each device remembers its panel. On a small screen they start closed.
 if (ADVANCED) {
   const saved = localStorage.getItem("panel") ?? (localStorage.getItem("radio-closed") === "yes" ? "none" : "radio");
-  panels = saved.split(" ").filter((name) => PANELS.includes(name));
+  panel = PANELS.find((name) => saved.split(" ").includes(name)) ?? null;
   drawPanels();
-  for (const size of [wide, roomy]) size.onchange = () => {
+  wide.onchange = () => {
     drawPanels();
     if (isOpen("map")) openMap();
   };

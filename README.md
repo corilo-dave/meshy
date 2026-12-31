@@ -322,7 +322,7 @@ The files are not committed. The maps are made by
 credit it shows.
 
 The map is a panel beside the chat, like *My equipment*: the buttons next to *Find a name*
-open and close them. A very wide screen fits both, a laptop one, and a phone shows it in full. It follows the open chat. You see a line to that person
+open and close them, and *Settings*, one at a time. A phone shows it in full. It follows the open chat. You see a line to that person
 or room, the way the latest message came, and the chat's bulletins, and the rest is faint. In
 a group, it shows the people you matched or marked. In an open channel it never guesses who
 is writing, because anyone can use any name. Point at a bulletin or the hops of a message to

@@ -557,13 +557,6 @@ dd { margin: 0; overflow-wrap: anywhere; }
   .map-wide #map { grid-column: 2; border-left: 0; }
   .map-wide > :is(#chat, #home, #guide, #settings, #bulletin) { display: none !important; }
 }
-@media (min-width: 100rem) {
-  #app.map-open.radio-open { grid-template-columns: var(--list) minmax(0, 1fr) minmax(24rem, 34%) 21rem; }
-  .map-open #radio { grid-column: 4; }
-  #app.map-open.radio-open.map-wide { grid-template-columns: var(--list) minmax(0, 1fr) 21rem; }
-  .map-wide #radio { grid-column: 3; }
-}
-
 /* A route, stop by stop, with the gaps to scale */
 .route { font-size: .9375rem; }
 .stop { position: relative; padding-left: 1.5rem; overflow-wrap: anywhere; }
