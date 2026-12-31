@@ -62,6 +62,7 @@ class Contact:
     hops: int | None = None  # repeaters on the known route to them; None = no route yet
     position: tuple[float, float] | None = None  # latitude, longitude, if they share it
     path: tuple[str, ...] = ()  # the repeaters on that route, from us to them
+    flags: int = 0  # the MeshCore app's own marks, such as a favourite
 
 
 @dataclass(frozen=True)
@@ -158,6 +159,9 @@ class Radio(Protocol):
     async def set_position(self, lat: float, lon: float, share: bool) -> None: ...
     async def set_power(self, dbm: int) -> None: ...
     async def set_region(self, region: Region) -> None: ...
+    async def set_manual_add(self, on: bool) -> None: ...
+    async def private_key(self) -> bytes: ...
+    async def set_private_key(self, key: bytes) -> None: ...
     async def set_time(self, now: int) -> None: ...
     async def battery(self) -> int: ...
     async def stats(self) -> dict: ...
@@ -182,6 +186,7 @@ class Session(Protocol):
     """The part of the chat service that the supervisor drives."""
 
     connected: bool
+    stopping: bool  # it is being left, for another radio or for good
 
     async def run_session(self, radio: Radio) -> None: ...
     def set_status(self, status: str, detail: str = "") -> None: ...
@@ -193,7 +198,7 @@ async def supervise(
     delays: tuple[float, ...] = RETRY_DELAYS,
     sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
 ) -> None:
-    """Connect, run until the connection ends, wait, and start again. Never returns."""
+    """Connect, run until the connection ends, wait, and start again, until it is stopped."""
     failures = 0
     while True:
         session.set_status("connecting")
@@ -216,6 +221,10 @@ async def supervise(
                     await radio.close()
                 except Exception:
                     log.warning("Closing the radio failed", exc_info=True)
+        # Python can lose a cancellation that comes just while the connection ends. Then this
+        # would go on beside the radio that took over.
+        if session.stopping:
+            return
         failures = 0 if was_connected else failures
         delay = delays[min(failures, len(delays) - 1)]
         failures += 1
@@ -251,6 +260,7 @@ def to_contact(details: dict) -> Contact:
         hops=hops,
         position=position(details),
         path=split_path(details.get("out_path"), hops, details.get("out_path_hash_mode", -1)),
+        flags=details.get("flags", 0),
     )
 
 
@@ -418,6 +428,21 @@ class MeshCoreRadio:
         values = (region.frequency, region.bandwidth, region.spreading, region.coding)
         await self._ask(self._device.commands.set_radio(*values))
 
+    async def set_manual_add(self, on: bool) -> None:
+        await self._ask(self._device.commands.set_manual_add_contacts(on))
+
+    async def private_key(self) -> bytes:
+        """64 bytes: with them, any radio is this one."""
+        event = await self._reply(self._device.commands.export_private_key())
+        if event.type != EventType.PRIVATE_KEY:
+            raise RadioError("This radio's firmware does not give its key.")
+        return bytes(event.payload["private_key"])
+
+    async def set_private_key(self, key: bytes) -> None:
+        """The radio then loads its contacts from its memory again. It saves new ones there
+        only after a few seconds, so this has to come before adding any."""
+        await self._ask(self._device.commands.import_private_key(key))
+
     async def close(self) -> None:
         if self._device:
             await self._device.disconnect()
@@ -466,7 +491,7 @@ class MeshCoreRadio:
             "public_key": contact.public_key,
             "adv_name": contact.name,
             "type": contact.type,
-            "flags": 0,
+            "flags": contact.flags,
             # No route yet: the first message goes everywhere, and the reply shows the way.
             "out_path": "",
             "out_path_len": -1,

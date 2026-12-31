@@ -14,10 +14,10 @@ function telemetryStops({ values, position, from, mine }) {
   const at = own ? me() : contact.length === 1 && contact[0].lat !== null ? contact[0] : null;
   const between = via ? readPath(via.join(" ")) : Array.from({ length: hops ?? 0 }, () => ({ name: "Repeater not known", lat: null, lon: null }));
   const end = position ? { lat: position[0], lon: position[1] } : mine ? me() : null;
-  return [{ name: own ? "You" : about, lat: at?.lat ?? null, lon: at?.lon ?? null }, ...between, { name: mine ? "You" : from || "Whoever heard it", lat: end?.lat ?? null, lon: end?.lon ?? null }];
+  return [{ name: own ? "You" : who(about), lat: at?.lat ?? null, lon: at?.lon ?? null }, ...between, { name: mine ? "You" : who(from) || "Whoever heard it", lat: end?.lat ?? null, lon: end?.lon ?? null }];
 }
 
-const telemetryTitle = ({ values }) => (values.about === state?.radio.name ? "Heard you" : `Heard ${values.about}`);
+const telemetryTitle = ({ values }) => (values.about === state?.radio.name ? "Heard you" : `Heard ${who(values.about)}`);
 
 /** Straight from sender to receiver if both places are known, or else what the receiver wrote. */
 function telemetryKm(report) {
@@ -47,17 +47,17 @@ function telemetryBody(report) {
 }
 
 /** On the map: who heard it, and how well. */
-const telemetryLabel = (s, you = "You") => [s.mine ? you : s.from || chatOf(s)?.title || "Someone", s.values.hops === undefined ? "" : s.values.hops ? `${s.values.hops} ${s.values.hops === 1 ? "hop" : "hops"}` : "direct", s.values.snr === undefined ? "" : decibels(s.values.snr)].filter(Boolean).join(" · ");
+const telemetryLabel = (s, you = "You") => [s.mine ? you : who(s.from) || chatOf(s)?.title || "Someone", s.values.hops === undefined ? "" : s.values.hops ? `${s.values.hops} ${s.values.hops === 1 ? "hop" : "hops"}` : "direct", s.values.snr === undefined ? "" : decibels(s.values.snr)].filter(Boolean).join(" · ");
 
-const telemetryAbout = (m) => (m.code ? services.filter((s) => s.kind === "telemetry" && s.values.code === m.code && s.conversation_id === m.conversation_id) : []);
+const telemetryAbout = (m) => (m.code ? services.filter((s) => isBlip(s) && s.values.code === m.code && s.conversation_id === m.conversation_id) : []);
 
 /** Below a message: what others said about how it arrived, and the way to say so yourself. */
 function telemetryParts(m) {
   const about = telemetryAbout(m);
-  const parts = about.map((s) => make("button", { type: "button", className: "got-it heard-by", title: "How it arrived", onclick: () => showBulletin(s) }, draw("svg", { viewBox: "0 0 24 24", "aria-hidden": "true" }, draw("path", { d: TELEMETRY_ICON })), `Heard by ${telemetryLabel(s, "you")}`));
+  const parts = about.map((s) => make("button", { type: "button", className: "got-it heard-by", title: "How it arrived", onclick: () => showBulletin(s) }, lineIcon(TELEMETRY_ICON), `Heard by ${telemetryLabel(s, "you")}`));
   const open = conversation();
   if (ADVANCED && m.direction === "in" && !m.service && !m.invite && !m.receipt && open?.can_send && (m.hops !== null || m.snr !== null) && !about.some((s) => s.mine)) {
-    parts.push(make("button", { type: "button", className: "got-it", title: "Tell them how it arrived here", data: { focus: `telemetry ${m.id}` }, onclick: () => showTelemetry(m) }, draw("svg", { viewBox: "0 0 24 24", "aria-hidden": "true" }, draw("path", { d: TELEMETRY_ICON })), "Telemetry"));
+    parts.push(make("button", { type: "button", className: "got-it aside", title: "Tell them how it arrived here", data: { focus: `telemetry ${m.id}` }, onclick: () => showTelemetry(m) }, lineIcon(TELEMETRY_ICON), "Telemetry"));
   }
   return parts;
 }
@@ -65,7 +65,7 @@ function telemetryParts(m) {
 function showTelemetry(m) {
   const { radio } = state;
   // Only from their own radio: the distance to a repeater on the way would mislead them.
-  const contact = state.people.contacts.find((p) => m.conversation_id === `dm-${p.public_key}`);
+  const contact = contactIn(m.conversation_id);
   const [start, end] = telemetryStops({ values: { about: contact?.radio_name ?? m.sender_name }, mine: true });
   const far = start.lat === null || end.lat === null ? null : distance(start, end);
   const tick = (words, about, checked, possible = true) => {
@@ -94,7 +94,7 @@ function showTelemetry(m) {
     room.textContent = left < 0 ? `${-left} characters too long. Leave something out.` : route_.input.checked && !shown_.text.includes("via ") ? "There is no room for the repeaters." : "";
     room.classList.toggle("error", left < 0);
   };
-  const open = conversation()?.kind === "channel" && conversation().channel_kind !== "private";
+  const open = isOpenChannel(conversation());
   const form = sheetForm("Send telemetry", [make("div", { className: "telemetry-choices" }, hops.row, signal.row, route_.row, reach.row, spot.row), make("div", { className: "two" }, place.row, note.row), ...(open ? [make("p", { className: "warning", textContent: "Strangers can read this. Give your area, not your address." })] : []), make("div", {}, quiet("They will see:"), text, room)],
     () => api("POST", `/messages/${m.id}/telemetry`, { ...wanted(), client_id: clientId }),
     () => {
@@ -104,6 +104,6 @@ function showTelemetry(m) {
       toast("Your telemetry is on its way.");
     });
   form.oninput = preview;
-  openSheet(`How ${m.sender_name || conversation()?.title || "their"}${m.sender_name || conversation() ? "’s" : ""} message arrived`, form);
+  openSheet(`How ${who(m.sender_name) || conversation()?.title || "their"}${m.sender_name || conversation() ? "’s" : ""} message arrived`, form);
   preview();
 }

@@ -45,7 +45,7 @@ const LINKS = {
   mention(words) {
     const name = words.slice(2, -1);
     const you = name === state.radio.name;
-    return linkButton(`@${name}`, you ? "That is you" : "Who is this?", () => showMention(name), you ? "you" : "");
+    return linkButton(`@${who(name)}`, you ? "That is you" : aliasOf(name) ? `Radio ${name}` : "Who is this?", () => showMention(name), you ? "you" : "");
   },
   place(words) {
     const [lat, lon] = words.split(",").map(Number);
@@ -75,7 +75,7 @@ function showMention(name) {
   else parts.unshift(make("p", { textContent: state.people.found.some((p) => p.radio_name === name) ? "Your radio has heard a radio with this name. It is not one of your contacts." : "None of your contacts has a radio with this name." }));
   if (conversation()) parts.unshift(writtenBy(name));
   if (conversation()?.can_send) parts.push(make("button", { type: "button", className: "secondary", textContent: "Mention them", onclick: () => mention(name) }));
-  openSheet(`@${name}`, ...parts);
+  openSheet(aliasOf(name) ? `${who(name)} (${name})` : `@${name}`, ...parts);
 }
 
 /** Puts a name in the message box, the way other MeshCore apps show it. */
@@ -93,12 +93,12 @@ function spotWords({ lat, lon }) {
 }
 
 function showSpot(spot) {
-  if (ADVANCED && mapOpen()) return keepOnMap({ spot });
+  if (ADVANCED && mapOpen()) return selectOnMap({ spot });
   openSheet("A place",
     make("p", {}, make("b", { textContent: spotWords(spot) })),
     ...linkRows(`${spot.lat}, ${spot.lon}`),
     ...(ADVANCED ? [make("button", { type: "button", className: "primary", textContent: "Show on the map", onclick: () => {
       $("sheet").close();
-      keepOnMap({ spot });
+      selectOnMap({ spot });
     } })] : []));
 }

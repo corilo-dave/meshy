@@ -79,7 +79,7 @@ class RadioSetup:
             except Exception as error:  # no Bluetooth, or it is switched off
                 log.warning("Could not search over Bluetooth: %s", error)
                 problem = "Bluetooth does not work on this computer. Is it switched on?"
-            return {"radios": radios, "ports": _usb_ports(), "problem": problem}
+            return {"radios": radios, "ports": usb_ports(), "problem": problem}
 
     async def pair(self, address: str, pin: str) -> None:
         if not re.fullmatch(r"\d{6}", pin):
@@ -129,7 +129,7 @@ async def _bluetooth_radios() -> list[dict]:
     return sorted(radios, key=lambda radio: -radio["signal"])
 
 
-def _usb_ports() -> list[dict]:
+def usb_ports() -> list[dict]:
     from serial.tools import list_ports
 
     ports = [

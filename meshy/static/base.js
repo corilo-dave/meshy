@@ -1,0 +1,186 @@
+"use strict";
+
+// What every other script of the page uses: making elements, talking to the PC, times, sheets
+// and short notes. Loaded right after theme.js.
+//
+// Names and messages come from strangers on the mesh. Only ever show them with textContent,
+// which is what make() does.
+
+const $ = (id) => document.getElementById(id);
+
+function make(tag, props = {}, ...children) {
+  const element = document.createElement(tag);
+  for (const [key, value] of Object.entries(props)) {
+    if (key === "data") Object.assign(element.dataset, value);
+    else element[key] = value;
+  }
+  element.append(...children);
+  return element;
+}
+
+function draw(tag, props = {}, ...children) {
+  const element = document.createElementNS(document.querySelector("svg").namespaceURI, tag);
+  for (const [key, value] of Object.entries(props)) element.setAttribute(key, value);
+  element.append(...children);
+  return element;
+}
+
+/** A drawing of one line, in the colour of the words beside it. */
+const lineIcon = (d, props = {}) => draw("svg", { viewBox: "0 0 24 24", "aria-hidden": "true", ...props }, draw("path", { d }));
+
+// Parts of the page are drawn again while someone is using them. What had the focus, by its
+// data-focus, gets it back.
+const focusedIn = (box) => (box.contains(document.activeElement) ? document.activeElement.dataset.focus : undefined);
+const refocus = (box, key) => key && box.querySelector(`[data-focus="${CSS.escape(key)}"]`)?.focus();
+
+const contactBy = (key) => state?.people.contacts.find((p) => p.public_key === key);
+const chatBy = (id) => state?.conversations.find((c) => c.id === id);
+/** Whom a private chat is with, by the id of the chat. */
+const contactIn = (chat) => (chat?.startsWith("dm-") ? contactBy(chat.slice(3)) : undefined);
+
+// crypto.randomUUID() needs HTTPS, and this page is plain HTTP.
+function uuid() {
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+  return hex.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, "$1-$2-$3-$4-$5");
+}
+
+// Talking to the PC
+
+class Unreachable extends Error {
+  constructor() {
+    super("Can’t reach the PC. Check your Wi-Fi.");
+  }
+}
+
+async function api(method, path, body) {
+  let response;
+  try {
+    response = await fetch("/api" + path, {
+      method,
+      headers: body ? { "Content-Type": "application/json" } : {},
+      body: body && JSON.stringify(body),
+      signal: AbortSignal.timeout ? AbortSignal.timeout(20000) : undefined,
+    });
+  } catch {
+    setReachable(false);
+    throw new Unreachable();
+  }
+  setReachable(true);
+  if (response.status === 204) return null;
+  const data = await response.json().catch(() => ({}));
+  if (response.ok) return data;
+  if (response.status === 401 && path !== "/login") showLogin();
+  throw new Error(data.error?.message || "Something went wrong on the PC.");
+}
+
+// Times
+
+// Making one of these is slow, and a long chat needs hundreds of times.
+const TIME = new Intl.DateTimeFormat([], { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+const DATE = new Intl.DateTimeFormat([], { day: "numeric", month: "short" });
+const DATE_AND_YEAR = new Intl.DateTimeFormat([], { day: "numeric", month: "short", year: "numeric" });
+const DAY = 86400;
+
+let clockGap = 0; // how far this device's clock is behind the PC's
+const now = () => Date.now() / 1000 + clockGap;
+
+const clock = (seconds) => TIME.format(seconds * 1000);
+
+function dayName(seconds) {
+  const date = new Date(seconds * 1000);
+  const today = new Date();
+  const days = Math.round((new Date(today).setHours(0, 0, 0, 0) - new Date(date).setHours(0, 0, 0, 0)) / 864e5);
+  if (days === 0) return "Today";
+  if (days === 1) return "Yesterday";
+  return (date.getFullYear() === today.getFullYear() ? DATE : DATE_AND_YEAR).format(date);
+}
+
+function ago(seconds) {
+  const passed = Math.max(0, Math.round(now() - seconds));
+  if (passed < 5) return "just now";
+  if (passed < 60) return `${passed} s ago`;
+  if (passed < 3600) return `${Math.floor(passed / 60)} min ago`;
+  return `${dayName(seconds)} at ${clock(seconds)}`;
+}
+
+// Sheets
+
+function openSheet(title, ...content) {
+  $("sheet-title").textContent = title;
+  $("sheet-body").replaceChildren(...content);
+  if (!$("sheet").open) $("sheet").showModal();
+}
+$("close-sheet").onclick = () => $("sheet").close();
+$("sheet").onclick = (event) => {
+  if (event.target === $("sheet")) $("sheet").close();
+};
+
+const quiet = (textContent) => make("p", { className: "quiet", textContent });
+
+function choice(title, about, onclick) {
+  const button = make("button", { type: "button", className: "choice", onclick }, ...[title].flat());
+  if (about) button.append(make("small", { textContent: about }));
+  return button;
+}
+
+/** A form that shows what went wrong, and calls done() with the answer. */
+function sheetForm(label, fields, action, done) {
+  const error = make("p", { className: "error" });
+  error.setAttribute("role", "alert");
+  const button = make("button", { className: "primary", textContent: label });
+  const form = make("form", {}, ...fields, error, button);
+  form.onsubmit = async (event) => {
+    event.preventDefault();
+    button.disabled = true;
+    error.textContent = "";
+    try {
+      done(await action());
+    } catch (problem) {
+      error.textContent = problem.message;
+    } finally {
+      button.disabled = false;
+    }
+  };
+  return form;
+}
+
+function field(label, props = {}) {
+  const input = make("input", { autocapitalize: "off", autocomplete: "off", spellcheck: false, ...props });
+  return { input, row: make("label", {}, label, input) };
+}
+
+/** A button below a message. What goes wrong is said above the message box. */
+function act(label, action) {
+  const button = make("button", { type: "button", textContent: label });
+  button.onclick = async () => {
+    button.disabled = true;
+    $("send-error").textContent = "";
+    try {
+      await action();
+    } catch (error) {
+      $("send-error").textContent = error.message;
+      button.disabled = false;
+    }
+  };
+  return button;
+}
+
+let toastTimer = 0;
+function toast(text, label, action) {
+  clearTimeout(toastTimer);
+  const box = $("toast");
+  box.replaceChildren(make("span", { textContent: text }));
+  if (label) {
+    const button = make("button", { type: "button", className: "plain", textContent: label });
+    button.onclick = () => action().catch((error) => toast(error.message));
+    box.append(button);
+  }
+  // An open sheet covers everything else on the page.
+  ($("sheet").open ? $("sheet") : document.body).append(box);
+  box.hidden = false;
+  toastTimer = setTimeout(() => (box.hidden = true), label ? 10000 : 4000);
+}
+$("sheet").addEventListener("close", () => document.body.append($("toast")));

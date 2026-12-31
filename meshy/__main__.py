@@ -2,6 +2,7 @@
 
 import argparse
 import logging
+import os
 import socket
 import sqlite3
 import sys
@@ -102,7 +103,7 @@ def main() -> None:
             webbrowser.open(f"http://localhost:{port}/")
         return
     check_history(database_path(config))
-    if args.open:
+    if args.open and "MESHY_UPDATED" not in os.environ:
         threading.Thread(target=open_when_ready, args=(port,), daemon=True).start()
     # Do not wait for open pages when stopping: their live connections never end.
     uvicorn.run(

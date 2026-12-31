@@ -5,7 +5,8 @@
     POWER - Lynn Valley: out | for now
     POWER - Lynn Valley: out, within 2 km, since noon | 12h
     POWER - Lynn Valley: no longer applies | ended
-    NOTICE - Main St: Store closed (shop), back on Monday | for now
+    NOTICE - Map pin: Road closed | 24h @49.281,-123.120
+    NOTICE - Main St: Store closed (shop), blue, back on Monday | for now
     NOTICE - Main St, Store closed: no longer applies | ended
     ALERT - Main St: Flooding (warning), within 1 km, move uphill | for now
     TELEMETRY - Stanley Park: heard @[Alice] at 15:26 (k3f9), 5 hops, SNR -5 dB,
@@ -16,9 +17,12 @@ The first word says what it is, and so how to draw it. After the bar come how lo
 when to expect the next one, and where it is about. "Within 2 km" is how far it reaches, as
 its sender estimates. All but the place, one value and the time can be left out. A new kind
 of service is a new entry in KINDS and a way to draw it.
-A NOTICE is for everything else, in the sender's own words, with a symbol for the map. There
-can be several at one place, so what it says is a part of its name. An ALERT is the same, but
-more serious: it sounds an alarm at the homes that get it (alerts.py).
+A NOTICE is what Meshy's own form writes: a name on a pin, in the sender's own words. A symbol, a
+colour, how far it reaches and more words can follow. There can be several at one place, so what it
+says is a part of its name. One that gets another name says "formerly" and the one before, so
+that it stays the same bulletin. Without a place in words it says "Map pin". An ALERT is the same,
+but sounds an alarm at the homes that get it (alerts.py). The other kinds came before it. Meshy
+still draws them, and sensors send WEATHER, but the form no longer offers them.
 TELEMETRY tells someone how their message arrived. The four characters name that message, as in
 receipts.py, and "via" has the repeaters on its way, by the start of their keys.
 Like every message, it proves nothing about who sent it.
@@ -52,8 +56,11 @@ STATES = {
     "AIR": {"tear gas": "bad", "smoke": "poor", "clear": "good"},
 }
 # What a notice can show on the map. The page must offer the same ones.
-SYMBOLS = ("warning", "info", "shop", "road", "bridge", "tree", "fire", "medical", "food")
-SYMBOLS += ("people",)
+SYMBOLS = ("pin", "warning", "info", "shop", "road", "bridge", "tree", "fire", "medical", "food")
+SYMBOLS += ("people", "power", "water", "shelter", "phone", "police", "eye", "exit", "air")
+SYMBOLS += ("weather",)
+COLOURS = ("red", "orange", "yellow", "green", "blue", "purple")
+NO_PLACE = ("Map pin", "Somewhere")  # with a position, and without one
 WINDS = ("N", "NE", "E", "SE", "S", "SW", "W", "NW")
 OPEN_END = 24  # hours: "for now" is old news after this long without an update
 SOON_OLD = 2  # the same, for what changes within the hour
@@ -73,7 +80,10 @@ END = re.compile(r"(?P<kind>[A-Z]+) - (?P<place>[^:|@]{1,62}): no longer applies
 # Someone says that they got a report. The name is that of its sender, for where many write.
 GOT = re.compile(r"GOT IT - (?P<kind>[A-Z]+) - (?P<place>[^:|@]{1,62}): thanks(?:, (?P<to>.+))?")
 REACH = re.compile(r"within (\d{1,3}(?:\.\d{1,2})?) (km|m)")
+FORMERLY = re.compile(r"formerly (.{1,30})")
 UNSENT = ("queued", "failed")
+PINS = ("notice", "alert")  # one bulletin can be either: sounding an alarm is an option
+VERSIONS = 20  # of one bulletin, that the page is told about
 
 
 @dataclass(frozen=True)
@@ -177,10 +187,20 @@ def read_notice(body: str) -> dict | None:
     title, *parts = (part.strip() for part in body.split(","))
     within, notes = _reach(parts)
     found = re.fullmatch(rf"(.+) \(({'|'.join(SYMBOLS)})\)", title)
-    title, symbol = found.groups() if found else (title, "info")
+    title, symbol = found.groups() if found else (title, "pin")
     if not 1 <= len(title) <= 30:
         return None
+    colour = next((part for part in notes if part in COLOURS), None)
+    if colour:
+        notes.remove(colour)
+    was = next((part for part in notes if FORMERLY.fullmatch(part)), None)
+    if was:
+        notes.remove(was)
     values = {"title": title, "symbol": symbol, "note": ", ".join(notes)}
+    if was:
+        values["was"] = FORMERLY.fullmatch(was)[1]
+    if colour:
+        values["colour"] = colour
     return {**values, "within": within} if within else values
 
 
@@ -193,10 +213,12 @@ def write_notice(values: dict) -> str:
     title = _clean(re.sub(r"[,()]", " ", values.get("title") or ""))
     if not title:
         return ""
-    title += f" ({values.get('symbol') or 'info'})"
-    return ", ".join(
-        filter(None, (title, _reach_words(values), _clean(values.get("note") or "")))
-    )
+    if (values.get("symbol") or "pin") != "pin":
+        title += f" ({values['symbol']})"
+    note = _clean(values.get("note") or "")
+    was = _clean(re.sub(r"[,()]", " ", values.get("was") or ""))
+    parts = (title, values.get("colour"), _reach_words(values), was and f"formerly {was}", note)
+    return ", ".join(filter(None, parts))
 
 
 HEARD = re.compile(r"heard @\[([^\]]{1,40})\](?: at (\d{1,2}:\d{2}))?(?: \(([0-9a-z]{4})\))?")
@@ -306,6 +328,8 @@ def write(
     position: tuple[float, float] | None,
 ) -> str:
     place = _clean(place.replace(":", " "))
+    if not place and kind.upper() in ("NOTICE", "ALERT"):
+        place = NO_PLACE[0] if position else NO_PLACE[1]
     text = f"{kind.upper()} - {place}: {KINDS[kind.upper()].write(values)} | "
     text += f"{valid}h" if valid else "for now"
     if every:
@@ -344,8 +368,13 @@ def overview(db: "Database") -> list[dict]:
     return [service for service in everything(db) if not service["removed"]]
 
 
+def family(kind: str) -> str:
+    """A notice that turns into an alert is still the same bulletin."""
+    return "pin" if kind in PINS else kind
+
+
 def everything(db: "Database") -> list[dict]:
-    """The latest report of each service, the newest first, with how its value changed.
+    """The latest report of each service, the newest first, with its earlier versions.
 
     Only the sender can take a report back, so the same sender, conversation and place have
     to match. A private message and a room prove who that is. In a group or channel it is only
@@ -354,6 +383,7 @@ def everything(db: "Database") -> list[dict]:
     A report of ours is listed even if it did not get through, with its status. `got` says
     who confirmed the latest version of a report, and `confirmed` what became of our own
     confirmation. `removed` is "sender" if they took it back, or "here" if it is hidden.
+    `first` is the message that it began with, which stays the same through every change.
     One of ours counts as removed at once, and `removal` says if others may not know yet."""
     now = int(time.time())
     hidden = db.hidden_reports()
@@ -361,6 +391,7 @@ def everything(db: "Database") -> list[dict]:
     removals: dict[tuple, str] = {}  # of ours, that did not get through (yet)
     receipts: list[dict] = []
     services: dict[tuple, dict] = {}
+    renamed: dict[tuple, tuple] = {}  # an earlier title, and the bulletin that it became
     words = ["GOT IT - ", *(f"{word} - " for word in KINDS)]
     for message in db.starting_with(words, now - LOOK_BACK):  # the newest first
         report = message["service"]
@@ -368,12 +399,14 @@ def everything(db: "Database") -> list[dict]:
             continue
         mine = message["direction"] == "out"
         if report.get("receipt"):
-            about = (message["conversation_id"], report["kind"], report["place"].casefold())
+            kind = family(report["kind"])
+            about = (message["conversation_id"], kind, report["place"].casefold())
             receipts.append({"about": about, "mine": mine, "to": report["to"], **_who(message)})
             continue
         author = "" if mine else message["sender_name"]
         chat = message["conversation_id"]
-        key = (chat, mine, author, report["kind"], name_of(report).casefold())
+        kind = family(report["kind"])
+        key = (chat, mine, author, kind, name_of(report).casefold())
         if report["withdrawn"] and key not in services and key not in withdrawn:
             withdrawn.add(key)
             # Only a private message is confirmed, so in a channel "sent" is the end of it.
@@ -384,22 +417,32 @@ def everything(db: "Database") -> list[dict]:
             continue
         chart = KINDS[report["kind"].upper()].chart
         value = report["values"].get(chart) if chart else None
-        point = {"at": message["created_at"], "value": value}
+        point = {"id": message["id"], "at": message["created_at"], "value": value}
+        point |= {name: report[name] for name in ("kind", "place", "values", "valid", "position")}
+        # The newest come first, so whoever named this title last is what it became.
+        title = report["values"].get("title", "").casefold() if kind == "pin" else ""
+        key = renamed.get((chat, mine, author, title), key) if title else key
+        was = report["values"].get("was", "").casefold()
+        if was:
+            renamed[chat, mine, author, was] = key
         if key in services:
-            services[key]["history"].insert(0, point)
+            services[key]["first"] = message["id"]
+            if len(services[key]["history"]) < VERSIONS:
+                services[key]["history"].insert(0, point)
             continue
         until = message["created_at"] + (report["valid"] or open_end(report["kind"])) * 3600
         every = report["every"] and report["every"] * 3600
         due = message["created_at"] + every if every else None
         # The newest come first, so these were all written after this report.
         signed = _clean(db.get("radio_name") or "" if mine else db.signed_as(message))
-        about = (chat, report["kind"], name_of(report).casefold())
+        about = (chat, kind, name_of(report).casefold())
         got = [r for r in receipts if r["about"] == about and r["to"] in (None, signed)]
         ours = next((r["status"] for r in got if r["mine"]), None)
         gone = "sender" if key in withdrawn else "here" if message["id"] in hidden else None
         services[key] = {
             **report,
             "id": message["id"],
+            "first": message["id"],  # until an earlier version turns up: this one never changes
             "conversation_id": chat,
             "mine": mine,
             "from": author,

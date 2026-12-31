@@ -8,24 +8,39 @@ let guide = null; // {step, data, walk, trail}
 
 // Few parts, because a household does this once and wants to be done. Phones and paper are
 // offered at the end.
+const WHERE_REGION = ADVANCED ? "in My equipment, under Set up" : "in Settings, under your radio";
 const SETUP = ["radio", "people", "group", "practice"];
-const did = (step) => localStorage.getItem(`guide ${step}`) === "done";
 const privateGroups = () => state.conversations.filter((c) => c.active && c.channel_kind === "private");
 const isDone = {
   radio: () => !noRadio(),
   people: () => state.people.contacts.length > 0,
   group: () => Boolean(emergency?.target?.can_send),
   practice: () => Boolean(emergency?.practice.last_success),
+  backup: () => state.radio.backed_up,
+  phones: () => state.plan.includes("phones"),
+  paper: () => state.plan.includes("paper"),
 };
-const setupLeft = () => (did("setup") ? [] : SETUP.filter((step) => !isDone[step]()));
+/** The emergency plan of a household, in the order that makes sense: what it is called, why, and
+ *  how it is once it is done. The first four are walked through in one go. */
+const PLAN = {
+  radio: ["A radio that works", "From what to look for to the first connection", () => state.radio.name],
+  people: ["Your people", "Who matters most when nothing else works", () => countWords(state.people.contacts.length, "contact", "contacts")],
+  group: ["A group that hears you", "One message, and everyone knows", () => `Your messages go to ${emergency.target.title}`],
+  practice: ["A practice that worked", "So that you know it does", () => `The last one was ${daysAgo(emergency.practice.last_success.at)}`],
+  backup: ["A backup of the radio", "If it breaks, a new one takes its place", () => "Save a new one when you join a group"],
+  phones: ["Meshy on your phones", "For everyone at home, over Wi-Fi", () => "Add another whenever you like"],
+  paper: ["The printed sheet", "For whoever is at home when no screen works", () => "Print it again when something changes"],
+};
+const planLeft = () => Object.keys(PLAN).filter((part) => !isDone[part]());
+const markPlan = (part) => {
+  if (!state.plan.includes(part)) state.plan.push(part);
+  api("PUT", `/plan/${part}`, { marked: true }).catch((error) => toast(error.message));
+};
 
 function showGuide(step = "start", data = {}, walk = false) {
   guide = { step, data, walk, trail: [] };
-  if (location.hash !== "#guide") {
-    if (location.hash) history.replaceState(history.state, "", "#guide");
-    else history.pushState({ fromList: true }, "", "#guide");
-    followAddress(); // this draws it
-  } else drawGuide();
+  if (location.hash !== "#guide") openPage("guide"); // this draws it
+  else drawGuide();
 }
 
 /** Leaves the guide, for the list or for whatever comes next. */
@@ -63,7 +78,7 @@ function guideOn() {
   if (!guide.walk) return closeGuide();
   const at = SETUP.indexOf(STEPS[guide.step].part ?? guide.step);
   const next = SETUP.slice(at + 1).find((step) => !isDone[step]());
-  guideTo(next ?? "ready");
+  guideTo(next ?? "plan");
 }
 
 function drawGuide() {
@@ -132,41 +147,57 @@ const onlyChoose = () => Boolean(guide?.walk) && !emergency?.target?.can_send &&
 const myCardLink = () => `meshcore://contact/add?name=${encodeURIComponent(state.radio.name)}&public_key=${state.radio.public_key}&type=1`;
 const inviteIds = {}; // so that pressing Invite twice sends one message
 
-/** The first radio is used at once. Any other is only added to the list. */
-async function takeRadio(transport, where, then) {
-  if (!state.radios.some((r) => r.key)) {
-    await api("PUT", "/radio", { transport, where });
-    state.radio.chosen = true;
-    return guideTo("connecting", { then });
-  }
-  toast("Connecting to it. This can take a minute.");
-  const { radio } = await api("POST", "/radios", { transport, where });
-  guideTo("radioAdded", { radio });
-}
-
 const STEPS = {
   // Where to begin
 
   start: {
     title: "What would you like to do?",
-    draw() {
-      const left = setupLeft();
-      const parts = [];
-      if (left.length) {
-        parts.push(say(left.length === SETUP.length ? "Let’s get you ready, one small step at a time. You can stop whenever you like." : "Let’s carry on getting you ready, one small step at a time."));
-        parts.push(big(left.length === SETUP.length ? "Start" : "Carry on", () => showGuide(left[0], {}, true)));
-        parts.push(quiet("Or tell me what you need:"));
-      }
-      parts.push(make("div", {},
-        ...(BULLETINS ? [choice("I want to report what’s happening", "Power, water, roads, weather and more", () => guideTo("report"))] : []),
-        choice("I want to reach someone", "Add a person, start a group, or find a local channel", () => guideTo("reach")),
-        choice("I want to be ready for an emergency", "Practise, choose who hears from you, print the instructions", () => guideTo("prepare")),
-        choice("I want to change or remove something", "Names, people, groups, and how Meshy looks", () => guideTo("change")),
-        choice("Settings", "Your radio, phones, sound and more", () => openPage("settings")),
-        choice("Something isn’t working", "We’ll find out what, together", () => guideTo("trouble")),
-        choice("How does this work?", "Two-way radios and messages, in plain words", showPrimer),
-      ));
-      return parts;
+    draw: () => [make("div", {},
+      choice("Set up and share", planLeft().length ? `Your emergency plan: ${7 - planLeft().length} of 7 done` : "Your emergency plan, and how to bring others in", () => guideTo("plan")),
+      choice("Reach someone", "Add a person, start a group, or find a local channel", () => guideTo("reach")),
+      choice("Change or remove something", "Names, people, groups, and how Meshy looks", () => guideTo("change")),
+      choice("Fix something", "We’ll find out what is wrong, together", () => guideTo("trouble")),
+      choice("Settings", "Your radio, check-ins and sound", () => openPage("settings")),
+      choice("How does this work?", "Two-way radios and messages, in plain words", showPrimer))],
+  },
+  // The one place for everything that is done once: a household that is prepared, and then a
+  // neighbourhood. What is done shows by itself, except for phones and paper.
+  plan: {
+    title: "Set up and share",
+    draw: () => [],
+    live() {
+      const left = planLeft();
+      const row = (part, i) => {
+        const [title, why, done] = PLAN[part];
+        const open = left.includes(part) ? "" : " is-done";
+        const button = choice(title, open ? done() : why, () => (part === "group" && open ? guideTo("checkins", { then: "plan" }) : part === "radio" && open ? showRadios() : guideTo(part, { then: "plan" })));
+        button.className += ` part${open}${part === left[0] ? " is-next" : ""}`;
+        button.prepend(make("i", { textContent: open ? "" : i + 1, ariaHidden: "true" }));
+        if (open) button.ariaLabel = `${title}, done`;
+        return button;
+      };
+      const next = left.find((part) => SETUP.includes(part));
+      return [
+        make("h3", { textContent: "Your emergency plan" }),
+        left.length ? quiet(`${7 - left.length} of 7 done. Stop whenever you like: this list waits.`) : make("div", { className: "worked" }, pigeon(), make("div", {}, bold("You’re ready!"), say("Practise now and then. Meshy reminds you."))),
+        ...(next ? [big(left.length === 7 ? "Start" : "Carry on", () => showGuide(next, {}, true))] : []),
+        make("div", {}, ...Object.keys(PLAN).map(row)),
+        ...(!ADVANCED && left.length && !state.plan.includes("rest") ? [make("button", { type: "button", className: "plain", textContent: "Stop reminding me of the rest", onclick: () => {
+          markPlan("rest");
+          drawHome();
+          refreshGuide();
+        } })] : []),
+        make("h3", { textContent: "Bring others in" }),
+        quiet("The more radios there are around you, the further your messages reach."),
+        make("div", {},
+          ...(privateGroups().length ? [choice("Invite someone to your group", "Anyone who has a radio", () => guideTo("whichGroup"))] : []),
+          choice("Give a neighbour Meshy", "It is free. A code to scan, and the steps", showShareMeshy),
+          choice("Help someone choose a radio", "What they need, and what to avoid", () => guideTo("buy")),
+          choice("Find people nearby", "Open channels in use around you", () => guideTo("channel")),
+          ...(ADVANCED ? [
+            choice("Put up a repeater", "It passes on everyone’s messages, so all of you reach further", () => guideTo("ownRepeater")),
+            choice("Make a room", "It keeps messages for those whose radio was off", () => guideTo("ownRoom"))] : [])),
+      ];
     },
   },
   reach: {
@@ -178,21 +209,12 @@ const STEPS = {
       choice("People nearby I don’t know", "Find an open channel in use near you", () => guideTo("channel")),
     )],
   },
-  prepare: {
-    title: "Let’s get you ready",
-    draw: () => [make("div", {},
-      choice("Practise", emergency?.practice.last_success ? `Last worked ${daysAgo(emergency.practice.last_success.at)}` : "Not done yet", () => guideTo("practice")),
-      choice("Choose who hears from me", emergency?.target ? `Now: ${emergency.target.title}` : "Nobody chosen yet", () => guideTo("checkins")),
-      choice("Use Meshy on a phone", "Yours, or anyone’s at home", () => guideTo("phones")),
-      choice("Print the instructions", "One sheet that anyone at home can follow", () => guideTo("paper")),
-    )],
-  },
   change: {
     title: "What would you like to change?",
     draw: () => [make("div", {},
       ...(state.people.contacts.length ? [choice("What I call someone", "Only you see it", () => guideTo("rename")), choice("Remove someone", "", () => guideTo("remove"))] : []),
       choice("Leave a group or channel", "", () => guideTo("leave")),
-      choice("Add a radio, or use another", "This one is " + (state.radio.name || "not connected yet"), () => guideTo("find")),
+      choice("Add a radio, or use another", "This one is " + (state.radio.name || "not connected yet"), () => guideTo("radio")),
       choice("My own name", localStorage.getItem("my name") || "Not set on this device", () => guideTo("name")),
       choice("How Meshy looks", "Dark colours, or more detail", () => guideTo("look")),
     )],
@@ -206,6 +228,7 @@ const STEPS = {
       choice("It says “Not confirmed”", "", () => guideTo("notConfirmed")),
       choice("A phone can’t open Meshy", "", () => guideTo("phoneHelp")),
       choice("The power is out", "What to switch off, and what to keep", () => guideTo("powerOut")),
+      choice("My radio broke, or is lost", "A new one can take its place", () => guideTo("broken")),
       choice("The computer doesn’t work", "Use the radio with a phone", () => guideTo("withoutPC")),
     )],
   },
@@ -237,118 +260,7 @@ const STEPS = {
     },
   },
 
-  // The radio
-
-  radio: {
-    title: "Let’s connect your radio",
-    draw: () => [
-      say("Your two-way radio (a transceiver) sends and receives your messages. Meshy needs it to do anything."),
-      make("ol", { className: "steps" },
-        make("li", { textContent: "Plug it into USB power, beside the computer that runs Meshy. If it has a little screen, it lights up." }),
-        make("li", { textContent: "Close the MeshCore app on every phone nearby. The radio talks to one thing at a time." })),
-      big("Find my radio", () => guideTo("find", { then: guide.data.then })),
-      other("It’s a brand-new radio", () => guideTo("newRadio")),
-      other("It doesn’t turn on", () => guideTo("darkScreen")),
-    ],
-  },
-  newRadio: {
-    part: "radio",
-    title: "Prepare a new radio, once",
-    draw: () => [
-      say("A new radio needs three things before Meshy can use it. The MeshCore app or website does them, with internet."),
-      make("ol", { className: "steps" },
-        make("li", { textContent: "MeshCore’s companion firmware, for Bluetooth. Some radios are sold with it. If not, install it at flasher.meshcore.io." }),
-        make("li", { textContent: "The same region setting as the people you want to reach. With another one, you hear nobody. Ask a neighbour or your local MeshCore group which it is." }),
-        make("li", { textContent: "A name that your people will recognise." })),
-      quiet("Then close the MeshCore app, so that Meshy can use the radio."),
-      big("It’s ready", () => guideTo("find")),
-    ],
-  },
-  darkScreen: {
-    part: "radio",
-    title: "Give it power",
-    draw: () => [say("Try another USB cable or charger. If it has a battery, let it charge for a few minutes, then press its small RST button once."), big("It’s lit now", () => guideTo("find"))],
-  },
-  find: {
-    part: "radio",
-    title: "Which one is yours?",
-    draw(data) {
-      const box = make("div", { className: "guide" });
-      const use = (transport, where) => () => takeRadio(transport, where, data.then);
-      const look = async () => {
-        again.disabled = true;
-        box.replaceChildren(make("p", { className: "looking", role: "status", textContent: "Looking for radios nearby…" }));
-        const found = await api("POST", "/radio/find").catch((error) => ({ radios: [], ports: [], problem: error.message }));
-        again.disabled = false;
-        if (!box.isConnected) return;
-        const row = (name, about, button, action) => make("li", { className: "found" }, make("div", {}, make("b", { textContent: name }), make("small", { textContent: about })), doing(other(button), action));
-        const near = (signal) => (signal > -60 ? "Very close" : signal > -80 ? "Nearby" : "Further away");
-        const radios = found.radios.map((r) => row(r.name.replace(/^MeshCore-/, ""), `${near(r.signal)} · ${r.paired ? "paired before" : "over Bluetooth"}`, "This one", r.paired ? use("ble", r.address) : async () => guideTo("pin", { radio: r, then: data.then })));
-        const ports = found.ports.filter((p) => p.likely).map((p) => row("On a USB cable", p.name, "This one", use("serial", p.port)));
-        const rest = found.ports.filter((p) => !p.likely).map((p) => row(p.port, p.name, "Try it", use("serial", p.port)));
-        box.replaceChildren(
-          ...(found.problem ? [make("p", { className: "warning", textContent: found.problem })] : []),
-          ...(radios.length || ports.length ? [make("ul", {}, ...radios, ...ports)] : [say("No radio answered. Is its screen lit? Is a phone still connected to it? Bring it closer and look again.")]),
-          ...(rest.length ? [make("details", {}, make("summary", { textContent: "It’s on a cable, but not listed" }), quiet("Only a radio with MeshCore’s USB firmware works over a cable. With the Bluetooth firmware, the cable only gives it power."), make("ul", {}, ...rest))] : []),
-        );
-      };
-      const again = other("Look again", look);
-      setTimeout(look); // once it is on the page
-      return [quiet(state.radio.status === "connected" ? `${state.radio.name} is in use now, so it is not in this list. Another one is added to your list. You choose afterwards whether it becomes the active one.` : "This takes about ten seconds."), box, again];
-    },
-  },
-  pin: {
-    part: "radio",
-    title: "Type its number",
-    draw({ radio, then }) {
-      const pin = field("The six digits on the radio’s screen", { inputMode: "numeric", required: true, maxLength: 7, autocomplete: "off", placeholder: "123456" });
-      return [
-        say(`Look at the screen of ${radio.name.replace(/^MeshCore-/, "")}. It shows a number with six digits. A radio without a screen usually has 123456.`),
-        sheetForm("Connect", [pin.row], async () => {
-          await api("POST", "/radio/pair", { address: radio.address, pin: pin.input.value });
-          await takeRadio("ble", radio.address, then);
-        }, () => {}),
-        quiet("Connecting can take up to a minute."),
-        other("It doesn’t work", () => guideTo("windows", { radio, then })),
-      ];
-    },
-  },
-  windows: {
-    part: "radio",
-    title: "Pair it in Windows instead",
-    draw: ({ then }) => [
-      say("Do this on the computer that runs Meshy."),
-      doing(other("Open Windows’ Bluetooth settings"), () => api("POST", "/radio/windows")),
-      make("ol", { className: "steps" },
-        make("li", { textContent: "Press Add device, then Bluetooth." }),
-        make("li", { textContent: "Choose the name that starts with MeshCore." }),
-        make("li", { textContent: "Type the number on the radio’s screen, and press Connect." })),
-      big("Done. Find it again", () => guideTo("find", { then })),
-    ],
-  },
-  // Another radio is only added. Which one is active is a separate choice.
-  radioAdded: {
-    part: "radio",
-    title: "It’s in Meshy now",
-    draw: ({ radio }) => (radio.now
-      ? [say(`That is ${radio.name}, which is active already.`), big("Good", closeGuide)]
-      : [make("div", { className: "worked" }, pigeon(), make("div", {}, make("b", { textContent: radio.name }), say("It is in your list, and not active yet."))),
-        say(`${state.radio.name || "Your other radio"} stays active until you change it.`),
-        activateButton(radio),
-        other("Set it up first", () => visitRadio(radio)),
-        other("Later", closeGuide)]),
-  },
-  connecting: {
-    part: "radio",
-    title: "Connecting",
-    draw: () => [],
-    live(data) {
-      if (state.radio.status === "connected") return [make("div", { className: "worked" }, pigeon(), make("div", {}, make("b", { textContent: "It’s connected!" }), say(`Your radio is called ${state.radio.name}.`))), big("Continue", () => guideOn())];
-      const parts = [make("p", { className: "looking", role: "status", textContent: "Talking to your radio. This can take a minute…" })];
-      if (state.radio.status === "disconnected" && state.radio.detail) parts.push(quiet(`Last try: ${state.radio.detail}`), other("Help me fix it", () => guideTo("fix")), other("Choose another radio", () => guideTo("find", { then: data.then })));
-      return parts;
-    },
-  },
+  ...RADIO_STEPS, // setup.js
 
   // Setting up, part by part
 
@@ -395,7 +307,7 @@ const STEPS = {
       ];
     },
     live(data) {
-      const added = (data.added ?? []).map((key) => state.people.contacts.find((p) => p.public_key === key)).filter(Boolean);
+      const added = (data.added ?? []).map((key) => contactBy(key)).filter(Boolean);
       const found = state.people.found.filter((p) => p.type === 1).slice(0, 8);
       const before = state.people.contacts.length - added.length;
       return [
@@ -488,11 +400,11 @@ const STEPS = {
         data.people = people;
         refreshGuide();
       }, () => {});
-      const c = state.conversations.find((other) => other.id === data.id);
+      const c = chatBy(data.id);
       return [say(`Invite people to ${c.title}. They get a message with a link that lets them in.`), quiet(INVITE_WARNING)];
     },
     live(data) {
-      const c = state.conversations.find((other) => other.id === data.id);
+      const c = chatBy(data.id);
       const invited = new Map((data.people?.invited ?? []).map((p) => [p.public_key, p]));
       const rows = state.people.contacts.map((p) => {
         const before = invited.get(p.public_key);
@@ -518,7 +430,7 @@ const STEPS = {
     part: "group",
     title: "Let them scan this",
     draw({ id }) {
-      const c = state.conversations.find((other) => other.id === id);
+      const c = chatBy(id);
       const box = make("div", {}, quiet("Loading…"));
       api("GET", `/channels/${id}/key`).then(({ key }) => {
         const link = `meshcore://channel/add?name=${encodeURIComponent(c.title)}&secret=${key}`;
@@ -544,7 +456,7 @@ const STEPS = {
       });
       const groups = privateGroups();
       const people = state.people.contacts;
-      const open = state.conversations.filter((c) => c.active && c.kind === "channel" && c.channel_kind !== "private");
+      const open = state.conversations.filter((c) => c.active && isOpenChannel(c));
       const now = emergency?.target?.id;
       const mark = (id, about) => (id === now ? "Chosen now" : about);
       return [
@@ -604,7 +516,7 @@ const STEPS = {
         box.replaceChildren(...parts);
       }, (error) => box.replaceChildren(make("p", { className: "error", textContent: error.message })));
       const go = () => {
-        localStorage.setItem("guide phones", "done");
+        markPlan("phones");
         guideOn();
       };
       return [
@@ -632,52 +544,19 @@ const STEPS = {
     draw: () => [
       say("Print one sheet that anyone at home can follow, even if they have never used this. It has your radio’s name, the address and the access code. You can add a photo of the radio."),
       big("Open the sheet", () => {
-        localStorage.setItem("guide paper", "done");
+        markPlan("paper");
         location.href = "/card";
       }),
       quiet("Keep it with the radio."),
     ],
   },
-  ready: {
-    title: "You’re ready",
-    draw() {
-      const left = setupLeft();
-      return [
-        make("div", { className: "worked" }, pigeon(), make("div", {}, make("b", { textContent: left.length ? "Good work!" : "All done!" }), say(left.length ? "You can come back for the parts you skipped." : "Practise now and then. Meshy reminds you."))),
-        quiet("Two more things, if you like:"),
-        make("div", {},
-          choice("Use it on your phones", did("phones") ? "Done" : "At home, over Wi-Fi", () => guideTo("phones", { then: "ready" })),
-          choice("Print the instructions", did("paper") ? "Done" : "One sheet that anyone at home can follow", () => guideTo("paper", { then: "ready" }))),
-        big("Finish", () => {
-          if (!left.length) localStorage.setItem("guide setup", "done");
-          closeGuide();
-          drawPlain();
-        }),
-        ...(left.length ? [other("I don’t need the rest", () => {
-          localStorage.setItem("guide setup", "done");
-          closeGuide();
-          drawPlain();
-        })] : []),
-      ];
-    },
-  },
+  // All bulletins, for the basic level. The advanced one has a tab for them.
 
-  // Reports
-
-  report: {
-    title: "What’s happening?",
-    draw: () => [say("Tell others what you see, so that everyone knows more."), ...reportKinds((kind) => guideTo("reportOne", { kind }))],
-  },
-  reportOne: {
-    title: ({ kind }) => REPORTS[kind].question,
-    draw: (data) => reportForm(data, () => (services.length ? guideTo("reports") : closeGuide())),
-  },
   reports: {
     title: "Bulletins",
-    draw: () => [big("Report something", () => guideTo("report")), make("button", { type: "button", className: "plain", textContent: "How bulletins work", onclick: showAboutBulletins })],
+    draw: () => [say("What others have reported. To tell your people something, use Heads up on the first screen."), make("button", { type: "button", className: "plain", textContent: "How bulletins work", onclick: showAboutBulletins })],
     live() {
-      const open = (before) => guideTo("reportOne", before);
-      const rows = [...reportRows(open), ...removedPart((s) => reportRow(s, open))];
+      const rows = [...reportRows(), ...removedPart((s) => reportRow(s))];
       return [...(services.length ? [] : [quiet("Nothing is reported now.")]), ...(rows.length ? [make("ul", { className: "services" }, ...rows)] : [])];
     },
   },
@@ -749,7 +628,7 @@ const STEPS = {
       return [
         make("div", {},
           THEME === "light" ? choice("Darker, for the night", "The same screen in dark colours", set("theme", "dark")) : choice("Lighter, for the day", "The same screen in pink and sage", set("theme", "light")),
-          choice("Show me everything", "The advanced screen, with a map and radio figures. The robot pigeon brings you back.", set("level", "advanced"))),
+          choice("Show me everything", "The advanced screen, with a map and radio figures. The pigeon with the headset brings you back.", set("level", "advanced"))),
         quiet("Only this device changes."),
       ];
     },
@@ -783,7 +662,7 @@ const STEPS = {
   },
   fixLast: {
     title: "Use a phone instead",
-    draw: () => [say("Close Meshy on the computer. On a phone, turn Bluetooth on and open the MeshCore app. Connect to your radio there: your people and groups are on it."), quiet("Restarting the computer also helps sometimes."), other("Pair the radio again", () => guideTo("find"))],
+    draw: () => [say("Close Meshy on the computer. On a phone, turn Bluetooth on and open the MeshCore app. Connect to your radio there: your people and groups are on it."), quiet("Restarting the computer also helps sometimes."), other("Pair the radio again", () => guideTo("find")), other("It’s broken", () => guideTo("broken"))],
     live: () => radioNow(),
   },
   unheard: {
@@ -794,7 +673,7 @@ const STEPS = {
       make("ol", { className: "steps" },
         make("li", { textContent: "Is the antenna screwed on tightly? Never use the radio without it: that can break it." }),
         make("li", { textContent: "Take the radio higher: upstairs, to a window, or outside. Walls, hills and cars get in the way." }),
-        make("li", { textContent: "Did it ever hear anyone? If not, its region setting may be wrong. You can change it in Settings, under your radio. It must be the same as your neighbours’." }),
+        make("li", { textContent: `Did it ever hear anyone? If not, its region setting may be wrong. You can change it ${WHERE_REGION}. It must be the same as your neighbours’.` }),
         make("li", { textContent: "Is the power out? Then the repeaters may be off too, and you only hear radios near you." })),
       big("The power is out", () => guideTo("repeaters")),
       other("Check everything", () => guideTo("checkup")),
@@ -833,8 +712,8 @@ const STEPS = {
         make("li", { textContent: "Keep the radio on. It needs very little: a power bank lasts it a long time." }),
         make("li", { textContent: "The computer needs far more. When its battery runs low, turn it off and use the radio with a phone." }),
         make("li", { textContent: "Your Wi-Fi box is probably off, so phones can’t open Meshy. The computer itself still can." }),
-        ...(BULLETINS ? [make("li", { textContent: "Report the power cut, so that others know how far it reaches." })] : [])),
-      ...(BULLETINS ? [big("Report it", () => guideTo("reportOne", { kind: "power", state: "out" }))] : []),
+        make("li", { textContent: ADVANCED ? "Report the power cut, so that others know how far it reaches." : "Tell others where the power is out, with Heads up on the first screen." })),
+      ...(ADVANCED ? [big("Report it", () => addBulletin({ title: "Power is out", symbol: "power" }))] : []),
       other("Use the radio with a phone", () => guideTo("withoutPC")),
       other("I hear nobody", () => guideTo("repeaters")),
     ],
@@ -871,7 +750,7 @@ const STEPS = {
         make("li", { textContent: "Is your antenna screwed on? Never use the radio without it: that can break it." }),
         make("li", { textContent: "Their radio must be on, and near someone who looks at it. Agree on times to check." }),
         make("li", { textContent: "Put your radio higher up, or by a window. This often helps most." }),
-        make("li", { textContent: "Both radios need the same region setting. It is in Settings, under your radio. If you hear nobody at all, check that first." }),
+        make("li", { textContent: `Both radios need the same region setting. It is ${WHERE_REGION}. If you hear nobody at all, check that first.` }),
         make("li", { textContent: "In a group, “Sent” only means that it left your radio. To one person, “Delivered” means that it arrived." }),
         make("li", { textContent: "New to each other? Both of you need the other as a contact." })),
       big("Practise with someone", () => guideTo("practice")),
@@ -925,7 +804,11 @@ function checks(health) {
   else if (!health.network) add("poor", "Phones at home", "The computer is on no network, so phones can’t open Meshy. Is the Wi-Fi box on?", "phoneHelp");
   else add("good", "Phones at home", "The computer is on your network.");
   if (health.free_mb < 500) add(health.free_mb < 50 ? "bad" : "poor", "Room on this computer", `Only ${health.free_mb} MB is free. Meshy can’t save messages when it is full.`);
-  if (!did("paper")) add("poor", "The printed sheet", "You may need it when no screen works.", "paper", "Print it");
+  const { backup } = health;
+  if (!backup && !noRadio()) add("poor", "A backup of the radio", "There is none. If the radio breaks, you start again as somebody new.", "backup", "Save it");
+  else if (backup?.new_groups) add("poor", "A backup of the radio", `Saved ${daysAgo(backup.at)}. Since then you joined ${countWords(backup.new_groups, "group or channel", "groups and channels")}.`, "backup", "Save it again");
+  else if (backup) add("good", "A backup of the radio", `Saved ${daysAgo(backup.at)}.`);
+  if (!isDone.paper()) add("poor", "The printed sheet", "You may need it when no screen works.", "paper", "Print it");
   return found;
 }
 

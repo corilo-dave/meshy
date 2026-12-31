@@ -21,7 +21,8 @@ CREATE TABLE IF NOT EXISTS contacts (
     hops INTEGER,
     lat REAL,
     lon REAL,
-    path TEXT
+    path TEXT,
+    heard_at INTEGER
 );
 CREATE TABLE IF NOT EXISTS heard_repeaters (
     public_key TEXT PRIMARY KEY, name TEXT NOT NULL, lat REAL, lon REAL
@@ -127,6 +128,7 @@ ADDED = (
     ("messages", "sent_at", "INTEGER"),
     ("messages", "author", "TEXT"),
     ("found_people", "type", "INTEGER NOT NULL DEFAULT 1"),
+    ("contacts", "heard_at", "INTEGER"),
 )
 
 SESSION_SECONDS = 365 * 24 * 3600
@@ -186,19 +188,30 @@ class Database:
 
     def save_contacts(self, contacts: list[Contact]) -> None:
         """Replace the list, and give messages from unknown senders to people now known."""
-        before = {c["public_key"]: c["name"] for c in self._all("SELECT * FROM contacts")}
+        before = {c["public_key"]: c for c in self._all("SELECT * FROM contacts")}
+        now = int(time.time())
+
+        def heard_at(c: Contact) -> int | None:
+            """By this PC's clock, because those of radios are often wrong: a new time in the
+            announcement means that a new one came in since the last look."""
+            old = before.get(c.public_key)
+            if not old:
+                return None
+            return old["heard_at"] if old["last_advert"] == c.last_advert else now
+
         with self._transaction():
             for c in contacts:
-                if c.type == 1 and before.get(c.public_key, c.name) != c.name:
-                    self._log_name(c.public_key, "radio", before[c.public_key], c.name)
+                old = before.get(c.public_key)
+                if c.type == 1 and old and old["name"] != c.name:
+                    self._log_name(c.public_key, "radio", old["name"], c.name)
             self.sql.execute("DELETE FROM contacts")
             self.sql.executemany(
                 "INSERT OR REPLACE INTO contacts (public_key, name, type, last_advert, hops,"
-                " lat, lon, path) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                " lat, lon, path, heard_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 [
                     (c.public_key, c.name, c.type, c.last_advert, c.hops)
                     + (c.position or (None, None))
-                    + (" ".join(c.path),)
+                    + (" ".join(c.path), heard_at(c))
                     for c in contacts
                 ],
             )
@@ -244,12 +257,18 @@ class Database:
         for row in rows:
             # An announcement carries the time of their clock, which can be wrong.
             row["last_heard"] = max(
-                min(row["last_advert"], now),
+                row["heard_at"] or min(row["last_advert"], now),
                 row["last_message_at"] or 0,
                 row["last_delivered_at"] or 0,
             )
             row["added_at"] = int(row["added_at"]) if row["added_at"] else None
         return self._named(sorted(rows, key=lambda row: -row["last_heard"]))
+
+    def nicknames(self) -> dict[str, str]:
+        return {row["public_key"]: row["name"] for row in self._all("SELECT * FROM nicknames")}
+
+    def has_messages(self) -> bool:
+        return self._one("SELECT 1 FROM messages LIMIT 1") is not None
 
     def set_nickname(self, key: str, name: str) -> None:
         """The owner's own name for someone. The radio cannot keep it: each announcement
@@ -282,7 +301,7 @@ class Database:
 
     def _named(self, rows: list[dict], field: str = "name") -> list[dict]:
         """Put nicknames in place of the names that radios give themselves."""
-        nicknames = {n["public_key"]: n["name"] for n in self._all("SELECT * FROM nicknames")}
+        nicknames = self.nicknames()
         for row in rows:
             row["radio_name"] = row[field]
             row["nickname"] = nicknames.get(row["public_key"], "")
@@ -340,7 +359,7 @@ class Database:
         )
         for row in rows:
             row["latest"] = self._latest_readings(row["public_key"])
-            row["facts"] = self.repeater_facts(row["public_key"]) if row["type"] == 2 else {}
+            row["facts"] = self.repeater_facts(row["public_key"]) if row["type"] in (2, 3) else {}
         return rows
 
     def repeater_facts(self, key: str) -> dict:
@@ -715,6 +734,17 @@ class Database:
             "WHERE direction = 'in' AND invite IS NULL AND conversation_id LIKE 'dm-%'"
             " AND text LIKE '%meshcore://channel/add%'"
         )
+
+    def invites_received(self) -> list[dict]:
+        """Those in private messages, the latest first. In a channel anyone could post one."""
+        return self._messages(
+            "WHERE direction = 'in' AND invite IS NOT NULL AND conversation_id LIKE 'dm-%'"
+            " ORDER BY id DESC LIMIT 50"
+        )
+
+    def latest_id(self, conversation: str) -> int:
+        where = "SELECT coalesce(max(id), 0) AS id FROM messages WHERE conversation_id = ?"
+        return self._one(where, conversation)["id"]
 
     def replace_link(self, id: int, text: str, invite: dict | None, key: str) -> None:
         if not invite:

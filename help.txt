@@ -43,6 +43,9 @@ THE RADIO DOES NOT CONNECT
 4. Turn Bluetooth on this computer off and on again.
 5. Restart the computer.
 
+Is the radio broken, or lost? With a backup file, a new one takes its place. In Meshy:
+Settings, Set up a new radio, My radio broke.
+
 
 USE A PHONE INSTEAD, WITHOUT THIS COMPUTER
 

@@ -220,12 +220,10 @@ async def test_sharing_one(chat):
         assert ALICE not in str(mine)
 
 
-def test_the_page_offers_the_same_states():
+def test_the_page_still_draws_every_older_state():
     script = (Path(bulletins.__file__).parent / "static" / "services.js").read_text("utf-8")
     for word, states in bulletins.STATES.items():
-        line = re.search(rf"^  {word.lower()}: {{ title.*$", script, re.M)[0]
-        offered = re.findall(r'\["([^"]+)", "[^"]+", "(\w+)"\]', line)
-        assert dict(offered) == states, word
+        assert re.search(rf"^  {word.lower()}: {{ title.*$", script, re.M), word
         for state in states:
             assert re.search(rf'{word.lower()}: {{[^}}]*"?{state}"?: "', script), (word, state)
 
@@ -321,12 +319,13 @@ async def test_our_report_stays_listed_when_it_fails(chat):
         await until(lambda: bulletins.overview(chat.db)[0]["got"])
 
 
-def test_the_two_sets_offer_what_exists():
+def test_both_topics_offer_pins_that_exist():
     script = (Path(bulletins.__file__).parent / "static" / "services.js").read_text("utf-8")
-    sets = script[script.index("const SETS") : script.index("const reportSet")]
-    offered = set(re.findall(r'"(\w+)"', sets))
-    # Telemetry is about one message, so it starts from there.
-    assert offered == {kind.lower() for kind in bulletins.KINDS} - {"telemetry"}
+    pins = script[script.index("const PINS") : script.index("/** One shade each")]
+    offered = re.findall(r'"(\w+)"', pins)
+    assert set(offered) <= set(bulletins.SYMBOLS) and offered.count("pin") == 2
+    colours = re.search(r"const PIN_COLOURS = {(.*)}", script)[1]
+    assert tuple(re.findall(r"(\w+): ", colours)) == bulletins.COLOURS
     fast = re.search(r"const FAST = \[(.*)\];", script)[1]
     assert tuple(re.findall(r'"(\w+)"', fast.upper())) == bulletins.FAST
 
@@ -352,7 +351,7 @@ def test_a_notice_in_ones_own_words():
     assert read["values"] == {"title": "Lane out south", "symbol": "bridge", "note": "use Cambie"}
     # A symbol that only a newer Meshy knows stays readable.
     newer = bulletins.read("NOTICE - Main St: Loose dog (dog) | 3h")["values"]
-    assert (newer["title"], newer["symbol"]) == ("Loose dog (dog)", "info")
+    assert (newer["title"], newer["symbol"]) == ("Loose dog (dog)", "pin")
     empty = bulletins.write("notice", "Main St", {"title": " "}, None, None, None)
     assert bulletins.read(empty) is None
 
@@ -381,5 +380,63 @@ async def test_two_notices_at_one_place(chat):
 
 def test_the_page_offers_the_same_symbols():
     script = (Path(bulletins.__file__).parent / "static" / "services.js").read_text("utf-8")
-    block = script[script.index("const SYMBOLS") : script.index("const LEVEL_COLOR")]
+    block = script[script.index("const SYMBOLS") : script.index("const PINS")]
     assert re.findall(r'(\w+): \["', block) == list(bulletins.SYMBOLS)
+
+
+def test_a_name_on_a_pin_is_enough():
+    values = {"title": "Road closed", "symbol": "pin", "colour": None, "note": ""}
+    text = bulletins.write("notice", "", values, 24, None, (49.281, -123.12))
+    assert text == "NOTICE - Map pin: Road closed | 24h @49.281,-123.120"
+    read = bulletins.read(text)
+    assert read["values"] == {"title": "Road closed", "symbol": "pin", "note": ""}
+    end = bulletins.write_end(read)
+    assert end == "NOTICE - Map pin, Road closed: no longer applies | ended"
+    assert bulletins.read(end)["withdrawn"]
+    assert bulletins.write("notice", "", values, None, None, None).startswith("NOTICE - Somewhere:")
+
+
+def test_everything_that_can_be_added_to_it():
+    values = {"title": "Flood", "symbol": "water", "colour": "red", "within": 1, "note": "go up"}
+    text = bulletins.write("alert", "Main St", values, 6, None, None)
+    assert text == "ALERT - Main St: Flood (water), red, within 1 km, go up | 6h"
+    read = bulletins.read(text)
+    assert read["values"] == {**values, "level": "bad"} and read["kind"] == "alert"
+
+
+@scenario
+async def test_one_bulletin_through_all_its_changes(chat):
+    async with chat.running():
+        for second, text in enumerate(
+            (
+                "NOTICE - Map pin: Road closed | 24h @49.281,-123.120",
+                "ALERT - Map pin: Road closed, within 1 km | 24h @49.281,-123.120",
+                "NOTICE - Main St: Road open, formerly Road closed, one lane | 6h @49.281,-123.120",
+                "NOTICE - Map pin: Free soup | 24h",
+                "NOTICE - Map pin: Road closed | 3h @49.300,-123.000",
+            ),
+            1,
+        ):
+            chat.radio.deliver(said(text, second))
+        await until(lambda: len(chat.texts(PUBLIC)) == 5)
+        second_road, soup, road = bulletins.overview(chat.db)
+        titles = [v["values"]["title"] for v in road["history"]]
+        assert titles == ["Road closed", "Road closed", "Road open"]
+        # It stays the same bulletin, so that a page that shows it can follow it.
+        assert road["first"] == road["history"][0]["id"] != road["id"]
+        assert [v["kind"] for v in road["history"]] == ["notice", "alert", "notice"]
+        assert road["values"]["was"] == "Road closed" and road["values"]["note"] == "one lane"
+        # A later one of the old name is another bulletin.
+        assert len(second_road["history"]) == len(soup["history"]) == 1
+        chat.radio.deliver(said("NOTICE - Main St, Road open: no longer applies | ended", 9))
+        await until(lambda: len(chat.texts(PUBLIC)) == 6)
+        assert [s["values"]["title"] for s in bulletins.overview(chat.db)] == [
+            "Road closed",
+            "Free soup",
+        ]
+
+
+def test_a_new_name_says_what_it_was():
+    values = {"title": "Road open", "was": "Road closed", "note": "one lane"}
+    text = bulletins.write("notice", "", values, 6, None, None)
+    assert text == "NOTICE - Somewhere: Road open, formerly Road closed, one lane | 6h"

@@ -88,6 +88,13 @@ class Alerts:
             return
         if key in self._loud and key not in self.calls:
             return  # an update of an alert that someone here has seen
+        was = (message["service"] or {}).get("values", {}).get("was", "")
+        for old in [one for one in self._loud if was and one[:3] == key[:3]]:
+            if old[-1].endswith(f", {was.casefold()}"):  # the same alert under another name
+                self._loud.discard(old)
+                self._loud.add(key)
+                if not self.calls.pop(old, None):
+                    return  # someone here has seen it
         new = key not in self._loud
         self._loud.add(key)
         self.calls[key] = {
@@ -112,9 +119,14 @@ class Alerts:
             if report["withdrawn"]:
                 return key, True, {}
             values = report["values"]
-            words = ", ".join(filter(None, (report["place"], values["note"])))
+            place = report["place"] if report["place"] not in bulletins.NO_PLACE else ""
+            words = ", ".join(filter(None, (place, values["note"])))
             title = f"Alert: {values['title']}"
             return key, False, {"kind": "alert", "title": title, "text": words, "from": sender}
+        if bulletins.is_report(report) and report["kind"] == "notice":
+            # Its sender turned the alarm off. For any other notice there is nothing to end.
+            name = bulletins.name_of(report).casefold()
+            return ("alert", message["sender_name"] or "", name), True, {}
         check_in = read_check_in(message["text"])
         if not check_in or check_in[0] in ("test", "heads"):
             return None

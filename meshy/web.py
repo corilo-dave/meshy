@@ -28,7 +28,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, Response
 from pydantic import BaseModel, Field
 
-from . import alerts, bulletins, health, radio, regions
+from . import alerts, backup, bulletins, health, radio, regions
 from .alerts import pc_speaker
 from .awake import pc_power
 from .config import Config
@@ -36,9 +36,10 @@ from .db import SESSION_SECONDS, Database
 from .emergency import Emergency
 from .fake_radio import DemoRadio
 from .groups import Groups
-from .radio_setup import RadioSetup, open_windows_settings
+from .radio_setup import RadioSetup, open_windows_settings, usb_ports
 from .radios import COLOURS, Radios
 from .service import ChatService, Refused
+from .updates import Updates, flasher_answers
 from .version import version
 
 log = logging.getLogger("meshy")
@@ -133,6 +134,14 @@ class Nickname(BaseModel):
     name: str = Field(max_length=200)
 
 
+class BackupFile(BaseModel):
+    text: str = Field(max_length=backup.MOST_BYTES)
+
+
+class RestoreFrom(BackupFile):
+    whole: bool  # who the radio is as well, and not only its groups and people
+
+
 class RadioColour(BaseModel):
     colour: Literal["", *COLOURS]
 
@@ -181,6 +190,8 @@ class ReportValues(BaseModel):
     state: str | None = Field(default=None, max_length=20)
     title: str | None = Field(default=None, max_length=30)  # what a notice says
     symbol: Literal[bulletins.SYMBOLS] | None = None
+    colour: Literal[bulletins.COLOURS] | None = None
+    was: str | None = Field(default=None, max_length=30)  # its title before
     temperature: float | None = Field(default=None, ge=-60, le=60)
     sky: Literal[bulletins.SKIES] | None = None
     wind: int | None = Field(default=None, ge=0, le=400)
@@ -368,7 +379,13 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
             print_welcome(app.state.code, *welcome)
         radios.start()
         radios.awake.start()
+        port = welcome[1] if welcome else config.web.port
+        path = database_path(config)
+        updates = {} if not pretend else {"root": None}
+        app.state.updates = Updates(radios.home, hub.publish, path, port, **updates)
+        app.state.updates.start()
         yield
+        app.state.updates.close()
         await radios.close()
 
     # The docs pages load files from a CDN, and this app must work offline.
@@ -462,6 +479,8 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
         return {
             "alert": app.state.radios.alerts.overview(),
             "awake": app.state.radios.awake.overview(),
+            "update": app.state.updates.overview(),
+            "plan": app.state.radios.plan(),
             "on_pc": _on_this_pc(request),
             "radio": chat().radio_state(),
             "radios": app.state.radios.overview(),
@@ -471,6 +490,7 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
             "simulated": config.radio.transport == "fake",
             "conversations": chat().conversations(),
             "people": chat().people(),
+            "invites": chat().open_invites(),
             "signals": list(chat().signals),
             "maps": {
                 "world": (maps / "world.pmtiles").is_file(),
@@ -495,6 +515,19 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
     async def set_awake(body: Marked) -> None:
         app.state.radios.awake.set_wanted(body.marked)
 
+    @api.put("/plan/{part}", status_code=204)
+    async def mark_plan(part: Literal["phones", "paper", "rest"], body: Marked) -> None:
+        app.state.radios.mark_plan(part, body.marked)
+
+    @api.put("/update", status_code=204)
+    async def look_for_updates(body: Marked) -> None:
+        app.state.updates.set_wanted(body.marked)
+
+    @api.post("/update", status_code=202)
+    async def install_update() -> dict:
+        app.state.updates.install()
+        return app.state.updates.overview()
+
     @api.get("/health")
     async def check() -> dict:
         phones = phone_addresses(*(welcome or (config.web.host, config.web.port)))
@@ -512,6 +545,19 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
     @api.post("/radio/pair", status_code=204)
     async def pair_radio(body: Pairing) -> None:
         await app.state.radios.setup.pair(body.address, body.pin.replace(" ", ""))
+
+    @api.get("/radio/ports")
+    async def radio_ports(request: Request) -> dict:
+        """What is on a USB cable now. A cable without data shows nothing."""
+        pretend = app.state.radios.setup.fake
+        ports = [{"port": "COM0", "name": "Simulated radio", "likely": True}]
+        return {"ports": ports if pretend else usb_ports(), "here": _on_this_pc(request)}
+
+    @api.get("/radio/online")
+    async def flasher_online() -> dict:
+        if app.state.radios.setup.fake:
+            return {"online": True}
+        return {"online": await asyncio.to_thread(flasher_answers)}
 
     @api.put("/radio", status_code=204)
     async def choose_radio(body: RadioChoice) -> None:
@@ -668,6 +714,10 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
     async def accept(id: int) -> dict:
         return await chat().accept(id)
 
+    @api.post("/messages/{id}/decline", status_code=204)
+    async def decline(id: int) -> None:
+        chat().decline_invite(id)
+
     @api.delete("/messages/{id}", status_code=204)
     async def cancel(id: int) -> None:
         chat().cancel(id)
@@ -748,6 +798,10 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
     async def invite(id: str, body: Invite) -> dict:
         return groups().invite(id, body.public_key, body.how, body.client_id)
 
+    @api.get("/contacts/{key}/groups")
+    async def groups_of_person(key: str) -> dict:
+        return {"groups": groups().of_person(key)}
+
     @api.get("/channels/{id}/people")
     async def group_people(id: str) -> dict:
         return groups().people(id)
@@ -797,6 +851,24 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
     @api.put("/radios/{id}/region", status_code=204)
     async def set_radio_region(id: int, body: Nickname) -> None:
         await app.state.radios.configure(id, "region", region=body.name)
+
+    # A POST, though it changes nothing on the radio: the answer has its keys.
+    @api.post("/radios/{id}/backup")
+    async def back_up_radio(id: int) -> dict:
+        return await app.state.radios.back_up(id)
+
+    @api.post("/backup/read")
+    async def read_backup(body: BackupFile) -> dict:
+        return app.state.radios.inspect(backup.read(body.text))
+
+    @api.post("/radios/{id}/restore", status_code=202)
+    async def restore_radio(id: int, body: RestoreFrom) -> dict:
+        app.state.radios.restore(id, backup.read(body.text), body.whole)
+        return app.state.radios.restoring
+
+    @api.get("/restore")
+    async def restore_progress() -> dict:
+        return {"restore": app.state.radios.restoring}
 
     @api.post("/advert", status_code=204)
     async def advert() -> None:

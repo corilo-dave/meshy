@@ -138,3 +138,21 @@ async def test_without_sound_it_is_still_shown(chat):
 def test_the_sound_is_there():
     with wave.open(str(alerts.SOUND)) as sound:
         assert 1.5 < sound.getnframes() / sound.getframerate() < 6
+
+
+@scenario
+async def test_an_alert_that_changes(chat):
+    async with chat.running():
+        alarm, played = listen(chat)
+        chat.radio.deliver(dm("ALERT - Map pin: Flood | 6h", now()))
+        await until(lambda: len(alarm.overview()["calls"]) == 1)
+        alarm.seen()
+        # Under another name it is still the one that somebody here has seen.
+        chat.radio.deliver(dm("ALERT - Map pin: Big flood, formerly Flood | 6h", now() + 1))
+        await until(lambda: len(chat.texts(DM)) == 2)
+        assert played == [True, False] and not alarm.overview()["calls"]
+        chat.radio.deliver(dm("ALERT - Map pin: Fire | 6h", now() + 2))
+        await until(lambda: len(alarm.overview()["calls"]) == 1)
+        chat.radio.deliver(dm("NOTICE - Map pin: Fire | 6h", now() + 3))  # no alarm any more
+        await until(lambda: not alarm.overview()["calls"])
+        assert played == [True, False, True, False]

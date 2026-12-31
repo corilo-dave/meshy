@@ -1,9 +1,10 @@
 /* The simple level: one screen, and the guide. */
-[data-level=simple] :is(#list, #home, #radio, #map, #chat-map, #open-filter, #bulletin) { display: none !important; }
+[data-level=simple] :is(#list, #home, #people-page, #map, #chat-map, #open-filter, #bulletin) { display: none !important; }
 [data-level=advanced] #plain { display: none !important; }
 /* In a chat, only the way back and the words. The guide does the rest. */
 [data-level=simple] :is(#open-channel, #edit-name, #open-group) { display: none !important; }
-[data-bulletins=off] #add-bulletin { display: none !important; }
+/* Bulletins are only read here. */
+[data-level=simple] #add-bulletin { display: none !important; }
 [data-level=simple] #chat-title.only-heard { display: block; }
 
 #plain { grid-row: 2; grid-column: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--page); }
@@ -18,9 +19,6 @@
 .status-panel b { font: 700 24px/1.1 var(--panel-font); }
 .status-panel.alarm b { color: var(--bad); }
 .status-panel > .secondary { flex: 1 0 100%; margin-bottom: 5px; }
-.status-panel .cog { flex: none; display: grid; place-items: center; width: 40px; height: 40px; min-height: 0; border-radius: 8px; color: var(--quiet); }
-.status-panel .cog svg { width: 22px; height: 22px; stroke-width: 1.8; }
-.status-panel .cog[aria-current] { background: var(--accent); color: var(--on-accent); }
 @media (hover: hover) and (min-width: 48rem) { .words:hover b { text-decoration: underline; text-decoration-color: var(--accent); text-underline-offset: .2em; } }
 /* The pigeon itself is what one presses. Its double shows where that leads. */
 .scene { position: relative; flex: none; align-self: end; padding: 18px 24px 0 0; }
@@ -29,8 +27,8 @@
 .pigeon-button .double, .pigeon-button:is(:active, :focus-visible) .pigeon:not(.double) { visibility: hidden; }
 .pigeon-button:is(:active, :focus-visible) .double { visibility: visible; }
 @media (hover: hover) {
-  .pigeon-button:hover .pigeon:not(.double) { visibility: hidden; }
-  .pigeon-button:hover .double { visibility: visible; }
+  html:not([data-switched]) .pigeon-button:hover .pigeon:not(.double) { visibility: hidden; }
+  html:not([data-switched]) .pigeon-button:hover .double { visibility: visible; }
 }
 .sky-button { position: absolute; top: 0; right: 0; display: grid; place-items: start end; width: 40px; height: 40px; min-height: 0; padding: 3px 3px 0 0; }
 .sky-button svg { width: 27px; height: 27px; stroke: var(--due); fill: var(--due); fill-opacity: .35; }
@@ -65,7 +63,9 @@
 #open-guide small { color: var(--quiet); }
 #open-guide b { font: 700 1.0625rem/1.25 var(--label); }
 #plain-rows { display: contents; }
-#plain-urgent, #plain-news { display: grid; gap: .6rem; }
+#plain-urgent, #plain-news, #plain-news section { display: grid; gap: .6rem; }
+#plain-news h2 { margin: .4rem 0 0; font: 700 1.15rem/1.2 var(--label); }
+#plain-news section span { white-space: normal; }
 :is(#plain-urgent, #plain-news):empty { display: none; }
 
 #practise { display: grid; gap: .5rem; padding: .9rem; border: 1.5px solid var(--edge); border-radius: var(--round-large); background: var(--panel); }
@@ -94,14 +94,16 @@
 #tell p:empty { display: none; }
 #tell-labels { display: grid; grid-template-columns: repeat(3, 1fr); gap: .4rem; }
 .label { display: flex; align-items: center; justify-content: center; gap: .4rem; padding: 0 .3rem; border: 1.5px solid var(--edge); font-size: .9375rem; font-weight: 600; white-space: nowrap; }
-.label::before { content: ""; flex: none; width: .7rem; height: .7rem; background: currentcolor; }
-.label.ok { color: var(--good); }
+.label::before { content: ""; flex: none; width: .75rem; height: .75rem; background: var(--shade); }
+/* One shade for light and dark, on the shape and the edge. The words stay readable in ink. */
+.label.ok { --shade: #3a9b60; }
 .label.ok::before { border-radius: 50%; }
-.label.heads { color: var(--warn); }
+.label.heads { --shade: #e1ad01; }
 .label.heads::before { clip-path: polygon(50% 0, 100% 100%, 0 100%); }
-.label.help { color: var(--bad); }
-.label[aria-pressed=true] { border-color: currentcolor; box-shadow: inset 0 0 0 1.5px currentcolor; background: var(--raised); }
-#tell-preview, #tell-left { font-size: .875rem; color: var(--quiet); }
+.label.help { --shade: #dc3b30; }
+.label[aria-pressed=true] { border-color: var(--shade); box-shadow: inset 0 0 0 1.5px var(--shade); background: var(--raised); }
+#tell-help, #tell-left, #tell-preview small { font-size: .875rem; color: var(--quiet); }
+#tell-preview .key { margin: .2rem 0 0; padding: .5rem .8rem; font-size: .9375rem; line-height: 1.45; }
 #tell-sent { color: var(--good); font-weight: 600; }
 #tell-sent .plain { min-height: 0; padding: 0; text-decoration: underline; }
 @media (max-width: 47.99rem) {
@@ -111,7 +113,7 @@
   #tell { padding: .7rem; }
   #tell:not(.started) #tell-send { display: none; } /* so that the list below is in sight */
 }
-#plain-do .no-911 { font-size: .8125rem; color: var(--quiet); }
+#tell-box .no-911 { font-size: .8125rem; color: var(--quiet); }
 .pick-people { display: grid; gap: .5rem; max-height: 16rem; overflow-y: auto; }
 #guide-body .pick-people .switch { display: flex; }
 .far-away[open] { display: grid; gap: .9rem; }
@@ -128,15 +130,8 @@
 #guide-body label { display: grid; gap: .3rem; font-weight: 600; }
 #guide-body h3 { font-size: 1.0625rem; }
 
-/* The menu under the cog */
+/* Menus */
 .menu { position: fixed; z-index: 5; display: grid; gap: .7rem; width: 17rem; padding: .9rem; border: 1px solid var(--line); border-radius: var(--round-large); background: var(--panel); box-shadow: 0 8px 30px var(--shadow); }
-.menu-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 0; }
-.menu-pair span { grid-column: 1 / -1; margin-bottom: .25rem; font-size: .875rem; color: var(--quiet); }
-.menu-pair button { border: 1.5px solid var(--edge); font-weight: 600; }
-.menu-pair button:first-of-type { border-radius: var(--round) 0 0 var(--round); border-right: 0; }
-.menu-pair button:last-of-type { border-radius: 0 var(--round) var(--round) 0; }
-.menu-pair [aria-pressed=true] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
-.menu-page { border-top: 1px solid var(--line); border-radius: 0; padding-top: .3rem; color: var(--accent); font-weight: 600; text-align: left; }
 
 /* The settings page, at both levels */
 #settings { display: none; grid-row: 2; grid-column: 1; min-width: 0; min-height: 0; flex-direction: column; background: var(--page); }
@@ -147,18 +142,8 @@
 #settings-body { flex: 1; min-height: 0; overflow-y: auto; padding: 1.1rem max(1rem, env(safe-area-inset-right)) calc(1.5rem + env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left)); }
 #settings-body > div { display: grid; gap: 1.5rem; max-width: 34rem; margin: 0 auto; }
 /* The setting that a link elsewhere led to */
-#settings-body .pointed { outline: 3px solid var(--rose); outline-offset: -3px; background: var(--blush); }
 #settings-body h3 { margin: 0 0 .5rem; font-size: .9375rem; color: var(--quiet); }
 /* The radio comes first and is the largest thing here: all else depends on it. */
-.settings-radio { display: grid; justify-items: start; padding: 1.1rem; border-radius: var(--round-large); background: var(--honey); }
-.settings-radio.working { background: var(--sky); }
-#settings-body .settings-radio h3 { margin: 0; color: inherit; }
-.settings-name { max-width: 100%; font: 700 1.75rem/1.2 var(--label); overflow-wrap: anywhere; }
-.settings-state { display: flex; align-items: center; gap: .5rem; }
-.settings-state::before { content: ""; width: .7rem; height: .7rem; background: var(--due); }
-.working .settings-state::before { border-radius: 50%; background: var(--good); }
-.settings-radio .primary { width: 100%; margin-top: .8rem; }
-.settings-radio .plain { padding: 0; font-weight: 600; }
 .settings-card { border: 1px solid var(--line); border-radius: var(--round-large); background: var(--panel); overflow: hidden; }
 .settings-card > * { padding: .75rem 1.1rem; }
 .settings-card .switch { border-bottom: 1px solid var(--line); }
@@ -216,3 +201,26 @@
   #guide-body { padding-top: 1.8rem; }
   #plain { border-right: 1px solid var(--line); }
 }
+
+/* Setting up a radio, and its backup */
+.steps a { color: var(--accent); font-weight: 600; overflow-wrap: anywhere; }
+.all-good { padding-left: 1.6rem; position: relative; color: var(--good); font-weight: 600; }
+.all-good::before { content: ""; position: absolute; left: .35rem; top: .3em; width: .4rem; height: .75rem; border: solid; border-width: 0 2.5px 2.5px 0; transform: rotate(45deg); }
+.backup-card { display: grid; gap: .3rem; padding: .9rem 1rem; border: 1.5px solid var(--edge); border-radius: var(--round); background: var(--panel); }
+.backup-card b { font: 700 1.15rem/1.2 var(--label); }
+.backup-card small { color: var(--quiet); }
+#guide-body .way { display: flex; flex-direction: row; align-items: flex-start; gap: .7rem; padding: .8rem 1rem; border: 1.5px solid var(--edge); border-radius: var(--round); background: var(--panel); cursor: pointer; }
+.way:has(:checked) { border-color: var(--accent); }
+#guide-body .way input { flex: none; width: 1.25rem; height: 1.25rem; min-height: 0; margin: .15rem 0 0; accent-color: var(--accent); }
+.way small { display: block; color: var(--quiet); font-weight: 400; }
+
+/* The plan: a list of what is done, and what comes next */
+.line.next-step { border-color: transparent; background: var(--raised); }
+.line.next-step b { color: var(--accent); }
+.choice.part { position: relative; padding-left: 3rem; }
+.part > i { position: absolute; left: .35rem; top: .8rem; display: grid; place-items: center; width: 1.7rem; height: 1.7rem; border: 1.5px solid var(--edge); border-radius: 50%; color: var(--quiet); font: 700 .875rem/1 var(--label); }
+.part.is-next > i { border-color: var(--accent); background: var(--accent); color: var(--panel); }
+.part.is-done > i { border-color: transparent; background: var(--raised); }
+.part.is-done > i::before { content: ""; width: .4rem; height: .75rem; margin-top: -.15rem; border: solid var(--good); border-width: 0 2.5px 2.5px 0; transform: rotate(45deg); }
+#more-figures summary { cursor: pointer; font-weight: 600; color: var(--accent); }
+#more-figures[open] summary { margin-bottom: .7rem; }

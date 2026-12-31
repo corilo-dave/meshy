@@ -1,10 +1,16 @@
 "use strict";
 
 // The home page of the basic screen has two jobs: finding your people, and letting them know.
-// Anything else is behind one button. Loaded before app.js, which provides the helpers.
+// Anything else is behind one button. The form to let them know is on the advanced one as well. Loaded before app.js, which provides the helpers.
 
 const LABELS = { ok: "I’m OK", heads: "Heads up", help: "I need help" };
 const LABEL_HINTS = { ok: "Where you are, who is with you", heads: "What they should know", help: "What you need, and where you are" };
+const LABEL_HELP = {
+  "": "A label makes it stand out, and is not needed.",
+  ok: "Say where you are, and who is with you.",
+  heads: "A warning. It sounds no alarm. Say what they should know.",
+  help: "It sounds an alarm in every Meshy that gets it. Say what you need, and where you are.",
+};
 let quickLabel = ""; // the quick label on the message, if any
 let tellId = null; // {text, id}: so that pressing Send twice sends one message
 let told = null; // {to, title}: what was just sent, until the next one is written
@@ -16,8 +22,8 @@ function tellChoices() {
   const groups = channels.filter((c) => c.channel_kind === "private");
   return {
     groups: groups.map((c) => [c.id, c.title]),
-    people: state.people.contacts.map((p) => [`dm-${p.public_key}`, p.name || "No name"]),
-    open: channels.filter((c) => c.channel_kind !== "private").map((c) => [c.id, c.title]),
+    people: state.people.contacts.map((p) => [`dm-${p.public_key}`, nameAndRadio(p), p.name]),
+    open: channels.filter(isOpenChannel).map((c) => [c.id, c.title]),
     first: usual ?? groups[0]?.id ?? "",
   };
 }
@@ -33,14 +39,14 @@ function tellText() {
 }
 
 function drawTell() {
-  if (ADVANCED || !state || !emergency) return;
+  if (!state || !emergency) return;
   const { groups, people, open, first } = tellChoices();
   const list = $("tell-to");
   const key = JSON.stringify([groups, people, open, first]);
   if (list.dataset.key !== key) {
     const before = list.dataset.touched ? list.value : "";
     list.dataset.key = key;
-    const part = (title, rows) => (rows.length ? [make("optgroup", { label: title }, ...rows.map(([value, name]) => make("option", { value, textContent: name, data: { name } })))] : []);
+    const part = (title, rows) => (rows.length ? [make("optgroup", { label: title }, ...rows.map(([value, words, name = words]) => make("option", { value, textContent: words, data: { name } })))] : []);
     list.replaceChildren(...(first ? [] : [make("option", { value: "", textContent: groups.length + people.length + open.length ? "Choose who…" : "Nobody yet" })]),
       ...part("Groups", groups), ...part("One person", people), ...part("Channels, which strangers can read", open));
     list.value = [before, first].find((id) => id && [...list.options].some((o) => o.value === id)) ?? "";
@@ -54,13 +60,17 @@ function fitTell() {
   $("tell-name-row").hidden = !quickLabel || Boolean(localStorage.getItem("my name"));
   $("tell-text").placeholder = quickLabel ? LABEL_HINTS[quickLabel] : "Write a message";
   const to = tellTo();
-  const chat = state.conversations.find((c) => c.id === to);
+  const chat = chatBy(to);
   const limit = chat?.limit ?? 160;
   const text = tellText();
   const left = limit - new TextEncoder().encode(text).length;
-  const open = chat?.kind === "channel" && chat.channel_kind !== "private";
-  $("tell-preview").textContent = quickLabel ? `They will see: ${text}` : "";
-  $("tell-left").textContent = left < 0 ? `${-left} characters too long` : left < 30 ? `${left} left` : "";
+  const open = isOpenChannel(chat);
+  $("tell-help").textContent = open && quickLabel === "help" ? "In an open channel most people get no alarm. A group is better. Say what you need, and where you are." : LABEL_HELP[quickLabel];
+  // In a group or channel the radio puts its name in front.
+  $("tell-preview").hidden = !text;
+  $("tell-preview").querySelector("p").textContent = `${chat?.kind === "channel" ? `${state.radio.name}: ` : ""}${text}`;
+  $("tell-preview").querySelector("small").textContent = `They will see:${ADVANCED && left >= 0 ? ` (${limit - left} of ${limit} bytes)` : ""}`;
+  $("tell-left").textContent = left < 0 ? `${-left} characters too long` : left < 30 && !ADVANCED ? `${left} left` : "";
   $("tell-warning").textContent = [quickLabel === "help" ? "This does not reach 911. If any phone works, call 911 first." : "", open ? `Anyone can read ${chat.title}.` : "", state.radio.status === "connected" ? "" : "The radio is not connected. Your message waits, and goes out when it is."].filter(Boolean).join(" ");
   $("tell").classList.toggle("started", Boolean(text));
   $("tell-send").disabled = !to || left < 0 || !text;
@@ -112,7 +122,7 @@ function drawFindPeople() {
   const matches = (...names) => names.some((name) => name?.toLowerCase().includes(wanted));
   const { people, groups, channels } = whoAndWhere();
   const known = [...people.map((p) => ["people", p]), ...groups.map((g) => ["groups", g]), ...channels.map((c) => ["channels", c])]
-    .filter(([, item]) => matches(item.name, state.people.contacts.find((p) => item.id === `dm-${p.public_key}`)?.radio_name)).slice(0, 8);
+    .filter(([, item]) => matches(item.name, contactIn(item.id)?.radio_name)).slice(0, 8);
   const heard = state.people.found.filter((p) => p.type === 1 && matches(p.name, p.radio_name)).slice(0, 8);
   box.replaceChildren(
     ...(known.length ? [make("ul", { className: "rows" }, ...known.map(([kind, item]) => plainRow(kind, item)))] : []),

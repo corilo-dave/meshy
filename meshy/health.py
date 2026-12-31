@@ -2,6 +2,7 @@
 internet, and nothing is sent anywhere."""
 
 import ctypes
+import json
 import shutil
 import sys
 import time
@@ -34,6 +35,15 @@ def power() -> dict | None:
     return {"plugged": status.plugged == 1, "percent": status.percent}
 
 
+def _backup(db: Database) -> dict | None:
+    """When the radio was last saved to a file, and how many groups are new since."""
+    saved = json.loads(db.get("backup") or "null")
+    if not saved:
+        return None
+    now = [c["id"] for c in db.active_channels()]
+    return {"at": saved["at"], "new_groups": len(set(now) - set(saved["channels"]))}
+
+
 def overview(db: Database, folder: Path, started: int, phones: list[str]) -> dict:
     day_ago = int(time.time()) - 24 * 3600
     return {
@@ -44,6 +54,7 @@ def overview(db: Database, folder: Path, started: int, phones: list[str]) -> dic
         # address is only a name, which is there without any network.
         "open_to_phones": bool(phones),
         "network": len(phones) > 1,
+        "backup": _backup(db),
         "waiting": db.count_sent("queued", day_ago),
         "failed": db.count_sent("failed", day_ago),
     }

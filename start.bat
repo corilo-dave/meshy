@@ -33,6 +33,8 @@ if errorlevel 1 (
 if not exist config.toml copy config.example.toml config.toml >nul
 echo Meshy is starting. Keep this window open: closing it stops Meshy.
 %PY% -m meshy --open
+rem After an update, swap.py puts the old version back.
+if errorlevel 1 if defined MESHY_UPDATED exit /b 1
 if errorlevel 1 (
   echo.
   echo Meshy stopped because of a problem. Help is opening in another window.

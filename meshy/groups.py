@@ -46,10 +46,14 @@ class Groups:
         self.chat.private_group(id)
         contacts = {person["public_key"]: person for person in self.db.people()}
         matches = self.db.matches(id)
+        names = {row["name"] for row in self.db.names_heard(id)}
+        invited = [self._invited(row, contacts, matches) for row in self.db.invited(id)]
+        for person in invited:
+            person["seen"] = self._seen(person, contacts, names)
         return {
             "id": id,
             "you": self.chat.name,
-            "invited": [self._invited(row, contacts, matches) for row in self.db.invited(id)],
+            "invited": invited,
             "heard": [self._heard(row, contacts, matches) for row in self.db.names_heard(id)],
         }
 
@@ -70,6 +74,40 @@ class Groups:
             "hops": known["hops"] if known else None,
             "shares_position": bool(known) and known["lat"] is not None,
         }
+
+    def of_person(self, key: str) -> list[dict]:
+        """Our private groups, with what is known about this contact in each. `state` is "in" if
+        the owner said so, "name" if somebody writes there under their radio's name, "invited" if
+        nothing shows that they came, and None if we know of nothing."""
+        self._contact(key)
+        found = []
+        for group in self.db.conversations():
+            if group["channel_kind"] != "private" or not group["active"]:
+                continue
+            people = self.people(group["id"])
+            invited = next((p for p in people["invited"] if p["public_key"] == key), None)
+            state, at = None, None
+            if invited:
+                state = {"marked": "in", "matched": "in", "name": "name"}.get(invited["seen"])
+                state, at = state or "invited", invited["invited_at"]
+            for name in people["heard"]:  # also someone whom another person invited
+                if name["match"] and name["match"]["public_key"] == key:
+                    state = "in"
+                elif name["maybe"] and name["maybe"]["public_key"] == key and state != "in":
+                    state = "name"
+            found.append({"id": group["id"], "title": group["title"], "state": state, "at": at})
+        return found
+
+    @staticmethod
+    def _seen(person: dict, contacts: dict, names: set[str]) -> str | None:
+        """Why we think that someone we invited came in. MeshCore never says, so None only means
+        that nothing shows it: they may be reading along."""
+        if person["marked_at"]:
+            return "marked"
+        if person["matched"]:
+            return "matched"
+        same = [p for p in contacts.values() if p["radio_name"] == person["radio_name"]]
+        return "name" if person["radio_name"] in names and len(same) == 1 else None
 
     def _heard(self, row: dict, contacts: dict, matches: list[dict]) -> dict:
         yours = row["name"] == self.chat.name

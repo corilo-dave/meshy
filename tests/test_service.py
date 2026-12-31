@@ -2,6 +2,7 @@
 
 import asyncio
 import hashlib
+import time
 
 import pytest
 from helpers import ALICE, BOB, DM, PUBLIC, dm, group, scenario, until
@@ -804,3 +805,21 @@ async def test_the_settings_of_our_radio(chat):
             with pytest.raises(Refused):
                 await configure(change, **values)
         assert len(chat.radio.log) == sent  # nothing of that reached the radio
+
+
+@scenario
+async def test_when_a_repeater_was_heard_is_told_by_this_pc(chat):
+    """The clock of a repeater is often wrong."""
+    async with chat.running():
+        def ridge(stamp):
+            return [Contact(BOB, "Ridge", 2, stamp, position=(49.3, -123.1))]
+
+        chat.db.save_contacts(ridge(4_000_000_000))  # in the future
+        assert chat.db.places()[0]["heard_at"] is None  # nobody knows since when it is there
+        chat.db.save_contacts(ridge(4_000_000_000))
+        assert chat.db.places()[0]["heard_at"] is None
+        chat.db.save_contacts(ridge(1_700_000_000))  # it announced itself again
+        heard = chat.db.places()[0]["heard_at"]
+        assert abs(heard - time.time()) < 60
+        chat.db.save_contacts(ridge(1_700_000_000))
+        assert chat.db.places()[0]["heard_at"] == heard

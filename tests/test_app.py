@@ -5,6 +5,7 @@ import socket
 import subprocess
 import sys
 import time
+from collections import Counter
 from pathlib import Path
 
 import httpx
@@ -103,6 +104,7 @@ def test_map_data_is_shipped():
 
 
 DOWNLOAD = "https://github.com/corilo-dave/meshy/releases/latest"
+FLASHER = "https://flasher.meshcore.io"
 
 
 def test_pages_use_no_other_host():
@@ -111,8 +113,9 @@ def test_pages_use_no_other_host():
     for file in STATIC.glob("*"):
         if file.suffix in {".html", ".css", ".js"}:
             text = file.read_text(encoding="utf-8")
-            # Shown as text and as a code to scan, never loaded
+            # Links to press and codes to scan, never loaded
             text = text.replace(f'const DOWNLOAD = "{DOWNLOAD}";', "")
+            text = text.replace(f'const FLASHER = "{FLASHER}";', "")
             assert not re.search(r"(https?:)?//[a-z0-9-]+\.[a-z]", text), file.name
 
 
@@ -128,8 +131,23 @@ def test_page_files_do_not_share_names():
     assert len(found) > 100
 
 
+def test_nothing_on_the_page_is_left_over():
+    """Every function and value is used somewhere, and every element that is asked for exists."""
+    index = (STATIC / "index.html").read_text(encoding="utf-8")
+    files = re.findall(r'<script src="/static/(\w+\.js)"', index)
+    scripts = "\n".join((STATIC / file).read_text(encoding="utf-8") for file in files)
+    code = re.sub(r"/\*.*?\*/|^\s*//[^\n]*|(?<=[;{}),]) //[^\n]*", "", scripts, flags=re.S | re.M)
+    words = Counter(re.findall(r"[\w$]+", code))
+    names = re.findall(r"^(?:async )?(?:function|const|let|class) (\w+)", code, re.M)
+    assert [name for name in names if words[name] < 2] == []
+    ids = set(re.findall(r'\bid="([\w-]+)"', index)) | set(re.findall(r'\bid: "([\w-]+)"', scripts))
+    assert set(re.findall(r'\$\("([\w-]+)"\)', code)) - ids == set()
+
+
 def test_every_step_of_the_guide_has_a_name_of_its_own():
     """Of two steps with one name, the later one would silently win."""
     guide = (STATIC / "guide.js").read_text(encoding="utf-8")
-    names = re.findall(r"^  (\w+): \{$", guide[guide.index("const STEPS") :], re.M)
+    radio = (STATIC / "setup.js").read_text(encoding="utf-8")
+    found = guide[guide.index("const STEPS") :] + radio[radio.index("const RADIO_STEPS") :]
+    names = re.findall(r"^  (\w+): \{$", found, re.M)
     assert len(names) > 30 and len(names) == len(set(names))

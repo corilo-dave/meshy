@@ -12,7 +12,6 @@ let servicesLoaded = false;
 let servicesTimer = 0;
 let mapPicker = null; // called with the place that is tapped on the map
 
-const SKIES = ["clear", "partly cloudy", "cloudy", "fog", "drizzle", "rain", "heavy rain", "snow", "storm", "smoke"];
 const WINDS = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
 const CLOUD = "M7 15.5a3.8 3.8 0 0 1 .3-7.5 5 5 0 0 1 9.5 1.2 3.2 3.2 0 0 1 .4 6.3z";
 const SKY_PATHS = {
@@ -29,35 +28,54 @@ const SKY_PATHS = {
 };
 const THERMOMETER = "M12 3a2 2 0 0 0-2 2v8.5a4 4 0 1 0 4 0V5a2 2 0 0 0-2-2zM12 9v7";
 
-/** What a notice can show on the map. The names must match SYMBOLS in bulletins.py. */
+/** What a pin can show. The names must match SYMBOLS in bulletins.py. */
 const SYMBOLS = {
+  pin: ["Pin", "M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z"],
   warning: ["Warning", "M12 4 2.5 20h19zM12 10v4.5M12 17.2v.01"], info: ["Information", "M12 11v6M12 7.5v.01M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z"],
   shop: ["Store", "M4 10v10h16V10M3 10l2-6h14l2 6a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0zM10 20v-5h4v5"], road: ["Road", "M8 3 4 21M16 3l4 18M12 4v3M12 10.5v3M12 17v3"],
   bridge: ["Bridge", "M2 16h20M6 5v15M18 5v15M2 12c3-1 4-4 4-7 1 5 11 5 12 0 0 3 1 6 4 7"], tree: ["Tree", "M12 21v-5M12 3l5 6h-3l4 6H6l4-6H7z"],
   fire: ["Fire", "M12 3c1 4 6 6 6 11a6 6 0 0 1-12 0c0-2 1-4 3-5 0 2 1 3 2 3 1-3-1-5 1-9z"], medical: ["Medical", "M9.5 4h5v5.5H20v5h-5.5V20h-5v-5.5H4v-5h5.5z"],
   food: ["Food and water", "M7 3v7a2 2 0 0 0 4 0V3M9 12v9M17 21v-8M17 13c-3-1-3-9 0-10z"], people: ["Meeting point", "M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20a6.5 6.5 0 0 1 13 0M16 4.3a3.5 3.5 0 0 1 0 6.4M18 14a6.5 6.5 0 0 1 3.5 6"],
+  power: ["Power", "M13 2.5 5 13.5h6l-1 8 8-11h-6z"], water: ["Water", "M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z"],
+  shelter: ["Shelter", "M3 11.5 12 4l9 7.5M6 9.5V20h12V9.5M12 20v-6"], phone: ["Phone", "M7 2.5h10v19H7zM11 18.5h2"],
+  police: ["Police", "M12 3l8 3v6c0 5-3.5 8-8 9.5C7.5 20 4 17 4 12V6z"], eye: ["Watching", "M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"],
+  exit: ["Way out", "M10 4H5v16h5M9.5 12H20M16 8l4 4-4 4"], air: ["Air", "M4 8h10a3 3 0 1 0-3-3M4 12h14a3 3 0 1 1-3 3M4 16h6a2.5 2.5 0 1 1-2.5 2.5"],
+  weather: ["Weather", "M7 15.5a3.8 3.8 0 0 1 .3-7.5 5 5 0 0 1 9.5 1.2 3.2 3.2 0 0 1 .4 6.3zM9 18l-1 3M13 18l-1 3M17 18l-1 3"],
 };
+/** Which of them the form offers. The topic only changes this and the pigeon. */
+const PINS = {
+  emergency: ["pin", "warning", "info", "fire", "medical", "power", "water", "food", "shelter", "phone", "road", "bridge", "tree", "shop", "people", "weather"],
+  protest: ["pin", "warning", "info", "people", "police", "eye", "exit", "medical", "air", "fire", "road", "shelter", "water", "food", "phone", "weather"],
+};
+/** One shade each for light and dark. The words must match COLOURS in bulletins.py. */
+const PIN_COLOURS = { red: "#e0433a", orange: "#f08a24", yellow: "#e1ad01", green: "#3a9b60", blue: "#2f80c8", purple: "#8a5cd6" };
+const pinColour = (s) => PIN_COLOURS[s.values?.colour] ?? (s.kind === "alert" ? PIN_COLOURS.orange : null);
+/** What stands for a place when none was written, as NO_PLACE in bulletins.py. */
+const placeWords = (place) => (["Map pin", "Somewhere"].includes(place) ? "" : place);
 
-/** The questions and drawings of each kind. Its states and how good they are must match
- *  STATES in bulletins.py. */
+/** How each kind is called and drawn. All but alert, notice, telemetry and weather are from before
+ *  the form was made simple: they can still come in. */
 const REPORTS = {
-  alert: { title: "Alert", ask: "Urgent. It sounds an alarm for them", question: "Send an alert", hint: "Move uphill" },
-  power: { title: "Power", ask: "Out, or back on", question: "How is the power?", hint: "Since noon, the whole street", icon: "M13 2.5 5 13.5h6l-1 8 8-11h-6z", states: [["out", "It’s out", "bad"], ["flickering", "It comes and goes", "poor"], ["on", "It’s on", "good"]] },
-  water: { title: "Water", ask: "Running, or safe to drink", question: "How is the water?", hint: "Pressure is low", icon: "M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z", states: [["out", "Nothing comes out", "bad"], ["boil first", "Boil it first", "poor"], ["on", "It’s fine", "good"]] },
-  road: { title: "Road", ask: "Closed, or open again", question: "How is the road?", hint: "Tree down at the bridge", icon: "M8 3 4 21M16 3l4 18M12 4v3M12 10.5v3M12 17v3", states: [["closed", "It’s closed", "bad"], ["difficult", "It’s difficult", "poor"], ["open", "It’s open", "good"]] },
-  phones: { title: "Phones", ask: "Whether calls get through", question: "Do phones work?", hint: "Texts work, calls don’t", icon: "M7 2.5h10v19H7zM11 18.5h2", states: [["out", "Not at all", "bad"], ["weak", "Now and then", "poor"], ["working", "They work", "good"]] },
-  shelter: { title: "Shelter", ask: "Where people can go", question: "How is the shelter?", hint: "Warm food, bring blankets", icon: "M3 11.5 12 4l9 7.5M6 9.5V20h12V9.5M12 20v-6", states: [["open", "It’s open", "good"], ["full", "It’s full", "poor"], ["closed", "It’s closed", "bad"]] },
-  food: { title: "Food", ask: "Where to find some, or none left", question: "How is the food?", hint: "Hot meals until 8", icon: SYMBOLS.food[1], states: [["available", "There is some", "good"], ["running low", "It’s running low", "poor"], ["none", "There is none", "bad"]] },
-  gathering: { title: "Gathering", ask: "Where people meet, or are moving", question: "Where are people?", hint: "By the fountain", icon: SYMBOLS.people[1], states: [["here", "They’re here", "good"], ["moving", "They’re moving", "poor"], ["ended", "It has ended", "bad"]] },
-  police: { title: "Police", ask: "Present, blocking, or gone", question: "What do the police do?", hint: "About 20, heading east", icon: "M12 3l8 3v6c0 5-3.5 8-8 9.5C7.5 20 4 17 4 12V6z", states: [["present", "They’re there", "poor"], ["blocking", "They block the way", "bad"], ["moving in", "They’re moving in", "bad"], ["gone", "They’ve left", "good"]] },
-  surveillance: { title: "Surveillance", ask: "Cameras, a drone, ID checks", question: "What is watching?", hint: "On the roof of the bank", icon: "M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z", states: [["cameras", "Cameras", "poor"], ["drone", "A drone", "poor"], ["ID checks", "ID checks", "bad"], ["gone", "It’s gone", "good"]] },
-  exit: { title: "Way out", ask: "Clear, crowded or blocked", question: "How is the way out?", hint: "Use the north side", icon: "M10 4H5v16h5M9.5 12H20M16 8l4 4-4 4", states: [["clear", "It’s clear", "good"], ["crowded", "It’s crowded", "poor"], ["blocked", "It’s blocked", "bad"]] },
-  medic: { title: "Medic", ask: "Here, or needed", question: "What about medics?", hint: "White tent, red cross", icon: SYMBOLS.medical[1], states: [["here", "They’re here", "good"], ["needed", "One is needed", "bad"], ["gone", "They’ve left", "poor"]] },
-  air: { title: "Air", ask: "Tear gas or smoke", question: "How is the air?", hint: "Wind from the west", icon: "M4 8h10a3 3 0 1 0-3-3M4 12h14a3 3 0 1 1-3 3M4 16h6a2.5 2.5 0 1 1-2.5 2.5", states: [["tear gas", "Tear gas", "bad"], ["smoke", "Smoke", "poor"], ["clear", "It’s clear", "good"]] },
+  alert: { title: "Alert" },
+  power: { title: "Power", icon: SYMBOLS.power[1] },
+  water: { title: "Water", icon: SYMBOLS.water[1] },
+  road: { title: "Road", icon: SYMBOLS.road[1] },
+  phones: { title: "Phones", icon: SYMBOLS.phone[1] },
+  shelter: { title: "Shelter", icon: SYMBOLS.shelter[1] },
+  food: { title: "Food", icon: SYMBOLS.food[1] },
+  gathering: { title: "Gathering", icon: SYMBOLS.people[1] },
+  police: { title: "Police", icon: SYMBOLS.police[1] },
+  surveillance: { title: "Surveillance", icon: SYMBOLS.eye[1] },
+  exit: { title: "Way out", icon: SYMBOLS.exit[1] },
+  medic: { title: "Medic", icon: SYMBOLS.medical[1] },
+  air: { title: "Air", icon: SYMBOLS.air[1] },
   telemetry: { title: "Telemetry", icon: "M12 13v8M12 10h.01M8.5 13.5a5 5 0 1 1 7 0M5.6 16.4a9 9 0 1 1 12.8 0" },
-  weather: { title: "Weather", ask: "What it’s like where you are", question: "What’s the weather?", hint: "River rising" },
-  notice: { title: "Notice", menu: "Other", ask: "A closed store, a blocked lane", question: "What’s happening?", hint: "Back on Monday" },
+  weather: { title: "Weather" },
+  notice: { title: "Bulletin" },
 };
+/** Telemetry is news about one message, not something to keep up: it is drawn in the chat, below
+ *  that message and on the map, and goes by itself. It is in no list, and nobody removes it. */
+const isBlip = (s) => s.kind === "telemetry";
 const LEVEL_COLOR = { bad: "--bad", poor: "--due", good: "--good" };
 const stateWords = { power: { out: "Power is out", flickering: "Power comes and goes", on: "Power is on" }, water: { out: "No water", "boil first": "Boil water first", on: "Water is fine" }, road: { closed: "Road closed", difficult: "Road is difficult", open: "Road is open" }, phones: { out: "Phones are out", weak: "Phones are weak", working: "Phones work" }, shelter: { open: "Shelter is open", full: "Shelter is full", closed: "Shelter is closed" },
   food: { available: "Food is available", "running low": "Food is running low", none: "No food" },
@@ -68,13 +86,6 @@ const stateWords = { power: { out: "Power is out", flickering: "Power comes and 
   medic: { here: "Medics are here", needed: "Medic needed", gone: "Medics have left" },
   air: { "tear gas": "Tear gas", smoke: "Smoke", clear: "Air is clear" },
 };
-/** What the menu offers. It is a choice of this device: every Meshy shows every bulletin. */
-const SETS = {
-  emergency: ["alert", "power", "water", "food", "shelter", "phones", "road", "weather", "notice"],
-  protest: ["alert", "gathering", "police", "surveillance", "exit", "medic", "air", "road", "notice"],
-};
-const reportSet = () => (localStorage.getItem("bulletins") === "protest" ? "protest" : "emergency");
-const offered = () => SETS[reportSet()].map((kind) => [kind, REPORTS[kind]]);
 /** Some things change within the hour. As FAST in bulletins.py. */
 const FAST = ["gathering", "police", "surveillance", "exit", "medic", "air"];
 const openEnd = (kind) => (FAST.includes(kind) ? 2 : OPEN_END); // hours
@@ -82,8 +93,13 @@ const openEnd = (kind) => (FAST.includes(kind) ? 2 : OPEN_END); // hours
 /** Told in the sender's own words, with a symbol. */
 const inWords = (kind) => kind === "notice" || kind === "alert";
 const stateText = (kind, values) => (inWords(kind) ? values.title : stateWords[kind][values.state]);
-const reportPath = (kind, values = {}) => REPORTS[kind].icon ?? (inWords(kind) ? SYMBOLS[values.symbol ?? "warning"][1] : null) ?? SKY_PATHS[values.sky] ?? (values.temperature === undefined ? SKY_PATHS["partly cloudy"] : THERMOMETER);
-const reportIcon = (kind, values) => draw("svg", { viewBox: "0 0 24 24", class: `sky ${values?.level ?? ""}`, "aria-hidden": "true" }, draw("path", { d: reportPath(kind, values) }));
+const reportPath = (kind, values = {}) => REPORTS[kind].icon ?? (inWords(kind) ? (SYMBOLS[values.symbol] ?? SYMBOLS.pin)[1] : null) ?? SKY_PATHS[values.sky] ?? (values.temperature === undefined ? SKY_PATHS["partly cloudy"] : THERMOMETER);
+function reportIcon(kind, values) {
+  const icon = lineIcon(reportPath(kind, values), { class: `sky ${values?.level ?? ""}` });
+  const colour = inWords(kind) && pinColour({ kind, values });
+  if (colour) icon.style.color = colour;
+  return icon;
+}
 const degrees = (value) => `${String(value).replace("-", "−")}°C`;
 const capital = (words) => words[0].toUpperCase() + words.slice(1);
 
@@ -98,11 +114,12 @@ function weatherFacts(v) {
 /** One line, such as "Weather in Hope: 8°C, rain". */
 function reportWords({ kind, place, values, withdrawn, receipt, to }) {
   if (kind === "telemetry" && !receipt) return withdrawn ? `Telemetry from ${place}: no longer applies` : `${telemetryTitle({ values })} in ${place}${values.hops === undefined ? "" : `: ${hopWords(values.hops).toLowerCase()}`}`;
-  if (receipt && inWords(kind)) return `Got the ${kind}: ${place}${to ? `. Thanks, ${to}` : ""}`;
+  const bare = place.replace(/^(Map pin|Somewhere), /, ""); // "Map pin, Road closed"
+  if (receipt && inWords(kind)) return `Got the ${kind === "alert" ? "alert" : "bulletin"}: ${bare}${to ? `. Thanks, ${to}` : ""}`;
   if (receipt) return `Got the ${kind} report for ${place}${to ? `. Thanks, ${to}` : ""}`;
-  if (withdrawn && inWords(kind)) return `${place}: no longer applies`;
+  if (withdrawn && inWords(kind)) return `${bare}: no longer applies`;
   if (withdrawn) return `${REPORTS[kind].title} in ${place}: no longer applies`;
-  if (kind !== "weather") return `${stateText(kind, values)}: ${place}`;
+  if (kind !== "weather") return [stateText(kind, values), placeWords(place)].filter(Boolean).join(": ");
   const main = [values.temperature === undefined ? "" : degrees(values.temperature), values.sky].filter(Boolean).join(", ");
   return `Weather in ${place}: ${main || weatherFacts(values)}`;
 }
@@ -125,7 +142,7 @@ function reportCard(report, at, ...more) {
     { className: `bubble report${ended ? " ended" : ""}${kind === "alert" ? " alert" : ""}` },
     make("div", { className: "report-main" },
       reportIcon(kind, values),
-      make("div", {}, make("small", { textContent: `${REPORTS[kind].title} · ${place}` }), make("b", { className: weather ? "" : "words", textContent: kind === "telemetry" ? telemetryTitle(report) : !weather ? stateText(kind, values) : values.temperature === undefined ? capital(values.sky ?? "Report") : degrees(values.temperature) }), ...(values.temperature !== undefined && values.sky ? [make("span", { textContent: capital(values.sky) })] : []))),
+      make("div", {}, make("small", { textContent: [REPORTS[kind].title, placeWords(place)].filter(Boolean).join(" · ") }), make("b", { className: weather ? "" : "words", textContent: kind === "telemetry" ? telemetryTitle(report) : !weather ? stateText(kind, values) : values.temperature === undefined ? capital(values.sky ?? "Report") : degrees(values.temperature) }), ...(values.temperature !== undefined && values.sky ? [make("span", { textContent: capital(values.sky) })] : []))),
   );
   if (kind === "telemetry") card.append(...telemetryBody(report));
   if (facts) card.append(make("p", { className: "report-wind" }, ...(values.wind_from && values.wind ? [windArrow(values.wind_from)] : []), capital(facts)));
@@ -143,8 +160,8 @@ const asText = new Set(); // the bulletins that are shown as the sentence that w
 /** Below a bulletin in a chat: the other way to see that one. */
 function viewButton(m) {
   const text = asText.has(m.id);
-  const words = text ? "View as card" : "View as text";
-  const button = make("button", { type: "button", className: "got-it", title: text ? "As Meshy draws it" : "What was sent, as other apps show it", data: { focus: `view ${m.id}` } }, draw("svg", { viewBox: "0 0 24 24", "aria-hidden": "true" }, draw("path", { d: text ? "M4 5h16v14H4zM4 10h16" : "M5 7h14M5 12h14M5 17h9" })), words);
+  const words = text ? "View as Meshy shows it" : "View as text";
+  const button = make("button", { type: "button", className: "got-it aside", title: text ? "As Meshy draws it" : "What was sent, as other apps show it", data: { focus: `view ${m.id}` } }, lineIcon(text ? "M4 5h16v14H4zM4 10h16" : "M5 7h14M5 12h14M5 17h9"), words);
   button.onclick = () => {
     if (!asText.delete(m.id)) asText.add(m.id);
     drawPicked(); // in place, with the focus kept
@@ -152,49 +169,28 @@ function viewButton(m) {
   return button;
 }
 
-/** A bulletin in a chat, at both levels: what it says, what became of it, and what one can do.
- *  With an open map, the mouse lights it up there, and a click keeps it. */
+/** Telemetry in a chat is a card. Bulletins are pinned above it, and the chat only says what
+ *  changed (pinned.js). */
 function chatReport(m) {
   const { service } = m;
-  const about = make("button", { type: "button", className: "map-it", title: "What is a bulletin?", ariaLabel: "What is a bulletin?", onclick: showAboutBulletins }, draw("svg", { viewBox: "0 0 24 24", "aria-hidden": "true" }, draw("path", { d: SYMBOLS.info[1] })));
+  const about = make("button", { type: "button", className: "map-it", title: "What is a bulletin?", ariaLabel: "What is a bulletin?", onclick: showAboutBulletins }, lineIcon(SYMBOLS.info[1]));
   if (service.withdrawn || service.receipt) {
-    return make("div", { className: "bubble bulletin-note" }, draw("svg", { viewBox: "0 0 24 24", "aria-hidden": "true" }, draw("path", { d: NOTE_PATHS[service.receipt ? "got" : "ended"] })), make("span", { textContent: reportWords(service) }), about);
+    return make("div", { className: "bubble bulletin-note" }, lineIcon(NOTE_PATHS[service.receipt ? "got" : "ended"]), make("span", { textContent: reportWords(service) }), about);
   }
-  const mine = m.direction === "out";
-  const key = reportKey({ ...service, conversation_id: m.conversation_id, mine, from: mine ? "" : m.sender_name });
-  const find = () => [...services, ...removed].find((one) => one.id === m.id || reportKey(one) === key);
-  const now = find();
-  const latest = now?.id === m.id; // an earlier version only says what was said then
-  const more = [];
-  if (now && !latest) more.push(make("small", { textContent: "There is a newer version of this." }));
-  if (latest) {
-    const [news, tone] = reportNews(now);
-    if (news) more.push(make("small", { className: `reached ${tone}`, textContent: news }));
-    const button = (words, onclick) => make("button", { type: "button", className: "secondary", textContent: words, onclick });
-    const buttons = now.removed || (!BULLETINS && now.kind !== "alert") ? [] : [...gotButton(now, "secondary"), ...(mine && service.kind !== "telemetry" ? [button("Update", () => showReportSheet({ ...fromService(now), fixed: true }))] : [])];
-    if (BULLETINS) buttons.push(button("More", () => showBulletin(now)));
-    if (buttons.length) more.push(make("div", { className: "report-actions" }, ...buttons));
-  }
-  const card = reportCard(service, m.created_at, ...more);
-  const onIt = () => {
-    const report = find();
-    return ADVANCED && report?.position && !report.ended && !report.removed ? { report } : null;
-  };
+  if (!isBlip(service)) return changeNote(m);
+  const card = reportCard(service, m.created_at);
+  const find = () => services.find((one) => one.id === m.id);
+  const onIt = () => (ADVANCED && find()?.position && !find().ended ? { report: find() } : null);
   tieToMap(card, onIt).dataset.message = m.id;
-  card.classList.toggle("live", BULLETINS);
-  if (BULLETINS) card.onclick = (event) => {
-    if (event.target.closest("button") || !getSelection().isCollapsed) return; // its own button, or copying
-    const s = find();
-    if (!s) return toast("This bulletin is no longer current.");
-    if (mapOpen() && onIt()) keepOnMap(onIt());
-    else showBulletin(s);
-  };
   const onMap = ADVANCED && service.position && !card.classList.contains("ended");
   card.append(make("div", { className: "report-icons" }, ...(onMap ? [mapButton(onIt, reportWords(service))] : []), about));
   return card;
 }
 
-const when = (seconds) => (dayName(seconds) === "Today" ? clock(seconds) : `${dayName(seconds)} at ${clock(seconds)}`);
+const when = (seconds) => {
+  if (dayName(seconds) === "Today") return clock(seconds);
+  return `${dayName(seconds - DAY) === "Today" ? "tomorrow" : dayName(seconds)} at ${clock(seconds)}`;
+};
 
 function refreshServices(wait = 300) {
   clearTimeout(servicesTimer);
@@ -202,9 +198,8 @@ function refreshServices(wait = 300) {
     const fresh = await api("GET", "/services").catch(() => null);
     if (!fresh) return;
     const waiting = !servicesLoaded;
-    // Alerts first, everywhere
-    // and telemetry last: it is about messages, not about what is happening
-    const rank = (s) => (s.kind === "alert" && !s.ended ? 2 : s.kind === "telemetry" ? 0 : 1);
+    // Alerts first, everywhere, and telemetry last: it is about messages, not about what is happening
+    const rank = (s) => (s.kind === "alert" && !s.ended ? 2 : isBlip(s) ? 0 : 1);
     services = [...fresh.services].sort((a, b) => rank(b) - rank(a));
     servicesLoaded = true;
     removed = fresh.removed ?? [];
@@ -213,6 +208,7 @@ function refreshServices(wait = 300) {
     drawBulletins();
     drawOne();
     redrawChatReports();
+    drawList(); // it says what the latest change was
     drawLayers();
     relateMap();
     drawMapCard();
@@ -225,17 +221,17 @@ function refreshServices(wait = 300) {
 
 // What became of a report
 
-const chatOf = (s) => state.conversations.find((c) => c.id === s.conversation_id);
+const chatOf = (s) => chatBy(s.conversation_id);
 const listed = new Intl.ListFormat("en", { type: "conjunction" });
 const unsent = (s) => s.mine && ["queued", "failed"].includes(s.status);
 /** An open-ended report of yours that nobody has looked after for a while. */
-const askAgain = (s) => s.mine && s.kind !== "telemetry" && !unsent(s) && (s.ended || (!s.valid && now() - s.at > (openEnd(s.kind) / 4) * 3600));
+const askAgain = (s) => s.mine && !isBlip(s) && !unsent(s) && (s.ended || (!s.valid && now() - s.at > (openEnd(s.kind) / 4) * 3600));
 
 /** Whether it got through, as [words, class]. Only a private message or a room can tell. */
 function reportNews(s) {
   const chat = chatOf(s);
   if (s.removed) return [s.removed === "here" ? "Hidden on your screens" : s.mine ? { queued: "Removed here. Others hear of it once the radio is back", sending: "Removed here. Telling the others", failed: "Removed here, but not confirmed, so others may still see it" }[s.removal] ?? "You removed it" : "Its sender removed it", s.removal ? "late" : ""];
-  const got = s.got.map((name) => name || chat?.title || "someone");
+  const got = s.got.map((name) => who(name) || chat?.title || "someone");
   const confirmed = got.length ? `${listed.format(got.length > 4 ? [...got.slice(0, 3), `${got.length - 3} more`] : got)} got this` : "";
   if (!s.mine) return s.confirmed === "failed" ? ["Your “got this” was not confirmed", "late"] : s.confirmed ? ["You said you got this", ""] : [confirmed, ""];
   if (s.status === "queued") return ["Waiting for the radio. Nobody has it yet", "late"];
@@ -250,7 +246,7 @@ function reportNews(s) {
 function reportRoute(s) {
   const title = chatOf(s)?.title;
   if (s.mine) return `You to ${title ?? "a chat you left"}`;
-  return s.from && s.from !== title ? `${s.from}${title ? ` in ${title}` : ""}` : title ?? "An unknown sender";
+  return s.from && s.from !== title ? `${who(s.from)}${title ? ` in ${title}` : ""}` : title ?? "An unknown sender";
 }
 
 /** A button that asks the PC for something, and then draws the reports again. */
@@ -270,12 +266,21 @@ function reportButton(s, words, className, action, done) {
   return button;
 }
 
+/** How far away it is, in words, for the basic level, which has no map. */
+function farWords(s) {
+  const home = me();
+  if (!s.position || !home) return "";
+  const at = { lat: s.position[0], lon: s.position[1] };
+  const km = distance(home, at);
+  return km < 0.05 ? "right where your radio is" : `${kilometres(km)} ${inFull[compass(bearing(home, at))]} of you`;
+}
+
 /** Everyone nearby shares the airtime, so an open channel needs only a few answers, and a
  *  report that comes again by itself needs none. */
 function gotButton(s, className) {
   const chat = chatOf(s);
   if (!answersIn(chat) && s.kind !== "alert") return []; // someone may be waiting for an answer to that
-  if (s.mine || s.ended || s.every || s.kind === "telemetry" || !chat?.can_send || (s.confirmed && s.confirmed !== "failed") || (isOpenChannel(chat) && s.got.length >= ENOUGH)) return [];
+  if (s.mine || s.ended || s.every || !chat?.can_send || (s.confirmed && s.confirmed !== "failed") || (isOpenChannel(chat) && s.got.length >= ENOUGH)) return [];
   return [make("button", { type: "button", className, textContent: "I got this", data: { focus: `I got this ${s.id}` }, onclick: () => showGot(s, chat) })];
 }
 
@@ -301,7 +306,7 @@ function bulletinRow(s) {
     make("b", { textContent: reportWords(s) }),
     make("small", { textContent: `${reportRoute(s)} · ${ago(s.at)}` }),
     ...(news || askAgain(s) ? [make("small", { className: askAgain(s) ? "late" : tone, textContent: askAgain(s) ? "Is this still true?" : news })] : []));
-  const action = s.removed || s.kind === "telemetry" ? [] : s.mine ? [make("button", { type: "button", className: "plain", textContent: "Update", ariaLabel: `Update ${reportWords(s)}`, data: { focus: `update ${s.id}` }, onclick: () => showReportSheet(fromService(s)) })] : gotButton(s, "plain");
+  const action = s.removed ? [] : s.mine ? [make("button", { type: "button", className: "plain", textContent: "Update", ariaLabel: `Update ${reportWords(s)}`, data: { focus: `update ${s.id}` }, onclick: () => showBulletinForm(fromService(s)) })] : gotButton(s, "plain");
   return tieToMap(make("li", { className: `bulletin${reading?.id === s.id ? " current" : ""}` }, reportIcon(s.kind, s.values), about, ...action), () => (s.position && !s.ended && !s.removed ? { report: s } : null));
 }
 
@@ -309,42 +314,42 @@ function bulletinRow(s) {
 function drawBulletins() {
   if (!ADVANCED || !state) return;
   drawReading();
-  const current = services.filter((s) => !s.ended || unsent(s));
+  const listed_ = services.filter((s) => !isBlip(s));
+  const current = listed_.filter((s) => !s.ended || unsent(s));
   $("show-bulletins").textContent = current.length ? `Bulletins (${current.length})` : "Bulletins";
-  const focused = $("bulletins-list").contains(document.activeElement) && document.activeElement.dataset.focus;
-  const ended = services.filter((s) => !current.includes(s));
+  const focused = focusedIn($("bulletins-list"));
+  const ended = listed_.filter((s) => !current.includes(s));
   $("bulletins-list").replaceChildren(...current.map(bulletinRow), ...ended.map((s) => {
     const row = bulletinRow(s);
     row.classList.add("ended");
     return row;
   }), ...removedPart(bulletinRow));
   $("automatic-list").replaceChildren(...automatic.map(automaticRow));
-  $("bulletins-note").textContent = services.length ? "" : "Nothing is reported now. Power out? Road closed? Tell others.";
-  if (focused) $("bulletins-list").querySelector(`[data-focus="${CSS.escape(focused)}"]`)?.focus();
+  $("bulletins-note").textContent = listed_.length ? "" : "Nothing is reported now. Power out? Road closed? Tell others.";
+  refocus($("bulletins-list"), focused);
 }
 
 /** A switch, and what it shows. It is only there when something was removed. */
 function removedPart(row) {
-  if (!removed.length) return [];
+  const removed_ = removed.filter((s) => !isBlip(s));
+  if (!removed_.length) return [];
   const on = localStorage.getItem("show removed") === "yes";
-  const open = removed.filter((s) => s.removal === "failed").length;
+  const open = removed_.filter((s) => s.removal === "failed").length;
   const box = make("input", { type: "checkbox", checked: on, data: { focus: "show removed" } });
   box.onchange = () => {
     localStorage.setItem("show removed", box.checked ? "yes" : "no");
     drawBulletins();
     drawHome();
   };
-  const rows = on ? removed.map(row) : [];
+  const rows = on ? removed_.map(row) : [];
   for (const one of rows) one.classList.add("ended");
-  return [make("li", { className: "show-removed" }, make("label", {}, box, `Show removed (${removed.length})`, ...(open ? [make("small", { className: "late", textContent: `${open} not confirmed` })] : []))), ...rows];
+  return [make("li", { className: "show-removed" }, make("label", {}, box, `Show removed (${removed_.length})`, ...(open ? [make("small", { className: "late", textContent: `${open} not confirmed` })] : []))), ...rows];
 }
 
 // One bulletin, in the place of a chat. It stays open when its sender updates it.
 
-let reading = null; // {id, key}
+let reading = null; // {id, first}
 
-const reportKey = (s) => [s.conversation_id, s.mine, s.from, s.kind, s.place.toLowerCase(), s.values?.title?.toLowerCase(), s.values?.code].join("|");
-const readBulletin = (id) => ({ id, key: null });
 function showBulletin(s) {
   if (ADVANCED) return openPage(`bulletin-${s.id}`);
   openSheet("Bulletin", make("ul", { className: "services one-bulletin", data: { id: String(s.id) } }));
@@ -352,24 +357,23 @@ function showBulletin(s) {
 }
 
 function readingNow() {
-  const s = reading && [...services, ...removed].find((one) => one.id === reading.id || (reading.key && reportKey(one) === reading.key));
-  if (s) Object.assign(reading, { id: s.id, key: reportKey(s) });
+  const s = reading && [...services, ...removed].find((one) => one.id === reading.id || one.first === reading.first);
+  if (s) Object.assign(reading, { id: s.id, first: s.first });
   return s;
 }
 
 function drawReading() {
   if (!reading) return;
   const s = readingNow();
-  const focused = document.activeElement?.dataset?.focus;
-  const inside = $("bulletin-body").contains(document.activeElement);
+  const focused = focusedIn($("bulletin-body"));
   if (!s) return $("bulletin-body").replaceChildren(make("div", {}, quiet(services.length || servicesLoaded ? "This is no longer reported. Its sender removed it, or it ended." : "Loading…")));
-  const box = make("div", {}, make("ul", { className: "services" }, reportRow(s, showReportSheet)));
+  const box = make("div", {}, make("ul", { className: "services" }, reportRow(s, showBulletinForm)));
   const actions = make("div", { className: "report-actions" });
   if (s.position && !s.ended && !s.removed) actions.append(other("Show on the map", () => showReportOnMap(s)));
   if (chatOf(s)) actions.append(other("Open the chat", () => openChat(s.conversation_id)));
   box.append(actions);
   $("bulletin-body").replaceChildren(box);
-  if (inside && focused) box.querySelector(`[data-focus="${CSS.escape(focused)}"]`)?.focus();
+  refocus(box, focused);
 }
 
 /** The cards in the open chat say what became of a report, so they follow it. */
@@ -377,7 +381,8 @@ let chatReports = "";
 function redrawChatReports() {
   if (!current || !state) return;
   const mine = [...services, ...removed].filter((s) => s.conversation_id === current);
-  const now = JSON.stringify([current, mine.map((s) => [s.id, s.status, s.got, s.confirmed, s.removal, s.removed, s.ended])]);
+  const now = JSON.stringify([current, mine.map((s) => [s.id, s.status, s.got, s.confirmed, s.removal, s.removed, s.ended, s.history.length])]);
+  if (now !== chatReports) drawPinned();
   if (now !== chatReports && shown.size) drawMessages();
   chatReports = now;
 }
@@ -386,24 +391,33 @@ function redrawChatReports() {
 function drawOne() {
   const box = $("sheet").open && $("sheet-body").querySelector(".one-bulletin");
   if (!box) return;
-  const s = [...services, ...removed].find((one) => String(one.id) === box.dataset.id || reportKey(one) === box.key);
+  const s = [...services, ...removed].find((one) => String(one.id) === box.dataset.id || one.first === box.first);
   if (!s) return $("sheet").close();
   box.dataset.id = s.id;
-  box.key = reportKey(s);
-  box.replaceChildren(reportRow(s, (before) => showReportSheet(before)));
+  box.first = s.first;
+  const chat = chatOf(s);
+  box.replaceChildren(reportRow(s), ...(chat && chat.id !== current ? [make("li", {}, other("Open the chat", () => {
+    $("sheet").close();
+    openChat(chat.id);
+  }))] : []));
 }
 
 // The full list, in the guide of the simple level
 
-/** One report, with who sent it. `open` shows the form, filled in. */
-function reportRow(s, open) {
+/** One report, with who sent it. `open` shows the form, filled in. The basic level has none: there
+ *  a bulletin is read, answered, confirmed or removed, but not written. */
+function reportRow(s, open = null) {
   const chat = chatOf(s);
   const [reached, tone] = reportNews(s);
   const news = s.removed ? "" : s.late ? "The next one is late" : s.ended ? "Ended" : "";
+  const far = ADVANCED || s.ended || s.removed ? "" : farWords(s) || (s.position ? "Your radio has no position, so the distance is not known" : "");
   const row = make("li", { className: s.ended ? "ended" : "" }, reportCard(s, s.at,
+    ...(far ? [make("p", { textContent: capital(far) })] : []),
     ...(s.history.filter((point) => typeof point.value === "number").length > 1 ? [historyLine(s)] : []),
     make("small", {}, `${reportRoute(s)} · ${ago(s.at)}`, ...(news ? [" · ", make("b", { className: s.late ? "late" : "", textContent: news })] : [])),
     ...(reached ? [make("small", { className: `reached ${tone}`, textContent: reached })] : [])));
+  if (isBlip(s)) return row; // nothing to change, answer or remove
+  row.append(...versionList(s));
   const button = (words, before, className = "secondary") => make("button", { type: "button", className, textContent: words, data: { focus: `${words} ${s.id}` }, onclick: () => open(before) });
   const actions = make("div", { className: "report-actions" });
   if (s.removed) {
@@ -412,7 +426,7 @@ function reportRow(s, open) {
       const clientId = uuid();
       actions.append(reportButton(s, "Try again", "secondary", () => api("POST", `/services/${s.id}/end`, { client_id: clientId }), "Telling them again."));
     }
-    if (s.mine && s.removed === "sender") actions.append(other("Report it again", () => open(fromService(s))));
+    if (open && s.mine && s.removed === "sender") actions.append(other("Report it again", () => open(fromService(s))));
     if (actions.childElementCount) row.append(actions);
     return row;
   }
@@ -424,9 +438,7 @@ function reportRow(s, open) {
     actions.append(reportButton(s, "Yes, it is", "primary", () => api("POST", "/services", { kind, place, values, valid, every, position, conversation_id, client_id: clientId }), "Sent again, as of now."));
   }
   actions.append(...gotButton(s, "secondary"));
-  if (s.mine && s.kind !== "telemetry") actions.append(button("Update it", fromService(s), s.late && !askAgain(s) ? "primary" : "secondary"));
-  // Their note is their own. Yours goes to the same people.
-  else if (!["weather", "alert", "telemetry"].includes(s.kind) && !s.ended) actions.append(button("Same here", { kind: s.kind, place: s.place, state: s.values.state, title: s.values.title, symbol: s.values.symbol, position: inWords(s.kind) ? s.position : undefined, valid: s.valid, conversation_id: chat?.can_send ? s.conversation_id : undefined }));
+  if (open && s.mine) actions.append(button("Update it", fromService(s), s.late && !askAgain(s) ? "primary" : "secondary"));
   actions.append(make("button", { type: "button", className: "plain", textContent: s.mine && !s.ended ? "Remove it" : "Hide", data: { focus: `remove ${s.id}` }, onclick: () => showRemoveReport(s, chat) }));
   row.append(actions);
   return row;
@@ -462,21 +474,15 @@ function showRemoveReport(s, chat) {
     );
   }
   openSheet(
-    s.mine ? "Hide this report?" : `Hide ${s.from || "this"}${s.from ? "’s report" : " report"}?`,
+    s.mine ? "Hide this report?" : `Hide ${who(s.from) || "this"}${s.from ? "’s report" : " report"}?`,
     make("p", { textContent: reportWords(s) }),
     quiet(s.mine ? "It has ended. This takes it off your screens." : "Only its sender can remove it for everyone. This takes it off the screens in your home, and nobody is told. If they send a newer one, you see that."),
     sheetForm("Hide it here", [], () => api("POST", `/services/${s.id}/hide`), done),
-    ...(s.mine || ["weather", "telemetry"].includes(s.kind) || inWords(s.kind) || !chat?.can_send ? [] : [quiet("Is it wrong? Then tell others what you see:"), other("It’s different here", () => {
-      const before = { kind: s.kind, place: s.place, conversation_id: s.conversation_id };
-      if (ADVANCED) return showReportSheet(before);
-      $("sheet").close();
-      showGuide("reportOne", before);
-    })]),
   );
 }
 
 /** What several people say about one place, as shares of one bar. Their reports open below. */
-function summaryRow(group, open) {
+function summaryRow(group) {
   const reports = group.ids.map((id) => services.find((s) => s.id === id)).filter(Boolean);
   const total = group.counts.reduce((sum, c) => sum + c.count, 0);
   const words = group.counts.map((c) => `${c.count} say ${c.state}`).join(", ");
@@ -489,7 +495,7 @@ function summaryRow(group, open) {
   const card = make("div", { className: "bubble report" },
     make("div", { className: "report-main" }, reportIcon(group.kind, most), make("div", {}, make("small", { textContent: `${REPORTS[group.kind].title} · ${group.place}` }), make("b", { className: "words", textContent: `${total} reports` }))),
     bar, make("p", { textContent: capital(words) }), make("small", { textContent: `Latest ${ago(group.at)}` }));
-  const details = make("details", { data: { group: `${group.kind} ${group.place}` } }, make("summary", { textContent: "Who said what" }), make("ul", { className: "services" }, ...reports.map((s) => reportRow(s, open))));
+  const details = make("details", { data: { group: `${group.kind} ${group.place}` } }, make("summary", { textContent: "Who said what" }), make("ul", { className: "services" }, ...reports.map((s) => reportRow(s))));
   details.open = openGroups.has(details.dataset.group);
   details.ontoggle = () => (details.open ? openGroups.add(details.dataset.group) : openGroups.delete(details.dataset.group));
   return make("li", {}, card, details);
@@ -497,14 +503,14 @@ function summaryRow(group, open) {
 const openGroups = new Set(); // so that news does not close what is being read
 
 /** Places with several reports first, then every other report. */
-function reportRows(open) {
+function reportRows() {
   const grouped = new Set(summaries.flatMap((group) => group.ids));
-  return [...summaries.map((group) => summaryRow(group, open)), ...services.filter((s) => !grouped.has(s.id)).map((s) => reportRow(s, open))];
+  return [...summaries.map((group) => summaryRow(group)), ...services.filter((s) => !grouped.has(s.id) && !isBlip(s)).map((s) => reportRow(s))];
 }
 
 /** On the home page: what matters most, in a line. The rest is in the Bulletins tab. */
 function servicesBlock() {
-  const current = services.filter((s) => s.kind !== "telemetry" && (!s.ended || unsent(s)));
+  const current = services.filter((s) => !isBlip(s) && (!s.ended || unsent(s)));
   // Yours that did not get through come first, then what is bad.
   const weight = (s) => (s.kind === "alert" ? 9 : 0) + (unsent(s) ? 3 : 0) + (s.values.level === "bad" ? 2 : s.values.level === "poor" ? 1 : 0);
   const [first] = [...current].sort((a, b) => weight(b) - weight(a));
@@ -518,10 +524,10 @@ function servicesBlock() {
   return box;
 }
 
-/** The list is beside the home page on a wide screen, and takes its place on a small one. */
+/** The list is beside the page on a wide screen, and takes its place on a small one. */
 function openBulletins() {
+  if (!roomForHome.matches) leaveHome();
   showList("bulletins");
-  if (!matchMedia("(min-width: 48rem)").matches) leaveHome();
   $("report-something").focus();
 }
 
@@ -566,49 +572,30 @@ function historyLine({ history }) {
     make("small", { textContent: `${degrees(values[0])} to ${degrees(values.at(-1))}, ${values.length} reports` }));
 }
 
-// Reporting. Meshy asks what is happening, then for the details. Both levels use the same
-// questions: in the guide at the simple level, and in a sheet at the advanced one.
-
-const fromService = (s) => ({ replaces: s, kind: s.kind, place: s.place, ...s.values, valid: s.valid, every: s.every ?? "", position: s.position, conversation_id: s.conversation_id });
 const OPEN_END = 24; // hours, as in bulletins.py
-const REACHES = [0.2, 0.5, 1, 2, 5, 10, 25, 50]; // km
-const HOURS = [[1, "1 hour"], [3, "3 hours"], [6, "6 hours"], [12, "12 hours"], [24, "1 day"], [48, "2 days"], [96, "4 days"]];
+/** What this device is for. It decides which pins are offered, and how the pigeon looks, at both
+ *  levels. It is changed only from the advanced settings, and asks first: nobody should end up
+ *  in the other one by accident. */
+const TOPICS = { emergency: "Emergency", protest: "Protest" };
 
-/** The first question. `then` gets the kind of report. */
-const reportKinds = (then) => [
-  make("div", { className: "kinds" }, ...offered().map(([kind, about]) => make("button", { type: "button", className: kind, onclick: () => then(kind) }, reportIcon(kind), make("b", { textContent: about.menu ?? about.title }), make("small", { textContent: about.ask })))),
-];
-
-/** Which bulletins are at hand on this device. For a protest, say what a radio gives away. */
-function chooseSet(set) {
-  closeMenu();
-  localStorage.setItem("bulletins", set);
-  document.documentElement.dataset.bulletins = set; // the pigeon dresses for it
-  if (set !== "protest") return toast("Your menu now has the emergency bulletins.");
+function showTopic() {
+  const now_ = topic();
+  const next = now_ === "protest" ? "emergency" : "protest";
+  const change = make("button", { type: "button", className: "primary", textContent: `Change to ${TOPICS[next]}`, onclick: () => changeView("bulletins", next) });
   const shares = state.radio.status === "connected" && state.radio.shares_position;
-  openSheet("Bulletins for a protest",
-    make("p", { textContent: "Your menu now has gatherings, police, surveillance, ways out, medics and the air. You still see every bulletin that others send, of either kind." }),
-    make("h3", { textContent: "Before you rely on it" }),
-    make("ul", { className: "steps" },
-      make("li", { textContent: "In an open channel, everyone can read what you write, police too. Use a private group, and only invite people you trust. Anyone in it can pass its key on." }),
-      make("li", { textContent: "While a radio sends, it can be located, whatever it says. Send little, and not from where you must not be found." }),
-      make("li", { textContent: "Your radio’s name goes with all you send. Give it one that does not point to you, and never write who somebody is." }),
-      make("li", { textContent: "Report what you see yourself. These reports count as old after two hours." })),
-    ...(shares ? [make("p", { className: "warning", textContent: "Your radio tells its position when it announces itself." }), other("Turn that off", () => changeRadio(activeRadio(), "position"))] : []));
-}
-
-/** The kinds of report, below the button that asks for them. */
-function reportMenu(button, before = {}) {
-  if (menu) return closeMenu();
-  showMenu(button, make("div", { className: "menu report-menu" }, ...offered().map(([kind, about]) => make("button", { type: "button", className: kind, onclick: () => {
-    closeMenu();
-    showReportSheet({ ...before, kind });
-  } }, reportIcon(kind), make("span", {}, make("b", { textContent: about.menu ?? about.title }), make("small", { textContent: about.ask }))))));
-}
-
-function showReportSheet(before) {
-  if (before) return openSheet(REPORTS[before.kind].question, ...reportForm(before, () => $("sheet").close()));
-  openSheet("What’s happening?", ...reportKinds((kind) => showReportSheet({ kind })));
+  openSheet(`Change the topic to ${TOPICS[next]}?`,
+    make("p", {}, "It is ", make("b", { textContent: TOPICS[now_] }), " now. The topic holds on this device, also on the basic screen, which cannot change it."),
+    ...(next === "emergency" ? [quiet("It offers pins for power, water, food, shelter, roads and more.")] : [
+      quiet("It offers pins for people, police, who is watching, ways out, medics and the air. You still see every bulletin that others send."),
+      make("h3", { textContent: "Before you rely on it" }),
+      make("ul", { className: "steps" },
+        make("li", { textContent: "In an open channel, everyone can read what you write, police too. Use a private group, and only invite people you trust. Anyone in it can pass its key on." }),
+        make("li", { textContent: "While a radio sends, it can be located, whatever it says. Send little, and not from where you must not be found." }),
+        make("li", { textContent: "Your radio’s name goes with all you send. Give it one that does not point to you, and never write who somebody is." }),
+        make("li", { textContent: "Report what you see yourself, and give it a short time under More options: things change within the hour." })),
+      ...(shares ? [make("p", { className: "warning", textContent: "Your radio tells its position when it announces itself." }), other("Turn that off", () => changeRadio(activeRadio(), "position"))] : [])]),
+    change,
+    make("button", { type: "button", className: "secondary", textContent: `Stay with ${TOPICS[now_]}`, onclick: () => $("sheet").close() }));
 }
 
 function select(label, options, value) {
@@ -622,164 +609,23 @@ function select(label, options, value) {
 function whereToSend(before) {
   const chats = state.conversations.filter((c) => c.can_send && (ADVANCED || !c.device));
   const groups = chats.filter((c) => c.channel_kind === "private" || c.device);
-  const open = chats.filter((c) => c.kind === "channel" && c.channel_kind !== "private");
+  const open = chats.filter(isOpenChannel);
   const options = [
     ...groups.map((c) => [c.id, c.title]),
-    ...state.people.contacts.map((p) => [`dm-${p.public_key}`, p.name]),
+    ...state.people.contacts.map((p) => [`dm-${p.public_key}`, nameAndRadio(p)]),
     ...open.map((c) => [c.id, `${c.title}, which anyone can read`]),
   ];
   return options.length ? select("Who should know?", options, before.conversation_id ?? (emergency?.target?.can_send ? emergency.target.id : null) ?? localStorage.getItem("report to")) : null;
-}
-
-/** The details of one report. `before` holds what is known already, such as the last one. */
-function reportForm(before, done) {
-  const about = REPORTS[before.kind];
-  const weather = before.kind === "weather";
-  const to = whereToSend(before);
-  if (to && before.fixed) { // it was started in a chat, so it goes there
-    to.row.hidden = true;
-    if (to.input.value !== before.conversation_id) return [quiet("You can’t write there now.")];
-  }
-  if (!to) return [quiet("Add someone, make a group or join a channel first, so that there is somebody to tell.")];
-  const number = (label, value, props) => field(label, { type: "number", inputMode: "decimal", value: value ?? "", ...props });
-  let chosen = before.state ?? null;
-  const states = make("div", { className: "states", role: "group", ariaLabel: about.question });
-  const drawStates = () => states.replaceChildren(...(about.states ?? []).map(([key, words, level]) => make("button", { type: "button", className: level, textContent: words, ariaPressed: String(key === chosen), onclick: () => {
-    // "Since noon" was about the power being out, not about it being back.
-    if (chosen && key !== chosen && note.input.value === (before.note ?? "")) note.input.value = "";
-    chosen = key;
-    drawStates();
-    preview();
-  } })));
-  // Offering names that are in use puts reports about one place together.
-  const names = make("datalist", { id: "places" }, ...[...new Set(services.filter((s) => !s.ended).map((s) => s.place))].map((name) => make("option", { value: name })));
-  const place = field("Where?", { value: before.place ?? localStorage.getItem("my area") ?? "", placeholder: "Your area or street", required: true, maxLength: 30, autocapitalize: "words" });
-  place.input.setAttribute("list", "places");
-  const temperature = number("Temperature, °C", before.temperature, { min: -60, max: 60, step: 0.5 });
-  const sky = select("Sky", [["", "Not said"], ...SKIES.map((s) => [s, capital(s)])], before.sky);
-  const wind = number("Wind, km/h", before.wind, { min: 0, max: 400 });
-  const from = select("From", [["", "Not said"], ...WINDS.map((w) => [w, w])], before.wind_from);
-  const note = field("Anything else?", { value: before.note ?? "", placeholder: about.hint, maxLength: 80, autocapitalize: "sentences" });
-  const valid = select("How long will it last?", [["", "Unknown"], ...HOURS], before.valid ?? "");
-  const every = select("Next update", [["", "Not planned"], ...HOURS.map(([n, words]) => [n, `Every ${words.replace(/^1 /, "")}`])], before.every);
-  // A notice says it in the sender's own words, with a symbol.
-  const notice = inWords(before.kind);
-  const alarming = before.kind === "alert";
-  const title = field("What is it?", { value: before.title ?? "", placeholder: alarming ? "Flooding" : "Store closed", required: notice, maxLength: 24, autocapitalize: "sentences" });
-  let symbol = before.symbol ?? "warning";
-  const symbols = make("div", { className: "symbols", role: "group", ariaLabel: "Symbol" });
-  const drawSymbols = () => symbols.replaceChildren(...Object.entries(SYMBOLS).map(([key, [words]]) => make("button", { type: "button", title: words, ariaLabel: words, ariaPressed: String(key === symbol), data: { symbol: key }, onclick: () => {
-    symbol = key;
-    drawSymbols();
-    symbols.querySelector(`[data-symbol=${key}]`).focus();
-    preview();
-  } }, reportIcon("notice", { symbol: key }))));
-  // Only for what covers an area. Its circle is drawn on the map.
-  const covers = !["road", "shelter", "food", "notice", "gathering", "exit", "medic"].includes(before.kind);
-  const sizes = before.within && !REACHES.includes(before.within) ? [before.within, ...REACHES].sort((a, b) => a - b) : REACHES;
-  const within = select("How far does it reach?", [["", "Not known"], ...sizes.map((km) => [km, `About ${kilometres(km)} around`])], before.within ?? "");
-  let position = before.position ?? null;
-  const [clientId, endId] = [uuid(), uuid()];
-  const filled = (input) => (input.value === "" ? null : Number(input.value));
-  const values = () => ({
-    kind: before.kind,
-    place: place.input.value,
-    values: weather
-      ? { temperature: filled(temperature.input), sky: sky.input.value || null, wind: filled(wind.input), wind_from: from.input.value || null, gusts: before.gusts ?? null, humidity: before.humidity ?? null, note: note.input.value, within: covers ? filled(within.input) : null }
-      : notice ? { title: title.input.value, symbol, note: note.input.value }
-      : { state: chosen, within: covers ? filled(within.input) : null, note: note.input.value },
-    valid: Number(valid.input.value) || null,
-    every: Number(every.input.value) || null,
-    position,
-  });
-  const draft = () => {
-    const v = values();
-    const known = Object.fromEntries(Object.entries(v.values).filter(([, value]) => value !== null));
-    return { replaces: before.replaces, fixed: before.fixed, kind: v.kind, ...known, place: v.place, valid: v.valid, every: v.every ?? "", position, conversation_id: to.input.value };
-  };
-  const spot = make("div", { className: "spot" });
-  const drawSpot = () => {
-    const home = me();
-    const set = (value) => () => {
-      position = value;
-      drawSpot();
-      preview();
-    };
-    const buttons = [
-      ...(home && !position ? [other("Put it where my radio is", set([home.lat, home.lon]))] : []),
-      ...(ADVANCED ? [other(position ? "Move it" : "Choose on the map", () => pickOnMap((p) => showReportSheet({ ...draft(), position: [p.lat, p.lon] }), () => showReportSheet(draft())))] : []),
-      ...(position ? [other("Take it off the map", set(null))] : []),
-    ];
-    spot.hidden = !buttons.length;
-    if (ADVANCED && covers && !position) buttons.push(make("small", { textContent: "How far it reaches is drawn on the map once you say where." }));
-    spot.replaceChildren(make("span", { textContent: position ? `On the map, at ${position.map((n) => n.toFixed(3)).join(", ")}` : "Not on the map" }), ...buttons);
-  };
-  const text = make("p", { className: "key" });
-  const room = make("p", { className: "quiet" });
-  const loud = make("p", { className: "warning", textContent: "This sounds an alarm at the homes of everyone it goes to, if they use Meshy. Only send one that cannot wait." });
-  const strangers = make("p", { className: "warning", textContent: "Strangers can read this. Give your area or street, not your exact address." });
-  let turn = 0;
-  const preview = async () => {
-    const chat = state.conversations.find((c) => c.id === to.input.value);
-    strangers.hidden = chat?.kind !== "channel" || chat.channel_kind === "private";
-    loud.textContent = strangers.hidden ? "This sounds an alarm at the homes of everyone it goes to, if they use Meshy. Only send one that cannot wait." : "In an open channel an alert is shown, but sounds no alarm, because strangers write there. Send it to your group or to a person for that.";
-    const mine = ++turn;
-    const shown = await api("POST", "/services", values()).catch(() => null);
-    if (mine !== turn || !shown) return;
-    const left = (state.conversations.find((c) => c.id === to.input.value)?.limit ?? 150) - shown.bytes;
-    text.textContent = shown.ok ? shown.text : weather ? "Say where, and at least the temperature, the sky or the wind." : notice ? "Say what it is, and where." : "Choose what you see, and say where.";
-    room.textContent = left < 0 ? `${-left} characters too long. Write less in “Anything else?”.` : "";
-    room.classList.toggle("error", left < 0);
-  };
-  const form = sheetForm(
-    alarming ? "Send this alert" : "Send this report",
-    [
-      ...(weather ? [make("div", { className: "two" }, temperature.row, sky.row), make("div", { className: "two" }, wind.row, from.row)] : notice ? [title.row, make("div", {}, quiet("Its symbol:"), symbols)] : [states]),
-      place.row,
-      names,
-      note.row,
-      spot,
-      // Short questions share a line, so that the form fits without scrolling.
-      make("div", { className: "two" }, ...(covers ? [within.row] : []), valid.row, ...(ADVANCED && !notice ? [every.row] : []), to.row),
-      ...(before.fixed ? [make("p", {}, "Goes to ", make("b", { textContent: state.conversations.find((c) => c.id === before.conversation_id)?.title ?? "them" }))] : []),
-      ...(alarming ? [loud] : []),
-      strangers,
-      make("div", {}, quiet("They will see:"), text, room),
-    ],
-    async () => {
-      const sent = values();
-      await api("POST", "/services", { ...sent, conversation_id: to.input.value, client_id: clientId });
-      // With another name or place it is a new report, so the old one has to go.
-      const old = before.replaces;
-      if (!old || old.ended || old.removed || old.conversation_id !== to.input.value) return;
-      const same = (a, b) => (a ?? "").trim().toLowerCase() === (b ?? "").trim().toLowerCase();
-      if (!same(old.place, sent.place) || !same(old.values.title, sent.values.title)) await api("POST", `/services/${old.id}/end`, { client_id: endId });
-    },
-    () => {
-      if (!before.fixed) localStorage.setItem("report to", to.input.value);
-      localStorage.setItem("my area", place.input.value.trim());
-      refreshServices(0);
-      toast("Your report is on its way.");
-      done();
-    },
-  );
-  form.oninput = preview;
-  drawStates();
-  drawSymbols();
-  drawSpot();
-  preview();
-  return [form];
 }
 
 // On the map
 
 const mappable = () => services.filter((s) => s.position && !s.ended).map((s) => ({ ...s, lat: s.position[0], lon: s.position[1] }));
 let signs = []; // where each report's sign was drawn
-/** Alerts are a layer of their own, so that hiding a chat hides none. */
-const layerOf = (s) => (s.kind === "alert" ? "alerts" : s.kind === "telemetry" ? "telemetry" : s.conversation_id);
+const layerOf = (s) => (isBlip(s) ? "telemetry" : s.conversation_id);
 const onMap = () => mappable().filter((s) => !hiddenChats.has(layerOf(s)));
 
-function pickOnMap(done, cancel) {
+function pickOnMap(done, cancel, without = null) {
   $("sheet").close();
   if (!mapOpen()) showPanel("map");
   forgetShown();
@@ -789,7 +635,12 @@ function pickOnMap(done, cancel) {
     done(p);
   };
   $("map-card").hidden = false;
-  $("map-card").replaceChildren(make("b", { textContent: "Tap the place" }), make("p", { textContent: "Drag and zoom first if you need to." }), other("Cancel", () => {
+  const skip = without ? [other("Without a place", () => {
+    mapPicker = null;
+    choosePlace(null);
+    without();
+  })] : [];
+  $("map-card").replaceChildren(make("b", { textContent: "Tap the place" }), make("p", { textContent: "Drag and zoom first if you need to." }), ...skip, other("Cancel", () => {
     mapPicker = null;
     choosePlace(null);
     cancel();
@@ -807,7 +658,7 @@ function centreOnReport(s, card = false) {
   if (!s?.position || s.ended || s.removed || !mapOpen()) return;
   const { clientWidth, clientHeight } = $("map-canvas");
   if (!clientWidth) return requestAnimationFrame(() => $("map-canvas").clientWidth && centreOnReport(s, card)); // it is just opening
-  if (s.kind === "telemetry" && telemetryStops(s).filter((stop) => stop.lat !== null).length > 1) {
+  if (isBlip(s) && telemetryStops(s).filter((stop) => stop.lat !== null).length > 1) {
     fitTo(cornersOf({ report: s }));
     view.size *= 0.72; // room for its sign, which is wide
     redraw();
@@ -827,15 +678,15 @@ function centreOnReport(s, card = false) {
 }
 
 function showMapReport(report) {
-  [chosen, kept] = [null, [{ report }]];
+  [chosen, selected] = [null, { report }];
   litChanged();
   document.querySelector(`#messages [data-message="${report.id}"]`)?.scrollIntoView({ block: "nearest" });
 }
 
 /** What the map's card says about a report. */
-const mapReportCard = (s) => [reportCard(s, s.at), make("p", { textContent: `${reportRoute(s)} · ${ago(s.at)}` }), other(s.mine ? "Update or remove it" : "Answer it", () => showBulletin(s))];
+const mapReportCard = (s) => [reportCard(s, s.at), make("p", { textContent: `${reportRoute(s)} · ${ago(s.at)}` }), isBlip(s) ? other("Open the chat", () => openChat(s.conversation_id)) : other(s.mine ? "Update or remove it" : "Answer it", () => showBulletin(s))];
 
-const unrelated = (s) => lit().length ? !lit().some((item) => item.report?.id === s.id) : Boolean(related) && (related.bulletin ? s.id !== related.bulletin : s.conversation_id !== related.id);
+const unrelated = (s) => selected ? selected.report?.id !== s.id : Boolean(related) && (related.bulletin ? s.id !== related.bulletin : s.conversation_id !== related.id);
 
 /** How far each report reaches, as its sender estimates: a see-through circle. */
 function drawReaches(c) {
@@ -844,7 +695,7 @@ function drawReaches(c) {
   for (const s of onMap()) {
     if (!s.values.within) continue;
     const strong = unrelated(s) ? 0.35 : 1;
-    const color = s.values.level ? style.getPropertyValue(LEVEL_COLOR[s.values.level]).trim() : COLOR.repeater;
+    const color = pinColour(s) ?? (s.values.level ? style.getPropertyValue(LEVEL_COLOR[s.values.level]).trim() : inWords(s.kind) ? COLOR.ink : COLOR.repeater);
     c.beginPath();
     c.arc(...toScreen(s), (s.values.within * view.size) / (EARTH_KM * Math.cos(radians(s.lat))), 0, Math.PI * 2);
     c.fillStyle = c.strokeStyle = color;
@@ -865,11 +716,12 @@ function drawReports(c, font, taken) {
   for (const s of onMap()) {
     const [x, y] = toScreen(s);
     if (x < -60 || y < -40 || x > c.canvas.clientWidth + 60 || y > c.canvas.clientHeight + 40) continue;
-    const words = s.kind === "telemetry" ? telemetryLabel(s) : inWords(s.kind) ? s.values.title : s.kind !== "weather" ? capital(s.values.state) : s.values.temperature === undefined ? "" : degrees(s.values.temperature).replace("C", "");
+    const words = isBlip(s) ? telemetryLabel(s) : inWords(s.kind) ? s.values.title : s.kind !== "weather" ? capital(s.values.state) : s.values.temperature === undefined ? "" : degrees(s.values.temperature).replace("C", "");
     const color = s.values.level ? getComputedStyle(document.documentElement).getPropertyValue(LEVEL_COLOR[s.values.level]) : COLOR.ink;
     c.font = `bold 15px ${font}`;
-    const width = 30 + (words ? c.measureText(words).width + 8 : 0);
-    const left = x - width / 2;
+    // A name on a pin stands beside it. Everything else is a sign above its place.
+    const width = inWords(s.kind) ? PIN_HEAD * 2 + 20 + c.measureText(words).width : 30 + (words ? c.measureText(words).width + 8 : 0);
+    const left = inWords(s.kind) ? x - PIN_HEAD : x - width / 2;
     let top = y - 42;
     // Several about one spot are stacked, so that none is hidden.
     const covered = () => signs.find((sign) => left < sign.right && left + width > sign.left && top < sign.top + 32 && top + 32 > sign.top);
@@ -886,7 +738,47 @@ function drawAlertsOnTop(c, font) {
   for (const sign of signs) if (sign.s.kind === "alert") drawSign(c, font, sign);
 }
 
-function drawSign(c, font, { s, left, top, width, x, y, words, color }) {
+const PIN_HEAD = 14; // pixels, half its width
+
+/** A bulletin: a pin with its symbol, and its name on a tag. An alert has a tag of its colour. */
+function drawNamePin(c, font, { s, top, width, x, y, words }) {
+  const middle = top + 15;
+  const alert = s.kind === "alert";
+  const colour = pinColour(s) ?? COLOR.ink;
+  const onColour = pinColour(s) ? (["orange", "yellow"].includes(s.values.colour ?? (alert ? "orange" : "")) ? "#17130a" : "#fff") : COLOR.halo;
+  c.globalAlpha = unrelated(s) ? FAINT : s.late ? 0.7 : 1;
+  c.lineJoin = c.lineCap = "round";
+  c.strokeStyle = COLOR.halo;
+  c.lineWidth = 4;
+  c.beginPath();
+  c.roundRect(x + PIN_HEAD + 3, middle - 13, width - PIN_HEAD * 2 - 3, 26, ADVANCED ? 3 : 13);
+  c.stroke();
+  c.fillStyle = alert ? colour : COLOR.halo;
+  c.fill();
+  c.fillStyle = alert ? onColour : COLOR.ink;
+  c.font = `bold 15px ${font}`;
+  c.textBaseline = "middle";
+  c.fillText(words, x + PIN_HEAD + 11, middle + 1);
+  c.beginPath();
+  c.arc(x, middle, PIN_HEAD, Math.PI * 0.82, Math.PI * 0.18);
+  if (top === y - 42) c.lineTo(x, y); // the lowest of several about one spot
+  c.closePath();
+  c.stroke();
+  c.fillStyle = colour;
+  c.fill();
+  c.save();
+  c.translate(x - 9, middle - 9);
+  c.scale(18 / 24, 18 / 24);
+  c.strokeStyle = onColour;
+  c.lineWidth = 2.3;
+  c.stroke(new Path2D(reportPath(s.kind, s.values)));
+  c.restore();
+  c.globalAlpha = 1;
+}
+
+function drawSign(c, font, sign) {
+  if (inWords(sign.s.kind)) return drawNamePin(c, font, sign);
+  const { s, left, top, width, x, y, words, color } = sign;
   c.font = `bold 15px ${font}`;
   c.globalAlpha = unrelated(s) ? FAINT : 1;
   c.beginPath();
@@ -896,10 +788,9 @@ function drawSign(c, font, { s, left, top, width, x, y, words, color }) {
     c.lineTo(x, y - 4);
     c.lineTo(x + 6, top + 30);
   }
-  const alert = s.kind === "alert"; // a filled sign, so that it stands out from the others
-  c.fillStyle = alert ? getComputedStyle(document.documentElement).getPropertyValue("--alert") : COLOR.halo;
+  c.fillStyle = COLOR.halo;
   c.fill();
-  c.strokeStyle = alert ? "#fff" : s.late ? COLOR.quiet : color;
+  c.strokeStyle = s.late ? COLOR.quiet : color;
   c.lineWidth = 1.5;
   c.setLineDash(s.late ? [4, 3] : []);
   c.stroke();
@@ -911,7 +802,7 @@ function drawSign(c, font, { s, left, top, width, x, y, words, color }) {
   c.lineCap = c.lineJoin = "round";
   c.stroke(new Path2D(reportPath(s.kind, s.values)));
   c.restore();
-  c.fillStyle = alert ? "#fff" : COLOR.ink;
+  c.fillStyle = COLOR.ink;
   c.textBaseline = "middle";
   if (words) c.fillText(words, left + 29, top + 16);
   c.globalAlpha = 1;

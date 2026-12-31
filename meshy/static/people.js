@@ -1,0 +1,284 @@
+"use strict";
+
+// People: the names one gives them, the People list, one person's sheet, and finding by name.
+
+const shortKey = (p) => p.public_key.slice(0, 8);
+
+// Changing the name of a person, in place
+
+const pencil = () => lineIcon("M4 20l1-4L16 5l3 3L8 19l-4 1zM13.5 7.5l3 3", { class: "pencil" });
+const nameWithPencil = (name) => [make("span", { textContent: name }), pencil()];
+
+/** A text box in place of the name. Enter saves, Escape leaves it as it was. */
+function nameEditor(person, close) {
+  const input = make("input", { value: person.name, maxLength: 60, ariaLabel: `Your name for ${person.radio_name}`, autocomplete: "off", spellcheck: false, enterKeyHint: "done" });
+  const error = make("p", { className: "error" });
+  error.setAttribute("role", "alert");
+  const form = make(
+    "form",
+    { className: "name-editor" },
+    input,
+    make("button", { className: "primary", textContent: "Save" }),
+    make("button", { type: "button", className: "plain", textContent: "Cancel", onclick: close }),
+    error,
+  );
+  form.onsubmit = async (event) => {
+    event.preventDefault();
+    const typed = input.value.trim();
+    try {
+      // Their radio's own name, or nothing, means no name of yours.
+      await rename(person, typed === person.radio_name ? "" : typed);
+      close();
+    } catch (problem) {
+      error.textContent = problem.message;
+    }
+  };
+  form.onkeydown = (event) => {
+    if (event.key !== "Escape") return;
+    event.preventDefault(); // or an open sheet would close as well
+    event.stopPropagation();
+    close();
+  };
+  requestAnimationFrame(() => {
+    input.focus();
+    input.select();
+  });
+  return form;
+}
+
+const setNickname = (key, name) => api("PUT", `/contacts/${key}/nickname`, { name });
+
+async function rename(person, nickname) {
+  const before = person.nickname;
+  if (nickname === before) return person;
+  const after = await setNickname(person.public_key, nickname);
+  await reload();
+  toast(nickname ? `Now called ${after.name}` : `Back to their radio’s name, ${after.name}`, "Undo", async () => {
+    await setNickname(person.public_key, before);
+    await reload();
+    toast(`Undone. Called ${before || person.radio_name} again`);
+  });
+  return after;
+}
+
+function editChatName() {
+  const person = contactBy(conversation()?.public_key);
+  if (!person) return;
+  const close = () => {
+    $("name-edit").hidden = true;
+    drawChatFrame();
+    $("edit-name").focus();
+  };
+  $("name-edit").replaceChildren(nameEditor(person, close));
+  $("name-edit").hidden = false;
+  $("edit-name").hidden = true;
+}
+$("edit-name").onclick = editChatName;
+$("open-group").onclick = $("show-group").onclick = () => showGroup(conversation());
+
+async function showNames(person, box) {
+  const { changes } = await api("GET", `/contacts/${person.public_key}/names`).catch(() => ({ changes: [] }));
+  const names = (name) => name || `their radio’s name`;
+  box.replaceChildren(
+    ...changes.map((change) => {
+      const when = `${dayName(change.at)} at ${clock(change.at)}`;
+      const text = change.changed_by === "you" ? `You changed ${names(change.old)} to ${names(change.new)}` : `Their radio changed its name from ${change.old} to ${change.new}`;
+      const row = make("li", {}, make("div", {}, text, make("small", { textContent: when })));
+      if (change.changed_by === "you" && change.old !== person.nickname) {
+        const back = make("button", { type: "button", className: "secondary", textContent: "Restore", ariaLabel: `Go back to ${names(change.old)}` });
+        back.onclick = () => rename(person, change.old).then(() => reopenPerson(person.public_key)).catch((error) => toast(error.message));
+        row.append(back);
+      }
+      return row;
+    }),
+  );
+  if (!changes.length) box.replaceChildren(make("li", {}, quiet("No changes yet.")));
+}
+
+function reopenPerson(key) {
+  const person = contactBy(key);
+  if (person && $("sheet").open) showPerson(person);
+}
+
+/** MeshCore has no "online". This is the last sign of their radio, whatever it was. */
+function heardWords(p) {
+  if (!p.last_heard) return "Not heard yet";
+  const days = (now() - p.last_heard) / DAY;
+  if (days < 1) return `Heard ${ago(p.last_heard)}`;
+  if (days < 45) return `Heard ${Math.max(1, Math.round(days))} day${days < 1.5 ? "" : "s"} ago`;
+  return `Not heard for ${Math.round(days / 30.4)} months`;
+}
+
+const aboutButton = (name, onclick) => make("button", { type: "button", className: "icon", ariaLabel: `About ${name}`, onclick }, lineIcon(SYMBOLS.info[1]));
+
+function personRow(p) {
+  const recent = p.last_heard && now() - p.last_heard < DAY;
+  const row = make(
+    "button",
+    { className: "conversation with-face", onclick: () => startDirect(p) },
+    badgeFor("people", p.name || "?"),
+    make("span", { className: "name" }, ...withRadio(p.name || "No name", p.radio_name)),
+    make("span", { className: "when" }, ...(p.hops === null || !ADVANCED ? [] : route(p.hops))),
+    make("span", { className: `last${recent ? " recent" : ""}`, textContent: heardWords(p) }),
+  );
+  const about = aboutButton(p.name, () => showPerson(p));
+  const edit = make("button", { type: "button", className: "icon edit", ariaLabel: `Change the name of ${p.name}`, title: "Change name" }, pencil());
+  const item = make("li", { className: "person" }, row, edit, about);
+  edit.onclick = () => {
+    const close = () => {
+      item.replaceChildren(row, edit, about);
+      drawPeople();
+    };
+    item.replaceChildren(nameEditor(p, close));
+  };
+  return item;
+}
+
+function showPerson(p) {
+  const home = me();
+  const facts = [
+    ["Last heard", p.last_heard ? (now() - p.last_heard < DAY ? ago(p.last_heard) : `${dayName(p.last_heard)} at ${clock(p.last_heard)}`) : "Never"],
+    ["Last delivered", p.last_delivered_at ? `Your message, ${ago(p.last_delivered_at)}` : "None of your messages yet"],
+    ...(ADVANCED ? [["Route", p.hops === null ? "Not known yet" : hopWords(p.hops)]] : []),
+  ];
+  if (ADVANCED && home && p.lat !== null) facts.push(["Distance", `${kilometres(distance(home, p))} ${compass(bearing(home, p))}, from the position they share`]);
+  facts.push(["Radio name", p.radio_name], ["Key", `${shortKey(p)}…${p.public_key.slice(-4)}`]);
+  const list = make("dl");
+  for (const [name, value] of facts) list.append(make("dt", { textContent: name }), make("dd", { textContent: value }));
+  const why = p.added_at
+    ? `You added them in Meshy on ${dayName(p.added_at)}.`
+    : "They were already saved on your radio. Either you added them in the MeshCore app, or your radio saved them by itself when it heard them announce. It does not record which.";
+  // The path runs from you to them.
+  const way = p.hops ? [{ name: "You", ...(home ?? { lat: null, lon: null }) }, ...readPath(p.path), p] : null;
+  const chat = { id: `dm-${p.public_key}`, public_key: p.public_key, title: p.name, radio_name: p.radio_name };
+  const name = make("button", { type: "button", className: "edit-name", ariaLabel: `${p.name}. Change name` }, ...nameWithPencil(p.name));
+  name.onclick = () => name.replaceWith(nameEditor(p, () => reopenPerson(p.public_key)));
+  const history = make("ul", { className: "names" });
+  showNames(p, history);
+  openSheet(
+    "About this person",
+    name,
+    make("h3", { textContent: "Why are they here?" }),
+    quiet(why),
+    make("h3", { textContent: "Are they there now?" }),
+    quiet(p.last_heard
+      ? "Nobody can tell for sure. Radios say nothing while they are idle. Send a message: Delivered means their radio is on and in reach."
+      : "Your radio has never heard them. They may be out of reach, or have not announced or written yet."),
+    list,
+    make("button", { type: "button", className: "primary", textContent: "Message", onclick: () => startDirect(p) }),
+    make("h3", { textContent: "Groups with them" }),
+    groupsOfPerson(p),
+    make("div", {}, ...(ADVANCED && way && p.path ? [choice("Show the route", hopWords(p.hops), () => showRoute(`Route to ${p.name}`, way, `to ${p.public_key}`))] : []), choice("Remove from contacts", "You can add them again later", () => showRemove(chat))),
+    make("details", { className: "history" }, make("summary", { textContent: "Name history" }), history),
+  );
+}
+
+const FOUND = { 3: "Room · ", 4: "Sensor · " };
+
+function foundRow(p) {
+  const button = make("button", { type: "button", className: "secondary", textContent: "Add", ariaLabel: `Add ${p.name}` });
+  // Names can be copied, so show the start of the key, which cannot.
+  const about = make("small", { textContent: `${FOUND[p.type] ?? ""}Heard ${ago(p.heard_at)} · key ${shortKey(p)}` });
+  button.onclick = async () => {
+    button.disabled = true;
+    try {
+      added((await api("POST", "/contacts", { public_key: p.public_key })).person);
+    } catch (error) {
+      about.textContent = error.message;
+      about.className = "error";
+      button.disabled = false;
+    }
+  };
+  const face = p.type === 1 ? badgeFor("people", p.name) : deviceFace(p.type === 3 ? "room" : "sensor");
+  return make("li", { className: "found" }, face, make("div", {}, make("b", { textContent: p.name }), about), button);
+}
+
+function countFold(name, count, always = false) {
+  const fold = $(`${name}-fold`);
+  fold.hidden = !count && !always;
+  fold.querySelector(".count").textContent = count;
+}
+
+function drawPeople() {
+  // News from the mesh must not throw away a name that is being typed.
+  if ($("people").querySelector(".name-editor")) return;
+  drawMe();
+  const { contacts, found, others } = state.people;
+  $("show-people").textContent = contacts.length ? `People (${contacts.length})` : "People";
+  // Anyone silent for over a month goes under a heading of their own.
+  const silent = contacts.filter((p) => now() - p.last_heard > 30 * DAY);
+  $("people-list").replaceChildren(...contacts.filter((p) => !silent.includes(p)).map(personRow));
+  $("silent-list").replaceChildren(...silent.map(personRow));
+  countFold("people", contacts.length - silent.length, true);
+  countFold("silent", silent.length);
+  countFold("found", found.length, true);
+  const count = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+  $("people-note").textContent =
+    (!contacts.length ? "Nobody yet. " : silent.length === contacts.length ? "Nobody heard in the past month. " : "") + (others.repeaters ? `Your radio also knows ${count(others.repeaters, "repeater")}, shown on the map.` : "");
+  $("found-list").replaceChildren(...found.map(foundRow));
+  $("found-note").textContent = found.length
+    ? "Anyone can use any name. If it matters, check the key with them."
+    : "People appear here when their radio announces itself. Ask them to announce, or to send you their link.";
+}
+
+// Finding: one box for chats, people and links
+
+const looksLikeLink = (text) => text.toLowerCase().includes("meshcore:");
+
+function drawResults() {
+  const text = $("find").value.trim();
+  const searching = Boolean(text);
+  $("results").hidden = !searching;
+  $("tabs").hidden = searching;
+  $("list").classList.toggle("searching", searching);
+  if (!searching || !state) return;
+  if (looksLikeLink(text)) {
+    return $("results").replaceChildren(make("p", { className: "note", textContent: "That is a MeshCore link." }), make("div", { className: "actions" }, linkForm(text)));
+  }
+  const wanted = text.toLowerCase();
+  // Your own name for someone, and the one their radio uses
+  const matches = (...names) => names.some((name) => name?.toLowerCase().includes(wanted));
+  const chats = state.conversations.filter((c) => matches(c.title, c.radio_name));
+  const inChats = new Set(chats.map((c) => c.id));
+  const contacts = state.people.contacts.filter((p) => matches(p.name, p.radio_name) && !inChats.has(`dm-${p.public_key}`));
+  const found = state.people.found.filter((p) => matches(p.name, p.radio_name));
+  const parts = [];
+  const section = (title, rows) => rows.length && parts.push(make("h2", { className: "section", textContent: title }), make("ul", {}, ...rows));
+  section("Chats", chats.map((c) => make("li", {}, choiceRow(c))));
+  section("Contacts", contacts.map(personRow));
+  section("Heard, not added yet", found.map(foundRow));
+  if (!contacts.length && !found.length && !chats.some((c) => c.kind === "dm")) {
+    const button = (label, onclick) => make("button", { type: "button", className: "secondary", textContent: label, onclick });
+    parts.push(
+      make("p", { className: "note", textContent: `Your radio has not heard a person called “${text}”. The mesh has no directory to look in, so they need to do one of these: announce their radio while yours is on, or send you their link.` }),
+      make("div", { className: "actions" }, button("I have their link", () => showAdd()), button("Show them my card", () => showCard())),
+    );
+  }
+  $("results").replaceChildren(...parts);
+}
+
+function choiceRow(c) {
+  return make(
+    "button",
+    { className: "conversation with-face", onclick: () => openChat(c.id) },
+    faceOf(c),
+    make("span", { className: "name" }, ...withRadio(c.title, c.kind === "dm" ? c.radio_name : null)),
+    make("span"),
+    make("span", { className: "last", textContent: preview(c) }),
+  );
+}
+
+$("find").oninput = drawResults;
+$("find").onkeydown = (event) => {
+  if (event.key === "Escape") {
+    $("find").value = "";
+    drawResults();
+  }
+  if (event.key === "Enter") $("results").querySelector("button")?.click();
+};
+
+function clearFind() {
+  $("find").value = $("plain-find").value = "";
+  drawResults();
+  drawFindPeople();
+}

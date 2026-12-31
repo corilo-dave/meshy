@@ -10,7 +10,7 @@ const ENOUGH = 3; // answers in an open channel, where strangers may be listenin
 const PLEASE = /please confirm[.!]?$/i;
 const TICK = "M5 12.5l4.5 4.5L19 7";
 
-const tick = () => draw("svg", { viewBox: "0 0 24 24", "aria-hidden": "true" }, draw("path", { d: TICK }));
+const tick = () => lineIcon(TICK);
 
 const isOpenChannel = (c) => c?.kind === "channel" && c.channel_kind !== "private";
 /** An open channel is full of strangers who share the airtime, so there it is a setting. */
@@ -36,7 +36,7 @@ function receiptNote(m) {
 /** Below a message: who got it, and the way to say that you did. */
 function receiptParts(m) {
   const parts = [];
-  const names = (m.got ?? []).map((name) => name || conversation()?.title || "someone");
+  const names = (m.got ?? []).map((name) => who(name) || conversation()?.title || "someone");
   if (m.i_got && m.i_got !== "failed") names.unshift("you");
   if (names.length) parts.push(make("span", { className: "got" }, tick(), `Got by ${listed.format(names.length > 4 ? [...names.slice(0, 3), `${names.length - 3} more`] : names)}`));
   if (m.i_got === "failed") parts.push(make("span", { className: "got late", textContent: "Your “Got it” was not confirmed" }));
@@ -63,12 +63,12 @@ function passedWords(m) {
 }
 
 function drawPicked() {
-  const keep = document.activeElement?.dataset?.focus;
+  const keep = focusedIn($("messages"));
   const top = $("scroll").scrollTop;
   drawMessages();
   $("scroll").scrollTop = top;
   drawPickedBar();
-  if (keep) $("messages").querySelector(`[data-focus="${CSS.escape(keep)}"]`)?.focus();
+  refocus($("messages"), keep);
 }
 
 /** What a "Got it" looks like to others, before it goes. `about` is what theirs shows it below. */

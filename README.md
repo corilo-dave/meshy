@@ -6,10 +6,10 @@ sends and receives short text messages with no network. Meshy runs on a PC besid
 radio, and phones at home open it in their browser over Wi-Fi. Once installed, it needs no
 internet.
 
-- **Let your people know:** write to them from the home page, with a quick *I'm OK*, *Heads up* or
+- **Let your people know:** write to them from the first page (in *Advanced*, under *People*), with a quick *I'm OK*, *Heads up* or
   *I need help*.
 - **Practise:** Meshy checks that it works, and reminds you to try again.
-- **Report** power, water, food, shelters, phones, roads and the weather, on a map (*Advanced*).
+- **Bulletins:** put a name on a pin, for everyone to see on the map (*Advanced*). *Basic* lists them in words, with how far away they are.
 - **Two screens:** *Basic*, with a guide for everything, and *Advanced*, with radio figures.
 
 **It does not reach 911 or any emergency service.** Messages can get lost, and depend on
@@ -24,13 +24,18 @@ radio, and the other tests by hand in [docs/spec.md](docs/spec.md), are still to
 get *Meshy-Windows.zip*, extract all of it, and double-click `start.bat`. It has everything
 inside. [The steps, and the warning Windows may show](docs/download.md).
 
-**Share it:** *Settings*, *Share Meshy* shows that page as a code to scan. Never give anyone
+**Share it:** *Set up and share*, *Give a neighbour Meshy* (also under *Me*, at the top of *People*) shows that page as a code to scan. Never give anyone
 your own Meshy folder: it holds your messages and your access code.
 
 **New versions.** GitHub builds the ZIP from the files in the repository, runs all tests, and
 tries it. A merge to `main` then puts it on the download page. A push to `staging` replaces the
 [preview](https://github.com/corilo-dave/meshy/releases/tag/preview), which is for testing and
-may be half finished. Nothing updates by itself: extract the new ZIP over the old folder.
+may be half finished. A download asks
+GitHub once a day whether there is a newer release, tells it nothing about you, and says nothing if there is no
+internet. *Settings*, *Look for new versions* turns that off. Nothing updates by itself: press *Update now*. Meshy
+checks the download, copies your messages into `data/before-update`, replaces itself and starts again. If the new
+version does not start, the old one comes back. A copy of the repository uses `git pull` instead. By hand: extract
+the new ZIP over the old folder.
 The bottom of *Settings* says which version you have.
 
 ## Run it from the repository
@@ -41,7 +46,7 @@ Meshy needs from the internet. After that it starts Meshy and opens the page, wi
 internet needed. For an icon on the desktop, right-click `start.bat`, choose *Show more
 options*, *Send to*, *Desktop (create shortcut)*, and name it Meshy.
 
-**For the rest of the household,** open *Settings* (*Advanced*: under the cog; *Basic*: *Everything else*) and choose
+**For the rest of the household,** open *Settings* (*Advanced*: at the top of *My equipment*; *Basic*: *Everything else*) and choose
 *Print emergency instructions*. That is one sheet, filled in with your own radio, address
 and access code, for someone who has never used it. You can add a photo of your radio to it.
 The photo stays in `data` on your PC.
@@ -63,15 +68,29 @@ Then, each time, with no internet needed:
 Open http://localhost:8080/ and enter the access code that it prints. Press Ctrl+C to
 stop it. On Mac or Linux, use `.venv/bin/` in place of `.venv\Scripts\`.
 
-**Your radio.** It needs MeshCore's *companion* firmware, and the same region setting as
-the people you want to reach. Put the firmware on with the
-[flasher](https://flasher.meshcore.io). Choose the region in Meshy, under *Settings*, *Name,
-region and place*. Close the MeshCore app, if you use it: a radio talks to one thing at a time.
-Meshy asks for the radio when it first opens, finds it, and
-pairs it with the number on its screen. If that fails, it opens the Bluetooth settings of
-Windows.
+**Set up and share** is the one place for all that is done once, in *Everything else* (*Basic*) or at the top of
+*My equipment* (*Advanced*). First **your emergency plan**, in seven steps that show what is done: a radio, your people, a
+group, a practice, a backup, your phones and the printed sheet. *Basic* shows the next step on its first screen. Then
+**bring others in**: invite someone, give a neighbour Meshy, help them choose a radio, find people nearby, and in
+*Advanced* put up a repeater or make a room. *Settings* only has how Meshy behaves.
 
-**More than one radio.** *Settings*, *Add a radio*, or the same button in *My equipment*. One is in
+**Your radio.** You can start Meshy without one. It leads you through all of it: what to look for, putting
+MeshCore on a new radio, connecting it, its name and region, your people, a group and a first practice.
+Later, press *Add a radio*. Only one part needs the internet: MeshCore's own
+[flasher](https://flasher.meshcore.io) puts the *companion* firmware on the radio, over a USB cable, in Chrome or Edge.
+Meshy tells you what to press there, and whether the cable and the internet work. It then finds the radio, and
+pairs it with the number on its screen. If that fails, it opens the Bluetooth settings of
+Windows. Everyone you want to reach needs the same region setting. *Set up* on your
+radio changes it, in *My equipment* (*Advanced*) or in *Settings* (*Basic*). Close the MeshCore app, if you use it: a radio talks to one thing at a time.
+
+**Back up your radio.** *Set up and share*, *A backup of the radio* saves one file with all that makes it yours: its
+identity, name, region, groups and people. If it breaks, put the file on a new radio, which takes its place: for
+everyone else it is the same radio, and your messages go on in Meshy. Or only add the groups, people and region, for a
+second radio. What is on that radio already stays. *Check everything* tells you when a backup is missing, or older than your groups.
+**Whoever has the file can write as you and read your groups**, so keep it on a USB stick with your papers. Messages are
+not in it. The file has the shape that other projects describe for the MeshCore app's own, but that app itself was not tried.
+
+**More than one radio.** Press *Add a radio* in *My equipment* (*Advanced*), or in *Settings*, your radio (*Basic*). One is in
 active at a time, and is marked so: a bar on top of every page has its name and its colour. Press it
 to see your radios. *Colour* changes it, also for a single radio. *Activate* changes over, and every open page follows. Each
 radio keeps its own messages, people and groups, in a file of its own in `data`. For a radio that is
@@ -96,7 +115,7 @@ screen.
 
 An older `config.toml` may say `host = "127.0.0.1"`, which keeps Meshy to this PC. Change
 it to `"0.0.0.0"`. While the PC is plugged in, Meshy keeps it
-awake (*Settings*, *Keep it awake*). On battery Windows still puts it to sleep, and then no alarm sounds. If the router gives the PC
+awake (*Settings*, *Keep the computer awake*). On battery Windows still puts it to sleep, and then no alarm sounds. If the router gives the PC
 a new address, printed codes stop working, so reserve its address in the router if you
 can. Never forward this port from the internet.
 
@@ -146,7 +165,7 @@ radio confirms the message.
 
 ## When something is wrong
 
-All help works without the internet. In Meshy, *Settings* has *Check everything*, which
+All help works without the internet. In Meshy, *Check everything* (on *My equipment*, or in *Basic* under *Everything else*, *Fix something*)
 tests the radio, the PC and your setup, and *Get help*. If Meshy does not start, read
 `help.txt`: `start.bat` opens it by itself after a problem. The printed sheet has the most
 important parts.
@@ -160,14 +179,16 @@ contact before direct messages work. People's radios announce themselves only wh
 
 Click a person's name to give them your own. Undo appears for ten seconds, and the
 history of names is under *About this person*. Your name is kept in Meshy, tied to their
-key, because the radio replaces stored names with each announcement. In channels,
-the sender's name is only text that they chose, so your names are not used there.
+key, because the radio replaces stored names with each announcement. Your name
+is shown everywhere, with the radio's small beside it. In a channel, the sender's name is only text that
+they chose: whoever writes under the name of a contact's radio is shown under your name for that contact,
+so look at the small name too when it matters.
 
 ## Display
 
 There are two separate choices, kept on each device: *Basic* or *Advanced*, and *Light* or
 *Dark*. The sun or moon in the header changes the colours. Press the pigeon beside it for *Advanced*, and
-the robot pigeon there to come back. Basic is one screen and a
+the pigeon with the headset there to come back. Basic is one screen and a
 guide. Advanced adds the map, signal strength, hops, routes, rooms, sensors and live radio
 figures, in a compact layout.
 
@@ -181,10 +202,8 @@ more in the app. Private groups have random keys, so they cannot be found.
 
 ## Alerts
 
-An **alert** is the most serious bulletin: a flood, a fire, a gas leak. Choose *Alert* under *Report
-something* or *Bulletin*, or press *Place an alert* on the map. Say what it is, choose its symbol and
-how far it reaches. It is a red sign on the map, and its sender can update or remove it like any
-bulletin. An alert sounds an alarm, and so does *I need help*. The computer that runs Meshy
+An **alert** is a bulletin with *Sound an alarm* turned on, for what cannot wait: a flood, a fire, a gas leak.
+It is orange, unless you choose another colour. An alert sounds an alarm, and so does *I need help*. The computer that runs Meshy
 sounds it for up to five minutes, even with no page open, and every open page shows it. It stops when
 someone at home presses *I've seen it* or *I got this*, or when its sender takes it back or sends OK. Private messages, your groups, and
 whoever gets your check-ins can set it off. Other open channels cannot, because strangers write there.
@@ -203,6 +222,22 @@ internet.
 **People in a group.** The button with a number above a group lists everyone you invited and every name
 heard there. Press one for their messages in the group and what is known about them. MeshCore has no
 member list, so someone who only reads is not on it.
+
+The page about a person lists the groups you share, as far as Meshy can tell, with a link to each, and
+*Invite to another group*.
+
+**Me.** The first of your people is you: your own name, kept on each device because a home shares one radio,
+and the radio's name. *Share who I am* sends both to a group or a person as one message:
+
+    I'm Dave: meshcore://contact/add?name=tcpiy&public_key=...&type=1
+
+In Meshy it is a card with *Add to my people*. People in a group need that before they can write to you
+alone. Someone who does not have you as a contact cannot read a private message, so show them your code.
+
+**Invitations.** Under a group's name you see who you invited and who has not shown up yet; the list has
+*Invite again*. That is what your radio saw, not proof: whoever only reads stays there until they write.
+When someone invites you, it is at the top of your chats until you join or say *Not now*. After joining,
+a hello waits in the message box, because MeshCore does not tell them that you came in.
 
 **Replies.** MeshCore only sends the name that a reply is for, not which message. Meshy shows the latest
 message of that name before the reply above it; press it to go there. That is a guess: your radio may
@@ -238,19 +273,24 @@ menu can delete its history.
 
 ## Rooms and sensors
 
-At the *Advanced* level, *People* also lists the room servers your radio knows, and *My
-equipment* the sensors.
-Press a heading to open or close its list.
+At the *Advanced* level, *My equipment* lists the repeaters, rooms and sensors that you use, all in one
+list. A room that you are logged in to is also among your chats.
 Open one and log in with the password from its owner. A room then sends the posts you
 missed; press *Log in* again later to catch up. A sensor answers when you press *Get
-readings*. The password is kept in the database on your PC. No answer can mean a wrong
+readings*. *Add or manage one*, on *My equipment*, lists those that your radio heard, takes a link, and
+explains how to make one of your own on a second radio. *Remove this room* is at the bottom of its page. The password is kept in the database on your PC. No answer can mean a wrong
 password or too great a distance: the radio cannot tell which. A room keeps its latest 32
 posts.
 
+**A room you look after:** log in with its admin password. *My equipment* then shows its battery,
+signal and posts. You can change its name, place, power and the password for everyone, let people read without one,
+make it announce itself, set its clock and restart it. A new password does not send away those who are in already.
+Meshy does not show who is in: the room only tells that about its admins. This has only been tried with the simulated radio.
+
 ## A repeater you look after
 
-At the *Advanced* level, open *My equipment*, the button beside
-*Find a name*, press *Manage a repeater*, and log in
+*Advanced* opens with *My equipment*: your radios, the figures and live traffic of the active one, and
+your repeaters and sensors. Pressing *Ready*, at the top left, leads back to it, and on a phone the tab *Radio* does. There, press *Add or manage one*, *A repeater*, and log in
 with its admin password. Then you can check its battery, noise and traffic, see whom it hears,
 make it announce itself, set its clock, change its name, place and transmit power, stop or start
 repeating, and restart it. It all goes over the air, so your radio must be able to reach it, and
@@ -261,33 +301,39 @@ switching it off. Do those with a cable. This has only been tried with the simul
 
 ## Bulletins
 
-People can report the power, water, food, shelters, phones, roads and the weather. Open
-*Bulletins*, beside *Chats* and *People* (*Advanced*), and press *Report something*. *Basic* leaves them
-out, because they need the map: turn them on for a device under *All settings*, and they are on its
-main screen. Without that, received ones can still be read in the chats, and an alert still sounds. For anything else, such as "Store closed", choose *Other*: say what it is, and pick a
-symbol for the map. Others with Meshy see a card, and a sign on the map until the report ends. In
-the MeshCore app it is a normal sentence:
+A bulletin is a name on a pin: *Road closed*, *Free soup*, *Power is out*. Press *Add a bulletin* on the
+map or under *Bulletins* (*Advanced*), tap the place, type the name, and send it. You can choose another
+pin. *Sound an alarm* is off until you turn it on. *More options* has a colour, how far it reaches, how
+long it holds (a day, unless you change it), details and the place in words.
 
-    POWER - Lynn Valley: out, since noon | for now
-    WEATHER - Deep Cove: 8C, rain, wind SW 20 | 6h, every 3h @49.328,-122.953
+**In *Basic* they are to read**, in a short list on the first screen: *Road closed, 1.2 km north-east of you, until
+18:00*. Alerts are at the top. Press one for the details, *I got this* or its chat. There is no map there, and
+nothing to add one with: *Heads up* tells your people. The distance is from your radio, if it has a position.
+
+In the MeshCore app it is a normal sentence:
+
+    NOTICE - Map pin: Road closed | 24h @49.281,-123.120
+    ALERT - Main St: Flooding (warning), red, within 1 km, move uphill | 24h
+    NOTICE - Map pin: Road half open, formerly Road closed | 3h @49.281,-123.120
 
 **Bulletins are Meshy's own feature, not MeshCore's**, but each one is an ordinary message.
 Someone with only the MeshCore app misses nothing that was said. They see that sentence, a new
-sentence when it changes, `POWER - Lynn Valley: no longer applies | ended` when it is removed,
-and `GOT IT - POWER - Lynn Valley: thanks, Ann` when someone confirms it. They do not get the
-card, the map, the sums or the buttons, and earlier messages stay in their chat.
+sentence when it changes, `NOTICE - Map pin, Road closed: no longer applies | ended` when it is removed,
+and `GOT IT - NOTICE - Map pin, Road closed: thanks, Ann` when someone confirms it. They do not get the
+card, the map or the buttons, and earlier messages stay in their chat.
 
 Anyone can also type one by hand. The shape is described in `meshy/bulletins.py`. Nothing
 proves who sent a report, so Meshy always shows the name.
 
-**Two sets.** The menu under the cog (*Basic*: *All settings*) says which bulletins are at hand on a device: *Emergency*, or
-*Protest* with gatherings, police, surveillance, ways out, medics and the air. Every Meshy shows all
-of them, whichever it offers. The protest ones count as old after two hours without an update,
-instead of a day. Radios can be located while they send, and anyone can read an open channel.
+**The topic** says which pins are at hand on a device: *Emergency*, which it starts with, or *Protest*.
+It is changed only at the bottom of *Bulletins* in *Advanced*, which asks first, and it holds for
+*Basic* too. The pigeons dress for it. Radios can be located while they send, and anyone can read an open channel.
 
-In any chat, *Bulletin* beside the message box sends one there. In the chat it is a card. *View as text* below it
-shows the sentence that was sent, and *View as card* goes back. The card comes with
-*I got this* or *Update* on it, and an *i* that explains what people without Meshy see.
+In any chat, *Bulletin* (*Advanced*) beside the message box sends one there. **It is pinned at the top of that chat**, so it
+does not scroll away, and always shows how things are now. Press it for the details, *I got this* or *Update*,
+and *What changed*, which lists earlier versions. The chat itself gets a line for each change, such as *Ann changed
+Road closed: moved 850 m, now reaches about 2 km*. Press that line to open the pinned bulletin. *View as text*
+below it shows the sentence that was sent. A bulletin leaves the top when it ends or is removed.
 
 Each of your reports shows where it went and what became of it: *Delivered*, *Not confirmed*
 (then press *Send again*), or who pressed *I got this*. In an open channel that button is off unless someone turns it on. A group or channel never confirms
@@ -301,8 +347,8 @@ and drawn as a see-through circle if the report has a place on the map.
 someone else's on your own screens, but only they can remove it for everyone. *Show removed*
 lists both kinds for a day or so, and brings back what you hid.
 
-When several people report the same place, Meshy adds them up. *Same here* agrees with
-someone's report in a few seconds.
+Before 31 December 2026 there were kinds, such as `POWER - Lynn Valley: out | 12h`. Meshy still draws those
+when they come in, and adds up what several people say about one place.
 
 A sensor can share its temperature and humidity by itself. Log in to it, press *Share its
 weather by itself*, and choose how often: once an hour at most, because everyone shares the
@@ -321,13 +367,13 @@ The files are not committed. The maps are made by
 [Protomaps](https://protomaps.com) from OpenStreetMap data, and the page must keep the
 credit it shows.
 
-The map is a panel beside the chat, like *My equipment*: the buttons next to *Find a name*
-open and close them. A very wide screen fits both, a laptop one, and a phone shows it in full. It follows the open chat. You see a line to that person
-or room, the way the latest message came, and the chat's bulletins, and the rest is faint. In
+The map is a panel beside whatever is open: the button next to *Find a name* opens and closes it.
+A phone shows it in full. It follows the open chat. You see a line to that person
+or room, and the chat's bulletins, and the rest is faint. Routes are only drawn when you ask for one. In
 a group, it shows the people you matched or marked. In an open channel it never guesses who
-is writing, because anyone can use any name. Point at a bulletin or the hops of a message to
-light it up on the map, and click to keep it lit. A second click lets it go, and *Clear* or
-Escape lets everything go. The small map icon does the same, and opens the map if it is closed. The arrows make the map larger.
+is writing, because anyone can use any name. Click the hops of a message, or open
+a pinned bulletin, to light it up on the map. One thing is lit at a time. A second click lets it go, and so
+do *Clear* and Escape. The small map icon does the same, and opens the map if it is closed. The arrows make the map larger.
 
 *Layers*, on the map, turns off what you don't need: each kind of radio, the bulletins of
 each group, channel or person, and the circles. Everything is on again when you open the page.

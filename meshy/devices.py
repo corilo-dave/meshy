@@ -4,7 +4,7 @@ All only talk to radios that logged in. An answer can take a minute over many re
 and a wrong password gets no answer at all, so a request runs in the background and the
 page is told when something changes. Nothing is asked again without the owner.
 
-A repeater with its admin password takes commands as text. What could put it out of reach
+A repeater or room with its admin password takes commands as text. What could put it out of reach
 for good is left out on purpose: its frequency, its password, and switching it off.
 """
 
@@ -23,6 +23,8 @@ REPEATER, ROOM, SENSOR = 2, 3, 4
 KINDS = {REPEATER: "repeater", ROOM: "room", SENSOR: "sensor"}
 ADMIN = 3
 ROOM_TEXT_BYTES = 150  # a room cuts longer posts without saying so
+MANAGED = (REPEATER, ROOM)
+ROOM_JOBS = ("guest", "readonly")
 CAN_WRITE = 2  # roles: 0 guest, 1 read only, 2 read and write, 3 admin
 
 
@@ -104,25 +106,37 @@ class Devices:
         self._problems.pop(key, None)
         self._news.pop(key, None)
         self._changed()
+        if self.db.conversation(f"dm-{key}"):
+            self.chat.conversation_changed(f"dm-{key}")  # one can no longer write there
 
     def manage(self, key: str, job: str, value: str) -> None:
-        """One job on a repeater that the owner is an admin of."""
+        """One job on a repeater or room that the owner is an admin of."""
         device = self._device(key)
         login = self.db.login(key)
-        if device["type"] != REPEATER or not login:
-            raise Refused("no_login", "Log in to the repeater first.", 409)
-        looking = {"status": self._status, "neighbours": self._neighbours}
+        kind = KINDS[device["type"]]
+        if device["type"] not in MANAGED or not login:
+            raise Refused("no_login", f"Log in to the {kind} first.", 409)
+        looking = {"status": self._status}
+        if device["type"] == REPEATER:  # a room does not say whom it hears
+            looking["neighbours"] = self._neighbours
         if job in looking:
             return self._start(key, job, looking[job](device))
         if login["role"] != ADMIN:
-            raise Refused("no_admin", "This needs the repeater's admin password.", 409)
+            raise Refused("no_admin", f"This needs the {kind}'s admin password.", 409)
+        if job in ROOM_JOBS and device["type"] != ROOM:
+            raise Refused("bad_job", "That is not possible.")
         if job == "settings":
             return self._start(key, job, self._settings(device))
         self._start(key, job, self._change(device, *change(job, value)))
 
     async def _status(self, device: dict) -> None:
         answer = await self._ask(device, "request_status")
-        self.db.save_repeater_facts(device["public_key"], "status", answer.facts)
+        facts = answer.facts
+        if device["type"] == ROOM:
+            # The library reads it as a repeater's, whose time of listening is where a room has
+            # two counts: of posts, and of posts that it passed on.
+            facts = {**facts, "posts": facts.get("rx_airtime", 0) & 0xFFFF}
+        self.db.save_repeater_facts(device["public_key"], "status", facts)
 
     async def _neighbours(self, device: dict) -> None:
         answer = await self._ask(device, "request_neighbours")
@@ -131,7 +145,10 @@ class Devices:
 
     async def _settings(self, device: dict) -> None:
         facts = {}
-        for name in ("name", "repeat", "tx", "radio"):
+        names = ("name", "repeat", "tx", "radio")
+        if device["type"] == ROOM:
+            names += ("guest.password", "allow.read.only")
+        for name in names:
             facts[name] = (await self._tell(device, f"get {name}")).removeprefix("> ")
         facts["version"] = await self._tell(device, "ver")
         self.db.save_repeater_facts(device["public_key"], "settings", facts)
@@ -147,7 +164,7 @@ class Devices:
             if "backwards" in answer:
                 raise Refused("clock", "Its clock is ahead, and cannot be set back from here.")
             if not answer.startswith("OK"):
-                raise Refused("no", f"The repeater said: {answer[:120]}")
+                raise Refused("no", f"It said: {answer[:120]}")
         self._news[key] = done
         settings = self.db.repeater_facts(key).get("settings")
         if now and settings:
@@ -294,6 +311,16 @@ def change(job: str, value: str) -> tuple[list[str], str, dict]:
     if job == "repeat" and value in ("on", "off"):
         words = "It repeats messages." if value == "on" else "It no longer repeats messages."
         return [f"set repeat {value}"], words, {"repeat": value}
+    if job == "guest":
+        # Anything else would be cut or changed without a word.
+        if not re.fullmatch(r"[!-~]{1,15}", value):
+            message = "Use 1 to 15 letters, numbers or signs, without spaces or accents."
+            raise Refused("bad_password", message)
+        done = "It has a new password. Those who are in already stay in."
+        return [f"set guest.password {value}"], done, {"guest.password": value}
+    if job == "readonly" and value in ("on", "off"):
+        words = "Anyone can read it now." if value == "on" else "Reading it needs a password now."
+        return [f"set allow.read.only {value}"], words, {"allow.read.only": value}
     if job == "tx" and value.isdecimal() and 1 <= int(value) <= 22:
         return [f"set tx {int(value)}"], f"It now sends with {int(value)} dBm.", {"tx": value}
     if job == "name":

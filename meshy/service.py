@@ -2,6 +2,7 @@
 
 import asyncio
 import hashlib
+import json
 import logging
 import re
 import secrets
@@ -121,6 +122,7 @@ class ChatService:
         self.db = db
         self.publish = publish
         self.status, self.detail = "disconnected", ""
+        self.stopping = False
         self.info: RadioInfo | None = None
         # Since this copy started, as Unix seconds
         self.heard_at: int | None = None
@@ -181,6 +183,7 @@ class ChatService:
             "power": self.info.power if self.info else 0,
             "max_power": self.info.max_power if self.info else 0,
             "shares_position": bool(self.info and self.info.shares_position),
+            "backed_up": self.db.get("backup") is not None,
             "last_delivery": self.db.last_delivery(),
             "stats": self.stats,
             "position": self.info.position if self.info else None,
@@ -454,7 +457,7 @@ class ChatService:
         contact = self.db.contact_by_prefix(message.sender) if message.kind == "dm" else None
         kind = contact["type"] if contact else 1
         expected = 2 if kind == ROOM else 0
-        if kind == REPEATER and message.text_type == 1:
+        if kind in (REPEATER, ROOM) and message.text_type == 1:
             self.devices.on_reply(contact["public_key"], message.text)
             return
         readable = kind in (1, ROOM, SENSOR) and message.text_type == expected
@@ -500,6 +503,8 @@ class ChatService:
         )
         if saved:
             self.publish("message", self.with_receipts(conversation, [saved])[0])
+            if saved["invite"]:
+                self.publish("invites", {"invites": self.open_invites()})
             target = self.db.get("emergency_target")
             self.alarm(saved, self.db.conversation(conversation), target)
             if saved["service"]:
@@ -548,6 +553,42 @@ class ChatService:
 
     async def accept(self, id: int) -> dict:
         """Join the channel that a received message invites the owner to."""
+        joined = await self._accept(id)
+        self.publish("invites", {"invites": self.open_invites()})
+        return joined
+
+    def open_invites(self) -> list[dict]:
+        """What others invited us to, and nobody has answered yet: one for each group."""
+        declined = json.loads(self.db.get("invites_declined") or "[]")
+        found: dict[str, dict] = {}
+        for message in self.db.invites_received():
+            invite = message["invite"]
+            group = invite["group"]
+            known = self.db.conversation(group)
+            if group in found or message["id"] in declined or (known and known["active"]):
+                continue
+            # After leaving a group, only a new invitation counts.
+            if known and message["id"] < self.db.latest_id(group):
+                continue
+            if invite["kind"] == "private" and not self.db.kept_key(group):
+                continue  # used before
+            found[group] = {
+                "message": message["id"],
+                "group": group,
+                "name": invite["name"],
+                "kind": invite["kind"],
+                "from": self.db.conversation(message["conversation_id"])["title"],
+                "at": message["created_at"],
+            }
+        return list(found.values())
+
+    def decline_invite(self, id: int) -> None:
+        """Nobody is told. The message stays, with its button."""
+        declined = json.loads(self.db.get("invites_declined") or "[]")
+        self.db.set("invites_declined", json.dumps([*declined, id][-200:]))
+        self.publish("invites", {"invites": self.open_invites()})
+
+    async def _accept(self, id: int) -> dict:
         message = self.db.message(id)
         invite = message and message["invite"]
         if not invite:
@@ -590,7 +631,7 @@ class ChatService:
     async def _add(self, person: Contact) -> dict:
         if not self.db.contact(person.public_key):
             try:
-                await self._ask("add_contact", person)
+                await self.ask("add_contact", person)
             except RadioFull:
                 message = "Your radio’s contact list is full. Remove someone first."
                 raise Refused("full", message, 409) from None
@@ -600,7 +641,7 @@ class ChatService:
 
     async def remove_person(self, key: str) -> None:
         self._known(key)
-        await self._ask("remove_contact", key)
+        await self.ask("remove_contact", key)
         self.db.forget_login(key)
         await self._reload_contacts()
 
@@ -895,7 +936,7 @@ class ChatService:
 
     # Channels and announcing
 
-    async def _ask(self, name: str, *values):
+    async def ask(self, name: str, *values):
         """A command a person is waiting for."""
         if not self.connected:
             raise Refused("offline", "The radio is offline. Try again when it is back.", 503)
@@ -957,7 +998,7 @@ class ChatService:
             if "" not in self.slots:
                 raise Refused("full", "The radio has no free channels. Leave one first.", 409)
             slot = self.slots.index("")
-            await self._ask("set_channel", slot, name, secret)
+            await self.ask("set_channel", slot, name, secret)
             self.slots[slot] = name
             self.db.save_channel(id, name, slot, channel_kind(name, secret))
         self.conversation_changed(id)
@@ -978,7 +1019,7 @@ class ChatService:
     async def leave_channel(self, id: str) -> None:
         async with self._channel_lock:
             slot = self._channel(id)["channel_slot"]
-            await self._ask("set_channel", slot, "", bytes(16))
+            await self.ask("set_channel", slot, "", bytes(16))
             self.slots[slot] = ""
             self.db.leave_channel(id)
         self.conversation_changed(id)
@@ -995,7 +1036,7 @@ class ChatService:
     async def channel_key(self, id: str) -> str:
         """Read from the radio each time, so the key is never stored here."""
         channel = self.private_group(id)
-        _, secret = await self._ask("get_channel", channel["channel_slot"])
+        _, secret = await self.ask("get_channel", channel["channel_slot"])
         if channel_id(secret) != id:
             raise Refused("radio_error", "The radio's channels changed. Try again.", 409)
         return secret.hex()
@@ -1003,12 +1044,12 @@ class ChatService:
     async def configure(self, change: str, **values) -> None:
         """Change one setting of the radio in use, and read back what it took."""
         command, arguments = radio_change(change, values, self.info)
-        await self._ask(command, *arguments)
-        self.info = await self._ask("read_info")
+        await self.ask(command, *arguments)
+        self.info = await self.ask("read_info")
         self.db.set("radio_name", self.info.name)
         self.publish("radio", self.radio_state())
 
     async def announce(self) -> None:
-        await self._ask("advertise")
+        await self.ask("advertise")
         self.db.set("announced_at", str(int(time.time())))
         self.publish("radio", self.radio_state())

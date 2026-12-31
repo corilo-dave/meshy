@@ -3,8 +3,9 @@
 import asyncio
 
 import pytest
-from helpers import ALICE, BOB, DM, PUBLIC, group, scenario, until
+from helpers import ALICE, BOB, DM, PUBLIC, dm, group, scenario, until
 
+from meshy.cards import channel_link
 from meshy.groups import Groups
 from meshy.radio import Contact, Incoming
 from meshy.service import Refused
@@ -20,6 +21,70 @@ async def hear(chat, *messages):
     chat.radio.deliver(*messages)
     await until(lambda: not chat.radio.inbox)
     await asyncio.sleep(0.02)
+
+
+@scenario
+async def test_who_was_invited_and_has_not_shown_up(chat):
+    async with chat.running():
+        id, _ = await group(chat)
+        groups = Groups(chat.service)
+        groups.invite(id, ALICE, "qr")
+
+        def seen():
+            return groups.people(id)["invited"][0]["seen"]
+
+        assert seen() is None
+        groups.mark(id, ALICE, True)
+        assert seen() == "marked"
+        groups.mark(id, ALICE, False)
+        chat.radio.deliver(Incoming("channel", "Alice: hello", 5, slot=1))
+        await until(lambda: chat.texts(id))
+        assert seen() == "name"  # likely, and the owner can match it to be sure
+        groups.match(id, "Alice", ALICE)
+        assert seen() == "matched"
+
+
+@scenario
+async def test_the_groups_of_one_person(chat):
+    async with chat.running():
+        first, _ = await group(chat)
+        second = (await chat.service.join_channel("private", "Choir"))["id"]
+        groups = Groups(chat.service)
+
+        def states():
+            return {one["id"]: one["state"] for one in groups.of_person(ALICE)}
+
+        assert states() == {first: None, second: None}  # and no open channel
+        groups.invite(first, ALICE, "qr")
+        assert states() == {first: "invited", second: None}
+        # In the second one, somebody else must have invited her.
+        slot = chat.db.conversation(second)["channel_slot"]
+        chat.radio.deliver(Incoming("channel", "Alice: hello", 5, slot=slot))
+        await until(lambda: chat.texts(second))
+        assert states() == {first: "invited", second: "name"}
+        groups.match(second, "Alice", ALICE)
+        groups.mark(first, ALICE, True)
+        assert states() == {first: "in", second: "in"}
+        with pytest.raises(Refused):
+            groups.of_person(BOB)
+
+
+@scenario
+async def test_invitations_that_wait_for_an_answer(chat):
+    async with chat.running():
+        first, second = channel_link("Hikers", "a" * 32), channel_link("Choir", "b" * 32)
+        chat.radio.deliver(dm(f"Join us {first}", 1), dm(first, 2), dm(second, 3))
+        chat.radio.deliver(Incoming("channel", f"Eve: {channel_link('Trap', 'c' * 32)}", 4, slot=0))
+        await until(lambda: len(chat.texts(DM)) == 3 and chat.texts(PUBLIC))
+        choir, hikers = chat.service.open_invites()  # each once, and none from an open channel
+        assert (choir["name"], hikers["name"], hikers["from"]) == ("Choir", "Hikers", "Alice")
+        chat.service.decline_invite(choir["message"])
+        await chat.service.accept(hikers["message"])
+        assert chat.service.open_invites() == []
+        assert [body for kind, body in chat.events if kind == "invites"][-1] == {"invites": []}
+        chat.radio.deliver(dm(second, 9))  # asked again
+        await until(lambda: len(chat.texts(DM)) == 4)
+        assert [invite["name"] for invite in chat.service.open_invites()] == ["Choir"]
 
 
 @scenario

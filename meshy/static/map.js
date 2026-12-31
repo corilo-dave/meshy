@@ -5,8 +5,8 @@
 
 const NIGHT = THEME === "dark";
 const COLOR = NIGHT
-  ? { person: "#f0a3b8", repeater: "#5f9fe0", room: "#e6e5dc", sensor: "#86c98f", water: "#0c1824", land: "#191c1e", shore: "#4a555d", grid: "rgb(160 165 163 / .1)", ring: "rgb(240 163 184 / .3)", pulse: "240 163 184", quiet: "#a0a5a3", ink: "#e6e5dc", halo: "#0c0e10", route: "#dba23f" }
-  : { person: "#a8345f", repeater: "#2f6f9f", room: "#25332c", sensor: "#2f7d4f", water: "#c7dde2", land: "#f6f5f0", shore: "#8fa9a6", grid: "rgb(37 51 44 / .07)", ring: "rgb(168 52 95 / .35)", pulse: "168 52 95", quiet: "#4f6057", ink: "#25332c", halo: "#ffffff", route: "#5b3f8c" };
+  ? { person: "#f0a3b8", repeater: "#5f9fe0", room: "#e6e5dc", sensor: "#86c98f", water: "#0c1824", land: "#191c1e", shore: "#4a555d", grid: "rgb(160 165 163 / .1)", ring: "rgb(240 163 184 / .3)", pulse: "240 163 184", quiet: "#a0a5a3", ink: "#e6e5dc", halo: "#0c0e10", route: "#dba23f", alert: "#ff9a45", onAlert: "#17130a", onPerson: "#17130a" }
+  : { person: "#a8345f", repeater: "#2f6f9f", room: "#25332c", sensor: "#2f7d4f", water: "#c7dde2", land: "#f6f5f0", shore: "#8fa9a6", grid: "rgb(37 51 44 / .07)", ring: "rgb(168 52 95 / .35)", pulse: "168 52 95", quiet: "#4f6057", ink: "#25332c", halo: "#ffffff", route: "#5b3f8c", alert: "#c2500a", onAlert: "#ffffff", onPerson: "#ffffff" };
 const KINDS = {
   1: { name: "Person", plural: "People", color: COLOR.person },
   2: { name: "Repeater", plural: "Repeaters", color: COLOR.repeater },
@@ -25,9 +25,7 @@ let streetsAsked = false;
 let chosen = null; // public key
 let lastTap = null;
 // What was picked in a chat: {report} or {route: {title, stops, id of the message}}
-let kept = []; // stays lit until it is cleared, the latest last
-let hovered = null; // only while the mouse is on it
-let viewBefore = null; // where the map was before it moved for that
+let selected = null; // the route, bulletin or place that is lit: one at a time, by a click
 let pulse = 0; // when the radio last heard something
 let frame = 0;
 // What was turned off. Not remembered: when the page opens, nothing is missing.
@@ -67,7 +65,8 @@ async function relateGroup() {
 }
 
 /** Finds what belongs to the open chat. A name in a channel proves nothing, so it is never
- *  taken for a contact: a channel only has its bulletins and the way its latest message came. */
+ *  taken for a contact: a channel only has its bulletins. Routes are only drawn when someone asks
+ *  for one, so that Clear leaves none behind. */
 function relateMap(opened = false) {
   if (!ADVANCED || !state) return;
   const c = conversation();
@@ -85,7 +84,6 @@ function relateMap(opened = false) {
   const keys = c.public_key ? [c.public_key] : groupKeys.id === c.id ? groupKeys.keys : [];
   const placed = state.people.places.filter((p) => keys.includes(p.public_key));
   const latest = [...shown.values()].filter((m) => m.direction === "in" && m.hops !== null).sort((a, b) => b.id - a.id)[0];
-  const stops = latest ? stopsOf(latest) : [];
   const bulletins = mappable().filter((s) => s.conversation_id === c.id);
   const words = [];
   const home = me();
@@ -93,18 +91,20 @@ function relateMap(opened = false) {
   else if (keys.length) words.push(`${placed.length} of ${keys.length} people you know here share a position`);
   if (latest) words.push(latest.hops ? `latest message took ${hopWords(latest.hops)}` : "latest message came directly");
   if (bulletins.length) words.push(`${bulletins.length} ${bulletins.length === 1 ? "bulletin" : "bulletins"}`);
-  related = { id: c.id, keys: new Set(keys), placed, stops, words: [c.title, ...words].join(" · ") };
+  related = { id: c.id, keys: new Set(keys), placed, stops: [], words: [c.title, ...words].join(" · ") };
   mapWords();
-  const points = [...placed, ...bulletins, ...stops.filter((stop) => stop.lat !== null && stop.name !== "You")];
+  const points = [...placed, ...bulletins];
   if (points.length && mapOpen() && $("map-canvas").clientWidth && performance.now() < fitUntil) fitTo([...(home ? [home] : []), ...points]);
   redraw();
 }
 
-const isRelated = (p) => p.public_key === chosen || (!lit().length && related.keys.has(p.public_key)) || (lit().length ? litRoutes().flatMap((way) => way.stops) : related.stops).some((stop) => stop.lat !== null && stop.lat === p.lat && stop.lon === p.lon);
+const isRelated = (p) => p.public_key === chosen || (!selected && related.keys.has(p.public_key)) || (selected ? litRoutes().flatMap((way) => way.stops) : related.stops).some((stop) => stop.lat !== null && stop.lat === p.lat && stop.lon === p.lon);
+
+/** With nothing to point out, nothing is faint. */
+const fades = () => Boolean(related) && Boolean(selected || related.placed.length || related.bulletin);
 
 /** The line under the heading: the open chat, or else what the map shows. */
 function mapWords() {
-  if (hovered) return ($("map-about").textContent = hovered.spot ? spotWords(hovered.spot) : hovered.report ? reportWords(hovered.report) : hovered.route.title);
   if (related) return ($("map-about").textContent = related.words);
   const all = state.people.places.filter((p) => KINDS[p.type]);
   const missing = state.people.contacts.length + state.people.others.repeaters + state.people.others.rooms - all.length;
@@ -130,6 +130,7 @@ function bearing(a, b) {
 }
 
 const compass = (degrees) => ["N", "NE", "E", "SE", "S", "SW", "W", "NW"][Math.round(degrees / 45) % 8];
+const inFull = { N: "north", NE: "north-east", E: "east", SE: "south-east", S: "south", SW: "south-west", W: "west", NW: "north-west" };
 const kilometres = (km) => (km < 1 ? `${Math.round(km * 1000)} m` : `${km < 10 ? Number(km.toFixed(1)) : Math.round(km)} km`);
 
 const worldX = (lon) => (lon + 180) / 360;
@@ -380,27 +381,36 @@ function paint(now) {
 
   drawReaches(c);
   for (const { stops } of litRoutes()) drawRoute(c, stops);
-  for (const { spot } of lit()) if (spot) drawSpot(c, spot);
-  if (related && !lit().length && !target) drawRelated(c, home);
+  if (selected?.spot) drawSpot(c, selected.spot);
+  if (related && !selected && !target) drawRelated(c, home);
   drawReports(c, font, taken);
 
   // Bigger things to tap and read come last, so they are on top.
   const order = [2, 4, 3, 1];
   const shownPlaces = places().sort((a, b) => order.indexOf(a.type) - order.indexOf(b.type));
+  // People are what one looks for: whoever the open chat is with, or was chosen, gets a pin.
+  const pins = shownPlaces.filter((p) => isPinned(p));
   for (const p of shownPlaces) {
+    if (pins.includes(p)) continue;
     const [x, y] = toScreen(p);
     if (x < -20 || y < -20 || x > width + 20 || y > height + 20) continue;
-    c.globalAlpha = related && !isRelated(p) ? FAINT : 1;
-    drawMarker(c, p.type, x, y);
+    c.globalAlpha = p.public_key === chosen ? 1 : fades() && !isRelated(p) ? FAINT : freshness(p);
+    if (p.type === 1) drawFace(c, p.name, x, y, FACE, font);
+    else drawMarker(c, p.type, x, y);
     c.globalAlpha = 1;
-    taken.push([x - 7, y - 7, x + 7, y + 7]);
+    const half = p.type === 1 ? FACE : 7;
+    taken.push([x - half, y - half, x + half, y + half]);
+  }
+  for (const p of pins) {
+    const [x, y] = toScreen(p);
+    taken.push([x - PIN, y - PIN_UP - PIN, x + PIN, y + 6]);
   }
   if (home) {
     const [x, y] = toScreen(home);
     drawMyMarker(c, x, y, now);
     label(c, "You", x, y, taken, font, true);
   }
-  if (target) {
+  if (target && !pins.includes(target)) {
     const [x, y] = toScreen(target);
     c.strokeStyle = COLOR.ink;
     c.lineWidth = 2;
@@ -417,11 +427,12 @@ function paint(now) {
   const near = (p) => Boolean(related) && isRelated(p);
   for (const p of shownPlaces.reverse().sort((a, b) => near(b) - near(a))) {
     const [x, y] = toScreen(p);
-    if (p === target || x < 0 || y < 0 || x > width || y > height) continue;
-    c.globalAlpha = related && !near(p) ? FAINT : 1;
-    label(c, p.name, x, y, taken, font, related?.keys.has(p.public_key) ?? false);
+    if (p === target || pins.includes(p) || x < 0 || y < 0 || x > width || y > height) continue;
+    c.globalAlpha = fades() && !near(p) ? FAINT : Math.max(0.55, freshness(p)); // a name must stay readable
+    label(c, p.name, x, y, taken, font, related?.keys.has(p.public_key) ?? false, p.type === 1 ? FACE + 5 : 11);
     c.globalAlpha = 1;
   }
+  for (const p of pins) drawPin(c, p.name, ...toScreen(p), font);
   drawAlertsOnTop(c, font);
 }
 
@@ -490,7 +501,7 @@ function drawRoute(c, stops) {
 
 function routeOnMap(title, stops, id) {
   if (!mapOpen()) showPanel("map");
-  if (!isKept({ route: { id } })) keepOnMap({ route: { title, stops, id } });
+  if (!isSelected({ route: { id } })) selectOnMap({ route: { title, stops, id } });
 }
 
 function drawGrid(c, width, height, font) {
@@ -563,6 +574,18 @@ function markerPath(c, type, x, y) {
   } else c.rect(x - 5, y - 5, 10, 10);
 }
 
+/** When a repeater, room or sensor last announced itself, or null if nobody can tell. Until this
+ *  PC has heard it itself, there is only the time by its own clock, which is often wrong. */
+const announcedAt = (p) => p.heard_at ?? (p.last_advert > now() + 600 ? null : p.last_advert);
+
+/** The longer it is silent, the fainter: from two days, to the faintest after two months. */
+function freshness(p) {
+  const at = announcedAt(p);
+  if (p.type === 1 || at === null) return 1;
+  const days = Math.max(0, now() - at) / DAY;
+  return Math.max(0.3, Math.min(1, 1 - (0.7 * Math.log(days / 2)) / Math.log(30)));
+}
+
 function drawMarker(c, type, x, y) {
   markerPath(c, type, x, y);
   c.strokeStyle = COLOR.halo;
@@ -570,6 +593,74 @@ function drawMarker(c, type, x, y) {
   c.stroke();
   c.fillStyle = KINDS[type].color;
   c.fill();
+}
+
+const FACE = 12; // pixels, half the size of a person's badge
+const PIN = 18; // the same for the head of a pin
+const PIN_UP = 32; // how far the head is above its place
+
+const isPinned = (p) => p.type === 1 && (p.public_key === chosen || Boolean(related?.keys.has(p.public_key)));
+
+/** A person, as in the list of chats: a round badge with their initials. */
+function drawFace(c, name, x, y, half, font) {
+  c.beginPath();
+  c.arc(x, y, half, 0, Math.PI * 2);
+  c.strokeStyle = COLOR.halo;
+  c.lineWidth = 4;
+  c.stroke();
+  c.fillStyle = COLOR.person;
+  c.fill();
+  c.fillStyle = COLOR.onPerson;
+  c.font = `bold ${Math.round(half * 0.95)}px ${font}`;
+  c.textAlign = "center";
+  c.textBaseline = "middle";
+  c.fillText(initialsOf(name), x, y + 1);
+  c.textAlign = "left";
+}
+
+/** A large pin that stands on the place, with the name on a tag. Nothing may cover it. */
+function drawPin(c, name, x, y, font) {
+  const top = y - PIN_UP;
+  // Where it stands
+  c.beginPath();
+  c.ellipse(x, y, 9, 4, 0, 0, Math.PI * 2);
+  c.fillStyle = COLOR.person;
+  c.strokeStyle = COLOR.halo;
+  c.lineWidth = 3;
+  c.stroke();
+  c.fill();
+  c.beginPath();
+  c.arc(x, top, PIN, Math.PI * 0.8, Math.PI * 0.2);
+  c.lineTo(x, y);
+  c.closePath();
+  c.lineJoin = "round";
+  c.lineWidth = 6;
+  c.stroke();
+  c.fill();
+  // The name goes to whichever side has room.
+  c.font = `bold 15px ${font}`;
+  const text = name.length > 24 ? `${name.slice(0, 23)}…` : name;
+  const width = c.measureText(text).width + 18;
+  const right = x + PIN + 5 + width < $("map-canvas").clientWidth - 4;
+  const left = right ? x + PIN + 5 : x - PIN - 5 - width;
+  c.beginPath();
+  c.roundRect(left, top - 14, width, 28, ADVANCED ? 3 : 14);
+  c.lineWidth = 4;
+  c.stroke();
+  c.fill();
+  c.fillStyle = COLOR.onPerson;
+  c.textBaseline = "middle";
+  c.fillText(text, left + 9, top + 1);
+  // The head last, with a light edge inside, as on the badges
+  c.beginPath();
+  c.arc(x, top, PIN - 3, 0, Math.PI * 2);
+  c.strokeStyle = COLOR.onPerson;
+  c.lineWidth = 2;
+  c.stroke();
+  c.font = `bold 15px ${font}`;
+  c.textAlign = "center";
+  c.fillText(initialsOf(name), x, top + 1);
+  c.textAlign = "left";
 }
 
 function drawMyMarker(c, x, y, now) {
@@ -596,12 +687,12 @@ function drawMyMarker(c, x, y, now) {
 }
 
 /** Write a name beside its marker, unless it would cover something. */
-function label(c, name, x, y, taken, font, always) {
+function label(c, name, x, y, taken, font, always, room = 11) {
   c.font = `${always ? "bold 14px" : "13px"} ${font}`;
   c.textBaseline = "middle";
   const text = name.length > 24 ? `${name.slice(0, 23)}…` : name;
   const width = c.measureText(text).width;
-  const gap = always ? 18 : 11;
+  const gap = always ? 18 : room;
   const spots = [[x + gap, y], [x - gap - width, y], [x - width / 2, y - gap - 5], [x - width / 2, y + gap + 5]];
   const { clientWidth } = $("map-canvas");
   const free = spots.find(([left, middle]) => left > 4 && left + width < clientWidth - 4 && !taken.some((t) => left < t[2] && left + width > t[0] && middle - 8 < t[3] && middle + 8 > t[1]));
@@ -620,10 +711,9 @@ function label(c, name, x, y, taken, font, always) {
 
 const itemKey = (item) => (item.spot ? `spot ${item.spot.id}` : item.report ? `report ${item.report.id}` : `route ${item.route.id}`);
 const sameItem = (a, b) => itemKey(a) === itemKey(b);
-const isKept = (item) => kept.some((other) => sameItem(other, item));
-const lit = () => (hovered && !isKept(hovered) ? [...kept, hovered] : kept);
+const isSelected = (item) => Boolean(selected) && sameItem(selected, item);
 /** Of telemetry too: the way that the message took to whoever heard it. */
-const litRoutes = () => lit().flatMap((item) => (item.route ? [item.route] : item.report?.kind === "telemetry" ? [{ stops: telemetryStops(item.report) }] : []));
+const litRoutes = () => (selected?.route ? [selected.route] : selected?.report?.kind === "telemetry" ? [{ stops: telemetryStops(selected.report) }] : []);
 
 /** The corners that must be in view to see all of it. */
 function cornersOf({ report, route: way, spot }) {
@@ -636,12 +726,12 @@ function cornersOf({ report, route: way, spot }) {
 }
 
 /** Moves the map only if it has to. */
-function bringIntoView(...items) {
+function bringIntoView(item) {
   const { clientWidth, clientHeight } = $("map-canvas");
-  if (!clientWidth) return requestAnimationFrame(() => $("map-canvas").clientWidth && bringIntoView(...items)); // just opening
+  if (!clientWidth) return requestAnimationFrame(() => $("map-canvas").clientWidth && bringIntoView(item)); // just opening
   if (!view) fitMap();
   fitUntil = 0;
-  const corners = items.flatMap(cornersOf);
+  const corners = cornersOf(item);
   const seen = corners.every((p) => {
     const [x, y] = toScreen(p);
     return x > 20 && y > 20 && x < clientWidth - 20 && y < clientHeight - 20;
@@ -655,41 +745,22 @@ function litChanged() {
   redraw();
 }
 
-/** The mouse is on something, or on nothing. The map goes back to where it was. */
-function hoverOnMap(item) {
-  if (item && hovered && sameItem(item, hovered)) return;
-  if (!item && !hovered) return;
-  if (viewBefore) view = viewBefore;
-  viewBefore = null;
-  hovered = item;
-  if (item) {
-    const before = view && { ...view };
-    bringIntoView(item);
-    if (before && (before.x !== view.x || before.size !== view.size || before.y !== view.y)) viewBefore = before;
-  }
-  mapWords();
-  litChanged();
-}
-
-/** Keeps something lit, or stops keeping it. */
-function keepOnMap(item) {
-  const had = isKept(item);
-  kept = kept.filter((other) => !sameItem(other, item));
-  if (!had) {
+/** Lights one thing, in place of what was lit. A second time lets it go. Only a click does this:
+ *  pointing at things used to, and left routes behind. */
+function selectOnMap(item) {
+  if (isSelected(item)) selected = null;
+  else {
     if (!mapOpen()) showPanel("map");
-    chosen = null;
-    kept.push(item);
+    [chosen, selected] = [null, item];
     if (item.report) hiddenChats.delete(layerOf(item.report));
-    viewBefore = null; // it stays, and so does the view
-    bringIntoView(...kept); // all of them
+    bringIntoView(item);
     drawLayers();
   }
-  if (had && hovered && sameItem(hovered, item)) hovered = null;
   litChanged();
 }
 
 function forgetShown() {
-  [chosen, kept, hovered, viewBefore] = [null, [], null, null];
+  [chosen, selected] = [null, null];
   litChanged();
 }
 
@@ -701,13 +772,13 @@ function clearMap() {
   relateMap();
 }
 
-/** Outlines in the chat what the map keeps. */
+/** Colours in the page what is lit on the map. */
 function markShown() {
   for (const one of document.querySelectorAll("[data-on-map]")) {
     const item = one.mapItem?.();
     // A report that was updated has an earlier card, which is not what the map shows.
     const old = Boolean(item?.report && one.dataset.message && Number(one.dataset.message) !== item.report.id);
-    const on = Boolean(item) && !old && isKept(item);
+    const on = Boolean(item) && !old && isSelected(item);
     one.classList.toggle("old", old);
     one.classList.toggle("on-map", on);
     if (one.tagName === "BUTTON") one.ariaPressed = String(on);
@@ -722,25 +793,20 @@ function tieToMap(element, item) {
 }
 
 function mapButton(item, words) {
-  const button = tieToMap(make("button", { type: "button", className: "map-it", title: "Show on the map", ariaLabel: `Show on the map: ${words}` }, draw("svg", { viewBox: "0 0 24 24", "aria-hidden": "true" }, draw("path", { d: "M9 4 3.5 6.5v13L9 17l6 2.5 5.5-2.5V4L15 6.5zM9 4v13M15 6.5v13" }))), item);
+  const button = tieToMap(make("button", { type: "button", className: "map-it", title: "Show on the map", ariaLabel: `Show on the map: ${words}` }, lineIcon("M9 4 3.5 6.5v13L9 17l6 2.5 5.5-2.5V4L15 6.5zM9 4v13M15 6.5v13")), item);
   button.onclick = (event) => {
     event.stopPropagation(); // what it sits on has its own click
-    if (item()) keepOnMap(item());
+    if (item()) selectOnMap(item());
     else toast("This is no longer current.");
   };
   return button;
 }
 
-// One listener, because lists are drawn again while the mouse is on them. It starts once all
-// scripts are there, because the mouse may move before that.
-addEventListener("DOMContentLoaded", () => addEventListener("pointerover", (event) => {
-  if (event.pointerType !== "mouse" || !ADVANCED || mapPicker || !mapOpen()) return;
-  hoverOnMap(event.target.closest?.("[data-on-map]")?.mapItem?.() ?? null);
-}));
-
 function choosePlace(key, centre = false) {
   if (mapPicker && !key) return; // its question stays until it is answered
-  chosen = key; // what is kept stays until it is cleared
+  chosen = key;
+  selected = null;
+  markShown();
   const p = state.people.places.find((place) => place.public_key === key);
   if (p && centre) {
     view = { x: worldX(p.lon), y: worldY(p.lat), size: Math.max(view.size, 1000000) };
@@ -756,12 +822,11 @@ function drawMapCard() {
   $("map-find").value = p ? chosen : "";
   const card = [];
   // A report can be removed, or updated by its sender.
-  kept = kept.flatMap((item) => {
-    if (!item.report) return [item];
-    const report = services.find((one) => reportKey(one) === reportKey(item.report));
-    return report ? [{ report }] : [];
-  });
-  const last = kept.at(-1);
+  if (selected?.report) {
+    const report = services.find((one) => one.first === selected.report.first);
+    selected = report ? { report } : null;
+  }
+  const last = selected;
   if (!p && last?.spot) card.push(make("b", { textContent: "A place from a message" }), make("p", { textContent: spotWords(last.spot) }), make("p", { textContent: `${last.spot.lat}, ${last.spot.lon}` }));
   else if (!p && last?.report) card.push(...mapReportCard(last.report));
   else if (!p && last) {
@@ -775,20 +840,26 @@ function drawMapCard() {
       const degrees = bearing(home, p);
       facts.push(`${kilometres(distance(home, p))} ${compass(degrees)} (${degrees}°)`);
     }
-    if (p.last_advert) facts.push(`last announced ${dayName(p.last_advert)}`);
-    card.push(make("b", { textContent: p.name || "No name" }), make("p", { textContent: facts.join(" · ") }), make("p", {}, ...route(p.hops)));
+    const at = announcedAt(p);
+    if (at) facts.push(`last announced ${dayName(at)}`);
+    else if (at === null) facts.push("its clock is wrong, so it is not known when it last announced");
+    card.push(make("b", {}, ...withRadio(p.name || "No name", p.type === 1 ? p.radio_name : null)), make("p", { textContent: facts.join(" · ") }), make("p", {}, ...route(p.hops)));
     if (p.type === 1) card.push(make("button", { type: "button", className: "primary", textContent: "Message", onclick: () => startDirect(p) }));
     if (p.type === 2 && !deviceBy(p.public_key) && state.people.manageable.some((r) => r.public_key === p.public_key)) card.push(make("button", { type: "button", className: "secondary", textContent: "Manage it", onclick: () => showDevice(p.public_key) }));
     if (deviceBy(p.public_key)) card.push(make("button", { type: "button", className: "primary", textContent: "Open", onclick: () => showDevice(p.public_key) }));
   }
   $("map-card").hidden = !card.length;
-  $("map-card").replaceChildren(...card, make("button", { type: "button", className: "plain", textContent: kept.length > 1 ? `Clear all ${kept.length}` : "Clear", onclick: clearMap }));
+  $("map-card").replaceChildren(...card, make("button", { type: "button", className: "plain", textContent: "Clear", onclick: clearMap }));
 }
 
 function tapMap(x, y) {
   if (tapReport(x, y)) return;
   const near = places()
-    .map((p) => ({ p, d: Math.hypot(toScreen(p)[0] - x, toScreen(p)[1] - y) }))
+    .map((p) => {
+      const [px, py] = toScreen(p);
+      // The head of a pin counts as much as the place that it stands on.
+      return { p, d: Math.min(Math.hypot(px - x, py - y), isPinned(p) ? Math.hypot(px - x, py - PIN_UP - y) : Infinity) };
+    })
     .filter(({ d }) => d < 24)
     .sort((a, b) => a.d - b.d)
     .map(({ p }) => p.public_key);
@@ -823,23 +894,21 @@ function drawLayers() {
     return row(`radios ${type}`, kind.plural, count, !hiddenKinds.has(Number(type)), flip(hiddenKinds, Number(type)), icon);
   }).filter(Boolean);
   const reports = mappable();
-  const alerts = reports.filter((s) => s.kind === "alert").length;
-  const telemetry = reports.filter((s) => s.kind === "telemetry").length;
+  const telemetry = reports.filter(isBlip).length;
   const chats = [...new Set(reports.filter((s) => layerOf(s) === s.conversation_id).map((s) => s.conversation_id))].map((id) => {
-    const title = state.conversations.find((c) => c.id === id)?.title ?? "A chat you left";
+    const title = chatBy(id)?.title ?? "A chat you left";
     return row(`chat ${id}`, title, reports.filter((s) => layerOf(s) === id).length, !hiddenChats.has(id), flip(hiddenChats, id));
   });
   if (telemetry) chats.push(row("chat telemetry", "Telemetry", telemetry, !hiddenChats.has("telemetry"), flip(hiddenChats, "telemetry")));
-  if (alerts) chats.unshift(row("chat alerts", "Alerts", alerts, !hiddenChats.has("alerts"), flip(hiddenChats, "alerts")));
   const reaches = reports.some((s) => s.values.within) ? [row("reaches", "How far they reach", null, showReaches, (on) => (showReaches = on))] : [];
   const part = (title, rows) => (rows.length ? [make("h3", { textContent: title }), ...rows] : []);
   const off = [...radios, ...chats, ...reaches].filter((label) => !label.querySelector("input").checked).length;
   const box = $("map-layers");
   box.hidden = !radios.length && !chats.length;
   box.querySelector("summary").textContent = off ? `Layers · ${off} off` : "Layers";
-  const focused = box.contains(document.activeElement) ? document.activeElement.dataset.focus : null;
-  box.querySelector("div").replaceChildren(...part("Radios", radios), ...part("Bulletins", [...chats, ...reaches]));
-  if (focused) box.querySelector(`[data-focus="${CSS.escape(focused)}"]`)?.focus();
+  const focused = focusedIn(box);
+  box.querySelector("div").replaceChildren(...part("Radios", radios), ...(places().some((p) => freshness(p) < 1) ? [quiet("Faint ones have not announced themselves for a while.")] : []), ...part("Bulletins", [...chats, ...reaches]));
+  refocus(box, focused);
 }
 
 /** Refresh what the map knows, after contacts or the radio have changed. */
@@ -848,7 +917,7 @@ function updateMap() {
   const all = state.people.places.filter((p) => KINDS[p.type]);
   $("map-find").replaceChildren(
     make("option", { value: "", textContent: "Find a radio…" }),
-    ...all.map((p) => make("option", { value: p.public_key, textContent: `${p.name || "No name"} (${KINDS[p.type].name.toLowerCase()})` })),
+    ...all.map((p) => make("option", { value: p.public_key, textContent: p.type === 1 ? nameAndRadio(p) : `${p.name || "No name"} (${KINDS[p.type].name.toLowerCase()})` })),
   );
   relateMap();
   drawLayers();
@@ -870,7 +939,7 @@ function openMap() {
     loadStreets().catch((error) => console.warn("The street map did not load.", error));
   }
   if (reading) centreOnReport(readingNow());
-  else if (current && !kept.length && !chosen) {
+  else if (current && !selected && !chosen) {
     fitUntil = performance.now() + 2000;
     requestAnimationFrame(() => relateMap()); // once the panel has its size
   }
@@ -919,7 +988,7 @@ function startMap() {
   $("map-in").onclick = () => zoom(1.6);
   $("map-out").onclick = () => zoom(1 / 1.6);
   $("map-fit").onclick = fitMap;
-  $("place-alert").onclick = () => pickOnMap((p) => showReportSheet({ kind: "alert", position: [p.lat, p.lon] }), () => {});
+  $("map-bulletin").onclick = () => addBulletin();
   $("map-find").onchange = (event) => {
     const p = state.people.places.find((place) => place.public_key === event.target.value);
     if (p) hiddenKinds.delete(p.type);
