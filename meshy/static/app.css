@@ -733,16 +733,15 @@ dd { margin: 0; overflow-wrap: anywhere; }
 
 .meta .map-it { min-width: 0; width: 2rem; margin-left: -.7rem; padding: 0; color: var(--quiet); }
 .map-it:hover, .map-it.on-map, .on-map .map-it[data-on-map], .meta .map-it:is(:hover, .on-map) { color: var(--accent); }
-.report.on-map { outline: 2px solid var(--accent); outline-offset: 2px; }
-/* A route that the map keeps: its words, its line and its icon light up together. */
-/* On the map now: bright, in the colour that its route has there */
-.message .meta :is(.trail, .map-it).on-map { opacity: 1; filter: none; color: var(--on-route); background: var(--route); font-weight: 700; }
-.message .meta .trail.on-map { min-height: 1.75rem; margin: -.3rem 0; padding: 0 .7rem; border-radius: 1rem 0 0 1rem; }
-.message .meta .map-it.on-map { min-height: 1.75rem; width: 2.2rem; margin: -.3rem 0 -.3rem -.85rem; border-radius: 0 1rem 1rem 0; }
+/* On the map now: bright, in the colour that its route has there. Only colours change, and what is
+   painted behind the words takes no room, so that nothing in the chat moves. */
+.message .bubble.on-map, .message:has(.trail.on-map) .bubble { border-color: var(--route); background: color-mix(in srgb, var(--route) 14%, var(--panel)); }
+.message .meta :is(.trail, .map-it).on-map { position: relative; isolation: isolate; opacity: 1; filter: none; color: var(--on-route); }
+.message .meta :is(.trail, .map-it).on-map::before { content: ""; position: absolute; z-index: -1; inset: calc(50% - .75rem) 0; background: var(--route); }
+.message .meta .trail.on-map::before { left: -.4rem; right: -.15rem; border-radius: .75rem 0 0 .75rem; }
+.message .meta .map-it.on-map::before { border-radius: 0 .75rem .75rem 0; }
 .trail.on-map .hops :is(.path, .path.unknown, .repeater, .end) { stroke: var(--on-route); }
 .trail.on-map .hops .end { fill: var(--route); }
-.message:has(.trail.on-map) .bubble { outline: 2px solid var(--route); outline-offset: 1px; }
-.message:has(.trail.on-map) .meta { margin-top: .6rem; }
 @media (hover: hover) { .report.live:hover { box-shadow: 0 0 0 1.5px var(--accent); } }
 .report-main b.words { font-size: 1.3rem; }
 .sky.bad { color: var(--bad) !important; }
