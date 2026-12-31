@@ -776,8 +776,8 @@ function drawMessage(m, channel, room) {
   row.classList.toggle("picked", confirming.has(m.id));
   row.classList.toggle("spotlit", Boolean(spotlight) && isFrom(m, spotlight));
   row.append(...(m.invite ? inviteCard(m) : m.service && !asText.has(m.id) ? [chatReport(m)] : m.receipt ? [receiptNote(m)] : sharedContact(m.text) ? [contactCard(sharedContact(m.text), m.direction === "out")] : [make("div", { className: "bubble" }, ...quoteOf(m), ...richText(m.text))]));
-  const meta = make("p", { className: "meta" }, make("time", { textContent: clock(m.created_at) }));
-  if (m.direction === "in") meta.append(...signalDetail(m));
+  const time = make("time", { textContent: clock(m.created_at) });
+  const meta = make("p", { className: "meta" }, m.direction === "in" ? make("span", { className: "heard-line" }, time, ...signalDetail(m)) : time);
   if (m.direction === "out") {
     // "Not confirmed" would be wrong for a channel, which never confirms.
     const label = m.status === "failed" && channel ? "Not sent" : room && m.status === "delivered" ? "Posted" : STATUS[m.status];
@@ -1327,8 +1327,9 @@ function signalDetail(m) {
   if (m.hops === 0) parts.push(...route(0));
   if (m.hops > 0) {
     const stops = stopsOf(m);
-    const words = [hopWords(m.hops), lengthWords(stops)].filter(Boolean).join(" · ");
-    const button = make("button", { type: "button", className: "detail trail", ariaLabel: `Route: ${words}` }, trail(stops), words);
+    const length = lengthWords(stops);
+    const words = [hopWords(m.hops), length].filter(Boolean).join(" · ");
+    const button = make("button", { type: "button", className: "detail trail", ariaLabel: `Route: ${words}` }, trail(stops), make("span", {}, hopWords(m.hops), ...(length ? [make("span", { className: "way-length", textContent: ` · ${length}` })] : [])));
     const item = () => (stops.filter((stop) => stop.lat !== null).length > 1 ? { route: { title: `Route from ${stops[0].name}`, stops, id: m.id } } : null);
     tieToMap(button, item);
     button.onclick = () => {
@@ -1341,6 +1342,28 @@ function signalDetail(m) {
   }
   return parts;
 }
+
+/** Time, signal and route stay on one line. If they don't fit, the drawing of the hops goes first,
+ *  then the distance. Everything is measured before anything changes, because there can be many. */
+function fitHeardLines(lines) {
+  let left = [...lines];
+  for (const line of left) line.classList.remove("no-drawing", "no-length");
+  for (const less of ["no-drawing", "no-length"]) {
+    left = left.filter((line) => line.scrollWidth > line.clientWidth);
+    for (const line of left) line.classList.add(less);
+  }
+}
+
+const allHeardLines = () => $("messages").querySelectorAll(".heard-line");
+// Both run before the page is painted, so nothing is seen to jump.
+new MutationObserver((changes) => fitHeardLines(changes.flatMap(({ addedNodes }) => [...addedNodes].flatMap((one) => [...(one.querySelectorAll?.(".heard-line") ?? [])])))).observe($("messages"), { childList: true });
+let heardWidth = 0;
+new ResizeObserver(([{ contentRect }]) => {
+  if (contentRect.width === heardWidth) return;
+  heardWidth = contentRect.width;
+  fitHeardLines(allHeardLines());
+}).observe($("messages"));
+document.fonts?.ready.then(() => fitHeardLines(allHeardLines()));
 
 /** Shades each bar by how far it came: strong for the fewest hops in view, faint for the most.
  *  The scale follows what is heard, because one mesh has 0 to 4 hops and another 4 to 35. */
