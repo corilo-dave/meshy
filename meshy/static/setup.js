@@ -311,6 +311,27 @@ const RADIO_STEPS = {
     },
   },
 
+  // A room server is another radio, which is only set up over its cable: with the software for a
+  // room, it no longer talks to Meshy over Bluetooth.
+  ownRoom: {
+    title: "Make a room of your own",
+    draw: () => [
+      say("A room needs a radio of its own, which stays on, somewhere high. It keeps the latest 32 messages for everyone who logs in. Your present radio can’t be both."),
+      steps(
+        ["Open ", outsideLink(FLASHER), " in Chrome or Edge, with that radio on a USB cable. This needs the internet, once."],
+        ["Choose the radio, then ", bold("Room Server"), ". Tick ", bold("Erase device"), " if it is there, and press ", bold("Flash!")],
+        ["When it is complete, press ", bold("Configure via USB"), "."],
+        ["Give it a name, and ", bold("the same region numbers as your own radio"), `: ${state.radio.frequency ? `${state.radio.frequency} MHz, ${state.radio.bandwidth} kHz, SF${state.radio.spreading}, CR${state.radio.coding}` : "see its settings"}.`],
+        ["Change both passwords. Everyone knows the ones it comes with, “password” for its admin and “hello” for guests."],
+        ["Let it announce itself. Then it appears in Meshy."]),
+      big("Show me the rooms", () => {
+        closeGuide();
+        chooseRoom();
+      }),
+      quiet("Log in with its admin password. From then on you manage it here, over the air."),
+    ],
+  },
+
   // A radio in a file
 
   broken: {

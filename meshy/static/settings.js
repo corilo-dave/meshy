@@ -37,6 +37,7 @@ function drawSettings() {
       choice("Connect a phone", "Shows a code for its camera", showConnectPhone),
       choice("Set up a new radio", "From what to look for to its first message", () => showGuide("radio")),
       choice("Back up or restore a radio", "If it breaks, a new one takes its place", () => showGuide("backup")),
+      ...(ADVANCED ? [choice("Rooms", "Add, remove or manage a room server", chooseRoom)] : []),
       choice("Print emergency instructions", "One sheet, for anyone in the house", () => (location.href = "/card")),
       ...(ADVANCED ? [] : [shareMeshyRow()]),
     ),

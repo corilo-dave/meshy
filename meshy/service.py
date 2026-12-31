@@ -456,7 +456,7 @@ class ChatService:
         contact = self.db.contact_by_prefix(message.sender) if message.kind == "dm" else None
         kind = contact["type"] if contact else 1
         expected = 2 if kind == ROOM else 0
-        if kind == REPEATER and message.text_type == 1:
+        if kind in (REPEATER, ROOM) and message.text_type == 1:
             self.devices.on_reply(contact["public_key"], message.text)
             return
         readable = kind in (1, ROOM, SENSOR) and message.text_type == expected

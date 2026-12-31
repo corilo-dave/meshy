@@ -272,9 +272,15 @@ equipment* the sensors.
 Press a heading to open or close its list.
 Open one and log in with the password from its owner. A room then sends the posts you
 missed; press *Log in* again later to catch up. A sensor answers when you press *Get
-readings*. The password is kept in the database on your PC. No answer can mean a wrong
+readings*. *Add a room*, below the rooms (or *Settings*, *Rooms*), lists those that your radio heard, takes a link, and
+explains how to make one of your own on a second radio. *Remove this room* is at the bottom of its page. The password is kept in the database on your PC. No answer can mean a wrong
 password or too great a distance: the radio cannot tell which. A room keeps its latest 32
 posts.
+
+**A room you look after:** log in with its admin password. *Rooms you manage*, on *My equipment*, then shows its battery,
+signal and posts. You can change its name, place, power and the password for everyone, let people read without one,
+make it announce itself, set its clock and restart it. A new password does not send away those who are in already.
+Meshy does not show who is in: the room only tells that about its admins. This has only been tried with the simulated radio.
 
 ## A repeater you look after
 

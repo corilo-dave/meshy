@@ -266,6 +266,8 @@ class FakeRadio:
         mark, command = text[:3], text[3:]
         config = self.settings.setdefault(key, {"name": "Hill", "repeat": "on", "tx": "20"})
         config.setdefault("radio", "910.525,62.5,7,5")
+        config.setdefault("guest.password", "hello")
+        config.setdefault("allow.read.only", "off")
         reply = "OK"
         if command.startswith("get "):
             reply = f"> {config[command[4:]]}"
@@ -387,6 +389,8 @@ class DemoRadio(FakeRadio):
         asyncio.get_running_loop().call_later(seconds, self.deliver, *messages)
 
     async def login(self, key: str, password: str) -> Sent:
+        if key == fake_key("Ridge room"):  # its other password is for its admin
+            self.passwords[key] = ("admin", 3) if password == "admin" else ("hello", 2)
         sent = await super().login(key, password)
         if key == fake_key("Ridge room") and password == "hello":
             posts = (("Alice", "Trail is clear up to the lookout"), ("Zoe", "Bridge out at km 4"))

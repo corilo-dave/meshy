@@ -28,7 +28,7 @@ This began as the spec for version 1, a simple chat app, and has grown with the 
 ### Out of scope
 
 - Native apps, app stores, cloud services and user accounts.
-- Bots, room-server or sensor administration, and saved packet logs. (Repeater administration was added on 30 December 2026, at the owner’s request.) The page does show this radio’s own statistics, the signal and hops of recent transmissions, and an offline street map of radios that share their position.
+- Bots, sensor administration, and saved packet logs. (Repeater administration was added on 30 December 2026 and that of rooms a day later, at the owner’s request.) The page does show this radio’s own statistics, the signal and hops of recent transmissions, and an offline street map of radios that share their position.
 - Writing the firmware itself. MeshCore’s own page does that, since a browser may use USB there and it always has the latest version. Meshy leads to it, step by step. (Name, region and the rest are set in Meshy; the owner’s wish, 31 December 2026: one app from an empty table to the first message.)
 - Push notifications. See the limits below.
 
@@ -419,11 +419,12 @@ Added 30 December 2026, for the advanced level only (`devices.py`, `devices.js`)
 - Never log in or ask for readings without the owner pressing a button. Each request can cross many repeaters. The last password is kept in the database, and never sent to a page.
 - A room’s post names its author by 8 characters of their key, and can be up to 32 posts old. Show it with the time it was written. A post holds 150 bytes. *Posted* means that the room confirmed it.
 - A sensor’s alerts are plain messages and appear in its chat, which is read-only. Readings are kept, the latest 2,000 for each, and drawn as small charts.
-- Not built: administration, posting to a read-only room, subscriptions to a sensor, and automatic polling.
+- **Looking after a room** (the owner’s wish, 31 December 2026) uses the same commands as a repeater (`manage` in `devices.py`), plus `guest.password` and `allow.read.only`, and needs the admin password. Its statistics have two counts of posts where a repeater has its listening time, and the library does not know that. It cannot list its guests, only its admins, so Meshy shows no members. Its admin password and frequency are left out, as for a repeater. A room of one’s own is made on the flasher page and set up over USB there (`ownRoom` in `setup.js`).
+- Not built: posting to a read-only room, subscriptions to a sensor, and automatic polling.
 
 ### Later, if a real member list matters
 
-A MeshCore *room server* is a separate radio that keeps a list of who has logged in, stores history, and attaches the author’s key to each post. Meshy can use a room, but does not manage one.
+A MeshCore *room server* is a separate radio that keeps a list of who has logged in, stores history, and attaches the author’s key to each post. Meshy can use a room, and manage one.
 
 ## Data model
 

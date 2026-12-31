@@ -492,6 +492,7 @@ $("close-settings").onclick = () => (ADVANCED ? openPage("home") : goHome()); //
 placeButtons();
 $("more-primer").onclick = showPrimer;
 $("add-repeater").onclick = chooseRepeater;
+$("add-room").onclick = $("manage-room").onclick = chooseRoom;
 $("send-picked").onclick = sendPicked;
 $("radio-bar").onclick = showRadios;
 $("clear-spotlight").onclick = () => highlight(null);

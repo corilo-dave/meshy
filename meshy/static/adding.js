@@ -79,7 +79,7 @@ function showCard(person) {
 }
 
 function showRemove(c) {
-  const form = sheetForm("Remove", [quiet("You won’t be able to write to each other until you add them again.")],
+  const form = sheetForm("Remove", [quiet(deviceBy(c.public_key) ? "Your radio and Meshy forget it, with its password. Its messages stay here, and you can add it again." : "You won’t be able to write to each other until you add them again.")],
     () => api("DELETE", `/contacts/${c.public_key}`), () => {
       $("sheet").close();
       reload().catch(() => {});

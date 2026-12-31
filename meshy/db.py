@@ -359,7 +359,7 @@ class Database:
         )
         for row in rows:
             row["latest"] = self._latest_readings(row["public_key"])
-            row["facts"] = self.repeater_facts(row["public_key"]) if row["type"] == 2 else {}
+            row["facts"] = self.repeater_facts(row["public_key"]) if row["type"] in (2, 3) else {}
         return rows
 
     def repeater_facts(self, key: str) -> dict:

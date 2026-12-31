@@ -15,21 +15,23 @@ const deviceBy = (key) => state?.people.devices.find((d) => d.public_key === key
 const deviceOf = (c) => (c?.device ? deviceBy(c.public_key) : null);
 
 function deviceWords(d) {
-  if (d.doing) return d.doing === "login" ? "Logging in…" : d.kind === "repeater" ? JOBS[d.doing] ?? "Telling it…" : "Asking for readings…";
+  if (d.doing) return d.doing === "login" ? "Logging in…" : d.kind === "sensor" ? "Asking for readings…" : JOBS[d.doing] ?? "Telling it…";
   if (d.problem) return d.problem;
   if (d.news) return d.news;
   if (!d.logged_in_at) return "Not logged in";
   return `${d.kind === "room" ? ROLES[d.role] : d.kind === "repeater" ? (d.role === ADMIN ? "You are its admin" : "You can look, but not change it") : "Logged in"} · ${ago(d.logged_in_at)}`;
 }
 
-function deviceRow(d) {
-  const open = () => (d.kind === "room" && d.logged_in_at ? openChat(`dm-${d.public_key}`) : showDevice(d.public_key));
+/** A room or repeater that somebody here looks after. A room has two rows: one for its chat, with
+ *  the people, and one here, with the equipment. */
+function deviceRow(d, looksAfter = d.kind === "repeater") {
+  const open = () => (d.kind === "room" && d.logged_in_at && !looksAfter ? openChat(`dm-${d.public_key}`) : showDevice(d.public_key));
   const status = d.facts?.status;
-  const quietNow = d.kind === "repeater" && !d.doing && !d.problem && !d.news;
+  const quietNow = looksAfter && !d.doing && !d.problem && !d.news;
   const main = quietNow ? (status ? `Checked ${ago(status.at)}` : "Not checked yet") : d.latest.length ? d.latest.slice(0, 3).map(readingWords).join(" · ") : deviceWords(d);
   const row = make("button", { className: "conversation with-face", onclick: open }, deviceFace(d.kind), make("span", { className: "name", textContent: d.name }), make("span", { className: "when" }, ...(d.hops === null ? [] : route(d.hops))), make("span", { className: "last", textContent: main }));
   const about = aboutButton(d.name, () => showDevice(d.public_key));
-  if (d.kind === "repeater") return make("li", { className: "repeater" }, make("div", { className: "person" }, row, about), repeaterSummary(d));
+  if (looksAfter) return make("li", { className: "repeater" }, make("div", { className: "person" }, row, about), repeaterSummary(d));
   return make("li", { className: "person" }, row, about);
 }
 
@@ -43,12 +45,12 @@ function deviceFace(kind) {
 function drawDevices() {
   if (!ADVANCED || !state) return;
   const { devices } = state.people;
-  for (const kind of ["room", "sensor", "repeater"]) {
-    const rows = devices.filter((d) => d.kind === kind);
-    countFold(kind, rows.length, kind === "repeater");
-    if (kind === "repeater") $("add-repeater").textContent = rows.length ? "Manage another repeater" : "Manage a repeater";
+  $("add-repeater").textContent = devices.some((d) => d.kind === "repeater") ? "Manage another repeater" : "Manage a repeater";
+  for (const kind of ["room", "own-room", "sensor", "repeater"]) {
+    const rows = devices.filter((d) => (kind === "own-room" ? d.kind === "room" && d.role === ADMIN : d.kind === kind));
+    countFold(kind, rows.length, kind !== "sensor");
     const focused = focusedIn($(`${kind}-list`));
-    $(`${kind}-list`).replaceChildren(...rows.map(deviceRow));
+    $(`${kind}-list`).replaceChildren(...rows.map((d) => deviceRow(d, ["own-room", "repeater"].includes(kind))));
     refocus($(`${kind}-list`), focused);
   }
   const box = $("sheet").open && $("sheet-body").querySelector(".device-now");
@@ -82,16 +84,41 @@ function repeaterSummary(d) {
     const [count, word] = strength(status.last_snr);
     const sending = status.uptime ? (status.airtime / status.uptime) * 100 : 0;
     const part = (name, picture, words) => make("div", {}, make("span", { textContent: name }), make("b", {}, ...(picture ? [picture] : []), words));
+    const last = d.kind === "room" ? part("Posts", null, postCount(status)) : part("Sending", null, `${sending.toFixed(1)}% of the time`);
     box.append(make("div", { className: "at-a-glance" },
       part("Battery", status.bat ? battery : null, repeaterBattery(status) + (status.bat && level === "bad" ? ", low" : "")),
       part("Last signal", bars(count), word),
       part("On for", null, duration(status.uptime)),
-      part("Sending", null, `${sending.toFixed(1)}% of the time`)));
+      last));
   }
   const check = make("button", { type: "button", className: "secondary", textContent: d.doing ? deviceWords(d) : "Check on it", disabled: Boolean(d.doing), data: { focus: `check ${d.public_key}` } });
   check.onclick = () => manage(d, "status").catch((error) => toast(error.message));
   box.append(check);
   return box;
+}
+
+/** Since it started: it keeps the latest 32, and older firmware does not say. */
+const postCount = (status) => (status.posts === undefined ? "–" : status.posts.toLocaleString());
+
+/** Every room that is known, and every way to another one. */
+function chooseRoom() {
+  const { devices, found } = state.people;
+  const rooms = devices.filter((d) => d.kind === "room");
+  const heard = found.filter((p) => p.type === 3);
+  openSheet("Rooms",
+    quiet("A room is a radio that keeps the latest messages for everyone who logs in. So nobody misses what was said while their own radio was off."),
+    ...(rooms.length ? [make("h3", { textContent: "On your radio" }), make("div", {}, ...rooms.map((d) => choice(d.name, deviceWords(d), () => showDevice(d.public_key))))] : []),
+    make("h3", { textContent: "Heard, not added yet" }),
+    ...(heard.length ? [make("ul", {}, ...heard.map(foundRow))] : [quiet("None now. A room appears here when your radio hears it announce itself, which can take some hours.")]),
+    make("div", {},
+      choice("I have its link", "Its owner can send you one", () => {
+        const link = field("The link", { required: true, placeholder: "meshcore://contact/add?…" });
+        openSheet("Add a room from its link", sheetForm("Add it", [link.row], () => api("POST", "/contacts", { link: link.input.value }), (result) => (result.person ? added(result.person) : $("sheet").close())));
+      }),
+      choice("Make a room of my own", "On a second radio, which then does only that", () => {
+        $("sheet").close();
+        showGuide("ownRoom");
+      })));
 }
 
 function chooseRepeater() {
@@ -115,18 +142,19 @@ const manage = (d, job, value = "") => api("POST", `/devices/${d.public_key}/man
 function repeaterParts(d) {
   const { status, neighbours, settings } = d.facts;
   const admin = d.role === ADMIN;
+  const room = d.kind === "room";
   const talking = Boolean(d.doing);
   const button = (words, job, className = "secondary") => make("button", { type: "button", className, textContent: words, disabled: talking, onclick: () => manage(d, job).catch((error) => toast(error.message)) });
-  const parts = [button("Check on it", "status", "primary")];
+  const parts = [button("Check on it", "status", room ? "secondary" : "primary")];
   const tile = (name, value, note = "") => make("div", { className: "tile" }, make("span", { textContent: name }), make("b", { textContent: value }), make("small", { textContent: note }));
   if (status) {
     const share = (seconds) => (status.uptime ? `${((seconds / status.uptime) * 100).toFixed(1)}%` : "–");
     parts.push(quiet(`Checked ${ago(status.at)}`), make("div", { className: "readings" },
       tile("Battery", repeaterBattery(status)), tile("On for", duration(status.uptime)),
       tile("Noise", `${status.noise_floor} dBm`.replace("-", "−"), "lower is better"), tile("Last signal", decibels(status.last_snr)),
-      tile("Received / sent", `${status.nb_recv.toLocaleString()} / ${status.nb_sent.toLocaleString()}`), tile("Time on air", share(status.airtime), "sending, since it started")));
+      tile("Received / sent", `${status.nb_recv.toLocaleString()} / ${status.nb_sent.toLocaleString()}`), room ? tile("Posts", postCount(status), "since it started") : tile("Time on air", share(status.airtime), "sending, since it started")));
   }
-  parts.push(button("Whom does it hear?", "neighbours"));
+  if (!room) parts.push(button("Whom does it hear?", "neighbours"));
   if (neighbours) {
     const nameOf = (key) => [...state.people.repeaters.map((r) => [r.key, r.name]), ...state.people.contacts.map((p) => [p.public_key.slice(0, 8), p.name])].find(([start]) => start === key)?.[1] ?? `Unknown, key ${key}`;
     const rows = (neighbours.neighbours ?? []).map((n) => make("li", {}, make("b", { textContent: nameOf(n.pubkey) }), make("small", { textContent: `${strength(n.snr)[1]} ${decibels(n.snr)} · ${ago(neighbours.at - n.secs_ago)}` })));
@@ -142,10 +170,13 @@ function repeaterParts(d) {
       choice("Name", settings.name, () => changeRepeater(d, "name", settings)),
       choice("Place", d.lat === null ? "Not set, or not shared" : `${d.lat.toFixed(4)}, ${d.lon.toFixed(4)}`, () => changeRepeater(d, "position", settings)),
       choice("Transmit power", `${settings.tx} dBm`, () => changeRepeater(d, "tx", settings)),
+      ...(room && settings["guest.password"] !== undefined ? [
+        choice("Password for everyone", settings["guest.password"] || "None", () => changeRepeater(d, "guest", settings)),
+        choice(settings["allow.read.only"] === "on" ? "Stop letting anyone read" : "Let anyone read", settings["allow.read.only"] === "on" ? "Whoever has no password can read now" : "Only those with the password read now", () => changeRepeater(d, "readonly", settings))] : []),
       choice(on ? "Stop repeating" : "Start repeating", on ? "It passes messages on now" : "It passes nothing on now", () => changeRepeater(d, "repeat", settings)),
     );
   }
-  list.append(choice(settings ? "Read its settings again" : "Its settings", "Name, place, power and repeating", () => manage(d, "settings").catch((error) => toast(error.message))), choice("Restart it", "It is away for about a minute", () => changeRepeater(d, "restart", settings)));
+  list.append(choice(settings ? "Read its settings again" : "Its settings", room ? "Name, passwords, place and power" : "Name, place, power and repeating", () => manage(d, "settings").catch((error) => toast(error.message))), choice("Restart it", "It is away for about a minute", () => changeRepeater(d, "restart", settings)));
   parts.push(list);
   return parts;
 }
@@ -157,7 +188,7 @@ function changeRepeater(d, job, settings) {
   const form = (label, rows, value) => sheetForm(label, rows, send(value), back);
   if (job === "name") {
     const name = field("Its name", { value: settings.name, required: true, maxLength: 23, autocomplete: "off" });
-    return openSheet(`Name of ${d.name}`, quiet("Everyone nearby sees it once the repeater announces itself."), form("Change the name", [name.row], () => name.input.value));
+    return openSheet(`Name of ${d.name}`, quiet("Everyone nearby sees it once it announces itself."), form("Change the name", [name.row], () => name.input.value));
   }
   if (job === "position") {
     const lat = field("Latitude", { type: "number", step: "any", min: -90, max: 90, required: true, value: d.lat ?? "" });
@@ -173,11 +204,19 @@ function changeRepeater(d, job, settings) {
     const power = field("Power, 1 to 22 dBm", { type: "number", min: 1, max: 22, step: 1, required: true, value: settings.tx });
     return openSheet(`Power of ${d.name}`, make("p", { className: "warning", textContent: "Too little, and it may no longer reach you to change it back. Too much may be against the law where you are." }), form("Change the power", [power.row], () => power.input.value));
   }
+  if (job === "guest") {
+    const word = field("The new password", { value: settings["guest.password"], required: true, maxLength: 15, pattern: "[!-~]+", title: "Letters, numbers and signs, without spaces or accents" });
+    return openSheet(`Password of ${d.name}`, quiet("Whoever has it can read and write. Those who are in already stay in, so this does not send anyone away."), form("Change the password", [word.row], () => word.input.value));
+  }
+  if (job === "readonly") {
+    const on = settings["allow.read.only"] === "on";
+    return openSheet(on ? `Only with a password?` : `Let anyone read ${d.name}?`, make("p", { textContent: on ? "New people need the password, also to read. Those who read now stay in." : "Anyone nearby can then read it without a password, strangers too. Writing still needs one." }), form(on ? "Ask for the password" : "Let anyone read", [], () => (on ? "off" : "on")));
+  }
   if (job === "repeat") {
     const on = settings.repeat !== "off";
     return openSheet(on ? `Stop ${d.name} repeating?` : `Let ${d.name} repeat again?`, make("p", { className: on ? "warning" : "", textContent: on ? "People who rely on it can no longer reach each other. It still answers you, if you are in its range." : "It passes messages on for everyone around it." }), form(on ? "Stop repeating" : "Start repeating", [], () => (on ? "off" : "on")));
   }
-  openSheet(`Restart ${d.name}?`, make("p", { textContent: "It passes nothing on for about a minute. Its clock may be wrong afterwards, so set it again." }), form("Restart it", [], () => ""));
+  openSheet(`Restart ${d.name}?`, make("p", { textContent: d.kind === "room" ? "It is away for about a minute, and may forget the posts it holds. Its clock may be wrong afterwards, so set it again." : "It passes nothing on for about a minute. Its clock may be wrong afterwards, so set it again." }), form("Restart it", [], () => ""));
 }
 
 const readingName = ({ type, channel }) => (type === "voltage" && channel === 1 ? "Battery" : READINGS[type]?.[0] ?? type[0].toUpperCase() + type.slice(1));
@@ -222,12 +261,14 @@ function showDevice(key) {
     quiet(d.logged_in_at
       ? repeater ? "Its password is kept on this computer." : room ? "Logging in again brings the posts you missed." : "The last password is kept on this computer."
       : repeater ? "Use the admin password. MeshCore’s default is “password”, so change it with a cable if it still is. It is kept on this computer."
+      : room ? "Ask its owner for the password. If it is yours, use its admin password: then you can manage it here, too. Some let you read with an empty one. It is kept on this computer."
       : "Ask its owner for the password. Some let you read with an empty one. It is kept on this computer."),
     facts,
     make("div", {},
       ...(d.lat !== null ? [choice("Show on the map", "", () => showOnMap(key))] : []),
       ...(repeater && d.logged_in_at ? [choice("Stop managing it", "Meshy forgets the password. The repeater stays as it is.", () => api("DELETE", `/devices/${key}/login`).then(() => $("sheet").close(), (error) => toast(error.message)))] : []),
-      ...(repeater ? [] : [choice("Remove from contacts", "Your radio forgets it. Its messages stay here.", () => showRemove({ title: d.name, public_key: key }))])),
+      ...(room && d.logged_in_at ? [choice("Log out", "Meshy forgets the password. The room stays in your list.", () => api("DELETE", `/devices/${key}/login`).then(() => $("sheet").close(), (error) => toast(error.message)))] : []),
+      ...(repeater ? [] : [choice(room ? "Remove this room" : "Remove from contacts", "Your radio forgets it. Its messages stay here.", () => showRemove({ title: d.name, public_key: key }))])),
   );
   drawDeviceNow(now, d);
 }
@@ -246,6 +287,7 @@ async function drawDeviceNow(box, d) {
   if (d.kind === "repeater") return box.replaceChildren(...parts, ...(d.logged_in_at ? repeaterParts(d) : []));
   if (d.logged_in_at) parts.push(d.kind === "room" ? open : ask);
   if (d.logged_in_at && d.kind === "sensor") parts.push(other("Share its weather by itself", () => showAutomatic(d)));
+  if (d.kind === "room") return box.replaceChildren(...parts, ...(d.role === ADMIN ? [make("h3", { textContent: "Look after it" }), ...repeaterParts(d)] : []));
   box.replaceChildren(...parts, ...(box.readings ?? []));
   if (d.kind !== "sensor" || !d.latest.length || box.at === d.latest[0].at) return;
   const { readings } = await api("GET", `/devices/${d.public_key}`).catch(() => ({ readings: [] }));

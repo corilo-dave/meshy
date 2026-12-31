@@ -271,8 +271,51 @@ async def test_only_an_admin_changes_a_repeater(chat):
         ("position", "49.3,-123.1 erase"),
         ("set freq", "915"),
         ("poweroff", ""),
+        ("guest", ""),
+        ("guest", "two words"),
+        ("guest", "x" * 16),
+        ("guest", "Straße"),
+        ("readonly", "maybe"),
     ],
 )
 def test_nothing_else_reaches_a_repeater(job, value):
     with pytest.raises(Refused):
         change(job, value)
+
+
+@scenario
+async def test_looking_after_a_room(chat):
+    add(chat, role=3)
+    async with chat.running():
+        rooms = chat.service.devices
+        rooms.login(ROOM, "hello")
+        assert (await finished(chat))["can_write"]  # an admin still writes there
+        for job in ("status", "settings"):
+            rooms.manage(ROOM, job, "")
+            assert not (await finished(chat))["problem"]
+        facts = device(chat)["facts"]
+        assert facts["status"]["posts"] == 17_300
+        assert facts["settings"]["guest.password"] == "hello"
+        for job, value in (("guest", "Oak-Street_7"), ("readonly", "on"), ("name", "Block 5")):
+            rooms.manage(ROOM, job, value)
+            assert (await finished(chat))["news"]
+        assert told(chat)[-3:] == [
+            "set guest.password Oak-Street_7",
+            "set allow.read.only on",
+            "set name Block 5",
+        ]
+        settings = device(chat)["facts"]["settings"]
+        assert (settings["guest.password"], settings["allow.read.only"]) == ("Oak-Street_7", "on")
+        with pytest.raises(Refused):
+            rooms.manage(ROOM, "neighbours", "")
+        rooms.forget(ROOM)
+        assert not device(chat)["can_write"] and device(chat)["facts"] == {}
+        assert not chat.service.conversation(CHAT)["can_send"]
+
+
+@scenario
+async def test_only_a_room_has_a_guest_password(chat):
+    async with chat.running():
+        await managed(chat)
+        with pytest.raises(Refused):
+            chat.service.devices.manage(HILL, "guest", "hello")
