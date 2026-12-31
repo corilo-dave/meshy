@@ -75,7 +75,7 @@ const onUpdate = {
     state.photos = photos;
     drawFacts();
     drawDevices();
-    photoChanged();
+    redrawCards();
   },
   plan({ plan }) {
     if (!state) return;
@@ -92,6 +92,7 @@ const onUpdate = {
     if (!state) return;
     state.radios = radios;
     drawRadioBar();
+    redrawCards();
     drawFacts();
     drawSettings();
   },
@@ -456,6 +457,7 @@ $("back").onclick = () => {
   backToList();
 };
 addEventListener("popstate", () => {
+  if ($("sheet").open && !history.state?.sheet && sheetBack()) return;
   if (location.hash === "#guide" && !$("sheet").open) {
     if (!guide) return history.back(); // left behind by a guide that something else took the place of
     if (!history.state?.step && goneBack()) return;
@@ -505,6 +507,7 @@ function showList(name) {
 $("leave-home").onclick = leaveHome;
 $("open-settings").onclick = () => openPage("settings");
 $("open-plan").onclick = () => showGuide("plan");
+$("announce").onclick = announceRadio;
 $("check-everything").onclick = () => showGuide("checkup");
 $("change-topic").append(`Topic: ${TOPICS[topic()]}`, make("small", { textContent: "Decides which pins are offered" }));
 $("change-topic").onclick = showTopic;
@@ -573,6 +576,7 @@ function drawFacts() {
   const { radio, simulated } = state;
   drawRadios();
   $("active-radio").hidden = noRadio();
+  $("announce").hidden = radio.status !== "connected";
   $("active-radio").dataset.colour = state.radios.find((r) => r.now).colour;
   $("active-title").textContent = `${state.radios.length > 1 ? "The active radio" : "How it is doing"}: ${radio.name || RADIO[radio.status]}`;
   const { stats } = radio;

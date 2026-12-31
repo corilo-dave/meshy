@@ -92,14 +92,14 @@ second radio. What is on that radio already stays. *Check everything* tells you 
 not in it. The file has the shape that other projects describe for the MeshCore app's own, but that app itself was not tried.
 
 **A photo of each radio and repeater** helps anyone at home to recognise it. Meshy asks for one when you add a radio or log in
-to a repeater. *Add a photo*, *Change photo* and *Remove photo* are on its card in *My equipment* (*Advanced*), and for
-radios also in *Settings*, your radio (*Basic*). On a phone you can take it right there. Photos are made smaller, and lose what a phone
+to a repeater. Press the round picture on its card, in *My equipment* (*Advanced*) or, for
+radios, in *Settings*, your radio (*Basic*). Move and zoom the photo until it fits the circle. On a phone you can take it right there. Photos are made smaller, and lose what a phone
 hides in them, such as the place. They stay in `data` on your PC, and are never sent over the mesh. A new radio that takes
 the place of a broken one keeps its own photo. The one photo from before now belongs to your first radio.
 
 **More than one radio.** Press *Add a radio* in *My equipment* (*Advanced*), or in *Settings*, your radio (*Basic*). One is in
 active at a time, and is marked so: a bar on top of every page has its name and its colour. Press it
-to see your radios. *Colour* changes it, also for a single radio. *Activate* changes over, and every open page follows. Each
+to see your radios. Press the coloured edge of its card to change it, also for a single radio. *Activate* changes over, and every open page follows. Each
 radio keeps its own messages, people and groups, in a file of its own in `data`. For a radio that is
 not active, new messages wait on the radio, as many as it can hold. *Set up* changes the name,
 region and place of any of them: Meshy visits it for a moment, and the active one stays connected.

@@ -78,7 +78,14 @@ const guideBack = () => (history.state?.step ? history.back() : goneBack());
 
 /** One step back, by the arrow or the phone's gesture. False if there is none. */
 function goneBack() {
-  if (!guide?.trail.length) return false;
+  if (!guide) return false;
+  const { from } = guide.data;
+  if (!guide.trail.length && from) { // it began on another page
+    closeGuide();
+    from();
+    return true;
+  }
+  if (!guide.trail.length) return false;
   Object.assign(guide, guide.trail.pop());
   if (guide.trail.length) history.pushState({ ...history.state, step: true }, "");
   drawGuide();
@@ -118,7 +125,7 @@ function drawGuide() {
     guideOn();
   } }));
   if (nav.children.length) box.append(nav);
-  $("guide-back").hidden = !guide.trail.length;
+  $("guide-back").hidden = !guide.trail.length && !guide.data.from;
   $("guide-title").textContent = typeof step.title === "function" ? step.title(guide.data) : step.title;
   $("guide-body").replaceChildren(box);
   $("guide-body").scrollTop = 0;

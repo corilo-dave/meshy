@@ -155,7 +155,7 @@ svg { display: block; fill: none; stroke: currentColor; stroke-width: 2; stroke-
 /* Which radio is active: a bar above everything, and an edge on its card */
 /* One shade for light and dark. Bright ones, with dark words on them */
 [data-colour] { --on-radio: #17130a; }
-[data-colour=rose] { --radio: #f4a9c0; }
+[data-colour=rose] { --radio: #dfb4bd; }
 [data-colour=cyan] { --radio: #4cc9f0; }
 [data-colour=orange] { --radio: #ff9f45; }
 [data-colour=purple] { --radio: #b99cff; }
@@ -176,10 +176,6 @@ svg { display: block; fill: none; stroke: currentColor; stroke-width: 2; stroke-
 #radio-bar b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #radio-bar i { flex: none; width: 10px; height: 10px; border: 2px solid currentcolor; border-radius: 50%; background: currentcolor; }
 #radio-bar:has(span:not(:empty)) i { background: none; }
-.colours { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; }
-.colours button { display: flex; align-items: center; gap: .7rem; padding: .5rem .8rem; border: 1.5px solid var(--edge); border-radius: var(--round); font-weight: 600; }
-.colours button[aria-pressed=true] { border: 3px solid var(--ink); }
-.colours i { width: 1.8rem; height: 1.8rem; border: 1.5px solid var(--edge); border-radius: 50%; background: var(--radio); }
 #banner {
   grid-column: 1 / -1; text-align: center; font-size: .875rem; font-weight: 600;
   padding: calc(.45rem + env(safe-area-inset-top)) 1rem .45rem; background: var(--alert); color: #fff;
@@ -500,7 +496,7 @@ nav button:focus-visible { outline-offset: -3px; }
 #active-radio { display: grid; gap: 1rem; padding: .9rem 1rem 1rem; border: 1px solid var(--line); border-radius: var(--round); box-shadow: inset 0 5px 0 var(--radio); background: var(--raised); }
 #home #active-radio header { flex-wrap: wrap; gap: .4rem 1rem; min-height: 0; padding: .3rem 0 0; border: 0; background: none; }
 #active-radio header h3 { font-size: 1.15rem; }
-#active-radio header > div { flex: 1 1 16rem; min-width: 0; }
+#active-radio header > div:first-child { flex: 1 1 16rem; min-width: 0; }
 #signal-charts { display: grid; gap: 1rem; }
 #signal-charts figure, .tile { border: 1px solid var(--line); background: var(--panel); }
 #signal-charts figure { min-width: 0; padding: .8rem; }
@@ -508,24 +504,51 @@ nav button:focus-visible { outline-offset: -3px; }
 #radio-list .radio-cards { grid-template-columns: repeat(auto-fill, minmax(min(100%, 21rem), 1fr)); }
 .add-radio { align-self: center; justify-self: start; padding: 0 1.4rem; }
 .radio-cards { display: grid; gap: .6rem; }
-.radio-card { display: grid; gap: .6rem; padding: .8rem 1rem; border: 1.5px solid var(--line); border-radius: var(--round-large); background: var(--panel); }
-.radio-card:not([data-colour=""]) { box-shadow: inset .5rem 0 0 var(--radio); padding-left: 1.5rem; }
+.radio-card { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: .6rem .9rem; overflow: hidden; padding: .9rem 1rem .9rem 2.3rem; border: 1.5px solid var(--line); border-radius: var(--round-large); background: var(--panel); }
+.radio-card > :is(.radio-more, .swatches) { grid-column: 1 / -1; }
+.radio-more { display: flex; align-items: center; gap: .6rem; }
+.radio-more .doing { flex: 1; }
+/* Its edge has the colour, and a dot that says one can press it */
+.colour-edge { position: absolute; inset: 0 auto 0 0; display: grid; place-items: center; width: 1.4rem; min-height: 0; padding: 0; border-radius: 0; background: var(--radio); }
+.colour-edge i { width: .55rem; height: .55rem; border: 2px solid var(--on-radio); border-radius: 50%; opacity: .55; }
+.colour-edge:is(:hover, :focus-visible, [aria-expanded=true]) i { background: var(--on-radio); opacity: .9; }
+.colour-edge:focus-visible { outline-offset: -3px; }
+[data-colour=""] > .colour-edge { border-right: 1.5px dashed var(--edge); }
+[data-colour=""] > .colour-edge i { border-color: var(--quiet); }
+.swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(2.75rem, 1fr)); gap: .4rem; justify-items: center; }
+.swatches button { width: 2.4rem; height: 2.4rem; min-height: 0; padding: 0; border: 2px solid var(--panel); border-radius: 50%; background: var(--radio); box-shadow: 0 0 0 1.5px var(--edge); }
+.swatches button[aria-pressed=true] { box-shadow: 0 0 0 3px var(--ink); }
+.swatches [data-colour=""] { background: linear-gradient(45deg, transparent 46%, var(--bad) 46% 54%, transparent 54%); }
+.device-card { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: .6rem .9rem; padding: .9rem 1rem; border-bottom: 1px solid var(--line); }
+.device-card > .at-a-glance { grid-column: 1 / -1; }
+.device-card small { display: block; color: var(--quiet); font-size: .875rem; }
+.check-on { min-height: 2rem; padding: 0; color: var(--accent); font-size: .9375rem; font-weight: 600; }
+.active-do { display: flex; flex-wrap: wrap; gap: .5rem; }
 .radio-card.active { border: 2px solid var(--good); background: var(--sky); }
-.radio-card b { display: block; font: 700 1.1rem/1.25 var(--label); overflow-wrap: anywhere; }
+.radio-words b { display: block; font: 700 1.1rem/1.25 var(--label); overflow-wrap: anywhere; }
 .radio-card small { display: inline-flex; align-items: center; gap: .4rem; color: var(--quiet); font-size: .875rem; }
 .radio-card small::before { content: ""; width: .6rem; height: .6rem; border: 1.5px solid var(--quiet); border-radius: 50%; }
 .radio-card.active small { color: var(--ink); font-weight: 600; }
 .radio-card.active small::before { border-color: var(--good); background: var(--good); }
-/* Photos of radios and repeaters */
-.photo { display: block; width: 100%; max-height: 13rem; border-radius: var(--round); object-fit: contain; /* all of it: the antenna tells most */ background: var(--raised); }
-.photo.large { max-height: 70vh; }
-.photo-now { display: grid; gap: .1rem; margin: 0; }
-.photo-open { display: block; width: 100%; min-height: 0; padding: 0; border-radius: var(--round); }
-.photo-now figcaption { display: flex; justify-content: space-between; }
-.photo-now .plain { padding: 0 .2rem; font-size: .9375rem; }
-.photo-wanted { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .9rem; padding: .7rem .9rem; border: 1.5px dashed var(--edge); border-radius: var(--round); }
-.photo-wanted p { flex: 1 1 11rem; color: var(--quiet); font-size: .9375rem; }
-.device-photo { max-width: 26rem; padding: 0 1rem .6rem; }
+/* The round photo of a radio or repeater, and choosing what fills it (avatar.js) */
+.avatar { flex: none; display: grid; place-content: center; justify-items: center; gap: .1rem; box-sizing: border-box; width: 4.8rem; height: 4.8rem; min-height: 0; padding: 0; overflow: hidden; border: 2px solid var(--panel); border-radius: 50%; outline-offset: 2px; background: var(--raised); color: var(--quiet); box-shadow: 0 0 0 1.5px var(--edge); }
+.avatar.large { width: 7.5rem; height: 7.5rem; }
+.avatar img { width: 100%; height: 100%; object-fit: cover; }
+.avatar:has(img) { display: block; }
+.avatar svg { width: 1.7rem; height: 1.7rem; stroke-width: 1.6; }
+.avatar span { font: 600 .6875rem/1 system-ui, sans-serif; }
+.avatar.large svg { width: 2.4rem; height: 2.4rem; }
+.avatar.large span { font-size: .9375rem; }
+.avatar.wanted { border: 0; border-radius: 50%; box-shadow: none; outline: 1.5px dashed var(--accent); outline-offset: -1.5px; color: var(--accent); }
+.avatar.wanted:focus-visible { outline: 3px solid var(--accent); }
+.photo-why { min-height: 0; padding: .2rem 0; color: var(--quiet); font-size: .875rem; font-weight: 400; line-height: 1.35; text-align: left; }
+.photo-row { display: flex; align-items: center; gap: 1.1rem; }
+.photo-row .photo-why { font-size: 1rem; }
+.photo-full { display: block; width: 100%; max-width: 26rem; max-height: 60vh; margin: 0 auto; border-radius: var(--round-large); object-fit: contain; }
+.fit-photo { display: block; width: 100%; max-width: min(24rem, 52vh); margin: 0 auto; border-radius: var(--round-large); touch-action: none; cursor: grab; }
+.fit-photo:active { cursor: grabbing; }
+#sheet-body .zoom { grid-template-columns: auto 1fr; align-items: center; gap: .9rem; }
+.zoom input { width: 100%; min-height: var(--tap); padding: 0; accent-color: var(--accent); }
 /* Each part of the page under a dark bar */
 #home .fold { border: 0; background: var(--panel); box-shadow: inset 0 0 0 1px var(--line); }
 #home .fold + .fold { margin-top: .9rem; }
@@ -861,3 +884,4 @@ dd { margin: 0; overflow-wrap: anywhere; }
 @media (max-width: 30rem) { #home > header .secondary { margin: 0; padding: 0 .7rem; white-space: nowrap; } #home > header .secondary svg { display: none; } }
 @media (min-width: 48rem) { #show-radio { display: none; } }
 @media (max-width: 47.99rem) { #tabs button { padding: 0 .35rem; letter-spacing: .03em; } }
+@media (max-width: 23rem) { #home > header { flex-wrap: wrap; } }

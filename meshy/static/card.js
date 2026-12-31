@@ -5,7 +5,6 @@
 
 const $ = (id) => document.getElementById(id);
 const PEOPLE = 5;
-let radioKey = ""; // of the active radio, whose photo is printed
 
 function remember(box) {
   const key = `card ${box.dataset.save}`;
@@ -57,8 +56,7 @@ async function fill() {
     $("radio").textContent = state.radio.name || "Meshy";
     $("bluetooth").textContent = state.radio.name ? `MeshCore-${state.radio.name}` : "the radio";
     for (const part of document.querySelectorAll("[data-for]")) part.hidden = part.dataset.for !== (card.usb ? "serial" : "ble");
-    radioKey = state.looking_around ? "" : state.radio.public_key;
-    await showPhoto();
+    await showPhoto(state.radio.public_key, state.photos[state.radio.public_key]);
     await showRepeaters(card.repeaters, state);
     names = state.people.contacts.map((p) => p.name);
     $("group").value = emergency.target?.title ?? "";
@@ -74,14 +72,11 @@ async function fill() {
   $("printed").textContent = `Printed ${new Date().toLocaleDateString([], { day: "numeric", month: "long", year: "numeric" })}. Print it again if the computer, the radio or the access code changes.`;
 }
 
-async function showPhoto() {
-  const { photos } = await get("/api/state");
-  const stamp = photos[radioKey];
-  $("photo-file").hidden = document.querySelector("label.button").hidden = !radioKey;
-  $("photo").hidden = $("remove-photo").hidden = !stamp;
-  document.querySelector("label.button").textContent = stamp ? "Change the photo" : "Add a photo of the radio";
+/** Photos are added and framed in Meshy, on the card of each radio. */
+async function showPhoto(key, stamp) {
+  $("photo").hidden = !stamp;
   if (!stamp) return;
-  $("photo-image").src = photoAddress(radioKey, stamp);
+  $("photo-image").src = photoAddress(key, stamp);
   await $("photo-image").decode().catch(() => {});
 }
 
@@ -112,21 +107,6 @@ async function showRepeaters(repeaters, { photos, radio }) {
   $("repeater-list").replaceChildren(...parts);
   await Promise.all([...$("repeater-list").querySelectorAll("img")].map((one) => one.decode().catch(() => {})));
 }
-
-function say(problem) {
-  $("problem").textContent = problem;
-  $("problem").hidden = !problem;
-}
-
-/** Shows how it is now, or what went wrong. */
-const change = (work) => work.then(() => say(""), (error) => say(error.message)).then(showPhoto).catch((error) => say(error.message));
-
-$("photo-file").onchange = () => {
-  const [file] = $("photo-file").files;
-  $("photo-file").value = "";
-  if (file) change(savePhoto(radioKey, file));
-};
-$("remove-photo").onclick = () => change(removePhoto(radioKey));
 
 $("print").onclick = () => print();
 fill();

@@ -122,7 +122,7 @@ const RADIO_STEPS = {
       }
       return [
         steps(
-          [bold("A computer with Chrome or Edge."), " A phone can’t do this. It can be the one that runs Meshy, or another."],
+          [bold("A computer with Chrome or Edge."), " A phone can’t do this."],
           [bold("The internet,"), " only for this. MeshCore’s own page does it, for free and without an account."],
           [bold("A USB cable that also carries data.")],
           [bold("The antenna, screwed on.")]),
@@ -150,7 +150,7 @@ const RADIO_STEPS = {
         say("Connect the radio to the computer with the USB cable."),
         make("div", { className: "live" }),
         big("Next", () => guideTo("flashPage", trip(data))),
-        quiet("Meshy only sees the computer that it runs on. If you use another one for this, just go on."),
+        quiet("Is it on another computer? Then Meshy can’t see it. Just go on."),
       ];
     },
     live({ news }) {
@@ -344,7 +344,7 @@ const RADIO_STEPS = {
     live() {
       const radio = state.radios.find((one) => one.now);
       if (photoOf(radio.key)) return [...photoPart(radio.key, radioName(radio)), big("Continue", guideOn)];
-      return [photoButton(radio.key, "Take or choose a photo", "primary"),
+      return [avatar(radio.key, radioName(radio), "large"), big("Take or choose a photo", () => addPhoto(radio.key, radioName(radio))),
         quiet("It stays on your computer. It is never sent over the radio, and what a phone hides in a photo, such as the place, is taken out."),
         ...(state.on_pc ? [quiet("Is the radio easier to photograph with your phone? Do it later there: Meshy asks on the page of your radio.")] : []),
         other("Later", guideOn)];

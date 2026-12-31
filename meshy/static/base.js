@@ -111,16 +111,43 @@ function ago(seconds) {
 // address, but the phone's back gesture closes one, so each has an entry in the history.
 
 let sheetFrom = null; // what had the focus before
+let sheetsBelow = []; // those that led to this one, {title, nodes, scroll}: the arrow goes back through them
+
+/** What a new one does to those below. One that is there already takes its old place, as after a
+ *  form: so nobody goes back into what is done. Tabs are one page. */
+function stackSheet(title, content) {
+  const now_ = { title: $("sheet-title").textContent, nodes: [...$("sheet-body").childNodes], scroll: $("sheet").scrollTop };
+  const tabs = (node) => node instanceof Element && node.classList.contains("sheet-tabs");
+  const before = sheetsBelow.findIndex((one) => one.title === title);
+  if (before >= 0) sheetsBelow = sheetsBelow.slice(0, before);
+  else if (now_.title !== title && !(tabs(now_.nodes[0]) && tabs(content[0]))) sheetsBelow.push(now_);
+}
+
+/** One page back. False if there is none. */
+function sheetBack() {
+  const last = sheetsBelow.pop();
+  if (!last) return false;
+  $("sheet-title").textContent = last.title;
+  $("sheet-body").replaceChildren(...last.nodes);
+  $("sheet").scrollTop = last.scroll;
+  sheetButtons();
+  history.pushState({ ...history.state, sheet: true, spare: false }, "");
+  return true;
+}
+
+function sheetButtons() {
+  $("sheet-back").hidden = !guide && !sheetsBelow.length;
+  $("close-sheet").hidden = Boolean(guide); // the way out is back to the guide
+}
 
 function openSheet(title, ...content) {
+  if ($("sheet").open) stackSheet(title, content);
   $("sheet-title").textContent = title;
   $("sheet-body").replaceChildren(...content);
   $("sheet").scrollTop = 0;
+  sheetButtons();
   if ($("sheet").open) return;
   sheetFrom = document.activeElement;
-  // From the guide, the way out is back to it.
-  $("sheet-back").hidden = !guide;
-  $("close-sheet").hidden = Boolean(guide);
   // An entry that an earlier one left behind is used again.
   if (history.state?.spare) history.replaceState({ ...history.state, spare: false, sheet: true }, "");
   else history.pushState({ ...history.state, sheet: true }, "");
@@ -137,9 +164,15 @@ function coverPage() {
 }
 
 /** Closed by the person, and not because something else opens. */
-const leaveSheet = () => (history.state?.sheet ? history.back() : $("sheet").close());
-$("close-sheet").onclick = $("sheet-back").onclick = leaveSheet;
+function leaveSheet() {
+  sheetsBelow = [];
+  if (history.state?.sheet) history.back();
+  else $("sheet").close();
+}
+$("close-sheet").onclick = leaveSheet;
+$("sheet-back").onclick = () => (history.state?.sheet ? history.back() : sheetBack() || $("sheet").close());
 $("sheet").addEventListener("close", () => {
+  sheetsBelow = [];
   if (history.state?.sheet) history.replaceState({ ...history.state, sheet: false, spare: true }, "");
   coverPage();
   if (document.activeElement === document.body && sheetFrom?.isConnected) sheetFrom.focus();
