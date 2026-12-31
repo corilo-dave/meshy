@@ -307,21 +307,27 @@ const RADIO_STEPS = {
         const unnamed = data.fresh && /^[0-9A-F]{8}$/i.test(now_.name); // its first name is a part of its key
         const name = field("Your radio’s name", { value: unnamed ? "" : now_.name, required: true, maxLength: 31, autocomplete: "off", autocapitalize: "words", placeholder: "Oak Street 12" });
         const person = field("Your first name", { value: myName(), required: true, maxLength: 30, autocapitalize: "words", placeholder: "Ann" });
-        const region = select("Where is the radio?", [...(current_ ? [] : [["", data.fresh ? "Choose your region" : regionWords(now_)]]), ...regionList.map((r) => [r.title, r.title])], current_?.title ?? "");
+        const region = select("Region", [...(current_ ? [] : [["", data.fresh ? "Choose your region" : regionWords(now_)]]), ...regionList.map((r) => [r.title, r.title])], current_?.title ?? "");
         region.input.required = Boolean(data.fresh);
+        const near = placeFields();
         const seen = make("p", { className: "key" });
-        const example = () => (seen.textContent = `${name.input.value.trim() || "Oak Street 12"}: OK - ${person.input.value.trim() || "Ann"}: All well here`);
+        const example = () => {
+          const where = [near.hood.input.value.trim(), near.city.input.value.trim()].filter(Boolean).join(", ");
+          seen.textContent = `${name.input.value.trim() || "Oak Street 12"}: OK - ${person.input.value.trim() || "Ann"}: All well here${where ? ` (${where})` : ""}`;
+        };
         const part = (title, words, ...rows) => make("section", { className: "who-part" }, make("h3", { textContent: title }), quiet(words), ...rows);
         const all = sheetForm("Continue", [
           part("The radio", "This is who you are to everyone else. The whole home shares it, whoever is writing. Some use a street, others a nickname. Strangers see it too.", name.row),
           part("The person using it", "This is you, on this device. It signs your check-ins, the messages that say you are OK or need help, so that they know which of you is writing.", person.row),
+          part("Where you live", `${WHY_PLACE} It goes with your check-ins. Leave it empty if you like.`, make("div", { className: "two" }, near.hood.row, near.city.row)),
           make("div", {}, quiet("In a group, they read:"), seen),
-          part("Its region", "Radios only hear each other with the same region setting. If your neighbours use another one, choose theirs. The law sets which frequencies are allowed where you are.", region.row),
+          part("The region of the radio", "Radios only hear each other with the same region setting. If your neighbours use another one, choose theirs. The law sets which frequencies are allowed where you are.", region.row),
         ], async () => {
           if (name.input.value.trim() !== now_.name) await api("PUT", `/radios/${now_.id}/name`, { name: name.input.value });
           const chosen_ = regionList.find((r) => r.title === region.input.value);
           if (chosen_ && !inRegion(now_)(chosen_)) await api("PUT", `/radios/${now_.id}/region`, { name: chosen_.title });
           localStorage.setItem("my name", person.input.value.trim());
+          await near.save();
         }, () => {
           if (!radio) return photoOf(state.radios.find((one) => one.now).key) ? guideOn() : guideTo("photo", { then: data.then });
           toast(`${name.input.value} is ready.`);

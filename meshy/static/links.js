@@ -89,13 +89,14 @@ function mention(name) {
 
 function spotWords({ lat, lon }) {
   const home = me();
-  return home ? `${kilometres(distance(home, { lat, lon }))} ${compass(bearing(home, { lat, lon }))} of you` : "Your radio has no position, so the distance is not known";
+  return home ? `${kilometres(distance(home, { lat, lon }))} ${inFull[compass(bearing(home, { lat, lon }))]} of you` : "Your radio has no position, so the distance is not known";
 }
 
 function showSpot(spot) {
   if (ADVANCED && mapOpen()) return selectOnMap({ spot });
   openSheet("A place",
     make("p", {}, make("b", { textContent: spotWords(spot) })),
+    ...mapAppLink(spot),
     ...linkRows(`${spot.lat}, ${spot.lon}`),
     ...(ADVANCED ? [make("button", { type: "button", className: "primary", textContent: "Show on the map", onclick: () => {
       $("sheet").close();

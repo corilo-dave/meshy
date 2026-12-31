@@ -101,9 +101,12 @@ function guideOn() {
   }
   if (then) return guideTo(then);
   if (!guide.walk) return closeGuide();
+  if (guide.step === "hello") return guideTo("plan");
   const at = SETUP.indexOf(STEPS[guide.step].part ?? guide.step);
   const next = SETUP.slice(at + 1).find((step) => !isDone[step]());
-  guideTo(next ?? "plan");
+  // Once, at the very end. It is offered again among the ways to bring others in.
+  const greet = !next && !state.plan.includes("hello") && !state.looking_around;
+  guideTo(next ?? (greet ? "hello" : "plan"));
 }
 
 function drawGuide() {
@@ -232,6 +235,7 @@ const STEPS = {
         quiet("The more radios there are around you, the further your messages reach."),
         make("div", {},
           ...(privateGroups().length ? [choice("Invite someone to your group", "Anyone who has a radio", () => guideTo("whichGroup"))] : []),
+          choice(`Say hello on ${MESHY_CHANNEL}`, state.plan.includes("hello") ? "You did. An open channel for people who use Meshy" : "An open channel for people who use Meshy", () => guideTo("hello", { then: "plan" })),
           choice("Give a neighbour Meshy", "It is free. A code to scan, and the steps", showShareMeshy),
           choice("Help someone choose a radio", "What they need, and what to avoid", () => guideTo("buy")),
           choice("Find people nearby", "Open channels in use around you", () => guideTo("channel")),
@@ -303,6 +307,7 @@ const STEPS = {
   },
 
   ...RADIO_STEPS, // setup.js
+  hello: HELLO_STEP, // hello.js
 
   // Setting up, part by part
 

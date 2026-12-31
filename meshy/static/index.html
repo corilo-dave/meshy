@@ -36,6 +36,7 @@
 <script src="/static/flock.js" defer></script>
 <script src="/static/circle.js" defer></script>
 <script src="/static/simple.js" defer></script>
+<script src="/static/hello.js" defer></script>
 <script src="/static/setup.js" defer></script>
 <script src="/static/guide.js" defer></script>
 <script src="/static/chat.js" defer></script>
@@ -219,7 +220,10 @@
           <form id="tell">
             <div id="tell-paper">
               <textarea id="tell-text" rows="4" aria-labelledby="tell-title" autocapitalize="sentences"></textarea>
-              <label id="tell-label-row"><span>Label</span> <select id="tell-label"></select></label>
+              <div id="tell-extras">
+                <label id="tell-place-row"><span>Place</span> <select id="tell-place"></select></label>
+                <label id="tell-label-row"><span>Label</span> <select id="tell-label"></select></label>
+              </div>
             </div>
             <label id="tell-name-row" hidden>Your first name <input id="tell-name" maxlength="30" autocapitalize="words" autocomplete="off"></label>
             <div id="tell-preview" hidden><small></small><p class="key"></p></div>

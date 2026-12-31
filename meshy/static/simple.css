@@ -41,7 +41,8 @@
 #plain-list li + li { border-top: 1px solid var(--line); }
 .who { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 0 .8rem; width: 100%; padding: .6rem .9rem; border-radius: 0; text-align: left; }
 .who:focus-visible { outline-offset: -3px; }
-.who.current { background: var(--raised); }
+.who.current, .on-me .me-row { background: var(--raised); }
+.on-me .who.current { background: none; }
 .who b, .who .news { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .who b { font-size: 1.0625rem; }
 .who small { color: var(--quiet); font-size: .8125rem; }
@@ -91,9 +92,10 @@
 #tell-paper:focus-within { outline: 3px solid var(--focus, var(--accent)); outline-offset: 1px; }
 #tell-text { width: 100%; min-height: 6.5rem; padding: .9rem 1rem .3rem; border: 0; outline: 0; background: none; font-size: 1.125rem; line-height: 1.45; resize: vertical; }
 #tell-name-row { display: grid; gap: .3rem; font-weight: 600; }
-#tell-label-row { justify-self: end; margin: 0 .5rem .5rem; }
-:is(#tell-label-row, #tell-to-row) { display: flex; align-items: center; gap: .3rem; min-width: 0; max-width: calc(100% - 1rem); color: var(--quiet); font-size: .9375rem; }
-:is(#tell-label-row, #tell-to-row) select { field-sizing: content; min-width: 0; max-width: 100%; min-height: 2.5rem; padding: 0 .3rem; border: 0; border-radius: var(--round-pill); background: transparent; color: var(--ink); font: 600 1rem/1.2 system-ui, sans-serif; }
+#tell-extras { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 .5rem; min-width: 0; margin: 0 .6rem .5rem; }
+#tell-label-row { margin-left: auto; }
+:is(#tell-label-row, #tell-place-row, #tell-to-row) { display: flex; align-items: center; gap: .3rem; min-width: 0; max-width: calc(100% - 1rem); color: var(--quiet); font-size: .9375rem; }
+:is(#tell-label-row, #tell-place-row, #tell-to-row) select { field-sizing: content; min-width: 0; max-width: 100%; min-height: 2.5rem; padding: 0 .3rem; border: 0; border-radius: var(--round-pill); background: transparent; color: var(--ink); font: 600 1rem/1.2 system-ui, sans-serif; }
 #tell-to-row { justify-self: center; max-width: 100%; }
 #tell-to-row span { flex: none; }
 #tell-to-row.needed { color: var(--ink); font-weight: 600; }
@@ -282,3 +284,8 @@
 .circle.lost .middle span { color: var(--bad); }
 .circle.whole .middle svg { stroke: var(--good); stroke-width: 3; }
 #sheet-body .circle { max-width: 20rem; margin: 0 auto; }
+
+/* Somebody who says hello (hello.js) */
+.hello-card .hello-who { display: flex; align-items: center; gap: .8rem; }
+.hello-card .hello-who div { display: grid; min-width: 0; }
+.map-app { display: grid; place-items: center; min-height: var(--tap); border: 1.5px solid var(--edge); border-radius: var(--round-pill); color: var(--accent); font-weight: 600; text-decoration: none; }

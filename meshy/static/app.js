@@ -77,6 +77,11 @@ const onUpdate = {
     drawDevices();
     redrawCards();
   },
+  place({ place }) {
+    if (!state) return;
+    state.place = place;
+    fitTell();
+  },
   plan({ plan }) {
     if (!state) return;
     state.plan = plan;

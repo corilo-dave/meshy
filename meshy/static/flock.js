@@ -7,26 +7,46 @@
 const FEATHERS = ["#9dbda4", "#b9a7c4", "#8fb3c4", "#d9b48f", "#a8b58a"];
 
 const bird = (kind, x, y, width, colour, mirrored = false) => draw("g", { transform: `translate(${mirrored ? x + width : x} ${y}) scale(${((mirrored ? -1 : 1) * width) / 132} ${width / 132})`, color: FEATHERS[colour] }, draw("use", { href: `#${kind}`, width: 132, height: 100 }));
-const picture = (...parts) => draw("svg", { viewBox: "0 0 160 78", "aria-hidden": "true" }, ...parts);
+const picture = (...parts) => draw("svg", { viewBox: "0 0 160 100", "aria-hidden": "true" }, ...parts);
+/** The birds are drawn for a lower picture than the nest. */
+const sky = (...parts) => picture(draw("g", { transform: "translate(0 14)" }, ...parts));
 const wire = () => draw("path", { fill: "none", stroke: "#7d8a84", "stroke-width": 1.6, d: "M0 64q80 8 160-2" });
 
 /** On the wire until they are sent, in the air until somebody answers, and then home again. */
 function flockPicture(state_) {
-  if (state_ === "out") return picture(bird("flying", 96, 20, 46, 0), bird("flying", 52, 4, 34, 1), bird("flying", 50, 44, 34, 2), bird("flying", 14, 0, 26, 3), bird("flying", 8, 52, 26, 4));
-  if (state_ === "home") return picture(wire(), bird("sitting", 104, 34.5, 34, 0), bird("sitting", 74, 36, 34, 1), bird("flying", 34, 14, 36, 2), bird("flying", 2, 0, 28, 3));
-  return picture(wire(), ...[0, 1, 2, 3, 4].map((n) => bird("sitting", 1 + n * 30.5, [34.6, 36.4, 37.2, 36.8, 35.2][n], 34, n, n === 3)));
+  if (state_ === "out") return sky(bird("flying", 96, 20, 46, 0), bird("flying", 52, 4, 34, 1), bird("flying", 50, 44, 34, 2), bird("flying", 14, 0, 26, 3), bird("flying", 8, 52, 26, 4));
+  if (state_ === "home") return sky(wire(), bird("sitting", 104, 34.5, 34, 0), bird("sitting", 74, 36, 34, 1), bird("flying", 34, 14, 36, 2), bird("flying", 2, 0, 28, 3));
+  return sky(wire(), ...[0, 1, 2, 3, 4].map((n) => bird("sitting", 1 + n * 30.5, [34.6, 36.4, 37.2, 36.8, 35.2][n], 34, n, n === 3)));
 }
 
-/** As many eggs as the plan has parts, and those that are done are whole. */
+// Where the eggs lie, and how they are turned: one for each part of the plan, as they fell.
+const EGGS = [[78, 30, -24], [101, 37, 18], [103, 59, 64], [84, 70, -40], [62, 64, 76], [56, 42, 32], [80, 50, -8]];
+
+/** The twigs of the nest. Always the same ones, so that it does not change while one looks. */
+const twigs = (() => {
+  let seed = 1;
+  const some = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const at = (angle, far) => [80 + far * 1.12 * Math.cos(angle), 50 + far * Math.sin(angle)].map((n) => n.toFixed(1)).join(" ");
+  return [[26, 38, 47, 0.75, "#7f5a38", 2.2], [26, 36, 46, 0.65, "#c79a6b", 1.7], [12, 44, 49, 0.5, "#8d6641", 1.9]].map(([count, near, far, long, stroke, width]) => {
+    let d = "";
+    for (let i = 0; i < count; i++) {
+      const [angle, from] = [(i / count) * Math.PI * 2 + some() * 0.3, near + some() * (far - near)];
+      const to = from + (some() - 0.5) * 6;
+      d += `M${at(angle, from)}Q${at(angle + long * 0.45, (from + to) / 2 + 2.5)} ${at(angle + long * (0.7 + some() * 0.6), to)}`;
+    }
+    return { fill: "none", stroke, "stroke-width": width, "stroke-linecap": "round", d };
+  });
+})();
+
+/** From above: an outline for each part of the plan, and an egg once it is done. */
 function nestPicture(done) {
   const eggs = done.map((whole, i) => {
-    const [x, y] = [32 + i * 16, 44 - [0, 3.5, 5.6, 6.3, 5.6, 3.5, 0][i]];
-    return draw("ellipse", { cx: x, cy: y, rx: 8.5, ry: 11, transform: `rotate(${(i - 3) * 7} ${x} ${y})`, ...(whole ? { fill: "#fff6df", stroke: "#c9a56a", "stroke-width": 1.4 } : { fill: "none", stroke: "currentColor", "stroke-opacity": 0.5, "stroke-width": 1.3, "stroke-dasharray": "2.5 2.5" }) });
+    const [x, y, turned] = EGGS[i];
+    const shell = whole ? { fill: "#fff6df", stroke: "#c9a56a", "stroke-width": 1.3 } : { fill: "#fff6df", "fill-opacity": 0.1, stroke: "#fff6df", "stroke-opacity": 0.75, "stroke-width": 1.2, "stroke-dasharray": "2.6 2.6" };
+    const speckles = whole ? [[-2.5, -3], [2.5, 1], [-1, 4.5]].map(([cx, cy]) => draw("circle", { cx, cy, r: 0.85, fill: "#c9a56a" })) : [];
+    return draw("g", { transform: `translate(${x} ${y}) rotate(${turned})` }, draw("ellipse", { rx: 8, ry: 10.5, ...shell }), ...speckles);
   });
-  const twigs = (stroke, width, d) => draw("path", { fill: "none", stroke, "stroke-width": width, "stroke-linecap": "round", d });
-  return picture(...eggs, draw("path", { fill: "#a5794f", d: "M12 46q68 16 136 0c-2 20-28 30-68 30S14 66 12 46z" }),
-    twigs("#7f5a38", 2, "M8 48q40 14 78 11M152 47q-34 15-76 13M18 58q44 14 92 8M142 58q-40 16-88 10M34 69q40 9 84-1M4 44l22 9M156 43l-24 10"),
-    twigs("#c79a6b", 1.6, "M22 52q50 12 104 2M46 72q30 5 70-4"));
+  return picture(draw("ellipse", { cx: 80, cy: 50, rx: 50, ry: 45, fill: "#a5794f" }), draw("ellipse", { cx: 80, cy: 50, rx: 39, ry: 35, fill: "#6e4d31" }), ...twigs.map((one) => draw("path", one)), ...eggs);
 }
 
 const homeCard = (className, image, title, words, onclick) => make("button", { type: "button", className: `home-card ${className}`, data: { focus: `card ${title}` }, onclick }, image, make("b", { textContent: title }), make("small", { textContent: words }));

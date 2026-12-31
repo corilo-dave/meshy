@@ -138,6 +138,7 @@ function sheetBack() {
 function sheetButtons() {
   $("sheet-back").hidden = !guide && !sheetsBelow.length;
   $("close-sheet").hidden = Boolean(guide); // the way out is back to the guide
+  markMe();
 }
 
 function openSheet(title, ...content) {
@@ -161,6 +162,7 @@ function coverPage() {
   const on = $("sheet").open;
   const beside = [...(roomForHome.matches ? [$("list"), $("plain")] : []), ...(wide.matches ? [$("map")] : []), $("sheet"), $("banner")];
   for (const part of $("app").children) part.inert = on && !beside.includes(part);
+  markMe();
 }
 
 /** Closed by the person, and not because something else opens. */

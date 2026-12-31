@@ -219,6 +219,22 @@ class Radios:
         self.home.set("plan", json.dumps([*others, part] if done else others))
         self._tell("plan", {"plan": self.plan()})
 
+    # Where the home is, in words: a neighbourhood and its city, for everyone who writes here.
+
+    def place(self) -> dict[str, str]:
+        return json.loads(self.home.get("place") or '{"hood": "", "city": ""}')
+
+    def set_place(self, hood: str, city: str) -> None:
+        self._must_be_real()
+
+        def tidy(words: str) -> str:
+            # Commas and colons part the words of a message.
+            words = "".join(c if c.isprintable() and c not in ",:()" else " " for c in words)
+            return " ".join(words.split())[:30].strip()
+
+        self.home.set("place", json.dumps({"hood": tidy(hood), "city": tidy(city)}))
+        self._tell("place", {"place": self.place()})
+
     # Photos, of one's radios and of the repeaters that one logged in to (photos.py)
 
     def _photos_changed(self) -> None:

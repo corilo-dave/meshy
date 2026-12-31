@@ -173,7 +173,7 @@ function drawMessage(m, channel, room) {
   }
   row.classList.toggle("picked", confirming.has(m.id));
   row.classList.toggle("spotlit", Boolean(spotlight) && isFrom(m, spotlight));
-  row.append(...(m.invite ? inviteCard(m) : m.service && !asText.has(m.id) ? [chatReport(m)] : m.receipt ? [receiptNote(m)] : sharedContact(m.text) ? [contactCard(sharedContact(m.text), m.direction === "out")] : [make("div", { className: "bubble" }, ...quoteOf(m), ...richText(m.text))]));
+  row.append(...(m.invite ? inviteCard(m) : m.service && !asText.has(m.id) ? [chatReport(m)] : m.receipt ? [receiptNote(m)] : readHello(m.text) ? [helloCard(m)] : sharedContact(m.text) ? [contactCard(sharedContact(m.text), m.direction === "out")] : [make("div", { className: "bubble" }, ...quoteOf(m), ...richText(m.text))]));
   const time = make("time", { textContent: clock(m.created_at) });
   const meta = make("p", { className: "meta" }, m.direction === "in" ? make("span", { className: "heard-line" }, time, ...signalDetail(m)) : time);
   if (m.direction === "out") {

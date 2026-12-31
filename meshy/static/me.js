@@ -7,14 +7,27 @@
 const myName = () => (localStorage.getItem("my name") ?? "").trim();
 const meWords = () => (noRadio() ? "No radio yet" : `Radio ${state.radio.name || "not reached yet"}`);
 
-/** At the top of the people, on both screens. */
+/** Above the people, on both screens, and not one of them: this opens a page and not a chat. */
 function meRow() {
   const name = myName();
-  return make("button", { type: "button", className: "who me-row", data: { focus: "me" }, onclick: () => showMe() },
+  return make("button", { type: "button", className: "who me-row", data: { focus: "me" }, onclick: chooseMe },
     badgeFor("people", name || "Me"), make("b", { textContent: name ? `Me: ${name}` : "Me" }), make("small"), make("span", { className: "news", textContent: name ? meWords() : `${meWords()} · add your name` }));
 }
 
 const ME_TABS = { me: "Me", code: "My code", meshy: "Share Meshy" };
+
+/** While its page is open, Me is the one that is chosen in the list, and no chat is (app.css). */
+function markMe() {
+  const titles = [$("sheet-title").textContent, ...sheetsBelow.map((page) => page.title)];
+  $("app").classList.toggle("on-me", $("sheet").open && titles.some((title) => Object.values(ME_TABS).includes(title)));
+}
+
+/** From the list, as one chooses a chat: whatever page was open makes way. */
+function chooseMe() {
+  showMe();
+  sheetsBelow = [];
+  sheetButtons();
+}
 
 /** Three things to give away: who I am, how to reach me, and Meshy itself. */
 function showMe(tab = "me") {
@@ -38,7 +51,8 @@ function aboutMe() {
     }),
     ...(radio.public_key ? [make("div", {},
       choice("My radio’s name", `${radio.name}. This is who you are to everyone else`, change("name")),
-      choice("My place", radio.position ? (radio.shares_position ? "Shared when the radio announces itself" : "Only you see it") : "Not set", change("position")))] : [noCodeYet()]),
+      choice("My neighbourhood", placeInWords() || "Not set", () => showPlace(() => showMe())),
+      choice("The exact place of my radio", radio.position ? (radio.shares_position ? "Shared when the radio announces itself" : "Only you see it") : "Not set", change("position")))] : [noCodeYet()]),
   ];
 }
 

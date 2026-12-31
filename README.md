@@ -25,7 +25,7 @@ radio, and the other tests by hand in [docs/spec.md](docs/spec.md), are still to
 get *Meshy-Windows.zip*, extract all of it, and double-click `start.bat`. It has everything
 inside. [The steps, and the warning Windows may show](docs/download.md).
 
-**Share it:** *Set up and share*, *Give a neighbour Meshy* (also under *Me*, at the top of *People*) shows that page as a code to scan. Never give anyone
+**Share it:** *Set up and share*, *Give a neighbour Meshy* (also under *Me*, above *People*) shows that page as a code to scan. Never give anyone
 your own Meshy folder: it holds your messages and your access code.
 
 **New versions.** GitHub builds the ZIP from the files in the repository, runs all tests, and
@@ -70,7 +70,7 @@ Then, each time, with no internet needed:
 Open http://localhost:8080/ and enter the access code that it prints. Press Ctrl+C to
 stop it. On Mac or Linux, use `.venv/bin/` in place of `.venv\Scripts\`.
 
-**The first page of *Basic*** has *Set up*, a nest with an egg for each part of your plan, and *Practise*, a flock that flies out with
+**The first page of *Basic*** has *Set up*, a nest seen from above with an outline for each part of your plan that fills in with an egg, and *Practise*, a flock that flies out with
 your practice and is home once somebody answered. Below them you write to your people. Then come **your circles**: press the
 middle to write to everyone, or a face to write to that person. After you send something, the ring shows who pressed *Got it*. Someone
 whom you invited is faint until they were heard in the group, and nobody waits for them. People who use another MeshCore app have
@@ -240,13 +240,29 @@ member list, so someone who only reads is not on it.
 The page about a person lists the groups you share, as far as Meshy can tell, with a link to each, and
 *Invite to another group*.
 
-**Me.** The first of your people is you: your own name, kept on each device because a home shares one radio,
-and the radio's name. *Share who I am* sends both to a group or a person as one message:
+**Me.** Above your people is your own card, and choosing it opens your page: your own name, kept on each device because a home shares one radio,
+the radio's name, and your neighbourhood. *Share who I am* sends both to a group or a person as one message:
 
     I'm Dave: meshcore://contact/add?name=tcpiy&public_key=...&type=1
 
 In Meshy it is a card with *Add to my people*. People in a group need that before they can write to you
 alone. Someone who does not have you as a contact cannot read a private message, so show them your code.
+
+**Your neighbourhood.** You can give your neighbourhood and city during setup, or later under *Me*. They are the same for
+everyone at home. They go with messages that have a label, `NEED HELP - Dave: Tree on the road (Kitsilano, Vancouver)`, and in a
+hello. A long message drops the city first, then the neighbourhood. *Place* below the message box changes that for one message:
+none, the neighbourhood, or *Exact, from my radio*, which adds the radio's position if it has one.
+
+**Coordinates.** Pressing two numbers shows how far away that is and in which direction. On a phone, *Open in this phone's map app*
+opens it there. *Advanced* can also show it on Meshy's map.
+
+**Say hello.** At the end of setup Meshy recommends `#meshy`, an open channel for people who use Meshy. You can join and
+introduce yourself, only join, or do neither:
+
+    HELLO - Dave, Mount Pleasant, Vancouver: New on Meshy
+
+Meshy shows that as a card, with *Say hello back* and, if your radio heard theirs, *Add to my people*. Anyone nearby can read
+the channel, so never give your address there.
 
 **Invitations.** Under a group's name you see who you invited and who has not shown up yet; the list has
 *Invite again*. That is what your radio saw, not proof: whoever only reads stays there until they write.

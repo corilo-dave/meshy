@@ -639,7 +639,8 @@ dd { margin: 0; overflow-wrap: anywhere; }
   [data-level=advanced] #back, #chat-map, #leave-bulletin { display: none; }
   #map header { padding-left: 1.25rem; }
   #chat header { padding-left: 1.25rem; }
-  .conversation.current, .bulletin.current { background: var(--raised); box-shadow: inset 4px 0 0 var(--pink); }
+  .conversation.current, .bulletin.current, .who.current, .on-me .me-row { background: var(--raised); box-shadow: inset 4px 0 0 var(--pink); }
+  .on-me :is(.conversation, .who).current { background: none; box-shadow: none; }
   #alarm { margin: auto; border-radius: var(--round-large); }
   #sheet { grid-column: 2; }
   #sheet > header { padding-left: 1.25rem; }

@@ -278,3 +278,14 @@ def test_the_plan_is_the_same_on_every_device(client_factory):
             assert client.put(f"/api/plan/{part}", json={"marked": marked}).status_code == 204
         assert client.get("/api/state").json()["plan"] == ["phones"]
         assert client.put("/api/plan/radio", json={"marked": True}).status_code == 422
+
+
+def test_the_neighbourhood_is_that_of_the_home(client_factory):
+    with client_factory() as client:
+        assert client.get("/api/state").json()["place"] == {"hood": "", "city": ""}
+        words = {"hood": " Mount  Pleasant,: (east)\n", "city": "V" * 60}
+        assert client.put("/api/place", json=words).status_code == 204
+        # What parts the words of a message is not in it, so that a hello can be read again.
+        place = client.get("/api/state").json()["place"]
+        assert place == {"hood": "Mount Pleasant east", "city": "V" * 30}
+        assert client.put("/api/plan/hello", json={"marked": True}).status_code == 204

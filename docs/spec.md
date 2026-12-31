@@ -48,7 +48,7 @@ Emergency preparedness. Most people will open it rarely, and only when other com
 - *Set up* on a radio: all about that radio, also its backup.
 - *My equipment*: radios. One’s own, how the active one is doing (five figures and the charts; the five for experts under *More figures*), and one list of all repeaters, rooms and sensors with one button to add any of them.
 - *Chats* adds groups and channels, *People* adds people.
-- *Basic*’s first screen (the owner’s design, 31 December 2026): what is urgent; two cards, *Set up* and *Practise* (`flock.js`: a nest with an egg for each part of the plan, and a flock that waits on a wire, flies, or is home); one large paper to write on, a button with the name of who gets it, and in small the label and whom to change to; the circles; bulletins; finding people. The cards are never there beside a call for help. Finding people comes first only until there is somebody to tell (`placeJobs`). *Everything else* is one short menu, whose entries do not repeat each other.
+- *Basic*’s first screen (the owner’s design, 31 December 2026): what is urgent; two cards, *Set up* and *Practise* (`flock.js`: a round nest seen from above, where scattered outlines fill in with an egg for each part of the plan, and a flock that waits on a wire, flies, or is home); one large paper to write on, a button with the name of who gets it, and in small the label and whom to change to; the circles; bulletins; finding people. The cards are never there beside a call for help. Finding people comes first only until there is somebody to tell (`placeJobs`). *Everything else* is one short menu, whose entries do not repeat each other.
 - **Labels** (`WORDS` and `NOTES` in `emergency.py`): OK, NEED HELP, HEADS UP and TEST have consequences. CAN HELP, ON MY WAY, MEET HERE, QUESTION and UPDATE only say what a message is about, so they can answer a call for help and settle nothing. That Meshy does not reach 911 is said with *Heads up* and *I need help* only.
 - **Circles** (`circle.js`, `Groups.circles`; the owner’s idea). Everybody in a group is a point on a ring, in a fixed order, oneself at the bottom. The middle writes to all, a face to that person. After our latest message of the last three days, each part lights up when its person says “Got it”, and the ring closes when everybody has. MeshCore has no member list, so “everybody” are those who were heard there or whom the owner marked; who was only invited is faint, and nobody waits for them. Never count an ordinary answer as “Got it”. The words in the middle say the same as the colours: a mention first, then what is new, then how many got it.
 
@@ -307,7 +307,17 @@ The same groups are a line under the name in a private chat, at both levels (`dr
 
 ### Me, and sharing it
 
-Added 30 December 2026, at the owner’s request (`me.js`). *Me* is first among the people at both levels: one’s own name (`my name`, on the device) and the radio’s. *Share who I am* sends `I'm Dave: meshcore://contact/add?…`, an ordinary message that has to fit in one: without the name if need be, and not at all if even the link is too long. A message that is just such a link is drawn as a card, with who it is, the radio and the start of the key. **It proves nothing:** anyone can send any name and key, so adding is always by hand, and a name that the owner gave stays. Someone added from a card still needs the owner as a contact, and the next step says so.
+Added 30 December 2026, at the owner’s request (`me.js`). *Me* is a card of its own above the people at both levels, because it opens a page and not a chat. It is lit while that page is open, and then no chat is (`markMe`; 31 December 2026). It holds one’s own name (`my name`, on the device), the radio’s and the neighbourhood. *Share who I am* sends `I'm Dave: meshcore://contact/add?…`, an ordinary message that has to fit in one: without the name if need be, and not at all if even the link is too long. A message that is just such a link is drawn as a card, with who it is, the radio and the start of the key. **It proves nothing:** anyone can send any name and key, so adding is always by hand, and a name that the owner gave stays. Someone added from a card still needs the owner as a contact, and the next step says so.
+
+### Hello, and where one lives
+
+Added 31 December 2026, the owner’s idea (`hello.js`).
+
+- **`#meshy`** is recommended at the end of setup, and stays under *Bring others in*. It is not joined silently: strangers read it. The name is in small letters, because the name makes the key. Saying hello also announces the radio, so that others can add it.
+- **A hello** is an ordinary message, `HELLO - Name, Neighbourhood, City: note`, drawn as a card. As with any name in a channel, it proves nothing, and nobody is added by it.
+- **The neighbourhood and city** belong to the home (`PUT /api/place`, `{hood, city}`; `place` in the state). Commas, colons and brackets are taken out, because they part the words of a message. They go with labelled messages and hellos, not with every message: there is room for about 150 characters, and it is nobody’s business in a chat. The city is dropped first if there is no room.
+- **The exact place** is the radio’s position, chosen for one message at a time. A phone cannot tell Meshy where it is, because browsers only allow that over HTTPS.
+- **Coordinates in a message** are a distance and a direction in words at the basic level, with a link to the phone’s own map app (`geo:` or `maps:`). The advanced level also has the map.
 
 ### Invitations that wait
 

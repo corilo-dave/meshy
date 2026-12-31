@@ -29,11 +29,48 @@ const tellTo = () => $("tell-to").value;
 const tellTitle = () => $("tell-to").selectedOptions[0]?.dataset.name ?? "";
 const tellName = () => $("tell-name").value.trim();
 
-function tellText() {
-  const text = $("tell-text").value.trim();
-  if (!quickLabel) return text;
-  return `${emergency.words[quickLabel]} - ${tellName() || "…"}${text ? `: ${text.replace(/\s+/g, " ")}` : ""}`;
+let tellPlace = null; // chosen for this message: "", "hood" or "exact". Else it goes with labels only
+
+const placeChosen = () => tellPlace ?? (quickLabel && placeInWords() ? "hood" : "");
+
+/** With the place at the end, where it is part of the sentence for everyone. */
+function withPlace(text, room = 99) {
+  const { position } = state.radio;
+  const chosen_ = placeChosen();
+  if (chosen_ === "exact" && position) return `${text}${text ? " at " : ""}${position.map((n) => n.toFixed(5)).join(",")}`;
+  const words = chosen_ === "hood" ? placeInWords(room - 3) : "";
+  return words ? (text ? `${text} (${words})` : words) : text;
 }
+
+/** The words after the label and the name, and the whole of it. */
+function tellParts() {
+  const text = $("tell-text").value.trim();
+  const limit = chatBy(tellTo())?.limit ?? 160;
+  if (!quickLabel) return { note: withPlace(text, limit - bytes(text)), start: "" };
+  const start = `${emergency.words[quickLabel]} - ${tellName() || "…"}`;
+  const note = text.replace(/\s+/g, " ");
+  return { start, note: withPlace(note, limit - bytes(start) - bytes(note) - 2) };
+}
+
+function tellText() {
+  const { start, note } = tellParts();
+  return start ? `${start}${note ? `: ${note}` : ""}` : note;
+}
+
+/** The neighbourhood, the exact place of the radio, or none. */
+function drawPlaces() {
+  const words = placeInWords();
+  const options = [["", "None"], [words ? "hood" : "add", words || "Add my neighbourhood…"], ...(state.radio.position ? [["exact", "Exact, from my radio"]] : [])];
+  const list = $("tell-place");
+  const key = JSON.stringify(options);
+  if (list.dataset.key !== key) {
+    list.dataset.key = key;
+    list.replaceChildren(...options.map(([value, textContent]) => make("option", { value, textContent })));
+  }
+  list.value = placeChosen();
+  $("tell-place-row").querySelector("span").hidden = Boolean(placeChosen());
+}
+
 
 function drawTell() {
   if (!state || !emergency) return;
@@ -53,6 +90,8 @@ function drawTell() {
 
 /** What depends on what is written and chosen. */
 function fitTell() {
+  if (!state || !emergency) return;
+  drawPlaces();
   $("tell-label").value = quickLabel;
   $("tell-label-row").dataset.label = quickLabel;
   $("tell-label-row").querySelector("span").hidden = Boolean(quickLabel);
@@ -63,15 +102,15 @@ function fitTell() {
   const limit = chat?.limit ?? 160;
   const text = tellText();
   const written = Boolean($("tell-text").value.trim()) || (chosenLabel && Boolean(quickLabel));
-  const left = limit - new TextEncoder().encode(text).length;
+  const left = limit - bytes(text);
   const open = isOpenChannel(chat);
-  // Only a label changes what they read. In a group or channel the radio puts its name in front.
-  $("tell-preview").hidden = !written || !quickLabel;
+  // A label or a place changes what they read. In a group or channel the radio puts its name in front.
+  $("tell-preview").hidden = !written || !(quickLabel || placeChosen());
   $("tell-preview").querySelector("p").textContent = `${chat?.kind === "channel" ? `${state.radio.name}: ` : ""}${text}`;
   $("tell-preview").querySelector("small").textContent = "They will read:";
   $("tell-left").textContent = left < 0 ? `${-left} characters too long` : left < 30 ? `${left} left` : "";
   $("tell-911").hidden = !["help", "heads"].includes(quickLabel); // the owner's wish: only when it matters
-  $("tell-warning").textContent = [state.looking_around ? "This is a simulation: nobody gets it." : "", quickLabel === "help" ? (open ? "In an open channel, most people get no alarm: a group is better." : "It sounds an alarm in every Meshy that gets it.") : "", open ? `Anyone can read ${chat.title}.` : "", state.radio.status === "connected" ? "" : "The radio is not connected. Your message waits, and goes out when it is."].filter(Boolean).join(" ");
+  $("tell-warning").textContent = [state.looking_around ? "This is a simulation: nobody gets it." : "", quickLabel === "help" ? (open ? "In an open channel, most people get no alarm: a group is better." : "It sounds an alarm in every Meshy that gets it.") : "", open ? `Anyone can read ${chat.title}${placeChosen() === "exact" ? ", and see exactly where you are" : ""}.` : "", state.radio.status === "connected" ? "" : "The radio is not connected. Your message waits, and goes out when it is."].filter(Boolean).join(" ");
   $("tell-to-row").querySelector("span").textContent = to ? "Change who gets it:" : "First choose who gets it:";
   $("tell-to-row").classList.toggle("needed", !to);
   $("tell").classList.toggle("started", written);
@@ -97,7 +136,7 @@ async function sendTell(event) {
   try {
     if (quickLabel) {
       localStorage.setItem("my name", tellName());
-      await api("POST", "/emergency/check-in", { kind: quickLabel, name: tellName(), note: $("tell-text").value, client_id: tellId.id, to });
+      await api("POST", "/emergency/check-in", { kind: quickLabel, name: tellName(), note: tellParts().note, client_id: tellId.id, to });
     } else await api("POST", `/conversations/${encodeURIComponent(to)}/messages`, { client_id: tellId.id, text });
     // Whoever is told first is suggested from then on.
     if (!emergency.target?.can_send) emergency = await api("PUT", "/emergency", { target: to }).catch(() => emergency);
@@ -106,6 +145,7 @@ async function sendTell(event) {
     if (quickLabel === "help") quickLabel = "";
     localStorage.setItem("last label", quickLabel);
     chosenLabel = false;
+    tellPlace = null; // the exact place is only for the one message
     $("tell-text").value = "";
     refreshHome(0);
   } catch (problem) {
@@ -144,6 +184,15 @@ function startTell() {
     quickLabel = $("tell-label").value;
     chosenLabel = true;
     told = null;
+    fitTell();
+  };
+  $("tell-place").oninput = (event) => {
+    event.stopPropagation();
+    if ($("tell-place").value === "add") {
+      showPlace();
+      return fitTell();
+    }
+    tellPlace = $("tell-place").value;
     fitTell();
   };
   $("tell").onsubmit = sendTell;

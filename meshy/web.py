@@ -159,6 +159,11 @@ class Invite(BaseModel):
     client_id: str | None = Field(default=None, min_length=8, max_length=64)
 
 
+class Place(BaseModel):
+    hood: str = Field(max_length=100)
+    city: str = Field(max_length=100)
+
+
 class Marked(BaseModel):
     marked: bool
 
@@ -490,6 +495,7 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
             "update": app.state.updates.overview(),
             "plan": app.state.radios.plan(),
             "photos": app.state.radios.photos.overview(),
+            "place": app.state.radios.place(),
             "on_pc": _on_this_pc(request),
             "radio": chat().radio_state(),
             "radios": app.state.radios.overview(),
@@ -526,7 +532,7 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
         app.state.radios.awake.set_wanted(body.marked)
 
     @api.put("/plan/{part}", status_code=204)
-    async def mark_plan(part: Literal["phones", "paper", "rest"], body: Marked) -> None:
+    async def mark_plan(part: Literal["phones", "paper", "rest", "hello"], body: Marked) -> None:
         app.state.radios.mark_plan(part, body.marked)
 
     @api.put("/update", status_code=204)
@@ -560,6 +566,10 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
     @api.post("/radio/pair", status_code=204)
     async def pair_radio(body: Pairing) -> None:
         await app.state.radios.setup.pair(body.address, body.pin.replace(" ", ""))
+
+    @api.put("/place", status_code=204)
+    async def set_place(body: Place) -> None:
+        app.state.radios.set_place(body.hood, body.city)
 
     @api.put("/look-around", status_code=204)
     async def look_around(body: Marked) -> None:
