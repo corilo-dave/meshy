@@ -358,7 +358,7 @@ const RADIO_STEPS = {
         const part = (title, words, ...rows) => make("section", { className: "who-part" }, make("h3", { textContent: title }), quiet(words), ...rows);
         const all = sheetForm("Continue", [
           part("The radio", "This is who you are to everyone else. The whole home shares it, whoever is writing. Some use a street, others a nickname. Strangers see it too.", name.row),
-          part("The person using it", "Several people can write through one radio. With your name here, Meshy adds it beside the radio’s on what you write on this device, so that others know which of you it is. Without one, they only see the radio’s name.", person.row),
+          part("The person using it", "Several people can write through one radio. With your name here, Meshy adds it beside the radio’s on what you write on this device, so that others know which of you it is. Without one, they only see the radio’s name.", person.row, ...myPigeon(person.input)),
           part("Where you live", `${WHY_PLACE} It goes with your check-ins. Leave it empty if you like.`, make("div", { className: "two" }, near.hood.row, near.city.row)),
           make("div", {}, quiet("In a group, others read, without and with a label:"), seen),
           part("The region of the radio", "Radios only hear each other with the same region setting. If your neighbours use another one, choose theirs. The law sets which frequencies are allowed where you are.", region.row),

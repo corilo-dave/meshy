@@ -1,7 +1,7 @@
 "use strict";
 
-// Letting one's circle know, on its page (basic) and on the overview (advanced), and finding
-// people. Loaded before app.js, which provides the helpers.
+// Letting one's circle know, on its page (basic) and on the overview (advanced).
+// Loaded before app.js, which provides the helpers.
 
 const LABELS = { ok: "I’m OK", help: "I need help", heads: "Heads up", can: "I can help", way: "On my way", meet: "Meet here", ask: "Question", news: "Update" };
 const LABEL_HINTS = { ok: "Where you are, who is with you", help: "What you need, and where you are", heads: "What they should know", can: "What you have, or can do", way: "Where to, and when you will be there", meet: "Where, and when", ask: "What would you like to know?", news: "What has changed?" };
@@ -133,29 +133,6 @@ async function sendTell(event) {
   drawTell();
 }
 
-/** Finding people: those you have, those your radio heard, or a link. */
-function drawFindPeople() {
-  if (ADVANCED || !state) return;
-  const text = $("plain-find").value.trim();
-  const box = $("plain-found");
-  if (box.contains(document.activeElement) && document.activeElement.matches("input")) return; // a link being added
-  if (!text) return box.replaceChildren();
-  if (looksLikeLink(text)) return box.replaceChildren(quiet("That is a MeshCore link."), linkForm(text));
-  const wanted = text.toLowerCase();
-  const matches = (...names) => names.some((name) => name?.toLowerCase().includes(wanted));
-  const { people, groups, channels } = whoAndWhere();
-  const known = [...people.map((p) => ["people", p]), ...groups.map((g) => ["groups", g]), ...channels.map((c) => ["channels", c])]
-    .filter(([, item]) => matches(item.name, contactIn(item.id)?.radio_name)).slice(0, 8);
-  const heard = state.people.found.filter((p) => p.type === 1 && matches(p.name, p.radio_name)).slice(0, 8);
-  box.replaceChildren(
-    ...(known.length ? [make("ul", { className: "rows" }, ...known.map(([kind, item]) => plainRow(kind, item)))] : []),
-    ...(heard.length ? [quiet("Heard by your radio:"), make("ul", {}, ...heard.map(foundRow))] : []),
-    ...(known.length || heard.length ? [] : [
-      make("p", { className: "looking", role: "status", textContent: `Listening for “${text}”…` }),
-      quiet("Ask them to press “Announce my radio” in Meshy, or Advert in the MeshCore app. They appear here as soon as your radio hears them."),
-    ]));
-}
-
 function startTell() {
   $("tell-label").replaceChildren(...Object.entries({ "": "None", ...LABELS }).map(([value, textContent]) => make("option", { value, textContent })));
   $("tell-label").oninput = () => { // before the form hears of it, which draws it again
@@ -179,11 +156,4 @@ function startTell() {
     $("tell-error").textContent = "";
     fitTell();
   };
-  $("plain-find").oninput = drawFindPeople;
-  $("plain-find").onkeydown = (event) => {
-    if (event.key !== "Escape") return;
-    $("plain-find").value = "";
-    drawFindPeople();
-  };
-  $("add-another-way").onclick = () => showGuide("people");
 }

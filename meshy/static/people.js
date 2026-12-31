@@ -278,7 +278,7 @@ $("find").onkeydown = (event) => {
 };
 
 function clearFind() {
-  $("find").value = $("plain-find").value = "";
+  $("find").value = "";
   drawResults();
-  drawFindPeople();
+  drawManaged();
 }

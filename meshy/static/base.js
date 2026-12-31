@@ -204,7 +204,7 @@ function holdChoice(title, about, action) {
     clearTimeout(timer);
     timer = 0;
     button.classList.remove("holding");
-    words.textContent = "Nothing was removed. Press and hold for 3 seconds, until it is full.";
+    words.textContent = "Nothing happened. Press and hold for 3 seconds, until it is full.";
   };
   const start = () => {
     if (timer || button.disabled) return;
@@ -215,7 +215,7 @@ function holdChoice(title, about, action) {
       timer = 0;
       if (!button.isConnected) return;
       button.disabled = true;
-      words.textContent = "Removing…";
+      words.textContent = "One moment…";
       try {
         await action();
       } catch (error) {

@@ -71,11 +71,15 @@ Then, each time, with no internet needed:
 Open http://localhost:8080/ and enter the access code that it prints. Press Ctrl+C to
 stop it. On Mac or Linux, use `.venv/bin/` in place of `.venv\Scripts\`.
 
-**The first page of *Basic*** has *Set up*, a nest seen from above with an outline for each part of your plan that fills in with an egg, below two cards, *Me* and *My circle*.
+**The first page of *Basic*** starts with two cards, *Me* and *My circle*. Below them are bulletins, your groups, people and channels, each with a small link to
+add or remove some (on a computer, it shows when the mouse is there). *Everything else*, at the bottom, has setup, settings and help.
+
+**Pigeons.** In *Basic*, everyone is a pigeon with a hat of their own and their letter on it. That is only for fun, only on your
+device, and never sent. *Me* gives you another one, and *Settings* turns them off.
 
 **My circle.** One group is your circle, or just one person. Choose it once, and practise with it now and then: that is all it takes
-to be ready. *My circle* opens its page: what you write there always goes to your circle, the ring shows who got it, and
-*Practise* is a flock that flies out with your practice and is home once somebody answered. *Change* chooses another, and so does
+to be ready. *My circle* opens its page: what you write there always goes to your circle, the ring shows who got it. At its
+top, *Set up* is a nest where an egg fills each outline of your plan, and *Practise* is a flock that flies out with your practice and is home once somebody answered. *Change* chooses another, and so does
 *Make this my circle* on the page of a group. In *Advanced*, all this is at the top of the *Overview*, with what is still to be done.
 
 **Your other groups** are drawn as circles too. Press the

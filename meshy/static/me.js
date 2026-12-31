@@ -43,7 +43,7 @@ const meWords = () => (noRadio() ? "No radio yet" : `Radio ${state.radio.name ||
 function meRow() {
   const name = myName();
   return make("button", { type: "button", className: "who me-row", data: { focus: "me" }, onclick: chooseMe },
-    badgeFor("people", name || "Me"), make("b", { textContent: name ? `Me: ${name}` : "Me" }), make("small"), make("span", { className: "news", textContent: name ? meWords() : `${meWords()} · add your name` }));
+    badgeFor("people", name || "Me", "me"), make("b", { textContent: name ? `Me: ${name}` : "Me" }), make("small"), make("span", { className: "news", textContent: name ? meWords() : `${meWords()} · add your name` }));
 }
 
 const ME_TABS = { me: "Me", code: "My code", meshy: "Share Meshy" };
@@ -93,6 +93,7 @@ function aboutMe() {
   const online = radio.status === "connected";
   const change = (what) => () => (online ? changeRadio(activeRadio(), what) : toast("The radio has to be connected first."));
   return [
+    ...myPigeon(name.input),
     ...(radio.public_key ? [make("div", {}, quiet("In a group, others read, without and with a label:"), seen)] : [noCodeYet()]),
     make("h3", { textContent: "Kept in Meshy" }),
     sheetForm("Save my name", [name.row, about], async () => localStorage.setItem("my name", name.input.value.trim()), () => {

@@ -51,11 +51,11 @@ function nestPicture(done) {
 
 const homeCard = (className, image, title, words, onclick) => make("button", { type: "button", className: `home-card ${className}`, data: { focus: `card ${title}` }, onclick }, image, make("b", { textContent: title }), make("small", { textContent: words }));
 
-/** Never beside a call for help, nor while something is really going on. */
+/** Never beside a call for help. While something is really going on, nothing asks for a practice. */
 function drawTwo() {
-  const [box, practising] = [$("plain-two"), $("circle-practice")];
+  const box = $("plain-two");
   const { practice, active, people } = emergency;
-  box.hidden = practising.hidden = noRadio() || active || people.some((p) => p.help);
+  box.hidden = noRadio() || people.some((p) => p.help);
   if (box.hidden) return;
   const last = practice.last_try;
   const out = last && !last.answer && now() - last.created_at < 2 * DAY;
@@ -63,12 +63,12 @@ function drawTwo() {
   const words = out ? `The flock is out, since ${clock(last.created_at)}` : !success ? "Send the flock out, to see that it finds your people" : due ? "Time to let the flock out again" : `All home again. The last flight was ${ago(success.at)}`;
   const focused = focusedIn(box);
   const cards = [];
-  practising.replaceChildren(...(emergency.target ? [homeCard(due && !out ? "due" : "", flockPicture(out ? "out" : success && !due ? "home" : "wire"), "Practise", words, () => showGuide("practice", { from: showCircle }))] : []));
+  if (emergency.target) cards.push(homeCard(due && !out && !active ? "due" : "", flockPicture(out ? "out" : success && !due ? "home" : "wire"), "Practise", words, () => showGuide("practice", { from: showCircle })));
   if (!state.looking_around) {
     const left = planLeft();
     const done = Object.keys(PLAN).map((part) => !left.includes(part));
     const next = left.length && !state.plan.includes("rest") ? PLAN[left[0]][0].replace(/^(A|The|Your) /, (word) => word.toLowerCase()) : "";
-    cards.unshift(homeCard("", nestPicture(done), "Set up", left.length ? `${isReady() ? "You’re ready. " : ""}${7 - left.length} of 7 done${next ? `. Next: ${next}` : ""}` : "Your nest is ready. Bring others in", () => showGuide("plan")));
+    cards.push(homeCard("", nestPicture(done), "Set up", left.length ? `${isReady() ? "You’re ready. " : ""}${7 - left.length} of 7 done${next ? `. Next: ${next}` : ""}` : "Your nest is ready. Bring others in", () => showGuide("plan", { from: showCircle })));
   }
   box.replaceChildren(...cards);
   refocus(box, focused);

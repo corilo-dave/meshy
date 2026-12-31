@@ -32,6 +32,10 @@ function drawSettings() {
       ? choice("Connect your radio", radioWords, () => showGuide("radio"))
       : choice(radioWords, "Its name, region and place, or add or remove one", showRadios))]),
     card("Check-ins", gets, practicePeriod()),
+    ...(ADVANCED ? [] : [card("For fun", settingSwitch("Show people as pigeons", "Everyone gets one of their own, with a hat. Only on this device", pigeonsOn(), (on) => {
+      localStorage.setItem("pigeons", on ? "on" : "off");
+      drawPlain();
+    }))]),
     card("Alerts", ...alarmSettings(), ...(ADVANCED ? [gotIt] : [])),
     card("At home",
       ...(canInstall ? [choice("Add Meshy to this phone", "Puts an icon on its home screen", showInstall)] : []),

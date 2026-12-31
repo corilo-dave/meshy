@@ -36,6 +36,8 @@
 <script src="/static/flock.js" defer></script>
 <script src="/static/circle.js" defer></script>
 <script src="/static/overview.js" defer></script>
+<script src="/static/pigeons.js" defer></script>
+<script src="/static/manage.js" defer></script>
 <script src="/static/simple.js" defer></script>
 <script src="/static/hello.js" defer></script>
 <script src="/static/setup.js" defer></script>
@@ -209,21 +211,12 @@
       <div id="plain-invites"></div>
       <section id="plain-start" hidden></section>
       <div id="plain-cards"></div>
-      <div id="plain-two"></div>
-      <div id="plain-do">
-        <section id="plain-circles" hidden></section>
-        <div id="plain-news"></div>
-        <section id="find-people" aria-labelledby="find-title">
-          <h2 id="find-title">Find your people</h2>
-          <input id="plain-find" type="search" aria-label="A name, a radio, or a link they sent you" placeholder="A name, a radio, or their link" autocomplete="off" autocapitalize="off" spellcheck="false">
-          <div id="plain-found"></div>
-          <button id="add-another-way" type="button" class="plain">Add a person another way</button>
-        </section>
-      </div>
+      <div id="plain-news"></div>
+      <section id="plain-circles" hidden></section>
       <div id="plain-rows"></div>
     </div>
     <div id="plain-foot">
-      <button id="open-guide" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8zM10.3 3h3.4l.5 2.6 1.7.9 2.5-.9 1.7 2.9-2 1.8v1.9l2 1.8-1.7 2.9-2.5-.9-1.7.9-.5 2.6h-3.4l-.5-2.6-1.7-.9-2.5.9-1.7-2.9 2-1.8v-1.9l-2-1.8 1.7-2.9 2.5.9 1.7-.9z"/></svg><span><b>Everything else</b><small>People, groups, settings and help</small></span><svg class="on" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+      <button id="open-guide" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8zM10.3 3h3.4l.5 2.6 1.7.9 2.5-.9 1.7 2.9-2 1.8v1.9l2 1.8-1.7 2.9-2.5-.9-1.7.9-.5 2.6h-3.4l-.5-2.6-1.7-.9-2.5.9-1.7-2.9 2-1.8v-1.9l-2-1.8 1.7-2.9 2.5.9 1.7-.9z"/></svg><span><b>Everything else</b><small>Set up, settings and help</small></span><svg class="on" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
     </div>
   </section>
 
@@ -235,6 +228,7 @@
     </header>
     <div>
       <div id="my-circle">
+        <div id="plain-two"></div>
         <section id="tell-box" aria-labelledby="tell-title">
           <h2 id="tell-title">Let your circle know</h2>
           <form id="tell">
@@ -255,7 +249,6 @@
           </form>
         </section>
         <section id="main-circle" hidden></section>
-        <div id="circle-practice"></div>
       </div>
     </div>
   </section>

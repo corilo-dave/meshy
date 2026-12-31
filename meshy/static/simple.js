@@ -15,15 +15,9 @@ function placeButtons() {
     (roomForHome.matches ? $("people-page") : $("people")).prepend($("people-now"));
     return drawHome();
   }
-  if (roomForHome.matches) {
-    $("plain-list").prepend($("plain-urgent"), $("plain-invites"), $("plain-cards"));
-    $("my-circle").before($("plain-start"));
-    $("my-circle").after($("plain-two"), $("plain-do"), $("plain-foot"));
-  }
-  else {
-    $("plain-invites").after($("plain-start"), $("plain-cards"), $("plain-two"), $("plain-do"));
-    $("plain").append($("plain-foot"));
-  }
+  // Without a radio there is only one thing to do, and it goes where one looks first.
+  if (roomForHome.matches) $("my-circle").before($("plain-start"));
+  else $("plain-invites").after($("plain-start"));
   drawPlain();
 }
 roomForHome.addEventListener("change", placeButtons);
@@ -62,7 +56,8 @@ const nameAndRadio = (p) => (p.name && p.radio_name && p.name !== p.radio_name ?
 
 const initialsOf = (name) => (name.match(/[\p{L}\p{N}]+/gu) ?? []).map((word) => [...word][0]).slice(0, 2).join("").toUpperCase() || "?";
 
-function badgeFor(kind, name) {
+function badgeFor(kind, name, id) {
+  if (kind === "people" && pigeonsOn()) return pigeonFace(name, id);
   if (kind === "channels") return make("span", { className: "face hash", textContent: "#", ariaHidden: "true" });
   const tint = [...name].reduce((sum, letter) => sum + letter.codePointAt(0), 0) % 4;
   return make("span", { className: `face tint${tint}${kind === "groups" ? " many" : ""}`, textContent: initialsOf(name), ariaHidden: "true" });
@@ -104,8 +99,8 @@ function drawPlain() {
   $("plain-urgent").replaceChildren(...urgent);
   $("plain-news").replaceChildren(...news.filter((line) => !urgent.includes(line)), ...bulletinsNow());
   const parts = [];
-  const section = (title, kind, items, ...more) => {
-    if (items.length) parts.push(make("section", {}, make("h2", { textContent: title }), make("ul", {}, ...items.map((item) => plainRow(kind, item))), ...more));
+  const section = (kind, items, ...more) => {
+    parts.push(make("section", {}, headingWithTool(kind), ...(items.length ? [make("ul", {}, ...items.map((item) => plainRow(kind, item)))] : [quiet(kind === "people" ? "Nobody yet." : "None yet.")]), ...more));
   };
   const few = everyoneShown || people.length <= FEW + 1 ? people : people.slice(0, FEW);
   const more = make("button", { type: "button", className: "plain", textContent: `Show all ${people.length} people`, data: { focus: "everyone" } });
@@ -113,14 +108,12 @@ function drawPlain() {
     everyoneShown = true;
     drawPlain();
   };
-  section("People", "people", few, ...(few.length < people.length ? [more] : []));
-  if (roomForHome.matches) section("Groups", "groups", groups); // on a phone they are the circles
-  section("Channels", "channels", channels);
-  if (!people.length && !groups.length) parts.push(make("div", { className: "empty" }, pigeon(), make("p", { textContent: "Nobody here yet. Find your people first." })));
+  section("people", few, ...(few.length < people.length ? [more] : []));
+  section("channels", channels);
   $("plain-rows").replaceChildren(...parts);
   drawTopCards();
   drawTell();
-  drawFindPeople();
+  drawManaged();
   if (emergency) drawTwo();
   drawCircles();
   refocus($("plain"), focused);
@@ -137,7 +130,7 @@ function drawTopCards() {
   const card = (className, picture_, title, name, detail, onclick) => make("button", { type: "button", className: `top-card ${className}`, data: { focus: `card ${title}` }, onclick }, picture_, make("b", { textContent: title }), make("span", { textContent: name }), make("small", { textContent: detail }));
   const mine = badgeFor("groups", target?.title ?? "?");
   $("plain-cards").replaceChildren(
-    card("me-row", badgeFor("people", myName() || "Me"), "Me", myName() || "Add your name", meWords(), chooseMe),
+    card("me-row", badgeFor("people", myName() || "Me", "me"), "Me", myName() || "Add your name", meWords(), chooseMe),
     card(`circle-card${helping || ["new", "called"].includes(tone) ? " new" : practice?.due ? " due" : ""}`, make("div", { className: "ring" }, ...(circle ? [ringOf(circle)] : []), mine), "My circle", target?.title ?? "Not chosen yet", news, showCircle));
 }
 

@@ -75,7 +75,7 @@ function circlePicture(circle) {
   const box = make("div", { className: `circle ${state_}${complete ? " whole" : ""}${points.length > 5 ? " large" : ""}${points.length > 8 ? " crowd" : ""}`, data: { id } }, ringOf(circle));
   points.forEach((p, i) => {
     const what = p.me ? "You" : !p.in ? `${p.name}, invited but not heard here yet` : waiting ? `${p.name}, ${p.got ? "got it" : "has not confirmed yet"}` : p.name;
-    const face = p.more ? make("span", { className: "face", textContent: `+${p.more}` }) : badgeFor("people", p.name);
+    const face = p.more ? make("span", { className: "face", textContent: `+${p.more}` }) : badgeFor("people", p.name, p.me ? "me" : p.public_key?.slice(0, 16));
     const button = make("button", { type: "button", className: `point${p.in ? "" : " faint"}${waiting && !p.me ? (p.got ? " got" : p.in ? " waits" : "") : ""}`, title: p.me || p.more ? what : `${what}. Write to them`, ariaLabel: p.me || p.more ? what : `${what}. Write to them`, data: { focus: `point ${id} ${p.public_key ?? p.name}` }, onclick: () => pressPoint(circle, p) }, face, make("small", { textContent: p.me ? "Me" : p.name }));
     const [x, y] = spotOn(90 + i * step);
     button.style.left = `${x}%`;
@@ -112,7 +112,7 @@ function drawCircles() {
   const main = circles.filter((c) => c.id === emergency?.target?.id);
   const others = circles.filter((c) => !main.includes(c))
     .sort((a, b) => (b.mentioned_at ?? 0) - (a.mentioned_at ?? 0) || Boolean(b.unread) - Boolean(a.unread) || a.title.localeCompare(b.title));
-  const part = (title, list) => (list.length ? [make("h2", { textContent: title }), make("div", { className: `circles${list.length === 1 ? " one" : ""}` }, ...list.map(circlePicture))] : []);
+  const part = (title, list) => (list.length ? [ADVANCED ? make("h2", { textContent: title }) : headingWithTool("groups", title), make("div", { className: `circles${list.length === 1 ? " one" : ""}` }, ...list.map(circlePicture))] : []);
   const fill = (id, ...content) => {
     const box = $(id);
     box.hidden = noRadio() || !content.length;
@@ -121,7 +121,7 @@ function drawCircles() {
     box.replaceChildren(...content);
     refocus(box, focused);
   };
-  const groups = part(main.length || others.length > 1 ? "Your groups" : "Your group", others);
+  const groups = others.length || ADVANCED ? part("Your groups", others) : [headingWithTool("groups", "Your groups"), quiet(main.length ? "None besides your circle." : "None yet.")];
   // On its own page in the basic level, the title is there already.
   const heading = ADVANCED ? [make("h2", { textContent: "Your circle" })] : [];
   fill("main-circle", ...(main.length ? [...heading, ...part("", main).slice(1)] : [...heading, quiet(emergency?.target ? `Your check-ins go to ${emergency.target.title}, an open channel. With a group or one person, you see here who got them.` : "The people you check in with first: a group, or just one person. Choose once, and practise now and then. That is all it takes to be ready."), other("Choose your circle", showTargets)]));
