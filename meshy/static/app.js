@@ -317,37 +317,10 @@ function faceOf(c) {
 function drawList() {
   const order = (c) => c.last_message?.id ?? 0;
   state.conversations.sort((a, b) => order(b) - order(a) || a.title.localeCompare(b.title));
-  const focused = document.activeElement?.dataset?.id;
-  const draw = (c) => {
-    const last = c.last_message;
-    const today = last && dayName(last.created_at) === "Today";
-    const when = last ? (today ? clock(last.created_at) : dayName(last.created_at)) : "";
-    const row = make(
-      "button",
-      { className: "conversation with-face", data: { id: c.id }, onclick: () => openChat(c.id) },
-      faceOf(c),
-      make("span", { className: "name" }, ...withRadio(c.title, c.kind === "dm" ? c.radio_name : null)),
-      make("span", { className: "when", textContent: when }),
-      make("span", { className: "last", textContent: preview(c) }),
-    );
-    if (c.unread) {
-      const count = c.unread > 99 ? "99+" : String(c.unread);
-      row.append(make("span", { className: "badge", textContent: count, ariaLabel: `${count} unread` }));
-    }
-    row.classList.toggle("unread", c.unread > 0);
-    row.classList.toggle("current", c.id === current);
-    row.classList.toggle("left", !c.active);
-    return make("li", {}, row);
-  };
-  // A channel that was left only stays for its messages, in a list of its own.
-  const left = state.conversations.filter((c) => !c.active && c.last_message);
-  $("conversations").replaceChildren(...state.conversations.filter((c) => c.active).map(draw));
-  $("left-list").replaceChildren(...left.map(draw));
+  if (ADVANCED) drawSide();
   drawInvites();
-  countFold("left", left.length);
   drawResults();
   drawPlain();
-  if (focused) document.querySelector(`[data-id="${CSS.escape(focused)}"]`)?.focus();
   drawListening();
   // Rooms and sensors are not shown at the simple level, so do not count them there.
   const unread = state.conversations.reduce((sum, c) => sum + (c.device && !ADVANCED ? 0 : c.unread), 0);
@@ -419,22 +392,20 @@ function followAddress() {
     id = ADVANCED ? "home" : null;
     history.replaceState(history.state, "", id ? "#home" : "/");
   }
-  if (!ADVANCED && id === "home") id = null; // the simple level has one screen
+  if (!ADVANCED && id === "home") id = null; // the equipment is for the advanced level
+  if (id === "people") id = null; // it was a page once
   uncover();
-  if (ADVANCED && id === "circle") id = "home"; // it is there
   const homing = id === "home";
   const circling = id === "circle";
   const guiding = id === "guide";
   const setting = id === "settings";
-  const peopling = ADVANCED && id === "people";
   reading = ADVANCED && id?.startsWith("bulletin-") ? { id: Number(id.slice(9)) } : null;
-  if (homing || circling || peopling || setting || guiding || id?.startsWith("bulletin-")) id = null;
-  for (const [name, open] of [["setting", setting], ["homing", homing], ["circling", circling], ["peopling", peopling], ["reading", Boolean(reading)], ["chatting", Boolean(id)]]) $("app").classList.toggle(name, open);
+  if (homing || circling || setting || guiding || id?.startsWith("bulletin-")) id = null;
+  for (const [name, open] of [["setting", setting], ["homing", homing], ["circling", circling], ["reading", Boolean(reading)], ["chatting", Boolean(id)]]) $("app").classList.toggle(name, open);
   showGuidePane(guiding);
-  if (peopling) showList("people");
   drawPanels();
   drawSettings();
-  if (homing || circling || peopling) {
+  if (homing || circling || !id) {
     drawHome();
     refreshHome(0);
   }
@@ -502,7 +473,6 @@ function backToList() {
 
 function goHome() {
   $("sheet").close();
-  if (ADVANCED && roomForHome.matches) return openPage("home");
   if (!location.hash) return;
   backToList();
 }
@@ -518,16 +488,7 @@ function openPage(name) {
 
 // The lists, and what the buttons do
 
-function showList(name) {
-  clearFind();
-  for (const list of ["chats", "people", "bulletins"]) {
-    $(list).hidden = list !== name;
-    $(`show-${list}`).ariaPressed = String(list === name);
-  }
-}
 $("leave-home").onclick = leaveHome;
-$("open-settings").onclick = () => openPage("settings");
-$("open-plan").onclick = () => showGuide("plan");
 $("announce").onclick = announceRadio;
 $("check-everything").onclick = () => showGuide("checkup");
 $("change-topic").append(`Topic: ${TOPICS[topic()]}`, make("small", { textContent: "Decides which pins are offered" }));
@@ -536,9 +497,8 @@ startTell();
 $("open-guide").onclick = () => showGuide();
 $("close-guide").onclick = closeGuide;
 $("guide-back").onclick = guideBack;
-$("close-settings").onclick = () => (ADVANCED ? openPage("home") : goHome()); // where its button is
+$("close-settings").onclick = goHome;
 placeButtons();
-$("more-primer").onclick = showPrimer;
 $("add-device").onclick = chooseKind;
 $("send-picked").onclick = sendPicked;
 $("radio-bar").onclick = showRadios;
@@ -556,15 +516,7 @@ $("alarm").oncancel = (event) => {
 };
 $("report-something").setAttribute("aria-haspopup", "true");
 $("bulletins-help").onclick = showAboutBulletins;
-// People has a page of its own. The other lists go with whatever is open, or with the radio.
-$("show-people").onclick = showPeople;
-$("show-radio").onclick = () => openPage("home"); // only on a phone: elsewhere that page is where one starts
-for (const name of ["chats", "bulletins"]) {
-  $(`show-${name}`).onclick = () => {
-    if ($("app").classList.contains("peopling")) goHome();
-    showList(name);
-  };
-}
+for (const button of document.querySelectorAll("[data-manage]")) button.onclick = () => showManage(button.dataset.manage);
 $("leave-bulletin").onclick = () => $("back").onclick();
 for (const name of PANELS) {
   $(`open-${name}`).onclick = () => (isOpen(name) ? closePanel(name) : showPanel(name));
@@ -573,15 +525,14 @@ for (const name of PANELS) {
 $("chat-map").onclick = () => showPanel("map");
 $("map-grow").onclick = () => growMap(!$("app").classList.contains("map-wide"));
 
-// The parts of the People list open and close. Each device remembers which are open.
+// The parts of the list open and close. Each device remembers which are open.
 for (const fold of document.querySelectorAll(".fold")) {
-  const equipment = Boolean(fold.closest("#home")); // all of it is worth seeing at once
-  const key = equipment ? `equipment ${fold.id}` : fold.id;
-  fold.open = (localStorage.getItem(key) ?? (equipment || fold.id === "people-fold" ? "open" : "closed")) === "open";
+  const key = `part ${fold.id}`;
+  fold.open = (localStorage.getItem(key) ?? (fold.id === "left-fold" ? "closed" : "open")) === "open";
   fold.ontoggle = () => localStorage.setItem(key, fold.open ? "open" : "closed");
 }
 
-// My equipment: the page that the advanced level opens with
+// My equipment: a page of the advanced level, with its list in the side panel
 
 /** Its figures and charts change with every transmission, so they are only drawn while in sight. */
 const equipmentOpen = () => $("app").classList.contains("homing");
@@ -678,8 +629,7 @@ startMap();
 // A scanned code brings the access code along. The part after # never leaves the phone
 // by itself, and it is taken out of the address at once.
 const given = location.hash.startsWith("#code=") ? decodeURIComponent(location.hash.slice(6)) : "";
-// On a phone, the lists come first.
-if (given || !location.hash) history.replaceState(null, "", ADVANCED && roomForHome.matches ? "#home" : "/");
+if (given || !location.hash) history.replaceState(null, "", "/");
 followAddress();
 api("GET", "/state").then(connect, (error) => {
   if (!(error instanceof Unreachable)) {

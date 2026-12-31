@@ -1,5 +1,5 @@
 /* The simple level: one screen, and the guide. */
-[data-level=simple] :is(#list, #home, #people-page, #map, #chat-map, #open-filter, #bulletin) { display: none !important; }
+[data-level=simple] :is(#list, #home, #map, #home-news, #overview-state, #home-body, #chat-map, #open-filter, #bulletin) { display: none !important; }
 [data-level=advanced] #plain { display: none !important; }
 /* In a chat, only the way back and the words. The guide does the rest. */
 [data-level=simple] :is(#open-channel, #edit-name, #open-group) { display: none !important; }
@@ -34,6 +34,7 @@
 .sky-button svg { width: 27px; height: 27px; stroke: var(--due); fill: var(--due); fill-opacity: .35; }
 [data-theme=dark] .sky-button svg { stroke: #dfe3ec; fill: #dfe3ec; }
 #plain-home { display: none; }
+[data-level=advanced] #plain-two { display: none; }
 #plain-list { flex: 1; min-height: 0; overflow-y: auto; display: grid; align-content: start; gap: 1.1rem; padding: 1rem max(1rem, env(safe-area-inset-right)) 1rem max(1rem, env(safe-area-inset-left)); }
 #plain-list h2 { margin-bottom: .4rem; font-size: 1.15rem; }
 #plain-list section > .plain { width: 100%; }
@@ -100,8 +101,8 @@
 #my-circle section { display: grid; gap: .6rem; }
 #my-circle :is([hidden], :empty:is(div)) { display: none; }
 @media (max-width: 47.99rem) {
-  [data-level=simple] .circling #plain { display: none; }
-  [data-level=simple] .circling #plain-home { display: block; grid-row: 2; grid-column: 1; min-width: 0; min-height: 0; overflow-y: auto; background: var(--page); }
+  .circling :is(#plain, #list) { display: none; }
+  .circling #plain-home { display: block; grid-row: 2; grid-column: 1; min-width: 0; min-height: 0; overflow-y: auto; background: var(--page); }
   #plain-home > div { padding: 1rem 1rem calc(1.5rem + env(safe-area-inset-bottom)); }
 }
 .home-card { display: grid; justify-items: start; align-content: start; min-width: 0; padding: .7rem .85rem .85rem; border-radius: var(--round-large); background: var(--sky); text-align: left; }
@@ -221,13 +222,13 @@
   :is(.chatting, .guiding) #plain { display: flex; }
   #guide, #settings { grid-column: 2; }
   /* The main area holds the home page, a chat or the guide. */
-  [data-level=simple] #app:not(.chatting) #chat { display: none; }
-  [data-level=simple] #app:not(.chatting, .guiding, .setting) #plain-home { display: grid; grid-row: 2; grid-column: 2; align-content: start; min-height: 0; overflow-y: auto; }
+  #app:not(.chatting) #chat { display: none; }
+  #app:not(.chatting, .guiding, .setting, .homing, .reading, .map-wide) #plain-home { display: grid; grid-row: 2; grid-column: 2; align-content: start; min-height: 0; overflow-y: auto; }
   #plain-home > div { display: grid; gap: 1.6rem; width: 100%; max-width: 60rem; margin: 0 auto; padding: 1.5rem 1.5rem 2rem; container-type: inline-size; }
   #plain-home > header { padding-left: 1.25rem; }
   #leave-circle { display: none; }
   #app .top-card.me-row { box-shadow: none; }
-  :is(.on-me .top-card.me-row, #app:not(.chatting, .guiding, .setting, .on-page) .top-card.circle-card) { border-color: var(--accent); background: var(--raised); }
+  :is(.on-me .top-card.me-row, #app:not(.chatting, .guiding, .setting, .homing, .reading, .on-page) .top-card.circle-card, .homing:not(.on-me) .top-card.equipment-card) { border-color: var(--accent); background: var(--raised); }
   #guide-body { padding-top: 1.8rem; }
   #plain { border-right: 1px solid var(--line); }
 }
@@ -256,7 +257,7 @@
 #more-figures[open] summary { margin-bottom: .7rem; }
 
 /* Without a radio there is only one thing to do */
-.no-radio :is(#plain-cards, #my-circle, #plain-news, #plain-circles, #plain-home > header, #plain-rows, #plain-urgent, #plain-invites, #people-now, #overview-talk, #overview-groups) { display: none !important; }
+.no-radio :is(#plain-cards, #my-circle, #plain-news, #plain-circles, #plain-home > header, #plain-rows, #plain-urgent, #plain-invites, #side-list, #finder) { display: none !important; }
 #plain-start:not([hidden]) { display: grid; gap: .9rem; }
 #plain-start h2 { font: 700 1.5rem/1.15 var(--label); }
 .who-part { display: grid; gap: .5rem; }
@@ -306,8 +307,8 @@
 .circle.whole .middle svg { stroke: var(--good); stroke-width: 3; }
 #sheet-body .circle { max-width: 20rem; margin: 0 auto; }
 /* The other groups are small, in as many columns as fit: two on a phone (the owner's wish). */
-:is(#plain-circles, #overview-groups) .circles { grid-template-columns: repeat(auto-fill, minmax(min(50% - .5rem, 10rem), 1fr)); justify-content: start; gap: 1.1rem .6rem; }
-:is(#plain-circles, #overview-groups) .circle { grid-column: auto; max-width: 14rem; margin: 0 auto; }
+#plain-circles .circles { grid-template-columns: repeat(auto-fill, minmax(min(50% - .5rem, 10rem), 1fr)); justify-content: start; gap: 1.1rem .6rem; }
+#plain-circles .circle { grid-column: auto; max-width: 14rem; margin: 0 auto; }
 /* No room for that many names: the faces have them for a mouse and a screen reader, and the page of the group lists them. */
 @container (max-width: 14rem) { .crowd .point small { display: none; } }
 
@@ -319,7 +320,7 @@
 /* On a wide page the circle is beside the form */
 @container (min-width: 46rem) {
   #my-circle { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: start; gap: 1.8rem 2.2rem; }
-  #plain-two { grid-column: 1 / -1; }
+  :is(#plain-two, #home-news, #overview-state, #home-body) { grid-column: 1 / -1; }
   #tell-box[hidden] ~ #main-circle { grid-column: 1 / -1; }
   #plain-two .home-card { grid-template-columns: 9rem minmax(0, 1fr); align-items: center; gap: 0 1.2rem; }
   #plain-two .home-card svg { grid-row: span 2; margin: 0; }
@@ -343,11 +344,13 @@
 .managed-row .plain { flex: none; padding: 0 .5rem; font-weight: 600; }
 .found-people { display: grid; gap: .6rem; }
 
-/* A pigeon for each person (pigeons.js). The hat may stand out above the circle. */
-.face.bird { position: relative; background: var(--sky); }
-.face.bird svg { position: absolute; left: -4%; bottom: 0; width: 108%; height: auto; stroke: none; border-radius: 0 0 50% 50%; overflow: hidden; }
-.face.bird text { font-family: var(--label); }
+/* A pigeon for each person (pigeons.js). Under the mouse, its initial glows on a pane of glass. */
+.face.bird { position: relative; overflow: hidden; background: var(--sky); }
+.face.bird svg { width: 86%; height: 86%; margin-top: 14%; stroke: none; }
+.face.bird::after { content: attr(data-initial); position: absolute; inset: 0; display: grid; place-items: center; border-radius: 50%; background: rgb(23 33 28 / .55); color: #fff; font: 800 1.25em/1 var(--label); text-shadow: 0 0 .25em #fff, 0 0 .7em #ffd98a, 0 0 1.1em #ffb84d; opacity: 0; transition: opacity .15s; }
+@media (hover: hover) { .face.bird:hover::after, :is(button, li):hover > .face.bird::after { opacity: 1; } }
+button:focus-visible > .face.bird::after { opacity: 1; }
 .point.waits .face.bird svg { opacity: .55; }
 .my-pigeon { display: flex; align-items: center; gap: 1.2rem; padding: .3rem 0; }
-.my-pigeon .face { flex: none; width: 5.5rem; height: 5.5rem; }
+.my-pigeon .face { flex: none; width: 5.5rem; height: 5.5rem; font-size: 2rem; }
 .my-pigeon .plain { min-height: 2.2rem; padding: 0; text-decoration: underline; text-underline-offset: .2em; }

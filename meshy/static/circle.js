@@ -17,7 +17,10 @@ function refreshCircles(wait = 400) {
     if (!fresh) return;
     circles = fresh.circles;
     drawCircles();
-    if (ADVANCED) drawOverview();
+    if (ADVANCED) {
+      drawOverview();
+      drawSide();
+    }
     const shown_ = $("sheet").open && $("sheet-body").querySelector(".circle");
     if (shown_) shown_.replaceWith(...circleOf(shown_.dataset.id));
   }, wait);
@@ -112,7 +115,7 @@ function drawCircles() {
   const main = circles.filter((c) => c.id === emergency?.target?.id);
   const others = circles.filter((c) => !main.includes(c))
     .sort((a, b) => (b.mentioned_at ?? 0) - (a.mentioned_at ?? 0) || Boolean(b.unread) - Boolean(a.unread) || a.title.localeCompare(b.title));
-  const part = (title, list) => (list.length ? [ADVANCED ? make("h2", { textContent: title }) : headingWithTool("groups", title), make("div", { className: `circles${list.length === 1 ? " one" : ""}` }, ...list.map(circlePicture))] : []);
+  const part = (title, list) => (list.length ? [headingWithTool("groups", title), make("div", { className: `circles${list.length === 1 ? " one" : ""}` }, ...list.map(circlePicture))] : []);
   const fill = (id, ...content) => {
     const box = $(id);
     box.hidden = noRadio() || !content.length;
@@ -121,10 +124,10 @@ function drawCircles() {
     box.replaceChildren(...content);
     refocus(box, focused);
   };
-  const groups = others.length || ADVANCED ? part("Your groups", others) : [headingWithTool("groups", "Your groups"), quiet(main.length ? "None besides your circle." : "None yet.")];
+  const groups = others.length ? part("Your groups", others) : [headingWithTool("groups", "Your groups"), quiet(main.length ? "None besides your circle." : "None yet.")];
   // On its own page in the basic level, the title is there already.
   const heading = ADVANCED ? [make("h2", { textContent: "Your circle" })] : [];
-  fill("main-circle", ...(main.length ? [...heading, ...part("", main).slice(1)] : [...heading, quiet(emergency?.target ? `Your check-ins go to ${emergency.target.title}, an open channel. With a group or one person, you see here who got them.` : "The people you check in with first: a group, or just one person. Choose once, and practise now and then. That is all it takes to be ready."), other("Choose your circle", showTargets)]));
-  fill(ADVANCED ? "overview-groups" : "plain-circles", ...groups);
-  if (!ADVANCED) drawTopCards();
+  fill("main-circle", ...(main.length ? [...heading, ...(ADVANCED ? main.map(circleTable) : part("", main).slice(1))] : [...heading, quiet(emergency?.target ? `Your check-ins go to ${emergency.target.title}, an open channel. With a group or one person, you see here who got them.` : "The people you check in with first: a group, or just one person. Choose once, and practise now and then. That is all it takes to be ready."), other("Choose your circle", showTargets)]));
+  if (!ADVANCED) fill("plain-circles", ...groups);
+  drawTopCards();
 }

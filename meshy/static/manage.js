@@ -1,6 +1,6 @@
 "use strict";
 
-// Three short pages of the basic screen, one each for people, groups and channels: how to add
+// Three short pages, one each for people, groups and channels: how to add
 // one, and the list, where each can be removed (the owner's wish: no wizard). A small tool beside
 // each heading leads to them. Loaded before app.js, which provides the helpers used here.
 
@@ -64,7 +64,8 @@ function chatToManage(c) {
 function addPeople() {
   const input = make("input", { type: "search", ariaLabel: "A name, a radio, or a link they sent you", placeholder: "A name, a radio, or their link", autocomplete: "off", autocapitalize: "off", spellcheck: false, oninput: drawFound });
   managing.find = { input, box: make("div", { className: "found-people" }) };
-  return [make("h3", { textContent: "Add someone" }), input, managing.find.box, choice("They are beside me, or far away", "Swap codes or links, one step at a time", () => showGuide("people", { from: () => showManage("people") }))];
+  return [make("h3", { textContent: "Add someone" }), input, managing.find.box, choice("They are beside me, or far away", "Swap codes or links, one step at a time", () => showGuide("people", { from: () => showManage("people") })),
+    make("details", { className: "history" }, make("summary", { textContent: "How contacts work" }), $("about-contacts").content.cloneNode(true))];
 }
 
 /** Those your radio heard, or a link. Without any words, whoever could be added now. */
@@ -75,7 +76,7 @@ function drawFound() {
   const text = input.value.trim();
   if (looksLikeLink(text)) return box.replaceChildren(quiet("That is a MeshCore link."), linkForm(text));
   const matches = (p) => !text || [p.name, p.radio_name].some((name) => name?.toLowerCase().includes(text.toLowerCase()));
-  const heard = state.people.found.filter((p) => p.type === 1 && matches(p)).slice(0, 8);
+  const heard = state.people.found.filter((p) => (p.type === 1 || ADVANCED) && matches(p)).slice(0, 8);
   const known = text ? state.people.contacts.filter(matches).slice(0, 4) : [];
   box.replaceChildren(
     ...(known.length ? [quiet(`You have ${listed.format(known.map((p) => p.name))} already.`)] : []),

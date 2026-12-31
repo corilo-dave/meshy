@@ -2,18 +2,6 @@
 
 // Adding people, starting and joining groups and channels, and leaving them.
 
-$("add-group").onclick = () =>
-  openSheet(
-    "Add a group or channel",
-    make(
-      "div",
-      {},
-      choice("Create a private group", "Only people you invite can read it", () => showPrivate(false)),
-      choice("Join a private group", "With a key someone gave you", () => showPrivate(true)),
-      choice("Join a channel", "By name, or one that is active near you. Strangers can read it", showJoin),
-    ),
-  );
-
 function added(person) {
   clearFind();
   if (person.type !== 1) return reload().then(() => showDevice(person.public_key), () => {});
@@ -103,8 +91,6 @@ const removeDevice = (d) => holdChoice(`Remove this ${d.kind}`, "Your radio and 
   sheetButtons();
 });
 
-$("add-person").onclick = () => showAdd();
-$("my-card").onclick = () => (state.radio.public_key ? showShareMe() : showMe());
 
 function startDirect(person) {
   const id = `dm-${person.public_key}`;

@@ -26,7 +26,7 @@ radio, and the other tests by hand in [docs/spec.md](docs/spec.md), are still to
 get *Meshy-Windows.zip*, extract all of it, and double-click `start.bat`. It has everything
 inside. [The steps, and the warning Windows may show](docs/download.md).
 
-**Share it:** *Set up and share*, *Give a neighbour Meshy* (also under *Me*, above *People*) shows that page as a code to scan. Never give anyone
+**Share it:** *Set up and share*, *Give a neighbour Meshy* (also under *Me*) shows that page as a code to scan. Never give anyone
 your own Meshy folder: it holds your messages and your access code.
 
 **New versions.** GitHub builds the ZIP from the files in the repository, runs all tests, and
@@ -48,7 +48,7 @@ Meshy needs from the internet. After that it starts Meshy and opens the page, wi
 internet needed. For an icon on the desktop, right-click `start.bat`, choose *Show more
 options*, *Send to*, *Desktop (create shortcut)*, and name it Meshy.
 
-**For the rest of the household,** open *Settings* (*Advanced*: at the top of the *Overview*; *Basic*: *Everything else*) and choose
+**For the rest of the household,** open *Settings* (in *Everything else*, at the bottom of the list) and choose
 *Print emergency instructions*. That is one sheet, filled in with your own radio, address
 and access code, for someone who has never used it. It has the photo
 of the active radio, and *Our repeaters*: photo, name and place of those that you look after. Write in the box where each
@@ -74,21 +74,21 @@ stop it. On Mac or Linux, use `.venv/bin/` in place of `.venv\Scripts\`.
 **The first page of *Basic*** starts with two cards, *Me* and *My circle*. Below them are bulletins, your groups, people and channels, each with a small link to
 add or remove some (on a computer, it shows when the mouse is there). *Everything else*, at the bottom, has setup, settings and help.
 
-**Pigeons.** In *Basic*, everyone is a pigeon with a hat of their own and their letter on it. That is only for fun, only on your
-device, and never sent. *Me* gives you another one, and *Settings* turns them off.
+**Pigeons.** In *Basic*, everyone is a pigeon of their own, with other feathers, crest and eyes. Point at one with the mouse for the initial. That is only for fun, only on your
+device, and never sent. *Me* gives you another one, and *Settings* has *Pigeons* or *Initials*.
 
 **My circle.** One group is your circle, or just one person. Choose it once, and practise with it now and then: that is all it takes
 to be ready. *My circle* opens its page: what you write there always goes to your circle, the ring shows who got it. At its
 top, *Set up* is a nest where an egg fills each outline of your plan, and *Practise* is a flock that flies out with your practice and is home once somebody answered. *Change* chooses another, and so does
-*Make this my circle* on the page of a group. In *Advanced*, all this is at the top of the *Overview*, with what is still to be done.
+*Make this my circle* on the page of a group. *Advanced* has the same page, with figures
+instead of drawings: your last practice, what is still to be done, and a row with a light for each person, which goes on when they press *Got it*.
 
 **Your other groups** are drawn as circles too. Press the
 middle to write to everyone, or a face to write to that person. After you send something, the ring shows who pressed *Got it*. Someone
 whom you invited is faint until they were heard in the group, and nobody waits for them. People who use another MeshCore app have
 no *Got it* button, so their part stays unlit.
 
-**Set up and share** is the one place for all that is done once, in *Everything else* (*Basic*) or at the top of
-the *Overview* (*Advanced*). First **your emergency plan**, in seven steps that show what is done: a radio, your people, a
+**Set up and share** is the one place for all that is done once, in *Everything else*. First **your emergency plan**, in seven steps that show what is done: a radio, your people, a
 group, a practice, a backup, your phones and the printed sheet. Both screens show how far you are. Then
 **bring others in**: invite someone, give a neighbour Meshy, help them choose a radio, find people nearby, and in
 *Advanced* put up a repeater or make a room. *Settings* only has how Meshy behaves.
@@ -340,8 +340,8 @@ Meshy does not show who is in: the room only tells that about its admins. This h
 
 ## A repeater you look after
 
-*Advanced* opens with the *Overview*. Below your circle and groups, it has *My equipment*: your radios, the figures and live traffic of the active one, and
-your repeaters and sensors. Pressing *Ready*, at the top left, leads back to it, and on a phone the tab *Overview* does. There, press *Add or manage one*, *A repeater*, and log in
+*Advanced* has the same list as *Basic*, in rows with more facts, with *New* first, and a third card on top: *Equipment*. It puts your radios,
+repeaters, rooms and sensors in the side panel, and the figures and live traffic of the active radio beside it. There, press *Add or manage one*, *A repeater*, and log in
 with its admin password. Then you can check its battery, noise and traffic, see whom it hears,
 make it announce itself, set its clock, change its name, place and transmit power, stop or start
 repeating, and restart it. It all goes over the air, so your radio must be able to reach it, and

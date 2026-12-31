@@ -310,13 +310,13 @@ function bulletinRow(s) {
   return tieToMap(make("li", { className: `bulletin${reading?.id === s.id ? " current" : ""}` }, reportIcon(s.kind, s.values), about, ...action), () => (s.position && !s.ended && !s.removed ? { report: s } : null));
 }
 
-/** The tab: what holds now, then what has ended. */
+/** What holds now, then what has ended. */
 function drawBulletins() {
   if (!ADVANCED || !state) return;
   drawReading();
   const listed_ = services.filter((s) => !isBlip(s));
   const current = listed_.filter((s) => !s.ended || unsent(s));
-  $("show-bulletins").textContent = current.length ? `Bulletins (${current.length})` : "Bulletins";
+  countFold("bulletins", current.length, true);
   const focused = focusedIn($("bulletins-list"));
   const ended = listed_.filter((s) => !current.includes(s));
   $("bulletins-list").replaceChildren(...current.map(bulletinRow), ...ended.map((s) => {
@@ -526,8 +526,9 @@ function servicesBlock() {
 
 /** The list is beside the page on a wide screen, and takes its place on a small one. */
 function openBulletins() {
-  if (!roomForHome.matches) leaveHome();
-  showList("bulletins");
+  if (!roomForHome.matches || equipmentOpen()) leaveHome();
+  $("bulletins-fold").open = true;
+  $("bulletins-fold").scrollIntoView({ block: "nearest" });
   $("report-something").focus();
 }
 

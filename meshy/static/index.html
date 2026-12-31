@@ -36,6 +36,7 @@
 <script src="/static/flock.js" defer></script>
 <script src="/static/circle.js" defer></script>
 <script src="/static/overview.js" defer></script>
+<script src="/static/side.js" defer></script>
 <script src="/static/pigeons.js" defer></script>
 <script src="/static/manage.js" defer></script>
 <script src="/static/simple.js" defer></script>
@@ -140,6 +141,7 @@
   <p id="banner" role="status" hidden></p>
   <section id="list" aria-label="Conversations">
     <header class="status-panel"></header>
+    <nav id="cards" aria-label="Me, my circle and my equipment"></nav>
     <div id="finder">
       <input id="find" type="search" aria-label="Find a person or channel, or paste a link" placeholder="Find a name" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
       <button id="open-map" class="icon" title="Map" aria-label="Map" aria-pressed="false">
@@ -147,61 +149,47 @@
       </button>
     </div>
     <div id="results" hidden></div>
-    <nav id="tabs" aria-label="Lists">
-      <button id="show-chats" aria-pressed="true">Chats</button>
-      <button id="show-people" aria-pressed="false">People</button>
-      <button id="show-bulletins" aria-pressed="false">Bulletins</button>
-      <button id="show-radio" aria-pressed="false">Overview</button>
-    </nav>
-    <div id="chats">
-      <div class="pair"><button id="add-group" type="button" class="secondary">Add a group or channel</button></div>
+    <div id="side-list">
       <div id="invites"></div>
-      <p id="listening" class="note" hidden></p>
-      <ul id="conversations"></ul>
+      <section id="new-part" hidden>
+        <h2 class="section">New</h2>
+        <ul id="new-list"></ul>
+      </section>
+      <details id="bulletins-fold" class="fold">
+        <summary><h2>Bulletins</h2> <span class="count"></span></summary>
+        <div id="automatic-list"></div>
+        <ul id="bulletins-list"></ul>
+        <p id="bulletins-note" class="note"></p>
+        <div class="fold-foot"><button id="report-something" type="button" class="plain">Add a bulletin</button><button id="bulletins-help" type="button" class="plain">How they work</button></div>
+        <button id="change-topic" type="button" class="choice"></button>
+      </details>
+      <details id="groups-fold" class="fold">
+        <summary><h2>Groups</h2> <span class="count"></span></summary>
+        <ul id="groups-list"></ul>
+        <div class="fold-foot"><button type="button" class="plain" data-manage="groups">Manage groups</button></div>
+      </details>
+      <details id="people-fold" class="fold">
+        <summary><h2>People</h2> <span class="count"></span></summary>
+        <ul id="people-list"></ul>
+        <details id="silent-fold">
+          <summary>Not heard for over a month <span class="count"></span></summary>
+          <ul id="silent-list"></ul>
+        </details>
+        <p id="people-note" class="note"></p>
+        <div class="fold-foot"><button id="manage-people" type="button" class="plain" data-manage="people">Manage people</button></div>
+      </details>
+      <details id="channels-fold" class="fold">
+        <summary><h2>Channels and rooms</h2> <span class="count"></span></summary>
+        <p id="listening" class="note" hidden></p>
+        <ul id="channels-list"></ul>
+        <div class="fold-foot"><button type="button" class="plain" data-manage="channels">Manage channels</button></div>
+      </details>
       <details id="left-fold" class="fold">
         <summary><h2>Left</h2> <span class="count"></span></summary>
         <ul id="left-list"></ul>
       </details>
     </div>
-    <div id="bulletins" hidden>
-      <div class="pair"><button id="report-something" type="button" class="secondary">Add a bulletin</button></div>
-      <div id="automatic-list"></div>
-      <ul id="bulletins-list"></ul>
-      <p id="bulletins-note" class="note"></p>
-      <button id="bulletins-help" type="button" class="plain">How bulletins work</button>
-      <button id="change-topic" type="button" class="choice"></button>
-    </div>
-    <div id="people" hidden>
-      <div class="pair">
-        <button id="add-person" class="secondary">Add someone</button>
-        <button id="my-card" class="secondary">Share who I am</button>
-      </div>
-      <div id="me"></div>
-      <details id="people-fold" class="fold">
-        <summary><h2>Contacts</h2> <span class="count"></span></summary>
-        <ul id="people-list"></ul>
-        <p id="people-note" class="note"></p>
-      </details>
-      <details id="silent-fold" class="fold">
-        <summary><h2>Not heard for over a month</h2> <span class="count"></span></summary>
-        <ul id="silent-list"></ul>
-      </details>
-      <details id="found-fold" class="fold">
-        <summary><h2>Heard, not added yet</h2> <span class="count"></span></summary>
-        <ul id="found-list"></ul>
-        <p id="found-note" class="note"></p>
-      </details>
-      <details id="explain">
-        <summary>How contacts work</summary>
-        <h3>What is a contact?</h3>
-        <p>Someone whose key is saved on your radio, so you can write to each other privately. It does not mean that you know them, or that they are nearby.</p>
-        <h3>What is announcing?</h3>
-        <p>Your radio calls out “I’m here” with its name and key, and its position if you share that. Others who hear it can add you. Radios that people chat from do it only when someone presses <i>Announce my radio</i>, and only radios that are on at that moment hear it.</p>
-        <h3>Who is online?</h3>
-        <p>MeshCore can’t say. Radios stay silent when idle, so Meshy shows when it last heard from each person: an announcement, a message, or a delivery confirmation. Hearing from someone in a channel does not count, because names there can’t be verified.</p>
-        <button id="more-primer" type="button" class="secondary">How MeshCore works</button>
-      </details>
-    </div>
+    <div id="side-equipment"></div>
   </section>
 
   <section id="plain" aria-label="Your people, groups and channels">
@@ -228,6 +216,8 @@
     </header>
     <div>
       <div id="my-circle">
+        <div id="home-news"></div>
+        <section id="overview-state" aria-labelledby="overview-title" hidden></section>
         <div id="plain-two"></div>
         <section id="tell-box" aria-labelledby="tell-title">
           <h2 id="tell-title">Let your circle know</h2>
@@ -249,6 +239,7 @@
           </form>
         </section>
         <section id="main-circle" hidden></section>
+        <div id="home-body"></div>
       </div>
     </div>
   </section>
@@ -359,21 +350,14 @@
     <div id="guide-body"></div>
   </section>
 
-  <section id="home" aria-label="Overview">
+  <section id="home" aria-label="My equipment">
     <header>
       <button id="leave-home" class="icon" aria-label="Back to the list">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
       </button>
-      <h2>Overview</h2>
-      <button id="open-plan" type="button" class="secondary"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5l1.8 1.8L9 5M4 15.5l1.8 1.8L9 14M12.5 7H20M12.5 16H20"/></svg>Set up and share</button>
-      <button id="open-settings" type="button" class="secondary"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8zM10.3 3h3.4l.5 2.6 1.7.9 2.5-.9 1.7 2.9-2 1.8v1.9l2 1.8-1.7 2.9-2.5-.9-1.7.9-.5 2.6h-3.4l-.5-2.6-1.7-.9-2.5.9-1.7-2.9 2-1.8v-1.9l-2-1.8 1.7-2.9 2.5.9 1.7-.9z"/></svg>Settings</button>
+      <h2>My equipment</h2>
     </header>
     <div id="home-page">
-      <div id="home-news"></div>
-      <section id="overview-state" aria-labelledby="overview-title" hidden></section>
-      <div id="overview-talk"></div>
-      <section id="overview-groups" hidden></section>
-      <h2 class="overview-part">My equipment</h2>
       <div id="radio-list"></div>
       <section id="active-radio" aria-labelledby="active-title">
         <header><div><h3 id="active-title"></h3><p id="facts" class="quiet"></p></div><div class="active-do"><button id="announce" type="button" class="secondary" title="Tells radios in reach that yours is here, so that others can add you. Once in a while is enough.">Announce my radio</button><button id="check-everything" type="button" class="secondary">Check everything</button></div></header>
@@ -407,12 +391,6 @@
         <ul id="device-list"></ul>
         <div class="fold-foot"><button id="add-device" type="button" class="secondary">Add or manage one</button></div>
       </details>
-    </div>
-  </section>
-
-  <section id="people-page" aria-label="Your people">
-    <div id="people-now">
-      <div id="home-body"></div>
     </div>
   </section>
 
@@ -482,6 +460,15 @@
     <p class="key">GOT IT - NOTICE - Map pin, Road closed: thanks, Ann</p>
     <p>They can answer in their own words. They can also write one by hand: typed in exactly this way, Meshy shows it as a bulletin.</p>
   </div>
+</template>
+
+<template id="about-contacts">
+  <h3>What is a contact?</h3>
+  <p>Someone whose key is saved on your radio, so you can write to each other privately. It does not mean that you know them, or that they are nearby.</p>
+  <h3>What is announcing?</h3>
+  <p>Your radio calls out “I’m here” with its name and key, and its position if you share that. Others who hear it can add you. Radios that people chat from do it only when someone presses <i>Announce my radio</i>, and only radios that are on at that moment hear it.</p>
+  <h3>Who is online?</h3>
+  <p>MeshCore can’t say. Radios stay silent when idle, so Meshy shows when it last heard from each person: an announcement, a message, or a delivery confirmation. Hearing from someone in a channel does not count, because names there can’t be verified.</p>
 </template>
 
 <template id="primer">

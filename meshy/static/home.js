@@ -1,6 +1,6 @@
 "use strict";
 
-// What the People tab of the advanced level opens with: who has been heard. Also what both levels need for check-ins and practice. Loaded before app.js, which
+// What the page of the circle has at the advanced level: who has been heard. Also what both levels need for check-ins and practice. Loaded before app.js, which
 // provides the helpers used here.
 
 let emergency = null;
@@ -36,24 +36,16 @@ function drawHome() {
   // On the overview, first what cannot wait: an alert, or a bulletin that did not get out.
   $("home-news").replaceChildren(...updateNews(), ...(services.some((s) => (s.kind === "alert" && !s.ended) || unsent(s)) ? [servicesBlock()] : []));
   drawOverview();
-  drawCircles();
+  drawCircles(); // and the cards
   const focused = focusedIn($("home-body"));
   const recent = mine && Date.now() / 1000 + clockGap - mine.created_at < 7 * DAY;
   drawTell();
   const latest = recent ? [myLast(mine)] : [];
-  // On a phone the list itself comes below, so it only has room for a call for help.
-  const everyone = target && (helping || roomForHome.matches) ? [peopleBlock(target, people)] : [];
+  const everyone = target ? [peopleBlock(target, people)] : [];
   const parts = helping ? [...everyone, ...latest] : [...latest, ...everyone];
   if (parts.length === 1 || people.length > 2) for (const part of parts) part.classList.add("across");
   $("home-body").replaceChildren(...parts);
   refocus($("home-body"), focused);
-}
-
-/** The People tab, with its page beside it if there is room. */
-function showPeople() {
-  if (roomForHome.matches) openPage("people");
-  else if (location.hash) backToList();
-  showList("people");
 }
 
 const block = (title, ...content) => make("section", {}, ...(title ? [make("h3", { textContent: title })] : []), ...content);
@@ -95,7 +87,7 @@ function peopleBlock(target, people) {
   const rows = people.map((p) => {
     const row = make("li", { className: p.help ? "needs-help" : "" }, make("b", {}, ...whoParts(p.name)), make("small", { textContent: ago(p.at) }));
     if (p.help) row.append(make("p", { className: "said" }, make("b", { textContent: "Needs help" }), ` · ${ago(p.help.at)}`, make("br"), p.help.text));
-    if (!p.help || p.text !== p.help.text) row.append(make("p", { className: `said ${p.kind ?? ""}`, textContent: p.text }));
+    if (!p.help || p.text !== p.help.text) row.append(make("p", { className: `said ${p.kind ?? ""}`, textContent: /^GOT IT - /.test(p.text) ? "Got it" : p.text }));
     if (p.kind === "test") row.append(make("button", { type: "button", className: "secondary", textContent: "Answer their practice", data: { focus: `answer ${p.name}` }, onclick: () => openTarget(target, "Got your practice message. All good here.") }));
     return row;
   });

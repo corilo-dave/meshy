@@ -38,14 +38,6 @@ function asRead(radioName, text) {
 }
 const meWords = () => (noRadio() ? "No radio yet" : `Radio ${state.radio.name || "not reached yet"}`);
 
-/** Above the people of the advanced level, and not one of them: this opens a page and not a chat.
- *  The basic level has a card (drawTopCards). */
-function meRow() {
-  const name = myName();
-  return make("button", { type: "button", className: "who me-row", data: { focus: "me" }, onclick: chooseMe },
-    badgeFor("people", name || "Me", "me"), make("b", { textContent: name ? `Me: ${name}` : "Me" }), make("small"), make("span", { className: "news", textContent: name ? meWords() : `${meWords()} · add your name` }));
-}
-
 const ME_TABS = { me: "Me", code: "My code", meshy: "Share Meshy" };
 
 /** While its page is open, Me is the one that is chosen in the list, and no chat is (app.css). */
@@ -187,6 +179,6 @@ function contactCard(shared, mine) {
 
 function drawMe() {
   if (!state) return;
-  if (ADVANCED) $("me").replaceChildren(meRow());
+  if (ADVANCED) drawTopCards();
   else drawPlain();
 }

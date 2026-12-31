@@ -7,7 +7,7 @@
 function changeView(key, value) {
   localStorage.setItem(key, value);
   // These pages are only there at one level.
-  if (key === "level" && ["#home", "#people", "#map"].includes(location.hash)) history.replaceState(null, "", "/");
+  if (key === "level" && ["#home", "#map"].includes(location.hash)) history.replaceState(null, "", "/");
   location.reload();
 }
 
@@ -32,19 +32,12 @@ function drawSettings() {
       ? choice("Connect your radio", radioWords, () => showGuide("radio"))
       : choice(radioWords, "Its name, region and place, or add or remove one", showRadios))]),
     card("Check-ins", gets, practicePeriod()),
-    ...(ADVANCED ? [] : [card("For fun", settingSwitch("Show people as pigeons", "Everyone gets one of their own, with a hat. Only on this device", pigeonsOn(), (on) => {
-      localStorage.setItem("pigeons", on ? "on" : "off");
-      drawPlain();
-    }))]),
+    ...(ADVANCED ? [] : [card("People", avatarChoice())]),
     card("Alerts", ...alarmSettings(), ...(ADVANCED ? [gotIt] : [])),
     card("At home",
       ...(canInstall ? [choice("Add Meshy to this phone", "Puts an icon on its home screen", showInstall)] : []),
       choice("Connect a phone", "Shows a code for its camera", showConnectPhone),
       ...(state.awake.can ? [settingSwitch("Keep the computer awake", awakeWords(), state.awake.wanted, (on) => api("PUT", "/awake", { marked: on }).catch((error) => toast(error.message)))] : [])),
-    // Basic has these behind the same button as this page.
-    ...(ADVANCED ? [card("Help",
-      choice("Fix something", "Works without internet", () => showGuide("trouble")),
-      choice("How MeshCore works", "Two-way radios and messages, in plain words", showPrimer))] : []),
     quiet(ADVANCED ? "The sun or moon changes the colours, and the pigeon with the headset leads back to the basic screen. Both only on this device." : "The sun or moon changes the colours, and the pigeon leads to the advanced screen. Both only on this device."),
     ...(state.update.can ? [card("New versions",
       ...(state.update.new ? [choice("A new version is ready", `${state.update.new}. Press to install it`, showUpdate)] : []),
@@ -52,6 +45,17 @@ function drawSettings() {
       settingSwitch("Look by itself", "Asks GitHub once a day, when there is internet. Nothing is installed by itself", state.update.wanted, (on) => api("PUT", "/update", { marked: on }).catch((error) => toast(error.message))))] : []),
     make("p", { className: "version", textContent: /^\d/.test(state.version) ? `Meshy ${state.version}` : `Meshy · ${state.version}` }),
   ));
+}
+
+/** How people look on the basic screen, on this device. */
+function avatarChoice() {
+  const list = make("select", {}, make("option", { value: "on", textContent: "Pigeons" }), make("option", { value: "off", textContent: "Initials" }));
+  list.value = pigeonsOn() ? "on" : "off";
+  list.onchange = () => {
+    localStorage.setItem("pigeons", list.value);
+    drawPlain();
+  };
+  return make("label", { className: "period" }, "Show people as ", list);
 }
 
 // A new version. Nothing is installed unless somebody presses the button (updates.py).

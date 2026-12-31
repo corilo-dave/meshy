@@ -211,8 +211,8 @@ nav { flex: none; display: flex; border-bottom: 1px solid var(--line); }
 nav button { flex: 1 1 auto; white-space: nowrap; border-radius: 0; color: var(--quiet); font-size: 1rem; border-bottom: 3px solid transparent; }
 nav button[aria-pressed=true] { color: var(--ink); border-bottom-color: var(--pink); }
 nav button:focus-visible { outline-offset: -3px; }
-#chats, #people, #bulletins { flex: 1; min-height: 0; overflow-y: auto; padding-bottom: env(safe-area-inset-bottom); }
-.searching :is(#chats, #people, #bulletins) { display: none; }
+#side-list, #side-equipment { flex: 1; min-height: 0; overflow-y: auto; padding-bottom: env(safe-area-inset-bottom); }
+.searching #side-list, #side-equipment { display: none; }
 .note { color: var(--quiet); font-size: .9375rem; padding: .8rem 1rem; }
 #listening { background: var(--raised); color: var(--ink); }
 #finder { flex: none; padding: .6rem max(1rem, env(safe-area-inset-right)) .6rem max(1rem, env(safe-area-inset-left)); border-bottom: 1px solid var(--line); }
@@ -397,14 +397,12 @@ nav button:focus-visible { outline-offset: -3px; }
 #map { display: none; grid-row: 2; grid-column: 1; min-width: 0; min-height: 0; flex-direction: column; background: var(--panel); }
 
 /* The emergency page. Large and plain: it may be read in the dark by someone in a hurry. */
-#home, #people-page { display: none; grid-row: 2; grid-column: 1; min-width: 0; min-height: 0; overflow-y: auto; background: var(--page); }
+#home { display: none; grid-row: 2; grid-column: 1; min-width: 0; min-height: 0; overflow-y: auto; background: var(--page); }
 .homing #home { display: block; }
-.homing #list, .homing #chat, .peopling #chat { display: none; }
+.homing #list, .homing #chat { display: none; }
 #home > header { position: sticky; top: 0; z-index: 2; }
 #home-page { display: grid; align-content: start; gap: 1rem; max-width: 66rem; margin: 0 auto; padding: 1rem 1rem calc(1.5rem + env(safe-area-inset-bottom)); }
-#people-now { display: grid; gap: 1rem; max-width: 46rem; margin: 0 auto; padding: 1rem; }
-#people > #people-now { border-bottom: 1px solid var(--line); }
-#home :is(#home-news, #active-title):empty, #home-body:empty { display: none; }
+#active-title:empty, #home-news:empty, #home-body:empty { display: none; }
 #home header h2 { flex: 1; }
 #home > header .secondary { display: flex; align-items: center; gap: .5rem; margin-right: .5rem; }
 #home > header .secondary svg { width: 1.2rem; height: 1.2rem; }
@@ -418,7 +416,7 @@ nav button:focus-visible { outline-offset: -3px; }
 #home-body, #home-body section { display: grid; gap: .7rem; }
 #home-body { gap: .8rem; }
 .said { overflow-wrap: anywhere; }
-:is(#home, #people-now) .good { color: var(--good); font-weight: 600; }
+:is(#home, #my-circle) .good { color: var(--good); font-weight: 600; }
 .warning { padding: .7rem .95rem; border-radius: var(--round); background: var(--honey); color: var(--warn); font-weight: 600; }
 .heard-from li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .2rem .8rem; padding: .7rem 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
 .heard-from small { color: var(--quiet); }
@@ -553,11 +551,6 @@ nav button:focus-visible { outline-offset: -3px; }
 #sheet-body .zoom { grid-template-columns: auto 1fr; align-items: center; gap: .9rem; }
 .zoom input { width: 100%; min-height: var(--tap); padding: 0; accent-color: var(--accent); }
 /* Each part of the page under a dark bar */
-#home .fold { border: 0; background: var(--panel); box-shadow: inset 0 0 0 1px var(--line); }
-#home .fold + .fold { margin-top: .9rem; }
-#home .fold > summary { border: 0; background: var(--toast); color: var(--toast-ink); }
-#home .fold > summary :is(h2, .count) { color: inherit; }
-#home .fold > summary::before { border-color: var(--toast-link); }
 #home h3 { font-size: .9375rem; }
 #home figcaption { margin-bottom: .7rem; }
 #home figcaption p, #facts { font-size: .875rem; color: var(--quiet); }
@@ -645,8 +638,9 @@ dd { margin: 0; overflow-wrap: anywhere; }
   .homing #list, .reading #list { display: flex; }
   #bulletin { grid-column: 2; }
   #bulletin header { padding-left: 1.25rem; }
-  #home, #people-page { grid-column: 2; }
-  .peopling #people-page { display: block; }
+  #home { grid-column: 2; }
+  .homing #side-equipment { display: block; }
+  .homing :is(#side-list, #finder, #results) { display: none; }
   #leave-home { display: none; }
   #home header { padding-left: 1.25rem; }
   [data-level=advanced] #back, #chat-map, #leave-bulletin { display: none; }
@@ -667,7 +661,7 @@ dd { margin: 0; overflow-wrap: anywhere; }
   #map-grow { display: grid; }
   #app.map-open.map-wide { grid-template-columns: var(--list) minmax(0, 1fr); }
   .map-wide #map { grid-column: 2; border-left: 0; }
-  .map-wide > :is(#chat, #home, #people-page, #guide, #settings, #bulletin) { display: none !important; }
+  .map-wide > :is(#chat, #home, #plain-home, #guide, #settings, #bulletin) { display: none !important; }
 }
 /* A route, stop by stop, with the gaps to scale */
 .route { font-size: .9375rem; }
@@ -736,8 +730,6 @@ dd { margin: 0; overflow-wrap: anywhere; }
 .invitation small { color: var(--quiet); }
 .invitation .report-actions { display: grid; grid-template-columns: 1fr 1fr; margin-top: .3rem; }
 .invitation .primary { width: 100%; }
-#me { border-bottom: 1px solid var(--line); }
-#me .who { padding: .6rem 1rem; }
 .contact-card { min-width: 13rem; }
 .contact-card b { font-size: 1.1rem; }
 .their-groups { display: grid; gap: .5rem; }
@@ -895,10 +887,8 @@ dd { margin: 0; overflow-wrap: anywhere; }
 .show-removed label { display: flex; align-items: center; gap: .6rem; min-height: var(--tap); font-size: .9375rem; cursor: pointer; }
 .show-removed .late { color: var(--warn); font-weight: 600; }
 .show-removed input { width: 1.15rem; height: 1.15rem; margin: 0; accent-color: var(--accent); }
-#bulletins .show-removed { padding: 0 1rem; border-bottom: 1px solid var(--line); }
+#bulletins-list .show-removed { padding: 0 1rem; border-bottom: 1px solid var(--line); }
 .services > .show-removed { grid-column: 1 / -1; }
 .report-actions .secondary, .report-actions .primary { flex: 1; white-space: nowrap; }
 @media (max-width: 30rem) { #home > header .secondary { margin: 0; padding: 0 .7rem; white-space: nowrap; } #home > header .secondary svg { display: none; } }
-@media (min-width: 48rem) { #show-radio { display: none; } }
-@media (max-width: 47.99rem) { #tabs button { padding: 0 .35rem; letter-spacing: .03em; } }
 @media (max-width: 23rem) { #home > header { flex-wrap: wrap; } }

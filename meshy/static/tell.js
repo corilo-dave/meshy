@@ -103,7 +103,7 @@ function fitTell() {
   $("tell-send").disabled = !to || left < 0 || !written;
   $("tell-send").textContent = `Send to your circle${state.looking_around ? " (pretend)" : ""}`;
   $("tell-sent").hidden = !told;
-  if (told) $("tell-sent").replaceChildren(`Sent to ${told.title}. ${isOpenChannel(chat) ? "" : chat?.kind === "dm" ? "The ring closes when it arrives. " : "The ring shows who got it. "}`, make("button", { type: "button", className: "plain", textContent: "Open the chat", onclick: () => openChat(told.to) }));
+  if (told) $("tell-sent").replaceChildren(`Sent to ${told.title}. ${isOpenChannel(chat) ? "" : chat?.kind === "dm" ? "The ring closes when it arrives. " : ADVANCED ? "The lights show who got it. " : "The ring shows who got it. "}`, make("button", { type: "button", className: "plain", textContent: "Open the chat", onclick: () => openChat(told.to) }));
 }
 
 async function sendTell(event) {

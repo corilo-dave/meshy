@@ -10,9 +10,15 @@ const roomForHome = matchMedia("(min-width: 48rem)"); // as in simple.css
 
 /** On a phone it is all one page. Beside the list there is room for a home page. */
 function placeButtons() {
-  if (ADVANCED) { // the same form, on the overview beside the circle
-    $("overview-talk").append($("tell-box"), $("main-circle"));
-    (roomForHome.matches ? $("people-page") : $("people")).prepend($("people-now"));
+  if (ADVANCED) {
+    // The list of the equipment is beside its page, and on a phone at the top of it.
+    const parts = [$("radio-list"), $("device-fold")];
+    if (roomForHome.matches) $("side-equipment").append(...parts);
+    else {
+      $("home-page").prepend(parts[0]);
+      $("home-page").append(parts[1]);
+    }
+    $("list").append($("plain-foot"));
     return drawHome();
   }
   // Without a radio there is only one thing to do, and it goes where one looks first.
@@ -120,7 +126,8 @@ function drawPlain() {
   refreshGuide();
 }
 
-/** Me, and my circle: whom one thinks of first. Each opens its own page. */
+/** Me and my circle: whom one thinks of first. The advanced level also has the equipment. Each
+ *  opens its own page. */
 function drawTopCards() {
   const { target, practice, people } = emergency ?? {};
   const circle = circles.find((c) => c.id === target?.id);
@@ -129,14 +136,22 @@ function drawTopCards() {
   const news = helping ? "Somebody needs help" : !target ? "Choose who is in it" : circle?.message || circle?.unread ? words : practice.due ? "Time to practise" : "Ready when you need it";
   const card = (className, picture_, title, name, detail, onclick) => make("button", { type: "button", className: `top-card ${className}`, data: { focus: `card ${title}` }, onclick }, picture_, make("b", { textContent: title }), make("span", { textContent: name }), make("small", { textContent: detail }));
   const mine = badgeFor("groups", target?.title ?? "?");
-  $("plain-cards").replaceChildren(
+  const { stats, status } = state.radio;
+  const low = stats?.battery_mv < 3500;
+  const lost = state.people.devices.some((d) => d.problem);
+  const equipment = () => card(`equipment-card${status !== "connected" || low || lost ? " due" : ""}`, lineIconFace("M12 9v12M8 21h8M8.5 10.5a4.5 4.5 0 0 1 0-6M15.5 4.5a4.5 4.5 0 0 1 0 6M5.5 13a8.5 8.5 0 0 1 0-11M18.5 2a8.5 8.5 0 0 1 0 11"), "Equipment", RADIO[status], low ? "Battery low" : lost ? "One does not answer" : stats ? `${(stats.battery_mv / 1000).toFixed(2)} V` : "", () => openPage("home"));
+  const focused = focusedIn($(ADVANCED ? "cards" : "plain-cards"));
+  $(ADVANCED ? "cards" : "plain-cards").replaceChildren(
     card("me-row", badgeFor("people", myName() || "Me", "me"), "Me", myName() || "Add your name", meWords(), chooseMe),
-    card(`circle-card${helping || ["new", "called"].includes(tone) ? " new" : practice?.due ? " due" : ""}`, make("div", { className: "ring" }, ...(circle ? [ringOf(circle)] : []), mine), "My circle", target?.title ?? "Not chosen yet", news, showCircle));
+    card(`circle-card${helping || ["new", "called"].includes(tone) ? " new" : practice?.due ? " due" : ""}`, make("div", { className: "ring" }, ...(circle ? [ringOf(circle)] : []), mine), "My circle", target?.title ?? "Not chosen yet", news, showCircle),
+    ...(ADVANCED ? [equipment()] : []));
+  refocus($(ADVANCED ? "cards" : "plain-cards"), focused);
 }
+const lineIconFace = (d) => make("span", { className: "face device" }, lineIcon(d));
 
 /** On a phone a page of its own. On a wide screen it is what the main area shows by itself. */
 function showCircle() {
-  if (ADVANCED || roomForHome.matches) return goHome();
+  if (roomForHome.matches) return goHome();
   openPage("circle");
 }
 $("leave-circle").onclick = leaveHome;
@@ -246,7 +261,7 @@ function drawStatusPanels() {
     box.dataset.key = key;
     for (const [name_, on_] of [["ready", ready && !low], ["alarm", Boolean(helping)]]) box.classList.toggle(name_, on_);
     // The way home from anywhere: beside the list, no other button is needed for it.
-    const words = make("button", { type: "button", className: "words", title: helping ? "Read it" : ADVANCED ? "Overview" : "Home", onclick: helping ? showPeople : ADVANCED ? () => openPage("home") : goHome }, make("span", { role: "status" }, make("b", { textContent: word }), make("small", { textContent: detail })));
+    const words = make("button", { type: "button", className: "words", title: helping ? "Read it" : "Home", onclick: helping ? showCircle : goHome }, make("span", { role: "status" }, make("b", { textContent: word }), make("small", { textContent: detail })));
     const fix = make("button", { type: "button", className: "secondary", textContent: missing ? "Connect my radio" : "Help me fix it", onclick: () => (missing ? beginSetup() : showGuide(reachable ? "fix" : "unreachable")) });
     box.replaceChildren(words, pigeonButton(!ready), ...((missing ? ADVANCED : !reachable || (!ready && status !== "connecting")) ? [fix] : []));
   }
