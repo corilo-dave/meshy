@@ -204,6 +204,14 @@ internet.
 heard there. Press one for their messages in the group and what is known about them. MeshCore has no
 member list, so someone who only reads is not on it.
 
+**Me.** The first of your people is you: your own name, kept on each device because a home shares one radio,
+and the radio's name. *Share who I am* sends both to a group or a person as one message:
+
+    I'm Dave: meshcore://contact/add?name=tcpiy&public_key=...&type=1
+
+In Meshy it is a card with *Add to my people*. People in a group need that before they can write to you
+alone. Someone who does not have you as a contact cannot read a private message, so show them your code.
+
 **Invitations.** Under a group's name you see who you invited and who has not shown up yet; the list has
 *Invite again*. That is what your radio saw, not proof: whoever only reads stays there until they write.
 When someone invites you, it is at the top of your chats until you join or say *Not now*. After joining,

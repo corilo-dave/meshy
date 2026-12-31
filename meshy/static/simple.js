@@ -80,7 +80,8 @@ function drawPlain() {
   $("plain-news").replaceChildren(...news.filter((line) => !urgent.includes(line)));
   const parts = [];
   const section = (title, kind, items, ...more) => {
-    if (items.length) parts.push(make("section", {}, make("h2", { textContent: title }), make("ul", {}, ...items.map((item) => plainRow(kind, item))), ...more));
+    const mine = kind === "people" ? [make("li", {}, meRow())] : [];
+    if (items.length || mine.length) parts.push(make("section", {}, make("h2", { textContent: title }), make("ul", {}, ...mine, ...items.map((item) => plainRow(kind, item))), ...more));
   };
   const few = everyoneShown || people.length <= FEW + 1 ? people : people.slice(0, FEW);
   const more = make("button", { type: "button", className: "plain", textContent: `Show all ${people.length} people`, data: { focus: "everyone" } });

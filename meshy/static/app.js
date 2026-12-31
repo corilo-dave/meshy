@@ -348,6 +348,8 @@ function preview(conversation) {
   if (last.invite) return `Invited you to ${last.invite.name}`;
   if (last.receipt) return `${last.direction === "out" ? "You" : last.sender_name || conversation.title}: ${receiptWords(last)}`;
   if (last.service) return `${last.direction === "out" ? "You" : last.sender_name || ""}${last.direction === "out" || last.sender_name ? ": " : ""}${reportWords(last.service)}`;
+  const shared = sharedContact(last.text);
+  if (shared) return last.direction === "out" ? "You shared who you are" : `${last.sender_name ? `${last.sender_name}: ` : ""}Shared a contact: ${shared.name}`;
   if (last.direction === "out") return `You: ${last.text}`;
   return last.sender_name ? `${last.sender_name}: ${last.text}` : last.text;
 }
@@ -764,7 +766,7 @@ function drawMessage(m, channel, room) {
   }
   row.classList.toggle("picked", confirming.has(m.id));
   row.classList.toggle("spotlit", Boolean(spotlight) && isFrom(m, spotlight));
-  row.append(...(m.invite ? inviteCard(m) : m.service && !asText.has(m.id) ? [chatReport(m)] : m.receipt ? [receiptNote(m)] : [make("div", { className: "bubble" }, ...quoteOf(m), ...richText(m.text))]));
+  row.append(...(m.invite ? inviteCard(m) : m.service && !asText.has(m.id) ? [chatReport(m)] : m.receipt ? [receiptNote(m)] : sharedContact(m.text) ? [contactCard(sharedContact(m.text), m.direction === "out")] : [make("div", { className: "bubble" }, ...quoteOf(m), ...richText(m.text))]));
   const meta = make("p", { className: "meta" }, make("time", { textContent: clock(m.created_at) }));
   if (m.direction === "in") meta.append(...signalDetail(m));
   if (m.direction === "out") {
@@ -1734,6 +1736,7 @@ function countFold(name, count, always = false) {
 function drawPeople() {
   // News from the mesh must not throw away a name that is being typed.
   if ($("people").querySelector(".name-editor")) return;
+  drawMe();
   const { contacts, found, others } = state.people;
   $("show-people").textContent = contacts.length ? `People (${contacts.length})` : "People";
   // Anyone silent for over a month goes under a heading of their own.
@@ -1870,16 +1873,13 @@ function nameForm(key, name, radioName, label, done) {
 
 /** Your contact card. After adding someone, it explains why they need it too. */
 function showCard(person) {
-  const { name, public_key } = state.radio;
-  if (!public_key) return openSheet("My card", quiet("Meshy has to connect to your radio once before it can show this."));
-  const link = `meshcore://contact/add?name=${encodeURIComponent(name)}&public_key=${public_key}&type=1`;
+  if (!person || !state.radio.public_key) return showMe(true);
+  const link = myCardLink();
   const parts = [quiet("They can scan this in the MeshCore app, or you can send them the link. It holds only your radio’s name and public key.")];
-  if (person) {
-    parts.unshift(nameForm(person.public_key, person.name, person.radio_name, "Save name", showCard), make("p", { textContent: `One more step: ${person.name} also needs you as a contact, or their radio can’t read your messages. Skip this if they already have you.` }));
-    parts.push(make("button", { type: "button", className: "secondary", textContent: "Start writing", onclick: () => startDirect(person) }));
-  }
+  parts.unshift(nameForm(person.public_key, person.name, person.radio_name, "Save name", showCard), make("p", { textContent: `One more step: ${person.name} also needs you as a contact, or their radio can’t read your messages. Skip this if they already have you.` }));
+  parts.push(make("button", { type: "button", className: "secondary", textContent: "Start writing", onclick: () => startDirect(person) }));
   parts.push(qrPicture(link, "QR code of your contact card"), ...linkRows(link));
-  openSheet(person ? `${person.name} is added` : "My card", ...parts);
+  openSheet(`${person.name} is added`, ...parts);
 }
 
 function showRemove(c) {
@@ -1892,7 +1892,7 @@ function showRemove(c) {
 }
 
 $("add-person").onclick = () => showAdd();
-$("my-card").onclick = () => showCard();
+$("my-card").onclick = () => (state.radio.public_key ? showShareMe() : showMe());
 
 function startDirect(person) {
   const id = `dm-${person.public_key}`;

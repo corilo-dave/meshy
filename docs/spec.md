@@ -265,6 +265,10 @@ Open it with the button above the chat, which counts the people, at both levels;
 - Someone can be taken off the list, with the words “This only removes your note. They can still read the group.”
 - For a group the owner joined through someone else’s invite, the list starts with only *You* and the names heard.
 
+### Me, and sharing it
+
+Added 30 December 2026, at the owner’s request (`me.js`). *Me* is first among the people at both levels: one’s own name (`my name`, on the device) and the radio’s. *Share who I am* sends `I'm Dave: meshcore://contact/add?…`, an ordinary message that has to fit in one: without the name if need be, and not at all if even the link is too long. A message that is just such a link is drawn as a card, with who it is, the radio and the start of the key. **It proves nothing:** anyone can send any name and key, so adding is always by hand, and a name that the owner gave stays. Someone added from a card still needs the owner as a contact, and the next step says so.
+
 ### Invitations that wait
 
 Added 30 December 2026, at the owner’s request.

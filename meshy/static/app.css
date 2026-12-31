@@ -621,6 +621,11 @@ dd { margin: 0; overflow-wrap: anywhere; }
 .invitation small { color: var(--quiet); }
 .invitation .report-actions { display: grid; grid-template-columns: 1fr 1fr; margin-top: .3rem; }
 .invitation .primary { width: 100%; }
+#me { border-bottom: 1px solid var(--line); }
+#me .who { padding: .6rem 1rem; }
+.contact-card { min-width: 13rem; }
+.contact-card b { font-size: 1.1rem; }
+.my-code[open] { display: grid; gap: .7rem; }
 .who-waits { flex: 1; min-width: 0; padding: 0; border-radius: 0; text-align: left; }
 .who-waits :is(b, small) { display: block; }
 .written { display: grid; gap: .4rem; }

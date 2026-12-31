@@ -23,6 +23,7 @@
 <script src="/static/receipts.js" defer></script>
 <script src="/static/replies.js" defer></script>
 <script src="/static/tell.js" defer></script>
+<script src="/static/me.js" defer></script>
 <script src="/static/links.js" defer></script>
 <script src="/static/radio.js" defer></script>
 <script src="/static/alarm.js" defer></script>
@@ -146,8 +147,9 @@
     <div id="people" hidden>
       <div class="pair">
         <button id="add-person" class="secondary">Add someone</button>
-        <button id="my-card" class="secondary">My card</button>
+        <button id="my-card" class="secondary">Share who I am</button>
       </div>
+      <div id="me"></div>
       <details id="people-fold" class="fold">
         <summary><h2>Contacts</h2> <span class="count"></span></summary>
         <ul id="people-list"></ul>
