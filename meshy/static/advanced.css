@@ -50,9 +50,10 @@
 
 /* What kind of chat it is, at a glance */
 .conversation.with-face { grid-template-columns: auto minmax(0, 1fr) auto; }
-.conversation.with-face > .face { overflow: visible; align-self: center; width: 2.1rem; height: 2.1rem; font-size: .9rem; background: none; border: 1.5px solid var(--edge); color: var(--quiet); }
-.conversation.with-face > .face.many { border-radius: 3px; background: var(--raised); }
-.conversation.with-face > .face.hash { border-color: transparent; font-size: 1.35rem; }
+[data-level=advanced] :is(#list, #home) .face { align-self: center; width: 2.1rem; height: 2.1rem; font-size: .9rem; }
+[data-level=advanced] :is(#list, #home) .face.many { border-radius: .6rem; }
+[data-level=advanced] :is(#list, #home) .face.hash { font-size: 1.2rem; }
+[data-level=advanced] :is(#list, #home) .face.device { border-radius: 3px; background: var(--raised); color: var(--quiet); }
 
 /* Rooms and sensors */
 .face.device { border-radius: 3px; }

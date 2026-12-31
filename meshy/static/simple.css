@@ -26,8 +26,8 @@
 .pigeon-button .double, .pigeon-button:is(:active, :focus-visible) .pigeon:not(.double) { visibility: hidden; }
 .pigeon-button:is(:active, :focus-visible) .double { visibility: visible; }
 @media (hover: hover) {
-  .pigeon-button:hover .pigeon:not(.double) { visibility: hidden; }
-  .pigeon-button:hover .double { visibility: visible; }
+  html:not([data-switched]) .pigeon-button:hover .pigeon:not(.double) { visibility: hidden; }
+  html:not([data-switched]) .pigeon-button:hover .double { visibility: visible; }
 }
 .sky-button { position: absolute; top: 0; right: 0; display: grid; place-items: start end; width: 40px; height: 40px; min-height: 0; padding: 3px 3px 0 0; }
 .sky-button svg { width: 27px; height: 27px; stroke: var(--due); fill: var(--due); fill-opacity: .35; }

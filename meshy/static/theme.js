@@ -15,3 +15,8 @@ const topic = () => (localStorage.getItem("bulletins") === "protest" ? "protest"
 document.documentElement.dataset.bulletins = BULLETINS ? "on" : "off";
 document.documentElement.dataset.topic = topic(); // the pigeons dress for it
 document.querySelector("meta[name=theme-color]").content = THEME === "dark" ? "#14171a" : "#ffffff";
+
+// The level was just changed with the mouse on the pigeon: where that was (switchLevel in simple.js).
+const switchedAt = sessionStorage.getItem("switched at");
+sessionStorage.removeItem("switched at");
+if (switchedAt) document.documentElement.dataset.switched = "";

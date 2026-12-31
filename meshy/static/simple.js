@@ -141,9 +141,21 @@ function pigeonButton(asleep) {
   const words = ADVANCED ? "Back to the basic screen" : "Show the advanced screen";
   const double = pigeon(asleep, ITS_DOUBLE);
   double.classList.add("double");
-  const bird = make("button", { type: "button", className: "pigeon-button", title: words, ariaLabel: words, onclick: () => changeView("level", ADVANCED ? "simple" : "advanced") }, pigeon(asleep), double);
+  const bird = make("button", { type: "button", className: "pigeon-button", title: words, ariaLabel: words, onclick: switchLevel }, pigeon(asleep), double);
   return make("div", { className: "scene" }, bird, skyButton());
 }
+
+/** The page starts again under a mouse that is still on the pigeon. Showing the double at once
+ *  would look like a flicker, so it waits until the mouse has really left (theme.js). */
+function switchLevel(event) {
+  if (event.detail) sessionStorage.setItem("switched at", `${event.screenX} ${event.screenY}`); // not from the keyboard
+  changeView("level", ADVANCED ? "simple" : "advanced");
+}
+addEventListener("pointermove", (event) => {
+  if (!("switched" in document.documentElement.dataset) || event.target.closest?.(".pigeon-button")) return;
+  // Without a real move, this only comes from the page being drawn under the mouse.
+  if (`${event.screenX} ${event.screenY}` !== switchedAt) delete document.documentElement.dataset.switched;
+});
 
 /** The sun by day, the moon by night: pressing it changes the colours. */
 function skyButton() {
@@ -178,7 +190,7 @@ function drawStatusPanels() {
     box.dataset.key = key;
     for (const [name_, on_] of [["ready", ready && !low], ["alarm", Boolean(helping)]]) box.classList.toggle(name_, on_);
     // The way home from anywhere: beside the list, no other button is needed for it.
-    const words = make("button", { type: "button", className: "words", title: helping ? "Read it" : "Home", onclick: helping ? showPeople : goHome }, make("span", { role: "status" }, make("b", { textContent: word }), make("small", { textContent: detail })));
+    const words = make("button", { type: "button", className: "words", title: helping ? "Read it" : ADVANCED ? "My equipment" : "Home", onclick: helping ? showPeople : ADVANCED ? () => openPage("home") : goHome }, make("span", { role: "status" }, make("b", { textContent: word }), make("small", { textContent: detail })));
     const fix = make("button", { type: "button", className: "secondary", textContent: missing ? "Connect my radio" : "Help me fix it", onclick: () => (missing ? showGuide("radio", {}, true) : showGuide(reachable ? "fix" : "unreachable")) });
     box.replaceChildren(words, pigeonButton(!ready), ...(missing || !reachable || (!ready && status !== "connecting") ? [fix] : []));
   }

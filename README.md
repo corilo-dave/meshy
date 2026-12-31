@@ -41,7 +41,7 @@ Meshy needs from the internet. After that it starts Meshy and opens the page, wi
 internet needed. For an icon on the desktop, right-click `start.bat`, choose *Show more
 options*, *Send to*, *Desktop (create shortcut)*, and name it Meshy.
 
-**For the rest of the household,** open *Settings* (*Advanced*: the cog beside *Find a name*; *Basic*: *Everything else*) and choose
+**For the rest of the household,** open *Settings* (*Advanced*: at the top of *My equipment*; *Basic*: *Everything else*) and choose
 *Print emergency instructions*. That is one sheet, filled in with your own radio, address
 and access code, for someone who has never used it. You can add a photo of your radio to it.
 The photo stays in `data` on your PC.
@@ -266,7 +266,7 @@ posts.
 ## A repeater you look after
 
 *Advanced* opens with *My equipment*: your radios, the figures and live traffic of the active one, and
-your repeaters and sensors. The button beside *Find a name* leads back to it. There, press *Manage a repeater*, and log in
+your repeaters and sensors. Pressing *Ready*, at the top left, leads back to it. There, press *Manage a repeater*, and log in
 with its admin password. Then you can check its battery, noise and traffic, see whom it hears,
 make it announce itself, set its clock, change its name, place and transmit power, stop or start
 repeating, and restart it. It all goes over the air, so your radio must be able to reach it, and

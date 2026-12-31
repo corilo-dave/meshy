@@ -400,6 +400,8 @@ nav button:focus-visible { outline-offset: -3px; }
 #people > #people-now { border-bottom: 1px solid var(--line); }
 #home :is(#home-news, #active-title):empty, #home-body:empty { display: none; }
 #home header h2 { flex: 1; }
+#open-settings { display: flex; align-items: center; gap: .5rem; margin-right: .5rem; }
+#open-settings svg { width: 1.2rem; height: 1.2rem; }
 #home h2 { font-size: 1.2rem; }
 #home h3 { font-size: 1.2rem; }
 .pigeon { width: 6.4rem; height: auto; stroke: none; overflow: visible; }

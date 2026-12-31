@@ -489,8 +489,6 @@ function followAddress() {
   if (homing || peopling || setting || guiding || id?.startsWith("bulletin-")) id = null;
   for (const [name, open] of [["setting", setting], ["homing", homing], ["peopling", peopling], ["reading", Boolean(reading)], ["chatting", Boolean(id)]]) $("app").classList.toggle(name, open);
   showGuidePane(guiding);
-  $("open-settings").ariaPressed = String(setting);
-  $("open-radio").ariaPressed = String(homing);
   if (peopling) showList("people");
   drawPanels();
   drawSettings();
@@ -1496,12 +1494,11 @@ function showList(name) {
   }
 }
 $("leave-home").onclick = leaveHome;
-$("open-settings").onclick = () => ($("app").classList.contains("setting") ? goHome() : openPage("settings"));
-$("open-radio").onclick = () => openPage("home");
+$("open-settings").onclick = () => openPage("settings");
 startTell();
 $("open-guide").onclick = () => showGuide();
 $("close-guide").onclick = closeGuide;
-$("close-settings").onclick = goHome;
+$("close-settings").onclick = () => (ADVANCED ? openPage("home") : goHome()); // where its button is
 placeButtons();
 $("more-primer").onclick = showPrimer;
 $("filter-far").append(...[["", "Any distance"], ...[1, 5, 10, 25, 50, 100].map((km) => [km, `Within ${km} km`])].map(([value, textContent]) => make("option", { value, textContent })));
@@ -1684,7 +1681,8 @@ function personRow(p) {
   const recent = p.last_heard && now() - p.last_heard < DAY;
   const row = make(
     "button",
-    { className: "conversation", onclick: () => startDirect(p) },
+    { className: "conversation with-face", onclick: () => startDirect(p) },
+    badgeFor("people", p.name || "?"),
     make("span", { className: "name" }, ...withRadio(p.name || "No name", p.radio_name)),
     make("span", { className: "when" }, ...(p.hops === null || !ADVANCED ? [] : route(p.hops))),
     make("span", { className: `last${recent ? " recent" : ""}`, textContent: heardWords(p) }),
@@ -1758,7 +1756,8 @@ function foundRow(p) {
       button.disabled = false;
     }
   };
-  return make("li", { className: "found" }, make("div", {}, make("b", { textContent: p.name }), about), button);
+  const face = p.type === 1 ? badgeFor("people", p.name) : deviceFace(p.type === 3 ? "room" : "sensor");
+  return make("li", { className: "found" }, face, make("div", {}, make("b", { textContent: p.name }), about), button);
 }
 
 // The parts of the People list open and close. Each device remembers which are open.
