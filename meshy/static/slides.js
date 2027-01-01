@@ -13,6 +13,9 @@ if (settingUp) document.querySelector("header a").textContent = "Skip to setting
 // enough after the story.
 const { onward, onwardWords, short } = document.body.dataset;
 const enough = settingUp && Boolean(short);
+// On the page on the web (tools/make_site.py) there is no Meshy to go back to, or to try.
+const onWeb = Boolean(document.documentElement.dataset.site);
+const HOME = onWeb ? "index.html" : "/";
 const TRY = "Try it with pretend people";
 
 if (localStorage.getItem("theme") === "dark") document.documentElement.dataset.theme = "dark";
@@ -47,7 +50,7 @@ $("back").onclick = () => show(at - 1);
 $("next").onclick = () => {
   if (at < slides.length - 1) return show(at + 1);
   if (enough) sessionStorage.setItem("open guide", "pretend");
-  location.href = enough ? "/" : onward ?? "/";
+  location.href = enough ? HOME : onward ?? HOME;
 };
 $("full").hidden = !document.fullscreenEnabled; // an iPhone has none
 $("full").onclick = () => $("stage").requestFullscreen().catch(() => {});
@@ -110,7 +113,7 @@ function tellStory() {
     return button;
   };
   const home = settingUp ? "Set up my two-way radio" : "Back to Meshy";
-  $("story").append(...panels, element("div", "story-end", ...(enough ? [end(TRY, true, "/", "pretend"), end(home, false, "/"), end(onwardWords, false, onward)] : short && !sessionStorage.getItem("offline") ? [end(TRY, true, "/", "pretend"), end(onwardWords, false, onward), end(home, false, "/")] : onward ? [end(onwardWords, true, onward), end(home, false, "/")] : [end(home, true, "/")])));
+  $("story").append(...panels, element("div", "story-end", ...(enough ? [end(TRY, true, HOME, "pretend"), end(home, false, HOME), end(onwardWords, false, onward)] : short && !onWeb && !sessionStorage.getItem("offline") ? [end(TRY, true, HOME, "pretend"), end(onwardWords, false, onward), end(home, false, HOME)] : onward ? [end(onwardWords, true, onward), end(home, false, HOME)] : [end(home, true, HOME)])));
   const size = () => {
     for (const [part, [x, y, width, height]] of windows) {
       const scale = $("story").clientWidth / width;

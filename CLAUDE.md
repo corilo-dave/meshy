@@ -2,7 +2,8 @@
 
 - `docs/spec.md` is the plan and the record of decisions. Most of it is built; it says
   what is not. Keep it, the README, the primer and the guide in the app, and the printed
-  sheet (`card.html`) and the slideshows (`slides.html`, `meshy.html`) true when something changes.
+  sheet (`card.html`), the slideshows (`slides.html`, `meshy.html`) and the page on the web
+  (`site/index.html`) true when something changes.
 - `docs/feedback.md` holds the owner’s feedback and your replies. After pulling, look there for
   points marked `new`, and set the status and write a reply as you work on them.
 - `docs/ideas.md` holds ideas for later. Add the owner’s there when they come up, and take one out
