@@ -261,6 +261,22 @@ def test_a_preview_that_was_replaced_meanwhile_still_installs(meshy, github, mon
     assert started and not meshy.overview()["problem"]
 
 
+def test_tidying_up_leaves_an_update_alone_that_just_began(meshy, github, monkeypatch):
+    monkeypatch.setattr(updates, "FIRST_LOOK", 0)
+    (meshy.root / "update").mkdir()
+
+    async def script(doing):
+        meshy._doing = doing
+        task = asyncio.create_task(meshy._keep_looking())
+        await asyncio.sleep(0.3)
+        task.cancel()
+
+    asyncio.run(script("downloading"))
+    assert (meshy.root / "update").exists()
+    asyncio.run(script(""))
+    assert not (meshy.root / "update").exists()
+
+
 def test_nothing_to_install(meshy):
     with pytest.raises(Refused):
         meshy.install()

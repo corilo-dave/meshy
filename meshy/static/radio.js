@@ -106,13 +106,13 @@ const activateButton = (r, className = "primary") => doing(make("button", { type
 /** Connects to a radio that is not active, to see and change its settings. */
 async function visitRadio(r) {
   const close = $("sheet");
-  openSheet(`Set up ${radioName(r)}`, make("p", { className: "looking", role: "status", textContent: "Connecting to it. This can take a minute…" }));
+  openSheet(`Set up ${radioName(r)}`, make("p", { className: "looking", role: "status", textContent: "Connecting to it. This can take a minute…" }), ...removeChoice(r)); // without waiting: it may be gone
   const waiting = $("sheet-body").firstChild;
   try {
     const radio = await api("GET", `/radios/${r.id}/settings`);
     if (close.open && waiting.isConnected) showRadioSettings(radio);
   } catch (error) {
-    if (waiting.isConnected) waiting.replaceWith(make("p", { className: "warning", textContent: error.message }), other("Try again", () => visitRadio(r)), ...removeChoice(r));
+    if (waiting.isConnected) waiting.replaceWith(make("p", { className: "warning", textContent: error.message }), other("Try again", () => visitRadio(r)));
   }
 }
 

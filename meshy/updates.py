@@ -153,6 +153,7 @@ def try_it(folder: Path) -> None:
         words, cwd=folder, capture_output=True, timeout=120, creationflags=NO_WINDOW
     )
     if done.returncode:
+        log.warning("It said: %s", done.stderr.decode(errors="replace").strip()[-500:])
         raise ValueError("The new version does not start on this computer.")
 
 
@@ -268,7 +269,8 @@ class Updates:
     async def _keep_looking(self) -> None:
         await asyncio.sleep(FIRST_LOOK)
         # What the last update left. By now nobody needs to go back to it.
-        await asyncio.to_thread(shutil.rmtree, self.root / "update", True)
+        if not self._doing:  # or else an update that somebody started at once would lose its files
+            await asyncio.to_thread(shutil.rmtree, self.root / "update", True)
         while True:
             if self.wanted and not self._doing:
                 await self.look()

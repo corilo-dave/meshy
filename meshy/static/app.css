@@ -617,7 +617,7 @@ dialog h2 { flex: 1; font-size: 1.4rem; overflow-wrap: anywhere; }
 .choice:last-child { border-bottom: 0; }
 /* Filled from left to right for as long as it is held: HOLD_FOR in base.js. This is how one sees
    how far it is, so it also moves where less motion is wanted. */
-.hold { position: relative; isolation: isolate; overflow: hidden; margin-top: .7rem; padding: .7rem 1rem; border: 1.5px solid var(--edge) !important; border-radius: var(--round); touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.hold { position: relative; isolation: isolate; overflow: hidden; margin-top: .7rem; padding: .7rem 1rem; border: 1.5px solid var(--edge) !important; border-radius: var(--round); touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .hold::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--held); transform: scaleX(0); transform-origin: left; transition: transform .25s ease-out; }
 .hold.holding::before { transform: none; transition: transform 3s linear; }
 .hold.holding { border-color: var(--rose) !important; }

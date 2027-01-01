@@ -240,7 +240,10 @@ function holdChoice(title, about, action) {
   };
   button.onpointerdown = (event) => event.button === 0 && start();
   button.onpointerup = button.onpointerleave = button.onpointercancel = button.onblur = stop;
-  button.oncontextmenu = (event) => event.preventDefault(); // a phone's menu for a long press
+  // On a phone a finger never keeps still. Without these, that would scroll and end the press, or
+  // bring up a menu.
+  button.addEventListener("touchstart", (event) => event.cancelable && event.preventDefault(), { passive: false });
+  button.oncontextmenu = (event) => event.preventDefault();
   button.onkeydown = (event) => {
     if (event.key !== " " && event.key !== "Enter") return;
     event.preventDefault();
