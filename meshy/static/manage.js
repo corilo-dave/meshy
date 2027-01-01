@@ -56,7 +56,7 @@ const personToManage = (p) => managedRow({ face: badgeFor("people", p.name || "?
 function chatToManage(c) {
   const group = c.channel_kind === "private";
   const invite = make("button", { type: "button", className: "plain", textContent: "Invite", ariaLabel: `Invite someone to ${c.title}`, onclick: () => showInvite(c) });
-  return managedRow({ face: badgeFor(group ? "groups" : "channels", c.title), name: c.title, about: isMine(c.id) ? "In your circle" : group ? "Only people you invite" : "Anyone can read it" }, "Leave",
+  return managedRow({ face: badgeFor(group ? "groups" : "channels", c.title, c.id), name: c.title, about: isMine(c.id) ? "In your circle" : group ? "Only people you invite" : "Anyone can read it" }, "Leave",
     `${isMine(c.id) ? "It is in your circle, and would no longer hear your check-ins. " : ""}${group ? "You need a new invitation to come back." : "You can join again at any time."}`, () => api("DELETE", `/channels/${c.id}`), ...(group ? [invite] : []));
 }
 
@@ -80,19 +80,25 @@ function drawFound() {
   const known = text ? state.people.contacts.filter(matches).slice(0, 4) : [];
   box.replaceChildren(
     ...(known.length ? [quiet(`You have ${listed.format(known.map((p) => p.name))} already.`)] : []),
-    ...(heard.length ? [quiet("Heard by your radio:"), make("ul", {}, ...heard.map(foundRow))] : known.length ? [] : [
+    ...(heard.length ? [make("h3", { textContent: "Nearby radios" }), quiet("Your radio heard these announce themselves."), make("ul", {}, ...heard.map(foundRow))] : known.length ? [] : [
       ...(text ? [make("p", { className: "looking", role: "status", textContent: `Listening for “${text}”…` })] : []),
       quiet("Ask them to press “Announce my radio” in Meshy, or Advert in the MeshCore app. They appear here as soon as your radio hears them.")]));
 }
 
+/** Something more that one can open: a bar with an arrow, which looks like it can be pressed. */
+const reveal = (title, ...content) => make("details", { className: "reveal" }, make("summary", { textContent: title }), make("div", {}, ...content));
+
 function addGroups() {
   const name = field("Name of a new group", { required: true, autocapitalize: "sentences", placeholder: "Such as: Family" });
+  const joining = field("Its name", { required: true, autocapitalize: "sentences" });
+  const key = field("Its key", { required: true, placeholder: "32 characters", autocomplete: "off", autocapitalize: "off", spellcheck: false });
   return [sheetForm("Make the group", [name.row], () => api("POST", "/channels", { kind: "private", name: name.input.value }), async (made) => {
     name.input.value = "";
     await reload().catch(() => {});
     drawManaged();
     showInvite(chatBy(made.id));
-  }), choice("Join one with a key", "Somebody gave you its name and key", () => showPrivate(true))];
+  }), reveal("Join with a key", quiet("For a group that somebody else made. They give you its name and its key."),
+    sheetForm("Join the group", [joining.row, key.row], () => api("POST", "/channels", { kind: "private", name: joining.input.value, key: key.input.value }), joined))];
 }
 
 function addChannels() {
@@ -102,5 +108,12 @@ function addChannels() {
     await reload().catch(() => {});
     drawManaged();
     toast(`You are in ${made.title}.`);
-  }), choice("Which are in use near me?", "Those that your radio overheard", showJoin)];
+  }), nearbyChannels()];
+}
+
+/** It is read when it is opened, and follows what the radio hears. */
+function nearbyChannels() {
+  const box = reveal("Nearby channels", quiet("Open channels that your radio overheard others using."), make("div", { className: "nearby" }, quiet("Listening…")));
+  box.ontoggle = () => box.open && refreshNearby();
+  return box;
 }

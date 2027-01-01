@@ -97,11 +97,7 @@ function drawPlaces() {
 
 /** On a narrow page the form takes the place of the circle while one writes (the owner's wish: the
  *  circle is what one sees, and it says what became of the last message). */
-function startWriting(label) {
-  if (label === "help") {
-    quickLabel = label;
-    chosenLabel = tellLoud = true; // in sight, as when one chooses the label
-  }
+function startWriting() {
   told = null;
   $("tell-labels").hidden = true;
   $("my-circle").classList.add("writing");

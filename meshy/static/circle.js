@@ -137,7 +137,7 @@ function nodePanel(node, foldable = false) {
       make("small", { textContent: facts(p) }));
   };
   const box = make("section", { className: "node", data: { node: node.id } },
-    make("header", {}, badgeFor(person ? "people" : "groups", node.title, person ? node.id.slice(3, 19) : undefined), make("div", {}, bold(node.title), make("small", { textContent: person && !node.message ? "One person" : `${person ? "One person" : "Group"} · ${nodeWords(node)}` })),
+    make("header", {}, badgeFor(person ? "people" : "groups", node.title, person ? node.id.slice(3, 19) : node.id), make("div", {}, bold(node.title), make("small", { textContent: person && !node.message ? "One person" : `${person ? "One person" : "Group"} · ${nodeWords(node)}` })),
       ...(foldable ? [make("button", { type: "button", className: "icon", ariaLabel: "Close", data: { focus: "close node" }, onclick: () => showNode(null) }, lineIcon("M6 6l12 12M18 6L6 18"))] : [])),
     ...(nodeMeaning(node) ? [quiet(nodeMeaning(node))] : []),
     ...(person ? (facts(node.people[0]) ? [quiet(facts(node.people[0]))] : []) : node.people.length ? [make("ul", {}, ...node.people.map(row))] : []),
@@ -199,7 +199,7 @@ function circlePicker(changed = () => {}) {
         draw_();
         changed();
       };
-      return make("label", { className: "switch" }, input, badgeFor(kind, name, kind === "people" ? id.slice(3, 19) : undefined), make("span", {}, bold(name), make("small", { textContent: about })));
+      return make("label", { className: "switch" }, input, badgeFor(kind, name, kind === "people" ? id.slice(3, 19) : id), make("span", {}, bold(name), make("small", { textContent: about })));
     };
     const part = (title, about, rows, none) => [make("h3", { textContent: title }), quiet(rows.length ? about : none), ...rows];
     const n = myCircle().length;
@@ -257,7 +257,7 @@ function circlePicture(circle, tagged = false, tell = null) {
   const box = make("div", { className: `circle ${state_}${complete ? " whole" : ""}${points.length > 5 || !id ? " large" : ""}${points.length > 8 ? " crowd" : ""}`, data: { id } }, ringOf(circle));
   points.forEach((p, i) => {
     const what = p.node ? `${p.name}: ${nodeWords(p.node)}. Show more` : p.me ? "You" : !p.in ? `${p.name}, invited but not heard here yet` : waiting ? `${p.name}, ${p.got ? "got it" : "has not confirmed yet"}` : p.name;
-    const face = p.more ? make("span", { className: "face", textContent: `+${p.more}` }) : badgeFor(p.node && !p.public_key ? "groups" : "people", p.name, p.me ? "me" : p.public_key?.slice(0, 16));
+    const face = p.more ? make("span", { className: "face", textContent: `+${p.more}` }) : badgeFor(p.node && !p.public_key ? "groups" : "people", p.name, p.me ? "me" : p.public_key?.slice(0, 16) ?? p.node?.id);
     const button = make("button", { type: "button", className: `point${p.in ? "" : " faint"}${waiting && !p.me ? (p.arrived ? " got arrived" : p.got ? " got" : p.in ? " waits" : "") : ""}`, title: p.me || p.more || p.node ? what : `${what}. Write to them`, ariaLabel: p.me || p.more || p.node ? what : `${what}. Write to them`, data: { focus: `point ${id} ${p.public_key ?? p.name}` }, onclick: () => pressPoint(circle, p) }, face, make("small", {}, p.me ? "Me" : p.name, ...(p.node ? [make("em", { textContent: nodeWords(p.node) })] : [])));
     if (p.node) button.ariaExpanded = String(openNode === p.node.id);
     const [x, y] = spotOn(90 + i * step);
@@ -337,7 +337,6 @@ function drawCircles() {
       ...(message ? [make("p", { className: "last-told" }, `“${labelInWords(writerOf(message.text).words)}”`, make("small", { textContent: ago(message.at) }))] : ADVANCED ? [quiet("Nothing sent to them in the last three days.")] : []),
       ...(ADVANCED ? [] : [make("div", { className: "circles one" }, circlePicture(main, false, () => startWriting()))]),
       make("div", { className: "write-tools" },
-        make("button", { type: "button", className: "write-help", data: { focus: "write help" }, onclick: () => startWriting("help") }, signIcon("help"), "I need help"),
         make("button", { type: "button", className: "secondary write", textContent: "Write a message", data: { focus: "write" }, onclick: () => startWriting() })),
       ...(several && !ADVANCED && !openNode ? [quiet("Press a group or a person to see who got it.")] : []),
       ...shown_.map((node) => nodePanel(node, several && !ADVANCED)), help);

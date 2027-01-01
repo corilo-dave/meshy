@@ -113,17 +113,6 @@ function joined(channel, region) {
   if (region) toast(REGION);
 }
 
-function showJoin() {
-  const name = field("Channel name", { placeholder: "Such as: #hiking", required: true });
-  openSheet(
-    "Join a channel",
-    sheetForm("Join", [name.row, quiet("Anyone who knows the name can read this channel. Capital letters matter.")],
-      () => api("POST", "/channels", { kind: "hashtag", name: name.input.value }), joined),
-    make("div", { className: "nearby" }, quiet("Listening…")),
-  );
-  refreshNearby();
-}
-
 /** Open channels that the radio heard someone use. Drawn only while the sheet shows them. */
 async function refreshNearby(known) {
   const box = $("guide-body").querySelector(".nearby") ?? ($("sheet").open ? $("sheet-body").querySelector(".nearby") : null);
@@ -163,14 +152,10 @@ async function refreshNearby(known) {
   if (focused) box.querySelector("input").focus();
 }
 
-function showPrivate(hasKey) {
+function showPrivate() {
   const name = field("Group name", { required: true, autocapitalize: "sentences" });
-  const key = field("Key", { required: hasKey, placeholder: "32 characters" });
-  const fields = hasKey ? [name.row, key.row] : [name.row, quiet("Afterwards, open the group’s menu and choose Invite someone.")];
-  openSheet(
-    hasKey ? "Join a private group" : "Create a private group",
-    sheetForm(hasKey ? "Join" : "Create", fields,
-      () => api("POST", "/channels", { kind: "private", name: name.input.value, ...(hasKey && { key: key.input.value }) }), joined),
-  );
+  openSheet("Create a private group",
+    sheetForm("Create", [name.row, quiet("Afterwards, open the group’s menu and choose Invite someone.")],
+      () => api("POST", "/channels", { kind: "private", name: name.input.value }), joined));
   name.input.focus();
 }

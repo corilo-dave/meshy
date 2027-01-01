@@ -13,6 +13,27 @@ The owner’s feedback reaches the coding agent here, and the agent answers here
 - New feedback goes on top, as a new dated section. This file is public: no names, places,
   radio names, codes or keys.
 
+## 31 December 2026: groups, and the pages to manage them
+
+1. Remove the *I need help* button. A message with the right label is enough.
+    - **Status:** done
+    - **Reply:** Gone. The label is still the first in the list, and still turns the alarm on.
+2. Tell people from groups better in the circle: a person is a circle, a group perhaps a set of circles.
+    - **Status:** done
+    - **Reply:** A group is now three small circles with faces of people in it, everywhere: in the circle, in the lists and on the pages to manage them. Empty circles mean that fewer people were heard there.
+3. “Which are in use near me?” should clearly be a toggle, perhaps called “Nearby radios”, with a sentence inside that explains it.
+    - **Status:** done
+    - **Reply:** A bar with an arrow that opens in place. What it lists are channels and not radios, so it is called *Nearby channels*. The radios that yours heard announce themselves are on the page for people, which now has that title and sentence.
+4. For groups, the toggle is “Join with a key”, and opens the fields and a button.
+    - **Status:** done
+    - **Reply:** Done, in the same way.
+
+## 31 December 2026: connecting a radio on a second computer
+
+1. It was hard to get the radio connected, though the same one was seen without trouble the day before.
+    - **Status:** question
+    - **Reply:** Not reproduced: the radio was not in reach of the computer that I can test on. Two faults found and fixed that fit. The search left out a radio if Windows missed its name. And after a reset or new firmware, Windows kept an old pairing that no longer worked, and Meshy never offered to make a new one; now there is *Pair it again*. If no radio answers, the page also says that another computer or phone may hold it, and whether Bluetooth works at all. What did the screen say when it failed?
+
 ## 31 December 2026: an alarm without a message
 
 1. The phone sometimes sounds the alarm, and not in response to a message.
