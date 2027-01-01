@@ -3,6 +3,8 @@
 - `docs/spec.md` is the plan and the record of decisions. Most of it is built; it says
   what is not. Keep it, the README, the primer and the guide in the app, and the printed
   sheet (`card.html`) and the slideshows (`slides.html`, `meshy.html`) true when something changes.
+- `docs/feedback.md` holds the owner’s feedback and your replies. After pulling, look there for
+  points marked `new`, and set the status and write a reply as you work on them.
 - Say “two-way radio” where someone new first meets it, and “(a transceiver)” once. After
   that, “the radio”. In the two slideshows and the first steps of setting up, always say
   “two-way radio”: for many people a radio only plays music.
