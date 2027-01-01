@@ -9,9 +9,9 @@
   once it is built.
 - The laptop on its battery comes first. Never make anything that matters in an emergency depend on
   Wi-Fi or a phone.
-- Say “two-way radio” where someone new first meets it, and “(a transceiver)” once. After
-  that, “the radio”. In the two slideshows and the first steps of setting up, always say
-  “two-way radio”: for many people a radio only plays music.
+- Say “two-way radio” where someone new first meets it, and “(a transceiver)” once. In the
+  slideshows and the first steps of setting up, say it first and most of the time: for many people a
+  radio only plays music. Where it is clear, “the radio” is fine (the owner relaxed this).
 - Commit and push to `staging` freely. Merge to `main` only when the owner asks,
   through a pull request with a merge commit. GitHub runs checks and builds the
   download (`tools/package.py`). Once all checks pass, a push to `main` publishes it as the

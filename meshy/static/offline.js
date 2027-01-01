@@ -58,7 +58,7 @@ async function keepPages() {
   if (keeping || localStorage.getItem("kept pages") === PAGE_VERSION) return;
   keeping = true;
   for (const name of HELP_PICTURES) helpPicture(name).loading = "eager";
-  for (const page of ["/slides", "/meshy"]) {
+  for (const page of ["/story", "/slides", "/meshy"]) {
     const frame = make("iframe", { src: page, tabIndex: -1, className: "kept-page" });
     frame.ariaHidden = "true";
     const opened = () => new Promise((done, failed) => {
@@ -150,9 +150,7 @@ const offlineHelp = () => [
     choice("The power is out", "What to switch off, and what to keep", () => showGuide("powerOut")),
     choice("Use the radio with this phone", "If the computer doesn’t work at all", () => showGuide("withoutPC")),
     choice("All about Meshy", "How it works, and what it does for you", () => showGuide("start"))),
-  make("div", { className: "covers" },
-    slidesCover("cover-pigeons", "When the pigeons fly", "How a message gets through when phones and the internet are down", "/slides"),
-    slidesCover("cover-circle", "Meshy completes the circle", "What Meshy does for your family and your neighbours", "/meshy"))];
+  make("div", { className: "covers" }, storyCover())];
 
 function drawOffline() {
   const box = $("offline-box");

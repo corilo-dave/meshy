@@ -24,6 +24,15 @@ The owner’s feedback reaches the coding agent here, and the agent answers here
 3. The slideshows might work better as a vertical scroller on phones.
     - **Status:** done
     - **Reply:** Yes: the small words on a slide were about 6 pixels high on a phone. Held upright, it is now a story to scroll, with a title, one line and a picture each, and *Tell me more* for the rest.
+4. Build the short story of seven steps.
+    - **Status:** done
+    - **Reply:** *The night the lights went out*: the phones are dead, one two-way radio still works, Ana writes once, it flies from roof to roof, Grandma June got it, and it is your turn. First under *Help*, and the welcome for whoever sets Meshy up. The two slideshows are below it, *To know more*.
+5. How does this fit in with setting up? Someone may want to be walked through it before setting anything up.
+    - **Status:** done
+    - **Reply:** The welcome now offers three things, one after the other or whichever one likes: see what it is for (the story), try it with pretend people, and set up your own. Trying it is new: a bar at the top leads through three short steps in the simulation, and nothing is sent.
+6. “Two-way radio” need not be said every time, as long as it is clear most of the time.
+    - **Status:** done
+    - **Reply:** Changed in the rules for this project, and the test allows it. The story now says “One small radio still works”.
 
 ## 31 December 2026: Meshy without the computer
 

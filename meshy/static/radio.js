@@ -138,8 +138,12 @@ function drawRadioBar() {
 }
 
 /** Everyone at home sees the simulation. With a real radio, a page asks first (setup.js). */
-const lookAround = (on) => api("PUT", "/look-around", { marked: on });
-const lookChoice = () => choice("Just look around", "A simulation with pretend people. Nothing is sent, and you can leave it at any time", () => lookAround(true).catch((error) => toast(error.message)));
+const lookAround = (on) => {
+  if (on) startTour(); // tour.js
+  else sessionStorage.removeItem("tour");
+  return api("PUT", "/look-around", { marked: on });
+};
+const lookChoice = () => choice("Try it with pretend people", "Three short steps, and then look around. Nothing is sent, and you can leave at any time", () => lookAround(true).catch((error) => toast(error.message)));
 
 function showRadios() {
   openSheet(state.radios.length > 1 ? "Your radios" : "Your radio", make("div", { className: "radio-cards" }, ...radioCards()),

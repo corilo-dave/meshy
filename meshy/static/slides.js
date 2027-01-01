@@ -9,7 +9,11 @@ let at = 0;
 // Meshy goes on where one left it: watchSlides in setup.js.
 const settingUp = sessionStorage.getItem("open guide") === "radio";
 if (settingUp) document.querySelector("header a").textContent = "Skip to setting up";
-const { onward, onwardWords } = document.body.dataset; // the first slideshow leads to the second
+// The story leads to the first slideshow, and that to the second. But whoever is setting up has seen
+// enough after the story.
+const { onward, onwardWords, short } = document.body.dataset;
+const enough = settingUp && Boolean(short);
+const TRY = "Try it with pretend people";
 
 if (localStorage.getItem("theme") === "dark") document.documentElement.dataset.theme = "dark";
 
@@ -26,7 +30,7 @@ function show(number) {
   $("words").replaceChildren(...slides[at].querySelector(".words").cloneNode(true).children);
   $("count").textContent = `${at + 1} of ${slides.length}`;
   $("back").disabled = at === 0;
-  $("next").textContent = at < slides.length - 1 ? "Next" : onwardWords ? onwardWords : settingUp ? "Set up my two-way radio" : "Back to Meshy";
+  $("next").textContent = at < slides.length - 1 ? "Next" : enough ? TRY : onwardWords ? onwardWords : settingUp ? "Set up my two-way radio" : "Back to Meshy";
   history.replaceState(null, "", `#${at + 1}`);
 }
 
@@ -40,7 +44,11 @@ function fit() {
 }
 
 $("back").onclick = () => show(at - 1);
-$("next").onclick = () => (at < slides.length - 1 ? show(at + 1) : (location.href = onward ?? "/"));
+$("next").onclick = () => {
+  if (at < slides.length - 1) return show(at + 1);
+  if (enough) sessionStorage.setItem("open guide", "pretend");
+  location.href = enough ? "/" : onward ?? "/";
+};
 $("full").hidden = !document.fullscreenEnabled; // an iPhone has none
 $("full").onclick = () => $("stage").requestFullscreen().catch(() => {});
 
@@ -93,12 +101,16 @@ function tellStory() {
     const no911 = slide.querySelector(".n911");
     return element("article", `panel ${slide.className}`, ...titles.map((one) => one.cloneNode(true)), ...(sub ? [sub.cloneNode(true)] : []), part, ...(no911 ? [no911.cloneNode(true)] : []), more);
   });
-  const end = (words, first, address) => {
+  const end = (words, first, address, step) => {
     const button = element("button", first ? "first" : "", words);
-    button.onclick = () => (location.href = address);
+    button.onclick = () => {
+      if (step) sessionStorage.setItem("open guide", step); // Meshy goes on there
+      location.href = address;
+    };
     return button;
   };
-  $("story").append(...panels, element("div", "story-end", ...(onward ? [end(onwardWords, true, onward), end(settingUp ? "Set up my two-way radio" : "Back to Meshy", false, "/")] : [end(settingUp ? "Set up my two-way radio" : "Back to Meshy", true, "/")])));
+  const home = settingUp ? "Set up my two-way radio" : "Back to Meshy";
+  $("story").append(...panels, element("div", "story-end", ...(enough ? [end(TRY, true, "/", "pretend"), end(home, false, "/"), end(onwardWords, false, onward)] : short && !sessionStorage.getItem("offline") ? [end(TRY, true, "/", "pretend"), end(onwardWords, false, onward), end(home, false, "/")] : onward ? [end(onwardWords, true, onward), end(home, false, "/")] : [end(home, true, "/")])));
   const size = () => {
     for (const [part, [x, y, width, height]] of windows) {
       const scale = $("story").clientWidth / width;

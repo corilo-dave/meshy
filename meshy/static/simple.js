@@ -37,7 +37,7 @@ function drawStart() {
   box.append(make("h2", { textContent: "Start with your two-way radio" }),
     say("Meshy sends your messages from radio to radio, without phone network or internet. So first it needs a two-way radio (a transceiver): one that sends as well as it listens."),
     big("Set up my two-way radio", beginSetup),
-    make("div", {}, lookChoice()));
+    make("div", {}, choice("What is this for?", "One family’s evening, in a minute", () => watchSlides("radio", "/story")), lookChoice()));
 }
 
 const latestFirst = (a, b) => (b.at ?? 0) - (a.at ?? 0) || a.name.localeCompare(b.name);

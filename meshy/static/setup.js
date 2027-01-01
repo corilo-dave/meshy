@@ -63,9 +63,9 @@ const ownDevice = (role, more) => steps(
 const countWords = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
 /** The slideshow is a page of its own (slides.html). Afterwards the guide opens at this step. */
-function watchSlides(step) {
+function watchSlides(step, page = "/slides") {
   sessionStorage.setItem("open guide", step);
-  openSlides("/slides");
+  openSlides(page);
 }
 // If the browser kept this page as it was, it is still at the right place.
 addEventListener("pageshow", (event) => event.persisted && sessionStorage.removeItem("open guide"));
@@ -79,17 +79,21 @@ const RADIO_STEPS = {
   welcome: {
     title: "Welcome to Meshy",
     draw: () => [
-      make("div", { className: "worked" }, pigeon(), make("div", {}, bold("When the pigeons fly"), say("How messages get through when phones and the internet are down."))),
-      say("New to this? A short slideshow explains it with pigeons, and a second one shows what Meshy does for you and your people. Then we set up your two-way radio."),
-      big("Watch the slideshow", () => {
+      helpPicture("cover-story"),
+      say("New to this? See what it is for, try it, and then set up your own. Or begin where you like."),
+      big("Show me what it’s for, in one minute", () => {
         welcomed();
-        watchSlides("radio");
+        watchSlides("radio", "/story");
       }),
-      other("Go straight to setting up", () => {
+      other("Let me try it with pretend people", () => {
+        welcomed();
+        guideTo("pretend");
+      }),
+      other("Set up my two-way radio", () => {
         welcomed();
         guideTo("radio");
       }),
-      quiet("You find both again under Help."),
+      quiet("You find all of this again under Help."),
     ],
   },
   radio: {
@@ -102,17 +106,18 @@ const RADIO_STEPS = {
         choice("My two-way radio is new, or ran something else", "Meshy leads you through it. This part needs the internet", () => guideTo("flash", { ...trip(data), fresh: true })),
         choice("I have no two-way radio yet", "What to look for", () => guideTo("buy", trip(data))),
         ...(data.restore ? [] : [choice("My radio broke, or is lost", "A new one can take its place", () => guideTo("broken", trip(data)))]),
-        ...(state.looking_around ? [] : state.radios.some((r) => r.key) ? [choice("A simulated radio", "A pretend neighbourhood with groups, people and channels, to try things", () => guideTo("pretend"))] : [lookChoice()])),
+        ...(state.looking_around ? [] : state.radios.some((r) => r.key) ? [choice("Try it with pretend people", "A pretend neighbourhood with groups and channels, in place of your radio for a while", () => guideTo("pretend"))] : [lookChoice()])),
     ],
   },
   /** With a real radio it takes that one's place for a while, for everyone. So it asks first. */
   pretend: {
     part: "radio",
-    title: "Try a simulated radio?",
+    title: "Try it with pretend people",
     draw: () => [
-      say("It has five groups with many people in them, open channels, repeaters, a room and a sensor. They answer you, and nothing is really sent."),
-      make("p", { className: "warning", textContent: `Meanwhile ${state.radio.name || "your own radio"} is not connected, for everyone at home. Its new messages wait on the radio, and a call for help sounds no alarm.` }),
-      doing(big("Start the simulation"), () => lookAround(true)),
+      say("A bar at the top leads you through three short steps: tell your circle that you are all right, see who got it, and answer somebody."),
+      say("Nothing is really sent. Afterwards you can look around: there are groups, channels and bulletins, and everybody answers."),
+      ...(noRadio() ? [] : [make("p", { className: "warning", textContent: `Meanwhile ${state.radio.name || "your own radio"} is not connected, for everyone at home. Its new messages wait on the radio, and a call for help sounds no alarm.` })]),
+      doing(big("Start"), () => lookAround(true)),
       quiet("Press Leave at the top to go back. It also ends by itself after an hour, or when Meshy restarts. Nothing of it is kept."),
     ],
   },

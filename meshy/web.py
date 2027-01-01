@@ -51,7 +51,8 @@ STATIC = Path(__file__).parent / "static"
 # Windows can be set up to give these another type, and then browsers refuse them.
 mimetypes.add_type("text/javascript", ".js")
 mimetypes.add_type("text/javascript", ".mjs")
-KEPT = ("index.html", "slides.html", "meshy.html")  # a browser opens these for a month by itself
+# A browser opens these for a month by itself.
+KEPT = ("index.html", "story.html", "slides.html", "meshy.html")
 LOGIN_TRIES = 5
 LOGIN_WAIT = 60
 
@@ -450,7 +451,7 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
         host = request.headers.get("host", "")
         sockets = f" ws://{host}" if re.fullmatch(r"[\w.:\[\]-]+", host) else ""
         # Meshy itself opens the slideshows out of sight, so that the browser keeps them.
-        framed = "'self'" if request.url.path in ("/slides", "/meshy") else "'none'"
+        framed = "'self'" if request.url.path in ("/story", "/slides", "/meshy") else "'none'"
         response.headers["Content-Security-Policy"] = (
             f"default-src 'self'; connect-src 'self'{sockets}; img-src 'self' data:;"
             f" frame-ancestors {framed}; base-uri 'none'; form-action 'self'"
@@ -501,6 +502,10 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
     @app.get("/card")
     def card_page(request: Request) -> Response:
         return pages.answer("card.html", request)
+
+    @app.get("/story")
+    def story_page(request: Request) -> Response:
+        return pages.answer("story.html", request)
 
     @app.get("/slides")
     def slides_page(request: Request) -> Response:

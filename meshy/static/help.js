@@ -5,12 +5,15 @@
 // part itself, with made-up people, so it always looks as it really does. The same page is shown
 // without the computer. Loaded before app.js, which provides the helpers used here.
 
-const HELP_PICTURES = ["cover-pigeons", "cover-circle", "radio", "screens", "way", "alarm", "street"];
+const HELP_PICTURES = ["cover-story", "cover-pigeons", "cover-circle", "radio", "screens", "way", "alarm", "street"];
 const helpPicture = (name) => make("img", { src: `/static/help-${name}.svg?v=${PAGE_VERSION}`, alt: "", loading: "lazy" });
 
-const slidesCover = (name, title, words, page) => make("button", { type: "button", className: "cover", data: { focus: `cover ${name}` }, onclick: () => openSlides(page) },
+const slidesCover = (name, title, words, page) => make("button", { type: "button", className: `cover ${name}`, data: { focus: `cover ${name}` }, onclick: () => openSlides(page) },
   make("span", { className: "cover-art" }, helpPicture(name), make("b", { textContent: title }), make("i", { ariaHidden: "true" }, lineIcon("M8 5.5v13l10.5-6.5z"))),
   make("small", { textContent: words }));
+
+/** The shortest way to understand it: one family, one evening, seven pictures. */
+const storyCover = () => slidesCover("cover-story", "The night the lights went out", "One storm, one family, and a two-way radio. Seven pictures", "/story");
 
 /** Nobody can press it, and a screen reader hears what it shows instead. */
 function sample(words, ...parts) {
@@ -56,7 +59,11 @@ function helpPage() {
       make("ul", {}, ...["One message tells everyone you care about", "You see who got it, and who didn’t", "An alarm can wake them if it can’t wait"].map((words) => make("li", {}, lineIcon(TICK), make("span", { textContent: words })))),
       say("Each home needs a small two-way radio and Meshy. No phone network, no monthly bill.")),
 
-    make("h2", { textContent: "See how, in a minute or two" }),
+    make("h2", { textContent: "See it in one minute" }),
+    storyCover(),
+    ...(offline || state.looking_around ? [] : [other("Try it with pretend people", () => guideTo("pretend"))]),
+
+    make("h2", { textContent: "To know more" }),
     make("div", { className: "covers" },
       slidesCover("cover-pigeons", "When the pigeons fly", "How a message gets through when phones and the internet are down", "/slides"),
       slidesCover("cover-circle", "Meshy completes the circle", "What Meshy does for your family and your neighbours", "/meshy")),

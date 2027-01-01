@@ -10,6 +10,7 @@ STATIC = Path(__file__).parent.parent / "meshy" / "static"
 SAGE, HONEY, NIGHT = "#e6efe3", "#fdf1d6", "#17211c"
 # Its name, the slideshow, the slide, the part of it (x y width height), and the colour behind
 PICTURES = (
+    ("cover-story", "story", "slide-cover", "0 0 1920 1080", NIGHT),
     ("cover-pigeons", "slides", "slide-cover", "0 0 1920 1080", HONEY),
     ("cover-circle", "meshy", "slide-cover", "0 0 1920 1080", HONEY),
     ("radio", "slides", "slide-pigeon", "920 300 1000 625", HONEY),
