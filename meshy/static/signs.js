@@ -41,7 +41,7 @@ const SIREN = "M6 18v-5a6 6 0 0 1 12 0v5M4 18h16v3H4zM12 2.5v1.5M4.5 5.5l1.2 1.2
 function warnOfAlarm(note, button, loud, toCircle) {
   note.hidden = !loud;
   note.classList.toggle("quieter", !toCircle);
-  if (loud) note.replaceChildren(lineIcon(SIREN), make("span", {}, bold(toCircle ? "This sounds an alarm" : "No alarm here"), toCircle ? "Loudly, for up to five minutes, in every home that gets it, has you in its circle, and has Meshy running." : "An alarm is only for your circle. If it cannot wait, write it there."));
+  if (loud) note.replaceChildren(lineIcon(SIREN), make("span", {}, bold(toCircle ? "This plays a sound" : "No sound here"), toCircle ? "It is loud, and goes on for up to five minutes, in homes that have you in their circle and Meshy running. They may still not hear it." : "A sound only plays in your circle. If it cannot wait, write it there."));
   button.classList.toggle("sounds-alarm", loud && toCircle);
 }
 /** The same reading as on the PC (signs.py), also of what is typed by hand. */
@@ -66,12 +66,12 @@ function labelOf(words) {
 }
 
 /** In front of the words of a message. */
-const labelParts = ({ label, loud }) => [...(label ? [signChip(label), " "] : []), ...(loud ? [alarmMark("Alarm"), " "] : [])];
+const labelParts = ({ label, loud }) => [...(label ? [signChip(label), " "] : []), ...(loud ? [alarmMark("With a sound"), " "] : [])];
 
 /** For a line in a list: "I'm OK: Home by six". */
 function labelInWords(words) {
   const { label, loud, rest } = labelOf(words);
-  const title = [loud ? "Alarm" : "", label ? SIGNS[label][0] : ""].filter(Boolean).join(", ");
+  const title = [label ? SIGNS[label][0] : "", loud ? (label ? "with a sound" : "With a sound") : ""].filter(Boolean).join(", ");
   return title ? `${title}${rest ? `: ${rest}` : ""}` : words;
 }
 

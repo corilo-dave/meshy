@@ -145,7 +145,7 @@ function fitTell() {
   $("tell-send").disabled = !all.length || left < 0 || !written;
   $("tell-loud").querySelector("input").checked = tellLoud;
   warnOfAlarm($("tell-alarm"), $("tell-send"), tellLoud, true);
-  $("tell-send").textContent = `${tellLoud ? "Sound the alarm in your circle" : "Send to your circle"}${state.looking_around ? " (pretend)" : ""}`;
+  $("tell-send").textContent = `${tellLoud ? "Send, and play a sound" : "Send to your circle"}${state.looking_around ? " (pretend)" : ""}`;
   $("tell-sent").hidden = !told;
   if (told) $("tell-sent").replaceChildren(`Sent to ${told.title}. ${ADVANCED ? "The lights show who got it. " : "The ring shows who got it. "}`, ...(told.to ? [make("button", { type: "button", className: "plain", textContent: "Open the chat", onclick: () => openChat(told.to) })] : []));
 }

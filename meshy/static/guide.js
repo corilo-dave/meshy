@@ -182,7 +182,7 @@ function doing(button, action) {
 /** What it is all for. Said before anybody is asked to choose. */
 const circleWords = () => [
   say("Your circle is the people you’d think of first: family, friends, the neighbours next door. It can be a group, just one person, or several of each."),
-  say("When something happens, you check in with them. You write one message, and they all get it. If it can’t wait, you can sound an alarm in their homes, and theirs sounds in yours. Set it up once, and practise now and then: that’s all it takes to be ready."),
+  say("When something happens, you check in with them. You write one message, and they all get it. Set it up once, and practise now and then: that’s all it takes to be ready."),
 ];
 
 /** There is a group, and nobody has said yet that it should hear from them. */
@@ -866,10 +866,10 @@ function checks(health) {
   if (practice.due || !practice.last_success) add("poor", "Practice", practice.last_success ? `It last worked ${daysAgo(practice.last_success.at)}.` : "You have never had an answer. Try it before you need it.", "practice", "Practise");
   else add("good", "Practice", `It last worked ${daysAgo(practice.last_success.at)}.`);
 
-  if (health.power && !health.power.plugged) add(health.power.percent < 30 ? "bad" : "poor", "This computer’s power", `It runs on its battery, with ${health.power.percent}% left. It can go to sleep, and then no alarm sounds.`, "powerOut", "What to do");
+  if (health.power && !health.power.plugged) add(health.power.percent < 30 ? "bad" : "poor", "This computer’s power", `It runs on its battery, with ${health.power.percent}% left. It can go to sleep, and then no message comes in.`, "powerOut", "What to do");
   else if (!health.power && state.awake.can) add("poor", "This computer’s power", "It has no battery, so it stops in a power cut. A laptop with a charged battery keeps you connected.", "powerOut", "What to do");
   else if (health.power) add("good", "This computer’s power", `Plugged in, with ${health.power.percent}% in the battery.`);
-  if (state.awake.can && state.awake.plugged_in && !state.awake.holding) add("poor", "Staying awake", state.awake.wanted ? "Windows did not let Meshy keep this computer awake. Turn off sleep in its settings." : "This computer may go to sleep, and then no alarm sounds. Settings has a switch for that.");
+  if (state.awake.can && state.awake.plugged_in && !state.awake.holding) add("poor", "Staying awake", state.awake.wanted ? "Windows did not let Meshy keep this computer awake. Turn off sleep in its settings." : "This computer may go to sleep, and then no message comes in. Settings has a switch for that.");
   if (!health.open_to_phones) add("poor", "Phones at home", "Meshy is set to work only on this computer.", "phones");
   else if (!health.network) add("poor", "Phones at home", "The computer is on no network, so phones can’t open Meshy. Is the Wi-Fi box on?", "phoneHelp");
   else add("good", "Phones at home", "The computer is on your network.");

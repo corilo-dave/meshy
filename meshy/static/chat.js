@@ -308,7 +308,7 @@ function fitText() {
   $("counter").textContent = left < 0 ? `${-left} over the limit` : `${left} left`;
   $("counter").classList.toggle("over", left < 0);
   warnOfAlarm($("send-alarm"), $("send"), Boolean(state) && isLoud(box.value), isMine(current));
-  $("send").ariaLabel = $("send").title = $("send").classList.contains("sounds-alarm") ? "Send, and sound the alarm" : "Send";
+  $("send").ariaLabel = $("send").title = $("send").classList.contains("sounds-alarm") ? "Send, and play a sound" : "Send";
   $("send").disabled = sending || left < 0 || !box.value.trim();
   if (follow) $("scroll").scrollTop = $("scroll").scrollHeight;
 }

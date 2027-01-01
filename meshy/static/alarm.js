@@ -110,8 +110,8 @@ function settingSwitch(words, about, checked, change) {
 function alarmSettings() {
   const { alert, on_pc: here } = state;
   return [
-    ...(alert.can_sound ? [settingSwitch("Sound on the computer", "Also when no page is open. Turn its volume up", alert.sound, (on) => api("PUT", "/alert/sound", { marked: on }).catch((error) => toast(error.message)))] : []),
-    ...(here && alert.can_sound ? [] : [settingSwitch("Sound on this device", "Only while Meshy is open and the screen is on", soundHere(), (on) => localStorage.setItem("alarm", on ? "on" : "off"))]),
+    ...(alert.can_sound ? [settingSwitch("Sound on the computer", "When somebody in your circle plays one with a message. It is loud, also when no page is open. Turn the volume up", alert.sound, (on) => api("PUT", "/alert/sound", { marked: on }).catch((error) => toast(error.message)))] : []),
+    ...(here && alert.can_sound ? [] : [settingSwitch("Sound on this device", "When somebody in your circle plays one with a message. It is loud, and only while Meshy is open and the screen is on", soundHere(), (on) => localStorage.setItem("alarm", on ? "on" : "off"))]),
     ...(here && window.isSecureContext && window.Notification && Notification.permission === "default" ? [choice("Show a Windows notification too", "When Meshy is behind other windows", () => Notification.requestPermission().then(drawSettings))] : []),
     choice("Try the sound", here && alert.can_sound ? "A few seconds, on this computer" : "A few seconds, on this device", tryAlarm),
   ];

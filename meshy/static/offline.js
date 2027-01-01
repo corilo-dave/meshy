@@ -157,7 +157,7 @@ function drawOffline() {
   box.hidden = !offline;
   if (!offline) return box.replaceChildren();
   box.replaceChildren(
-    make("p", { className: "warning", textContent: "Nothing can be sent or received here, and no alarm sounds." }),
+    make("p", { className: "warning", textContent: "Nothing can be sent or received here, and nothing makes a sound." }),
     make("h2", { textContent: "Help" }), ...offlineHelp());
 }
 

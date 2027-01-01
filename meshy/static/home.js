@@ -56,7 +56,7 @@ function outcomeWords({ parts }) {
   if (parts.length > 1) {
     const names = (list) => listed.format(list.map((one) => one.to));
     const [heard, open] = [parts.filter((one) => one.answer), parts.filter((one) => !one.answer)];
-    return [heard.length ? `Reached ${names(heard)}.` : "", open.length ? `No sign yet from ${names(open)}.` : ""].filter(Boolean).join(" ");
+    return [heard.length ? `There is an answer or a confirmation from ${names(heard)}.` : "", open.length ? `No sign yet from ${names(open)}.` : ""].filter(Boolean).join(" ");
   }
   const [{ status, answer, to }] = parts;
   if (answer) return answer.how === "delivered" ? `Delivered to ${answer.by}’s radio ${ago(answer.at)}.` : `${who(answer.by)} has written since, ${ago(answer.at)}. Open the chat to read it.`;
@@ -142,7 +142,7 @@ function showTargets() {
   if (offline) return toast(OFFLINE_WORDS);
   const help = make("button", { type: "button", className: "plain", textContent: "How circles work", onclick: showCircleHelp });
   openSheet("Who is in your circle?",
-    quiet("The people you check in with first: groups, single people, or some of each. Your check-ins go to all of them, and their alarms sound at your home."),
+    quiet("The people you check in with first: groups, single people, or some of each. Your check-ins go to all of them, and they can play a sound in your home."),
     help, circlePicker(), big("Done", () => $("sheet").close()));
 }
 

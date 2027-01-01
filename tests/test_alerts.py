@@ -175,10 +175,10 @@ async def test_the_sender_turns_the_alarm_on_and_no_label_does(chat):
         assert not played
         chat.radio.deliver(dm("(Ann) [WARNING!] ice on the bridge", now() + 2))
         await until(lambda: names(alarm) == ["Ann"])
-        assert alarm.overview()["calls"][0]["title"] == "Alarm from Ann: WARNING"
+        assert alarm.overview()["calls"][0]["title"] == "Message from Ann: WARNING"
         chat.radio.deliver(dm("(Ann) [CLEAR]", now() + 3), dm("[!] come here", now() + 4))
         await until(lambda: names(alarm) == ["Alice"])  # without a name, it is the contact
-        assert alarm.overview()["calls"][0]["title"] == "Alarm from Alice"
+        assert alarm.overview()["calls"][0]["title"] == "Message from Alice"
 
 
 @scenario

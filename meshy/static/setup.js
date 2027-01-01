@@ -116,7 +116,7 @@ const RADIO_STEPS = {
     draw: () => [
       say("A bar at the top leads you through three short steps: tell your circle that you are all right, see who got it, and answer somebody."),
       say("Nothing is really sent. Afterwards you can look around: there are groups, channels and bulletins, and everybody answers."),
-      ...(noRadio() ? [] : [make("p", { className: "warning", textContent: `Meanwhile ${state.radio.name || "your own radio"} is not connected, for everyone at home. Its new messages wait on the radio, and a call for help sounds no alarm.` })]),
+      ...(noRadio() ? [] : [make("p", { className: "warning", textContent: `Meanwhile ${state.radio.name || "your own radio"} is not connected, for everyone at home. Its new messages wait on the radio, and nothing makes a sound, not even a call for help.` })]),
       doing(big("Start"), () => lookAround(true)),
       quiet("Press Leave at the top to go back. It also ends by itself after an hour, or when Meshy restarts. Nothing of it is kept."),
     ],

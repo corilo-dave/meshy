@@ -12,7 +12,7 @@ function lights(circle) {
   const missing = inside.filter((p) => !got.includes(p)).map((p) => p.name);
   const words = !inside.length ? "Nobody heard here yet"
     : !waiting ? countWords(inside.length, "person", "people")
-    : missing.length ? `${got.length} of ${inside.length} got it. Not yet: ${listed.format(missing)}` : "Everyone got it";
+    : missing.length ? `${got.length} of ${inside.length} got it. Not yet: ${listed.format(missing)}` : `All ${inside.length} got it`;
   return make("span", { className: "lights", title: words, role: "img", ariaLabel: words },
     ...circle.people.slice(0, 24).map((p) => make("i", { className: !p.in ? "faint" : waiting && p.got ? "lit" : "" })),
     ...(waiting ? [make("small", { textContent: `${got.length}/${inside.length}` })] : []));

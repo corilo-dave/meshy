@@ -56,7 +56,7 @@ function helpPage() {
     // What it is worth, in ten seconds, for somebody who reads no further
     make("section", { className: "promise" },
       make("h2", { textContent: "When phones and the internet go down, you can still reach your people." }),
-      make("ul", {}, ...["One message tells everyone you care about", "You see who got it, and who didn’t", "An alarm can wake them if it can’t wait"].map((words) => make("li", {}, lineIcon(TICK), make("span", { textContent: words })))),
+      make("ul", {}, ...["One message tells everyone you care about", "You see who answered, and who hasn’t yet", "Neighbours see who needs help, and who can give it"].map((words) => make("li", {}, lineIcon(TICK), make("span", { textContent: words })))),
       say("Each home needs a small two-way radio and Meshy. No phone network, no monthly bill.")),
 
     make("h2", { textContent: "See it in one minute" }),
@@ -80,8 +80,8 @@ function helpPage() {
       "Choose your people once: family, neighbours, a friend across town. From then on, one message tells them all.", "How circles work", showCircleHelp),
     feature(sample("A message: I’m OK. All three of us are at home. Power is out. Got by Ann, Ben and Hiro.", sampleMessage()), "You know who got it",
       "People press “Got it”, and you see their names. If somebody doesn’t answer, you know whom to look for."),
-    feature(helpPicture("alarm"), "An alarm when it can’t wait",
-      "It sounds out loud in the homes that have you in their circle. Only people in your own circle can set off yours. It does not reach 911."),
+    feature(helpPicture("alarm"), "A sound, to help them notice",
+      "You can play one in the homes that have you in their circle. They may not hear it, so don’t count on it as a warning. Only people in your own circle can play one in yours. It does not reach 911."),
     feature(sample("Two bulletins: the power is out on Oak Street, and there is safe drinking water at the community hall.", sampleBulletins()), "What is going on nearby",
       "A bulletin says what, where and until when. It stays in sight, and is gone when it is over.", "How bulletins work", showAboutBulletins),
     feature(helpPicture("street"), "Neighbours help each other",

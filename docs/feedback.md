@@ -28,8 +28,8 @@ is behind *Tell me more* on the same page.
     - **Now:** the ring closes in green with “Reached them all” when 2 of 4 in one group and 3 of 8 in another pressed “Got it”, and a single person’s radio only confirmed. The simulation says “So you know whom your message reached”. In an emergency, somebody could stop looking for the others.
     - **The owner’s words:** be accurate, and say how many have responded. The goal is “a full circle, solid or dotted of green. Dotted just means not everyone responded, but at least one person in the group did.”
     - **Claude’s suggestion:** grey for no sign yet, dotted green for somebody, solid green for everyone. A person is dotted while only their radio confirmed, and solid after “Got it”. No orange, because that means a warning elsewhere. The middle says “5 of 13 have answered”. “Reached them all” goes, also in the line about the check-in and in the simulation. That one answer counts for a practice can stay.
-    - **Status:** new
-    - **Reply:**
+    - **Status:** done
+    - **Reply:** As suggested. One addition: nobody can know all the members of a group, so “everyone” means everyone Meshy knows of there, and the page of the group says so. Somebody in two parts of the circle counts once.
 2. *Who is on the air?* asks only what is needed to begin.
     - **Now:** the radio’s name, one’s own, the neighbourhood, the city and the region, each with its explanation, on one long page. Then comes a photo, and then a map that asks for the town again.
     - **Agreed with the owner:** up front are the radio’s name, one’s first name, and the town, once. Meshy suggests the region of the radio from the town, and one confirms it. The neighbourhood and the photo come later.
@@ -78,12 +78,12 @@ is behind *Tell me more* on the same page.
     - **The owner’s choice for the name:** *Play a sound*.
     - **Now:** Help promises “An alarm can wake them if it can’t wait”, and a slide in `meshy.html` says “even at three in the morning”. That needs a computer that is on, awake, turned up and in reach.
     - **Claude’s suggestion:** beside the switch, “Helps them notice your message. They may not hear it.” Take it out of the promise in Help and out of setting up, and tone down the slide. What it does stays: off unless turned on, and *I need help* turns it on for that message. Change the word wherever people read it, also in the README and on the sheet, and not in the names in the code or in what is sent.
-    - **Status:** new
-    - **Reply:**
+    - **Status:** done
+    - **Reply:** On the switch it is *Play a sound in their homes*, with “It helps them notice your message. They may not hear it”. It is out of the promise in Help and out of setting up, and the slide is toned down. In the settings of the home that receives it, it still says that it is loud.
 10. A wrong way in `help.txt`.
     - **Now:** “Settings, Set up a new radio, My radio broke” does not exist.
-    - **Status:** new
-    - **Reply:**
+    - **Status:** done
+    - **Reply:** It now says Help, Something wrong?, Something isn’t working.
 11. A pigeon coos when a message arrives.
     - **The owner’s wish:** an option to play “a very gentle sound whenever any message shows up, so not an alert sound”, but “a cooing sound of a pigeon”.
     - **Claude’s suggestion:** a switch in *Settings*, *Coo when a message arrives*. Short and soft, once for several messages that come together, and not for the chat that is open in front of one. It sounds nothing like the sound of point 9, and never plays over it.

@@ -37,7 +37,7 @@ now and then, use `./start.sh --open` instead.
 
 - **The radio** is easiest on a USB cable, with MeshCore's *Companion USB* firmware. For Bluetooth, pair it in the
   computer's own settings first.
-- **The computer itself makes no alarm sound** on Linux. A phone or screen with Meshy open does.
+- **The computer itself makes no sound** on Linux, when somebody plays one with a message. A phone or screen with Meshy open does.
 - **A laptop goes to sleep** when you close it, and then hears nothing. Change that in its settings.
 
 ## After that

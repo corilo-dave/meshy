@@ -48,7 +48,7 @@ download, close Meshy and copy `config.toml` and `data` into the new folder befo
 The bottom of *Settings* says which version you have.
 
 **Without the computer.** A phone or browser that used Meshy before can still open it when the computer is off or out of reach: the help, the slideshows, your circle, your practices and
-the latest messages with your circle. Press *Go offline* in the red bar, or just open Meshy. Nothing can be sent or received then, and no alarm sounds. It goes back by itself when the computer
+the latest messages with your circle. Press *Go offline* in the red bar, or just open Meshy. Nothing can be sent or received then, and nothing makes a sound. It goes back by itself when the computer
 answers. What is shown is kept on that device. A phone can clear it after a while, so print the sheet too.
 
 **Previews.** *Include previews*, in the same place, also offers what is still being tried out. You then get whichever is newer, the preview or the
@@ -94,12 +94,12 @@ add or remove some. At the bottom are *Settings*, which also has setup, and *Hel
 device, and never sent. *Me* gives you another one, and *Settings* has *Pigeons* or *Initials*.
 
 **My circle.** Your circle is your own list of the groups and people to tell first, in any mix. A group is shared by everyone in it; a circle is yours, and nobody is told whom you chose. Choose it once, and practise with it now and then: that is all it takes
-to be ready. *My circle* opens its page: what you write there goes to every group and person in your circle, one after the other, and each is a point on the ring. A group lights up with the first *Got it*, and shows how many pressed it. A person lights up when the message arrives at their radio, which is not the same as *Got it*. Press a point to see who is in it and who answered. With a single group, the ring shows its people. *How circles work* explains it all in the app. At its
+to be ready. *My circle* opens its page: what you write there goes to every group and person in your circle, one after the other, and each is a point on the ring. A part of the ring is grey without any sign, dotted green once somebody got it, and solid green once everyone that Meshy knows of there pressed *Got it*. A person is dotted while only their radio confirmed the message. The middle counts the people: *5 of 13 have answered*. Press a point to see who is in it and who answered. With a single group, the ring shows its people. *How circles work* explains it all in the app. At its
 top, *Set up* is a nest where an egg fills each outline of your plan, and *Practise* is a flock that flies out with your practice and is home once somebody answered. *Change* adds or removes some, and so does
-*Add to my circle* on the page of a group or person. Open channels cannot be in a circle, because any stranger could then set off your alarm. *Advanced* has the same page, with figures
+*Add to my circle* on the page of a group or person. Open channels cannot be in a circle, because any stranger could then play a sound in your home. *Advanced* has the same page, with figures
 instead of drawings: your last practice, what is still to be done, and a row with a light for each person, which goes on when they press *Got it*.
 
-**Who has you in theirs.** Every home makes its own circle, so yours and theirs can differ. A practice and an alarm only go to one's own circle, and *Got it* in a chat of your circle adds
+**Who has you in theirs.** Every home makes its own circle, so yours and theirs can differ. A practice and a sound only go to one's own circle, and *Got it* in a chat of your circle adds
 `(you are in my circle)`. From that, Meshy shows *Has you in their circle* beside a name, and how long ago it was. If somebody has you in theirs and is not in yours, it says so, and you can add them or leave it. No sign does not mean no: they may have an older Meshy.
 
 **Your groups** are in the list, like people and channels. Open one to see it as a circle, above its messages or beside them (*Hide the picture* folds it away). Press the
@@ -166,7 +166,7 @@ screen.
 
 An older `config.toml` may say `host = "127.0.0.1"`, which keeps Meshy to this PC. Change
 it to `"0.0.0.0"`. While the PC is plugged in, Meshy keeps it
-awake (*Settings*, *Keep the computer awake*). On battery Windows still puts it to sleep, and then no alarm sounds. If the router gives the PC
+awake (*Settings*, *Keep the computer awake*). On battery Windows still puts it to sleep, and then no message comes in. If the router gives the PC
 a new address, printed codes stop working, so reserve its address in the router if you
 can. Never forward this port from the internet.
 
@@ -253,16 +253,17 @@ more in the app. Private groups have random keys, so they cannot be found.
 
 ## Alerts
 
-**An alarm is rare and serious, and only for your circle.** You turn it on for one message or bulletin that cannot wait: *Sound an alarm*, on
-*My circle* or on a bulletin that goes to your circle. No label sounds one by itself. *I need help* turns the switch on, where you see it, and you can
-turn it off again. Before you send, a red note says that it will sound, and the button turns red. In the message it is an exclamation mark: `[HELP!]`, `[WARNING!]`
+**You can play a sound with a message,** so that people notice it. It is no warning system: they may be out, asleep, or
+have their computer off, so look at who has answered. Turn on *Play a sound in their homes* for one message or bulletin to your circle.
+No label plays one by itself. *I need help* turns the switch on, where you see it, and you can
+turn it off again. Before you send, a red note says that it will play, and the button turns red. In the message it is an exclamation mark: `[HELP!]`, `[WARNING!]`
 or just `[!]`.
 
-A home sounds it for anyone in its circle: a person it added, or anybody in a group it added, through a group or in private. If the same alarm comes in two ways, it sounds once. Anyone else's message is shown, and stays silent.
-Yours sounds in the homes that have you in their circle, so agree on that with your people.
+A home plays it for anyone in its circle: a person it added, or anybody in a group it added, through a group or in private. If the same message comes in two ways, it plays once. Anyone else's message is shown, and stays silent.
+Yours plays in the homes that have you in their circle, so agree on that with your people.
 A home that has not chosen a circle yet hears its private groups and contacts. The computer that runs Meshy
-sounds it for up to five minutes, even with no page open, and every open page shows it. It stops when
-someone at home presses *I've seen it* or *I got this*, or when its sender takes it back or sends *OK* or *All clear*. A bulletin with an alarm is
+plays it for up to five minutes, and loudly, even with no page open, and every open page shows the message. It stops when
+someone at home presses *I've seen it* or *I got this*, or when its sender takes it back or sends *OK* or *All clear*. A bulletin with a sound is
 called an **alert**, and is orange unless you choose another colour.
 
 **A phone only joins in while Meshy is open and its screen is on.** Without the internet, no web page
@@ -302,7 +303,7 @@ That choice stays. A long message drops the city first, then the neighbourhood. 
 
 **Labels.** A message can have a label: `Oak Street: (Dave) [OK] Home by six`. Meshy shows it with its colour and picture. In *Advanced*, *Settings*, *Labels and bulletins*, you choose which labels and which pins for bulletins everyone at home
 is offered: the *Emergency* set, the *Protest* set, or your own. *OK* and *HELP* are always there, and you always see every label that others send.
-**A Meshy from before 2027 does not know this form:** it shows the message as plain text and sounds no alarm, so update everyone's.
+**A Meshy from before 2027 does not know this form:** it shows the message as plain text and plays no sound, so update everyone's.
 
 **Coordinates.** Pressing two numbers shows how far away that is and in which direction. On a phone, *Open in this phone's map app*
 opens it there. *Advanced* can also show it on Meshy's map.
@@ -384,7 +385,7 @@ switching it off. Do those with a cable. This has only been tried with the simul
 
 A bulletin is a name on a pin: *Road closed*, *Free soup*, *Power is out*. Press *Add a bulletin* on the
 map or under *Bulletins* (*Advanced*), tap the place, type the name, and send it. You can choose another
-pin. *Sound an alarm* is off until you turn it on. *More options* has a colour, how far it reaches, how
+pin. *Play a sound in their homes* is off until you turn it on. *More options* has a colour, how far it reaches, how
 long it holds (a day, unless you change it), details and the place in words.
 
 **In *Basic* they are to read**, in a short list on the first screen: *Road closed, 1.2 km north-east of you, until

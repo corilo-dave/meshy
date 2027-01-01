@@ -49,7 +49,7 @@ function bulletinForm(before, done) {
     preview();
   });
   const alarm = make("input", { type: "checkbox", checked: Boolean(before.alert) });
-  const alarmRow = make("label", { className: "switch" }, alarm, make("span", {}, make("b", { textContent: "Sound an alarm" }), make("small", { textContent: "In the homes there that have you in their circle. Only for what cannot wait" })));
+  const alarmRow = make("label", { className: "switch" }, alarm, make("span", {}, make("b", { textContent: "Play a sound in their homes" }), make("small", { textContent: "It helps them notice it. They may not hear it" })));
   const loud = () => alarm.checked && isMine(to.input.value); // only for one's circle
   const colours = pickOne("Colour", "pin-colours", [["", "Usual"], ...Object.keys(PIN_COLOURS).map((key) => [key, capital(key)])].map(([key, words]) => {
     const dot = make("i");
@@ -117,7 +117,7 @@ function bulletinForm(before, done) {
     strangers.textContent = open ? `Anyone can read ${chat().title}, and see the place.` : "";
     const button = form.querySelector(".primary");
     warnOfAlarm(loudNote, button, loud(), true);
-    button.textContent = `${loud() ? "Sound the alarm and send" : before.replaces ? "Send the change" : "Send"}`;
+    button.textContent = `${loud() ? "Send, and play a sound" : before.replaces ? "Send the change" : "Send"}`;
     const mine = ++turn;
     const shown_ = await api("POST", "/services", values()).catch(() => null);
     if (mine !== turn || !shown_) return;

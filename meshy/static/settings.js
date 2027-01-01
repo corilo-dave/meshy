@@ -115,8 +115,8 @@ function drawUpdate() {
 /** Say only what is so: on battery, Windows does as it likes. */
 function awakeWords() {
   const { wanted, plugged_in: plugged, holding } = state.awake;
-  if (!plugged) return "It is on battery now, so Windows can put it to sleep, and then no alarm sounds. Plug it in";
-  if (!wanted) return "When it sleeps, no message comes in and no alarm sounds";
+  if (!plugged) return "It is on battery now, so Windows can put it to sleep, and then no message comes in. Plug it in";
+  if (!wanted) return "When it sleeps, no message comes in";
   return holding ? "It stays awake while it is plugged in and Meshy runs. The screen can still turn off" : "Windows did not agree. Turn off sleep in the settings of Windows";
 }
 

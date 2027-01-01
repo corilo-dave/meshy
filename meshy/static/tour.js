@@ -29,8 +29,8 @@ const TOUR = [
   },
   {
     words: () => {
-      const got = myNodes.filter((node) => gotCount(node)).length;
-      return got ? `It lights up as they get it: ${got} of ${myNodes.length} so far. So you know whom your message reached.` : "Now watch your circle. Each part lights up once somebody has got it.";
+      const [got, all] = answeredOf(myNodes);
+      return got ? `${got} of ${all} people have answered so far. A dotted part still waits for somebody, and a solid one has heard from everyone.` : "Now watch your circle. Each part lights up as people answer.";
     },
     next: () => myNodes.some((node) => gotCount(node)),
   },

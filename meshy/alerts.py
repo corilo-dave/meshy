@@ -150,7 +150,7 @@ class Alerts:
             return None
         name = name or message["sender_name"] or ""
         word = signs.LABELS.get(kind, "")
-        title = "{} needs help" if kind == "help" else "Alarm from {}" + (word and f": {word}")
+        title = "{} needs help" if kind == "help" else "Message from {}" + (word and f": {word}")
         words = {"kind": "help" if kind == "help" else "alarm", "title": title}
         return ("help", name or radio), over, {**words, "text": message["text"], "from": name}
 

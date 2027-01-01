@@ -93,6 +93,7 @@
 .ring { position: relative; display: grid; place-items: center; }
 .ring svg { position: absolute; inset: -.55rem; width: calc(100% + 1.1rem); height: calc(100% + 1.1rem); fill: none; stroke: var(--edge); stroke-width: 4; }
 .ring .lit { stroke: var(--good); stroke-width: 7; }
+.ring .lit.some { stroke-width: 6; stroke-dasharray: .01 9; stroke-linecap: round; }
 .ring .faint { stroke-dasharray: 2 5; }
 .ring .face { width: 2.6rem; height: 2.6rem; margin: 0; font-size: 1.05rem; }
 .top-card.due { border-color: var(--due); }
@@ -358,6 +359,7 @@
 .circle path { stroke-linecap: round; }
 .circle .faint { stroke-dasharray: 1 3; }
 .circle .lit { stroke: var(--good); stroke-width: 3.4; }
+.circle .lit.some { stroke-dasharray: .01 5.2; }
 .circle .alone { stroke-dasharray: 2 3; }
 .point { position: absolute; display: grid; justify-items: center; width: 23cqw; min-height: 0; padding: 0; transform: translate(-50%, -50%); }
 .point .face { width: 19cqw; height: 19cqw; border: 2px solid var(--page); font-size: 7.5cqw; }
@@ -408,8 +410,10 @@
 .point small em { display: block; overflow: hidden; color: var(--quiet); font-style: normal; font-weight: 400; text-overflow: ellipsis; }
 .point.got small em { color: var(--ok); }
 [data-theme=dark] .point.got small em { color: var(--good); }
-.point.arrived .face { box-shadow: 0 0 0 2.5px var(--page), 0 0 0 4.5px var(--good); }
-.point.arrived::after { content: "↓"; background: var(--panel); color: var(--good); box-shadow: 0 0 0 1.5px var(--good); }
+.point.some .face { box-shadow: none; outline: 2.5px dotted var(--good); outline-offset: 1px; }
+.point.some .face.many { outline: 0; }
+.point.some .face.many i { box-shadow: 0 0 0 1.5px var(--edge); }
+.point.some::after { content: "…"; background: var(--panel); color: var(--good); box-shadow: 0 0 0 1.5px var(--good); }
 .point[aria-expanded=true] small { background: var(--sky); }
 .last-told { padding: .1rem 0 .1rem .8rem; border-left: 3px solid var(--edge); overflow-wrap: anywhere; }
 .last-told small { margin-left: .5rem; color: var(--quiet); }
