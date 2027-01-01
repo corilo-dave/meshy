@@ -194,14 +194,9 @@ function changeRepeater(d, job, settings) {
     return openSheet(`Name of ${d.name}`, quiet("Everyone nearby sees it once it announces itself."), form("Change the name", [name.row], () => name.input.value));
   }
   if (job === "position") {
-    const lat = field("Latitude", { type: "number", step: "any", min: -90, max: 90, required: true, value: d.lat ?? "" });
-    const lon = field("Longitude", { type: "number", step: "any", min: -180, max: 180, required: true, value: d.lon ?? "" });
-    const pick = (p) => {
-      changeRepeater(deviceBy(d.public_key) ?? d, "position", settings);
-      const [a, b] = $("sheet-body").querySelectorAll("input");
-      [a.value, b.value] = [p.lat.toFixed(5), p.lon.toFixed(5)];
-    };
-    return openSheet(`Place of ${d.name}`, quiet("Everyone who hears it can see this place."), other("Choose on the map", () => pickOnMap(pick, () => changeRepeater(d, "position", settings))), form("Change the place", [lat.row, lon.row], () => `${lat.input.value},${lon.input.value}`));
+    const where = placeChooser(typeof d.lat === "number" ? [d.lat, d.lon] : null, () => {}, { tap: true });
+    where.lat.input.required = where.lon.input.required = true;
+    return openSheet(`Place of ${d.name}`, form("Change the place", [quiet("Tap the place, or drag the map. Everyone who hears it can see this."), ...where.parts], () => `${where.lat.input.value},${where.lon.input.value}`));
   }
   if (job === "tx") {
     const power = field("Power, 1 to 22 dBm", { type: "number", min: 1, max: 22, step: 1, required: true, value: settings.tx });

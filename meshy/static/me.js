@@ -42,7 +42,6 @@ function asRead(radioName, text) {
   const { writer, words } = writerOf(text);
   return `${radioName}${writer ? ` (${writer})` : ""}: ${words}`;
 }
-const meWords = () => (noRadio() ? "No radio yet" : `Radio ${state.radio.name || "not reached yet"}`);
 
 const ME_TABS = { me: "Me", code: "My code", meshy: "Share Meshy" };
 

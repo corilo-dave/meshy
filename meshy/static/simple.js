@@ -146,20 +146,21 @@ function drawTopCards() {
   const { practice, people } = emergency ?? {};
   const chosen_ = myCircle();
   const circle = wholeCircle();
-  const words = circle ? middleWords(circle)[1] : "";
+  const words = circle ? middleWords(circle)[1].replace(" have", "").replace("Nobody has answered yet", "No answer yet") : "";
   const helping = people?.some((p) => p.help);
   // The words say what the colour means: what is new comes first, and then who counts on us.
-  const news = helping ? "Somebody needs help" : !chosen_.length ? "Choose who is in it" : circle?.mentioned_at ? "You were mentioned" : circle?.unread ? `${circle.unread} new` : asks.length ? "Somebody counts on you" : circle?.message ? words : practice.due ? "Time to practise" : "Ready when you need it";
-  const card = (className, picture_, title, name, detail, onclick) => make("button", { type: "button", className: `top-card ${className}`, data: { focus: `card ${title}` }, onclick }, picture_, make("b", { textContent: title }), make("span", { textContent: name }), make("small", { textContent: detail }));
+  const news = helping ? "Somebody needs help" : !chosen_.length ? "Choose who is in it" : circle?.mentioned_at ? "You were mentioned" : circle?.unread ? `${circle.unread} new` : asks.length ? "Somebody counts on you" : circle?.message ? words : practice.due ? "Time to practise" : "Ready";
+  // A title and one line: what matters most just now. The rest is on the page that it opens.
+  const card = (className, picture_, title, line, onclick, more = "") => make("button", { type: "button", className: `top-card ${className}`, title: more, data: { focus: `card ${title}` }, onclick }, picture_, make("b", { textContent: title }), make("small", { textContent: line }));
   const mine = chosen_.length > 1 ? make("span", { className: "face tint1", textContent: chosen_.length, ariaHidden: "true" }) : !chosen_.length ? make("span", { className: "face", textContent: "?", ariaHidden: "true" }) : chosen_[0].id.startsWith("dm-") ? badgeFor("people", chosen_[0].title, chosen_[0].id.slice(3, 19)) : groupFace(chosen_[0].id);
   const { stats, status } = state.radio;
   const low = stats?.battery_mv < 3500;
   const lost = state.people.devices.some((d) => d.problem);
-  const equipment = () => card(`equipment-card${status !== "connected" || low || lost ? " due" : ""}`, lineIconFace("M12 9v12M8 21h8M8.5 10.5a4.5 4.5 0 0 1 0-6M15.5 4.5a4.5 4.5 0 0 1 0 6M5.5 13a8.5 8.5 0 0 1 0-11M18.5 2a8.5 8.5 0 0 1 0 11"), "Equipment", RADIO[status], low ? "Battery low" : lost ? "One does not answer" : stats ? `${(stats.battery_mv / 1000).toFixed(2)} V` : "", () => openPage("home"));
+  const equipment = () => card(`equipment-card${status !== "connected" || low || lost ? " due" : ""}`, lineIconFace("M12 9v12M8 21h8M8.5 10.5a4.5 4.5 0 0 1 0-6M15.5 4.5a4.5 4.5 0 0 1 0 6M5.5 13a8.5 8.5 0 0 1 0-11M18.5 2a8.5 8.5 0 0 1 0 11"), "Equipment", status !== "connected" ? RADIO[status] : low ? "Battery low" : lost ? "One does not answer" : stats ? `${(stats.battery_mv / 1000).toFixed(2)} V` : RADIO[status], () => openPage("home"));
   const focused = focusedIn($(ADVANCED ? "cards" : "plain-cards"));
   $(ADVANCED ? "cards" : "plain-cards").replaceChildren(
-    card("me-row", badgeFor("people", myName() || "Me", "me"), "Me", myName() || "Add your name", meWords(), chooseMe),
-    card(`circle-card${helping || circle?.mentioned_at || circle?.unread ? " new" : ""}`, make("div", { className: "ring" }, ...(circle ? [ringOf(circle)] : []), mine), "My circle", chosen_.length ? circleNames() : "Not chosen yet", news, showCircle),
+    card("me-row", badgeFor("people", myName() || "Me", "me"), "Me", myName() || "Add your name", chooseMe),
+    card(`circle-card${helping || circle?.mentioned_at || circle?.unread ? " new" : ""}`, make("div", { className: "ring" }, ...(circle ? [ringOf(circle)] : []), mine), "My circle", news, showCircle, chosen_.length ? circleNames() : ""),
     ...(ADVANCED ? [equipment()] : []));
   refocus($(ADVANCED ? "cards" : "plain-cards"), focused);
 }

@@ -164,12 +164,11 @@
         <ul id="new-list"></ul>
       </section>
       <details id="bulletins-fold" class="fold">
-        <summary><h2>Bulletins</h2> <span class="count"></span></summary>
+        <summary><h2>Bulletins</h2> <span class="count"></span> <button type="button" id="bulletins-help" class="icon tool" title="How bulletins work" aria-label="How bulletins work"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM9.2 9.5a2.9 2.9 0 1 1 4.4 2.5c-1 .6-1.6 1.1-1.6 2.3M12 17.2v.01"/></svg></button> <button type="button" id="choose-signs" class="icon tool" title="Pins to choose from" aria-label="Pins to choose from"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8zM10.3 3h3.4l.5 2.6 1.7.9 2.5-.9 1.7 2.9-2 1.8v1.9l2 1.8-1.7 2.9-2.5-.9-1.7.9-.5 2.6h-3.4l-.5-2.6-1.7-.9-2.5.9-1.7-2.9 2-1.8v-1.9l-2-1.8 1.7-2.9 2.5.9 1.7-.9z"/></svg></button> <button type="button" id="report-something" class="icon tool" title="Add a bulletin" aria-label="Add a bulletin"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></summary>
         <div id="automatic-list"></div>
         <ul id="bulletins-list"></ul>
         <p id="bulletins-note" class="note"></p>
-        <div class="fold-foot"><button id="report-something" type="button" class="plain">Add a bulletin</button><button id="choose-signs" type="button" class="plain">Pins to choose from</button><button id="bulletins-help" type="button" class="plain">How they work</button></div>
-              </details>
+      </details>
       <details id="groups-fold" class="fold">
         <summary><h2>Groups</h2> <span class="count"></span> <button type="button" class="icon tool" data-manage="groups" title="Manage groups" aria-label="Manage groups"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12v.01M12 12v.01M19 12v.01"/></svg></button></summary>
         <ul id="groups-list"></ul>
@@ -241,7 +240,6 @@
             <p id="tell-alarm" class="sound-note" role="status" hidden></p>
             <div id="tell-preview" hidden>
               <small>They will see:</small><div id="tell-seen" class="sample-chat"></div>
-              <details><summary>In other apps</summary><p class="key"></p></details>
             </div>
             <p id="tell-911" class="quiet" hidden>This does not reach 911 or emergency responders.</p>
             <p id="tell-warning" class="quiet"></p>
@@ -455,7 +453,7 @@
 
 <template id="about-bulletins">
   <div class="primer">
-    <p>A bulletin tells others what is happening, as a name on a pin: <i>Road closed</i>, <i>Free soup</i>, <i>Power is out</i>. In <i>Advanced</i>, tap the place, type the name, and send it. <i>Basic</i> lists them in words, with how far away they are. A colour, how far it reaches, how long it holds and more are there if you want them. <b>Bulletins are a feature of Meshy, not of MeshCore.</b> But each one travels as an ordinary message, so nobody is left out.</p>
+    <p>A bulletin tells others what is happening, as a name on a pin: <i>Road closed</i>, <i>Free soup</i>, <i>Power is out</i>. In <i>Advanced</i>, type the name, choose the place on a small map if it has one, and send it. <i>Basic</i> lists them in words, with how far away they are. A colour, how far it reaches, how long it holds and more are there if you want them. <b>Bulletins are a feature of Meshy, not of MeshCore.</b> But each one travels as an ordinary message, so nobody is left out.</p>
     <h3>With Meshy</h3>
     <p>They see it pinned at the top of the chat, on the map in <i>Advanced</i> and on the first screen in <i>Basic</i>, as it is now, until it ends or you remove it. When you update it, the chat says what changed, and <i>What changed</i> on the bulletin lists it all. If it goes to your circle, you can turn on <b>Play a sound</b>, which helps them notice it.</p>
     <h3>With the MeshCore app, or anything else</h3>

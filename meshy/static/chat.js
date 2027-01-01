@@ -192,14 +192,18 @@ const sentText = (m) => (m.invite ? m.text.replace(/meshcore:\/\/\S+/i, "[a link
 function drawnMark(m) {
   const how = drawnAs(m);
   if (!how) return [];
-  const text = asText.has(m.id);
-  const words = text ? "This is what was sent. Show it as Meshy draws it" : "Drawn by Meshy. View as text";
-  const button = make("button", { type: "button", className: `drawn${text ? " as-sent" : how === "name" && pressedMessage !== m.id ? " hushed" : ""}`, title: words, ariaLabel: words, ariaPressed: String(text), data: { focus: `view ${m.id}` } }, draw("svg", { viewBox: "0 0 132 100", "aria-hidden": "true" }, draw("use", { href: "#pigeon" })), ...(text ? ["As sent"] : []));
-  button.onclick = () => {
+  const button = pigeonSwitch(asText.has(m.id), `view ${m.id}`, () => {
     if (!asText.delete(m.id)) asText.add(m.id);
     drawPicked(); // in place, with the focus kept
-  };
+  });
+  button.classList.toggle("hushed", how === "name" && !asText.has(m.id) && pressedMessage !== m.id);
   return [button];
+}
+
+/** From how Meshy draws something to what was sent, and back. Also for what one is writing (tell.js). */
+function pigeonSwitch(text, focus, onclick) {
+  const words = text ? "This is what was sent. Show it as Meshy draws it" : "Drawn by Meshy. View as text";
+  return make("button", { type: "button", className: `drawn${text ? " as-sent" : ""}`, title: words, ariaLabel: words, ariaPressed: String(text), data: { focus }, onclick }, draw("svg", { viewBox: "0 0 132 100", "aria-hidden": "true" }, draw("use", { href: "#pigeon" })), ...(text ? ["As sent"] : []));
 }
 
 /** What a card is, with its picture. */
@@ -220,7 +224,7 @@ function drawMessage(m, channel, room) {
   const said = plain ? labelOf(words) : { label: "", rest: words };
   row.classList.toggle("picked", confirming.has(m.id));
   row.classList.toggle("spotlit", Boolean(spotlight) && isFrom(m, spotlight));
-  row.append(...(raw ? [make("div", { className: "bubble as-sent", textContent: sentText(m) })] : m.invite ? inviteCard(m) : m.service ? [chatReport(m)] : m.receipt ? [receiptNote(m)] : readHello(m.text) ? [helloCard(m)] : sharedContact(m.text) ? [contactCard(sharedContact(m.text), m.direction === "out")] : [make("div", { className: "bubble" }, ...quoteOf(m), ...labelParts(said), ...richText(said.rest), ...spotMap(said.rest, m.id))]));
+  row.append(...(raw ? [make("div", { className: "bubble as-sent", textContent: sentText(m) })] : m.invite ? inviteCard(m) : m.service ? [chatReport(m)] : m.receipt ? [receiptNote(m)] : readHello(m.text) ? [helloCard(m)] : sharedContact(m.text) ? [contactCard(sharedContact(m.text), m.direction === "out")] : [make("div", { className: "bubble" }, ...quoteOf(m), ...labelParts(said), ...typedWords(said, richText(said.rest)), ...spotMap(said.rest, m.id))]));
   const time = make("time", { textContent: clock(m.created_at) });
   const meta = make("p", { className: "meta" }, time, ...(m.direction === "in" ? signalDetail(m) : []));
   if (m.direction === "out") {

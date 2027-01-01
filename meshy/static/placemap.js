@@ -3,7 +3,8 @@
 // A small map in a page, to see where the radio is and to move it (me.js). It is the same map as the
 // large one (map.js): the streets if they are on the PC, or else the outline. To look, it stands
 // still, so that a thumb can scroll past it. To change the place, one drags the map below the pin.
-// With `free` it can be dragged from the start, and begins with the whole world (area.js).
+// With `free` it can be dragged from the start, and begins with the whole world (area.js). With `tap`
+// there is no pin until one taps the place: before that, dragging only looks around (bulletin.js).
 // Loaded before app.js, which provides the helpers used here.
 
 /** At the basic level, a place in a message opens as a map inside its card, with a pin (the owner's
@@ -33,19 +34,20 @@ function spotMap(text, id) {
 let smallStreets = null; // one at a time: each holds a part of the graphics card
 
 /** {box, set(position), edit()}. `moved` is told the new place while one drags. */
-function placeMap(position, moved, { size = 0, free = false } = {}) {
+function placeMap(position, moved, { size = 0, free = false, tap = false, near = null } = {}) {
   const canvas = make("canvas", {});
   const behind = make("div", { className: "small-streets" });
   const pin = draw("svg", { viewBox: "0 0 36 46", class: "small-pin", "aria-hidden": "true" }, draw("path", { d: "M18 45C7 30 2 24 2 17a16 16 0 1 1 32 0c0 7-5 13-16 28z", fill: COLOR.person, stroke: COLOR.halo, "stroke-width": 2.5 }), draw("circle", { cx: 18, cy: 17, r: 5.5, fill: COLOR.halo }));
-  const zoomBy = (factor) => () => {
-    at.size = Math.max(300, Math.min(512 * 2 ** 18, at.size * factor));
+  const zoomTo = (size_) => {
+    at.size = Math.max(300, Math.min(512 * 2 ** 18, size_));
     paintSmall();
   };
+  const zoomBy = (factor) => () => zoomTo(at.size * factor);
   const button = (words, d, factor) => make("button", { type: "button", className: "icon", title: words, ariaLabel: words, onclick: zoomBy(factor) }, lineIcon(d));
   const box = make("div", { className: "place-map" }, behind, canvas, pin, make("div", { className: "small-zoom" }, button("Closer", "M12 5v14M5 12h14", 2), button("Further away", "M5 12h14", 0.5)));
   // Without a place yet: where one's people are, or the area that was chosen, or the whole world.
-  const near = state.people.places.find((p) => p.type === 1) ?? state.people.places[0];
-  const begin = near && !free ? near : state.area;
+  const someone = state.people.places.find((p) => p.type === 1) ?? state.people.places[0];
+  const begin = near ?? (someone && !free ? someone : state.area);
   const start = position ?? (begin ? [begin.lat, begin.lon] : null);
   const at = { x: 0.5, y: 0.4, size: size || (position ? 700000 : start ? 60000 : 500) };
   const go = ([lat, lon]) => Object.assign(at, { x: worldX(lon), y: worldY(lat) });
@@ -84,24 +86,50 @@ function placeMap(position, moved, { size = 0, free = false } = {}) {
     streets_?.resize();
     paintSmall();
   }).observe(canvas);
-  let last = null;
-  canvas.onpointerdown = (event) => {
-    if (!box.classList.contains("moving")) return;
-    canvas.setPointerCapture(event.pointerId);
-    last = [event.clientX, event.clientY];
-  };
-  canvas.onpointermove = (event) => {
-    if (!last) return;
-    at.x -= (event.clientX - last[0]) / at.size;
-    at.y -= (event.clientY - last[1]) / at.size;
-    last = [event.clientX, event.clientY];
-    paintSmall();
+  const tell = () => {
     const { lat, lon } = placeAt(at.x, at.y);
     moved([lat, lon]);
   };
-  canvas.onpointerup = canvas.onpointercancel = () => (last = null);
+  const fingers = new Map(); // two of them zoom, and the pin stays where it is
+  const apart = () => {
+    const [a, b] = [...fingers.values()];
+    return Math.max(1, Math.hypot(a[0] - b[0], a[1] - b[1]));
+  };
+  let travelled = 0;
+  canvas.onpointerdown = (event) => {
+    if (!box.classList.contains("moving")) return;
+    canvas.setPointerCapture(event.pointerId);
+    if (!fingers.size) travelled = 0;
+    fingers.set(event.pointerId, [event.clientX, event.clientY]);
+  };
+  canvas.onpointermove = (event) => {
+    const last = fingers.get(event.pointerId);
+    if (!last) return;
+    const before = fingers.size === 2 ? apart() : 0;
+    const [dx, dy] = [event.clientX - last[0], event.clientY - last[1]];
+    fingers.set(event.pointerId, [event.clientX, event.clientY]);
+    travelled += Math.abs(dx) + Math.abs(dy);
+    if (before) {
+      travelled = 99; // it is no tap
+      return zoomTo((at.size * apart()) / before);
+    }
+    if (fingers.size > 1 || travelled < 6) return;
+    at.x -= dx / at.size;
+    at.y -= dy / at.size;
+    paintSmall();
+    if (!box.classList.contains("unset")) tell();
+  };
+  canvas.onpointercancel = (event) => fingers.delete(event.pointerId);
+  canvas.onpointerup = (event) => {
+    if (!fingers.delete(event.pointerId) || fingers.size || travelled >= 6) return;
+    at.x += (event.offsetX - canvas.clientWidth / 2) / at.size;
+    at.y += (event.offsetY - canvas.clientHeight / 2) / at.size;
+    box.classList.remove("unset");
+    paintSmall();
+    tell();
+  };
   box.classList.toggle("unset", !position && !free);
-  box.classList.toggle("moving", free);
+  box.classList.toggle("moving", free || tap);
   return {
     box,
     set(place, closer = 0) {
@@ -110,22 +138,20 @@ function placeMap(position, moved, { size = 0, free = false } = {}) {
       box.classList.remove("unset");
       paintSmall();
     },
+    clear: () => box.classList.add("unset"),
     edit() {
       box.classList.add("moving");
       if (!box.classList.contains("unset")) return; // nothing has changed until one drags
       box.classList.remove("unset");
-      const { lat, lon } = placeAt(at.x, at.y);
-      moved([lat, lon]);
+      tell();
     },
   };
 }
 
-/** Where a radio is, for its page and for "Me": a small map, the numbers as a quiet label below it that
- *  one can press to type them, and whether it tells others (the owner's wish). `changed` is called when
- *  the map moves, because that is no event of a form. */
-function placePart(radio, changed = () => {}) {
-  const [lat, lon] = [["Latitude", 90, 0], ["Longitude", 180, 1]].map(([label, most, i]) => field(label, { type: "number", step: "any", min: -most, max: most, value: radio.position ? radio.position[i] : "" }));
-  const share = make("input", { type: "checkbox", checked: radio.shares_position });
+/** A small map to choose a place on, and the numbers as a quiet label below it that one can press to type
+ *  them (the owner's wish). `changed` is called when the map moves, because that is no event of a form. */
+function placeChooser(position, changed = () => {}, options = {}) {
+  const [lat, lon] = [["Latitude", 90, 0], ["Longitude", 180, 1]].map(([label, most, i]) => field(label, { type: "number", step: "any", min: -most, max: most, value: position ? position[i] : "" }));
   const typing = make("div", { className: "two", hidden: true }, lat.row, lon.row);
   const numbers = make("button", { type: "button", className: "plain numbers", title: "Type the coordinates" });
   const drawNumbers = () => numbers.replaceChildren(lat.input.value && lon.input.value ? `${Number(lat.input.value).toFixed(5)}, ${Number(lon.input.value).toFixed(5)}` : "Type coordinates", pencil());
@@ -133,15 +159,38 @@ function placePart(radio, changed = () => {}) {
     [numbers.hidden, typing.hidden] = [true, false];
     lat.input.focus();
   };
-  const map = placeMap(radio.position, (place) => {
-    [lat.input.value, lon.input.value] = place.map((n) => n.toFixed(5));
+  const write = (place) => {
+    [lat.input.value, lon.input.value] = place ? place.map((n) => n.toFixed(5)) : ["", ""];
     drawNumbers();
-    changed();
-  });
-  const typed = () => {
-    if (lat.input.value && lon.input.value && lat.input.checkValidity() && lon.input.checkValidity()) map.set([Number(lat.input.value), Number(lon.input.value)]);
   };
-  for (const { input } of [lat, lon]) input.addEventListener("input", typed);
+  const map = placeMap(position, (place) => {
+    write(place);
+    changed();
+  }, options);
+  const typed = () => {
+    if (lat.input.value && lon.input.value && lat.input.validity.valid && lon.input.validity.valid) map.set([Number(lat.input.value), Number(lon.input.value)]);
+  };
+  for (const { input } of [lat, lon]) {
+    input.addEventListener("input", typed);
+    input.addEventListener("invalid", () => ([numbers.hidden, typing.hidden] = [true, false])); // or nobody would see why
+  }
+  drawNumbers();
+  return {
+    map, lat, lon, parts: [map.box, numbers, typing],
+    /** [lat, lon], or null as long as there is no whole one. */
+    place: () => (lat.input.value && lon.input.value && lat.input.validity.valid && lon.input.validity.valid ? [Number(lat.input.value), Number(lon.input.value)] : null),
+    set(place, closer) {
+      write(place);
+      if (place) map.set(place, closer);
+      else map.clear();
+    },
+  };
+}
+
+/** Where a radio is, for its page and for "Me", and whether it tells others. */
+function placePart(radio, changed = () => {}) {
+  const { map, lat, lon, parts } = placeChooser(radio.position, changed);
+  const share = make("input", { type: "checkbox", checked: radio.shares_position });
   const how = quiet("Drag the map until the pin is on the right place.");
   how.hidden = true;
   const move = other(radio.position ? "Change the place" : "Set the place", () => {
@@ -150,9 +199,8 @@ function placePart(radio, changed = () => {}) {
   });
   const warning = make("p", { className: "sound-note", role: "status", hidden: true, textContent: "Anyone who hears it can see where you live." });
   share.onchange = () => (warning.hidden = !share.checked); // only for whoever just turned it on
-  drawNumbers();
   return {
-    parts: [map.box, numbers, typing, how, move, make("label", { className: "switch" }, share, make("span", {}, bold("Share location when announcing"))), warning],
+    parts: [...parts, how, move, make("label", { className: "switch" }, share, make("span", {}, bold("Share location when announcing"))), warning],
     inputs: [lat.input, lon.input, share],
     /** What to send, or null if nothing about it changed. */
     body() {

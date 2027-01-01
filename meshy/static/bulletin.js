@@ -16,12 +16,53 @@ function fromService(s) {
   return { replaces: s, ...words, title: words.title.slice(0, 24), alert: s.kind === "alert", place: placeWords(s.place), valid: s.valid, position: s.position, conversation_id: s.conversation_id };
 }
 
-/** First where, on the map, and then what. Only the advanced level has this. */
-function addBulletin(before = {}) {
-  pickOnMap((p) => showBulletinForm({ ...before, position: [p.lat, p.lon] }), () => {}, () => showBulletinForm(before));
-}
+/** A page of its own, with the place on a small map (the owner's wish). Only the advanced level has this.
+ *  `near` is {lat, lon, size}: where that map begins. */
+const addBulletin = (before = {}) => openSheet(before.replaces ? "Change this bulletin" : "Add a bulletin", ...bulletinForm(before, () => $("sheet").close()));
 
-const showBulletinForm = (before = {}) => openSheet(before.replaces ? "Change this bulletin" : "Add a bulletin", ...bulletinForm(before, () => $("sheet").close()));
+/** "Where is it?": folded until it is wanted, because a bulletin needs no place. `changed` gets the
+ *  place, or null. */
+function wherePart(position, near, changed) {
+  const now_ = make("small", {});
+  const part = make("details", { className: "where-fold" }, make("summary", {}, lineIcon("M12 21c-4-5.5-6.5-8.6-6.5-11.5a6.5 6.5 0 1 1 13 0C18.5 12.4 16 15.5 12 21zM12 7.4a2.2 2.2 0 1 0 0 4.4 2.2 2.2 0 0 0 0-4.4z"), make("b", { textContent: "Where is it?" }), now_));
+  const home = me();
+  const how = quiet("");
+  const told = (place) => {
+    position = place;
+    now_.textContent = !place ? "No place" : home && distance(home, { lat: place[0], lon: place[1] }) < 0.05 ? "Where my radio is" : capital(spotWords({ lat: place[0], lon: place[1] }));
+    how.textContent = place ? "Tap or drag to move the pin." : "Tap the place.";
+    mine.hidden = !home || Boolean(place);
+    none.hidden = !place;
+  };
+  const mine = other("Where my radio is", () => put([home.lat, home.lon]));
+  const none = make("button", { type: "button", className: "plain", textContent: "Remove the pin", onclick: () => put(null) });
+  let chooser = null; // made when it is first opened, as it holds a part of the graphics card
+  const tell = () => {
+    told(chooser.place());
+    changed(position);
+  };
+  const put = (place) => {
+    chooser.set(place);
+    tell();
+  };
+  part.ontoggle = () => {
+    if (!part.open || chooser) return;
+    chooser = placeChooser(position, tell, { tap: true, near: near ?? home, size: near?.size ?? (home ? 700000 : 0) });
+    for (const { input } of [chooser.lat, chooser.lon]) {
+      input.addEventListener("input", () => {
+        // One number alone is no place.
+        [chooser.lat.input.required, chooser.lon.input.required] = [Boolean(chooser.lon.input.value), Boolean(chooser.lat.input.value)];
+        tell();
+      });
+      input.addEventListener("invalid", () => (part.open = true));
+    }
+    const [map, ...numbers] = chooser.parts;
+    part.append(make("div", {}, map, how, ...numbers, make("div", { className: "where-buttons" }, mine, none)));
+  };
+  told(position);
+  part.open = Boolean(near);
+  return part;
+}
 
 /** Buttons of which one is chosen, such as the pins or the colours. */
 function pickOne(label_, className, options, now_, chosen) {
@@ -65,7 +106,10 @@ function bulletinForm(before, done) {
   const valid = select("How long does it hold?", [...hours, ["", "Until I remove it"]], before.replaces ? before.valid ?? "" : before.valid ?? USUAL_HOURS);
   const note = field("Details", { value: before.note ?? "", placeholder: "Such as: Use the side street", maxLength: 80, autocapitalize: "sentences" });
   const place = field("The place in words", { value: before.place ?? "", placeholder: "Such as: Main St and 4th", maxLength: 30, autocapitalize: "words" });
-  const spot = make("div", { className: "spot" });
+  const spot = wherePart(position, before.near, (place_) => {
+    position = place_;
+    preview();
+  });
   const text = make("p", { className: "key" });
   const room = make("p", { className: "quiet" });
   const strangers = make("p", { className: "warning" });
@@ -96,19 +140,6 @@ function bulletinForm(before, done) {
     valid: Number(valid.input.value) || null,
     position,
   });
-  const draft = () => ({ replaces: before.replaces, fixed: before.fixed, title: title.input.value, symbol, colour, alert: alarm.checked, within: Number(within.input.value) || null, valid: Number(valid.input.value) || null, note: note.input.value, place: place.input.value, position, conversation_id: to.input.value, more: more.open });
-  const drawSpot = () => {
-    const home = me();
-    const set = (value) => () => {
-      position = value;
-      drawSpot();
-      preview();
-    };
-    spot.replaceChildren(make("span", { textContent: position ? "On the map" : "Not on the map" }),
-      other(position ? "Move it" : "Choose on the map", () => pickOnMap((p) => showBulletinForm({ ...draft(), position: [p.lat, p.lon] }), () => showBulletinForm(draft()))),
-      ...(home && !position ? [other("Put it where my radio is", set([home.lat, home.lon]))] : []),
-      ...(position ? [make("button", { type: "button", className: "plain", textContent: "Take it off", onclick: set(null) })] : []));
-  };
   let turn = 0;
   const preview = async () => {
     const open = isOpenChannel(chat());
@@ -127,7 +158,7 @@ function bulletinForm(before, done) {
     room.textContent = left < 0 ? `${-left} characters too long. Write less in the details.` : "";
     room.classList.toggle("error", left < 0);
   };
-  const more = make("details", { className: "more-options", open: Boolean(before.more) }, make("summary", { textContent: "More options" }),
+  const more = make("details", { className: "more-options" }, make("summary", { textContent: "More options" }),
     make("div", {}, make("b", { textContent: "Colour" }), colours),
     make("div", { className: "two" }, within.row, valid.row), note.row, place.row,
     make("div", {}, quiet("Without Meshy, they read:"), text));
@@ -149,7 +180,6 @@ function bulletinForm(before, done) {
     done();
   });
   form.oninput = form.onchange = preview;
-  drawSpot();
   preview();
   setTimeout(() => title.input.isConnected && !title.input.value && title.input.focus());
   return [form];

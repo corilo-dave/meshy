@@ -369,7 +369,6 @@ function drawPanels() {
   }
   if (open !== "map") {
     growMap(false);
-    mapPicker = null;
   }
 }
 
@@ -512,7 +511,6 @@ function openPage(name) {
 $("leave-home").onclick = leaveHome;
 $("announce").onclick = announceRadio;
 $("check-everything").onclick = () => showGuide("checkup");
-$("choose-signs").onclick = showSigns;
 startTell();
 $("open-guide").onclick = () => showGuide();
 $("open-settings").onclick = () => openPage("settings");
@@ -528,17 +526,19 @@ $("clear-picked").onclick = () => {
   clearPicked();
   drawPicked();
 };
-$("report-something").onclick = () => addBulletin();
 $("alarm-stop").onclick = stopAlarm;
 $("alarm").oncancel = (event) => {
   event.preventDefault(); // Escape stops it like the button
   stopAlarm();
 };
 $("report-something").setAttribute("aria-haspopup", "true");
-$("bulletins-help").onclick = showAboutBulletins;
 for (const button of document.querySelectorAll("[data-manage]")) button.onclick = (event) => {
   event.preventDefault(); // it is in the heading that folds
   showManage(button.dataset.manage);
+};
+for (const [id, action] of [["bulletins-help", showAboutBulletins], ["choose-signs", showSigns], ["report-something", () => addBulletin()]]) $(id).onclick = (event) => {
+  event.preventDefault(); // so are these
+  action();
 };
 $("leave-bulletin").onclick = () => $("back").onclick();
 for (const name of PANELS) {
@@ -616,7 +616,7 @@ if (ADVANCED) {
 addEventListener("keydown", (event) => {
   if (event.key !== "Escape" || event.defaultPrevented) return;
   if ($("sheet").open) return leaveSheet();
-  if (mapOpen() && !mapPicker && (chosen || selected)) clearMap();
+  if (mapOpen() && (chosen || selected)) clearMap();
   else if (!wide.matches && cover) closePanel(cover);
 });
 

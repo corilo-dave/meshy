@@ -77,11 +77,20 @@ function drawLabels() {
   more.replaceChildren(...(more.hidden ? [] : others.map((key) => make("button", { type: "button", onclick: pick(key) }, signIcon(key), SIGNS[key][0]))));
 }
 
-/** As Meshy draws it in the chat of whoever gets it. */
+let seenAsText = false;
+/** As Meshy draws it in the chat of whoever gets it, or as the words that go out: the same small pigeon
+ *  as in a chat changes between them (the owner's wish). In a group or channel, the radio puts its name
+ *  in front of those. */
 function drawSeen(text) {
+  const focused = focusedIn($("tell-seen"));
   const { writer, words } = writerOf(text);
   const said = labelOf(words);
-  $("tell-seen").replaceChildren(make("p", { className: "sender", textContent: `${state.radio.name}${writer ? ` (${writer})` : ""}` }), make("div", { className: "bubble" }, ...labelParts(said), said.rest, ...spotMap(said.rest, "mine")));
+  const meta = make("p", { className: "meta" }, pigeonSwitch(seenAsText, "seen as text", () => {
+    seenAsText = !seenAsText;
+    drawSeen(text);
+  }));
+  $("tell-seen").replaceChildren(...(seenAsText ? [make("div", { className: "bubble as-sent", textContent: myCircle()[0]?.kind === "channel" ? asRead(state.radio.name, text) : text })] : [make("p", { className: "sender", textContent: `${state.radio.name}${writer ? ` (${writer})` : ""}` }), make("div", { className: "bubble" }, ...labelParts(said), ...typedWords(said, [said.rest]), ...spotMap(said.rest, "mine"))]), meta);
+  refocus($("tell-seen"), focused);
 }
 
 /** The neighbourhood, the exact place of the radio, or none. */
@@ -137,9 +146,8 @@ function fitTell() {
   const written = !wordless || Boolean(quickLabel); // a label can go without any words
   const left = limit - bytes(text);
   $("tell-who").textContent = `To ${circleNames()}`;
-  // A label, a place or a name changes what they read. In a group or channel the radio puts its name in front.
+  // A label, a place or a name changes what they read.
   $("tell-preview").hidden = !written || text === $("tell-text").value.trim();
-  $("tell-preview").querySelector(".key").textContent = all[0]?.kind === "channel" ? asRead(state.radio.name, text) : text;
   if (!$("tell-preview").hidden) drawSeen(text);
   $("tell-left").textContent = left < 0 ? `${-left} characters too long` : left < 30 ? `${left} left` : "";
   $("tell-911").hidden = !["help", "heads", "warning"].includes(quickLabel); // the owner's wish: only when it matters

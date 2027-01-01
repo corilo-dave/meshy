@@ -88,7 +88,7 @@ Open http://localhost:8080/ and enter the access code that it prints. Press Ctrl
 stop it. On Mac or Linux, use `.venv/bin/` in place of `.venv\Scripts\`.
 
 **The first page of *Basic*** starts with two cards, *Me* and *My circle*. Below them are bulletins, your groups, people and channels, each with a small button to
-add or remove some. At the bottom are *Settings*, which also has setup, and *Help*, which shows in pictures what Meshy is for and how it works. *The night the lights went out* tells it in a minute, and two slideshows tell more. On a phone, they are stories to scroll through.
+add or remove some. At the bottom are *Settings*, which also has setup, and *Help*, which shows in pictures what Meshy is for and how it works. *The night the lights went out* tells it as a short film (it plays from your computer, without the internet) or as pictures, and two slideshows tell more. On a phone, they are stories to scroll through.
 
 **Pigeons.** In *Basic*, everyone is a pigeon of their own, with other feathers, crest and eyes. Point at one with the mouse, and it nods. That is only for fun, only on your
 device, and never sent. Press yours under *Me* for another one. Those you tried stay beside it until you close the page, so you can go back. *Settings* has *Pigeons* or *Initials*.
@@ -303,7 +303,7 @@ for it. Strangers can read it in an open channel.
 everyone at home. They go in a hello, and with a message if you choose them under *Place*, below the message box: `(Dave) [HELP!] Tree on the road (Kitsilano, Vancouver)`.
 That choice stays. A long message drops the city first, then the neighbourhood. *Exact, from my radio* adds the radio's position, for one message only.
 
-**Labels.** *I'm OK*, *I need help* and *More* are along the top edge of the box where you write to your circle. Pressing one says something about this message and sends nothing; press it again to take it off. A label can go without any words: two presses, the label and *Send*. At the bottom of the box are your place, if you like, and the sound. Below it you see how the message will look, and *In other apps* shows the plain text. In the message it looks like this: `Oak Street: (Dave) [OK] Home by six`. Meshy shows it with its colour and picture. In *Advanced*, *Settings*, *Labels and bulletins*, you choose which labels and which pins for bulletins everyone at home
+**Labels.** *I'm OK*, *I need help* and *More* are along the top edge of the box where you write to your circle. Pressing one says something about this message and sends nothing; press it again to take it off. A label can go without any words: two presses, the label and *Send*. At the bottom of the box are your place, if you like, and the sound. Below it you see how the message will look, and the small pigeon changes between that and the plain text. In the message it looks like this: `Oak Street: (Dave) [OK] Home by six`. Meshy shows it with its colour and picture. In *Advanced*, *Settings*, *Labels and bulletins*, you choose which labels and which pins for bulletins everyone at home
 is offered: the *Emergency* set, the *Protest* set, or your own. *OK* and *HELP* are always there, and you always see every label that others send.
 **A Meshy from before 2027 does not know this form:** it shows the message as plain text and plays no sound, so update everyone's.
 
@@ -386,8 +386,8 @@ switching it off. Do those with a cable. This has only been tried with the simul
 ## Bulletins
 
 A bulletin is a name on a pin: *Road closed*, *Free soup*, *Power is out*. Press *Add a bulletin* on the
-map or under *Bulletins* (*Advanced*), tap the place, type the name, and send it. You can choose another
-pin. *Play a sound* is off until you turn it on. *More options* has a colour, how far it reaches, how
+map, or the plus beside *Bulletins* (*Advanced*), type the name, and send it. *Where is it?* opens a small map
+to tap the place on. You can choose another pin; the cog beside *Bulletins* says which there are. *Play a sound* is off until you turn it on. *More options* has a colour, how far it reaches, how
 long it holds (a day, unless you change it), details and the place in words.
 
 **In *Basic* they are to read**, in a short list on the first screen: *Road closed, 1.2 km north-east of you, until
@@ -427,7 +427,7 @@ an open-ended report is still true.
 and drawn as a see-through circle if the report has a place on the map.
 
 *Remove it*, on your own report, tells everyone that it no longer applies. You can *Hide*
-someone else's on your own screens, but only they can remove it for everyone. *Clear*, beside *Show removed*, takes them off the list for good, with *Undo*. What others may not have heard of yet stays. *Show removed*
+someone else's on your own screens, but only they can remove it for everyone. Below the bulletins, a small line such as *2 removed* unfolds them, and *Clear all* there takes them off the list for good, with *Undo*. What others may not have heard of yet stays. *Show removed*
 lists both kinds for a day or so, and brings back what you hid.
 
 Before 31 December 2026 there were kinds, such as `POWER - Lynn Valley: out | 12h`. Meshy still draws those

@@ -782,7 +782,6 @@ function mapButton(item, words) {
 }
 
 function choosePlace(key, centre = false) {
-  if (mapPicker && !key) return; // its question stays until it is answered
   chosen = key;
   selected = null;
   markShown();
@@ -796,7 +795,6 @@ function choosePlace(key, centre = false) {
 }
 
 function drawMapCard() {
-  if (mapPicker) return;
   const p = state?.people.places.find((place) => place.public_key === chosen);
   $("map-find").value = p ? chosen : "";
   const card = [];
@@ -970,7 +968,7 @@ function startMap() {
   $("map-in").onclick = () => zoom(1.6);
   $("map-out").onclick = () => zoom(1 / 1.6);
   $("map-fit").onclick = fitMap;
-  $("map-bulletin").onclick = () => addBulletin();
+  $("map-bulletin").onclick = () => addBulletin({ near: view && { ...placeAt(view.x, view.y), size: view.size } }); // it begins where one is looking
   $("map-find").onchange = (event) => {
     const p = state.people.places.find((place) => place.public_key === event.target.value);
     if (p) hiddenKinds.delete(p.type);

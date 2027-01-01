@@ -82,17 +82,13 @@
 #cards { flex: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .4rem; padding: .7rem .7rem 0; }
 #cards .top-card { gap: 0; padding: .55rem .25rem .5rem; border-width: 1px; }
 #cards .top-card b { font-size: .8125rem; letter-spacing: .04em; }
-#cards .top-card span:not(.face) { font-size: .875rem; }
-#cards .top-card :is(small, span:not(.face)) { font-family: system-ui, sans-serif; letter-spacing: 0; text-transform: none; }
-#cards .top-card small { font-size: .75rem; white-space: nowrap; }
+#cards .top-card small { font-size: .8125rem; letter-spacing: 0; text-transform: none; white-space: nowrap; }
 #cards .top-card .face { width: 2.1rem; height: 2.1rem; margin-bottom: .25rem; font-size: .9rem; }
 #cards .ring { width: auto; height: auto; margin: 0; }
 #cards .ring svg { display: none; }
 #side-list > .fold { border-top: 0; }
 #new-part { border-bottom: 1px solid var(--line); }
 #new-part h2 { padding: .6rem 1rem .3rem; font-size: .9375rem; color: var(--rose); }
-#side-list .fold-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 .8rem; padding: .1rem 1rem .3rem; }
-#side-list .fold-foot button { width: auto; padding: 0; font-size: .875rem; font-weight: 600; text-decoration: underline; text-underline-offset: .2em; }
 #side-list .note { padding: .5rem 1rem; }
 #side-list .note:empty { display: none; }
 #silent-fold > summary { padding: .5rem 1rem; color: var(--quiet); font-size: .875rem; cursor: pointer; }

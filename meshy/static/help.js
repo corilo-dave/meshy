@@ -8,12 +8,27 @@
 const HELP_PICTURES = ["cover-story", "cover-pigeons", "cover-circle", "radio", "screens", "way", "alarm", "street"];
 const helpPicture = (name) => make("img", { src: `/static/help-${name}.svg?v=${PAGE_VERSION}`, alt: "", loading: "lazy" });
 
-const slidesCover = (name, title, words, page) => make("button", { type: "button", className: `cover ${name}`, data: { focus: `cover ${name}` }, onclick: () => openSlides(page) },
+const slidesCover = (name, title, words, page) => make("button", { type: "button", className: `cover ${name}`, data: { focus: `cover ${name}` }, onclick: () => (typeof page === "function" ? page() : openSlides(page)) },
   make("span", { className: "cover-art" }, helpPicture(name), make("b", { textContent: title }), make("i", { ariaHidden: "true" }, lineIcon("M8 5.5v13l10.5-6.5z"))),
   make("small", { textContent: words }));
 
 /** The shortest way to understand it: one family, one evening, seven pictures. */
 const storyCover = () => slidesCover("cover-story", "The night the lights went out", "One storm, one family, and a two-way radio. Seven pictures", "/story");
+
+/** The same story as a film. It comes from this computer, so it also plays without the internet, and is
+ *  only fetched when somebody presses the cover. */
+function storyFilm() {
+  const box = make("div", { className: "film" });
+  const cover = slidesCover("cover-story", "The night the lights went out", "One storm, one family, and a two-way radio. A film of a minute and a half, with sound", () => {
+    const film = make("video", { src: `/static/story.mp4?v=${PAGE_VERSION}`, controls: true, playsInline: true, ariaLabel: "Film: The night the lights went out" });
+    film.onerror = () => film.isConnected && film.replaceWith(storyCover()); // a browser that cannot play it
+    cover.replaceWith(film);
+    film.play().catch(() => {}); // then its own button does it
+    film.focus();
+  });
+  box.append(cover, make("button", { type: "button", className: "plain", textContent: "Or look at it in pictures", data: { focus: "story pictures" }, onclick: () => openSlides("/story") }));
+  return box;
+}
 
 /** Nobody can press it, and a screen reader hears what it shows instead. */
 function sample(words, ...parts) {
@@ -36,7 +51,7 @@ function sampleCircle() {
 }
 
 const sampleMessage = () => make("div", { className: "sample-chat" },
-  make("div", { className: "bubble" }, signChip("ok"), " All three of us are at home. Power is out."),
+  make("div", { className: "bubble" }, signChip("ok"), " ", make("span", { className: "typed", textContent: "All three of us are at home. Power is out." })),
   make("span", { className: "got" }, tick(), "Got by Ann, Ben and Hiro"));
 
 const sampleBulletins = () => make("div", { className: "sample-lines" },
@@ -59,8 +74,8 @@ function helpPage() {
       make("ul", {}, ...["One message tells everyone you care about", "You see who answered, and who hasn’t yet", "Neighbours see who needs help, and who can give it"].map((words) => make("li", {}, lineIcon(TICK), make("span", { textContent: words })))),
       say("Each home needs a small two-way radio and Meshy. No phone network, no monthly bill.")),
 
-    make("h2", { textContent: "See it in one minute" }),
-    storyCover(),
+    make("h2", { textContent: "See what it is for" }),
+    offline ? storyCover() : storyFilm(),
     ...(offline || state.looking_around ? [] : [other("Try it with pretend people", () => guideTo("pretend"))]),
 
     make("h2", { textContent: "To know more" }),

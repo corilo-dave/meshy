@@ -38,9 +38,9 @@ The owner wants it there, and will work out with you where and how. Nothing link
 - The download grows by about 3 MB. The drawings, music and sounds were made for this project.
   The voice comes from Kokoro, whose model has the Apache 2.0 licence.
 
-**Status:** new
+**Status:** done
 
-**Reply:**
+**Reply:** At the top of Help, behind the cover of the story, with *Or look at it in pictures* below it for whoever would rather read. It is served in parts for iPhones and only fetched when somebody plays it. It stays in Meshy and is not streamed from GitHub, because Help has to work without the internet. Phones do not keep it: without the computer, Help shows the pictures instead. A new recording under the same name takes its place.
 
 ## 1 January 2027: writing to the circle, simple and clear
 
@@ -118,6 +118,24 @@ The owner’s own words, from trying preview 138, summed up by the coding agent.
 20. No warning that pops up when one changes to the protest set, but a clean message on the page while it is chosen.
     - **Status:** done
     - **Reply:** A card with four short points and icons. If the radio shares its location, one press turns that off.
+21. Bulletins in *Advanced*: a cog for the pins, a help icon for how they work, and a page for a new bulletin that does not open the large map. The place is chosen on a small map there, and the coordinates come second.
+    - **Status:** done
+    - **Reply:** All three are icons beside *Bulletins*. *Where is it?* unfolds a small map: tap the place. The coordinates are a small label below it that one can press. The place of a repeater is chosen the same way.
+22. In a message with a label, the sound, the label and the words share one middle, and the words that somebody typed look like those of a typewriter.
+    - **Status:** done
+    - **Reply:** In *They will see*, in the chat and in the example in Help. Messages without a label look as before.
+23. In the simulation one could not tell who had written what.
+    - **Status:** done
+    - **Reply:** One’s own messages were on the right already. But the pretend people repeated what one said, even a *Got it* that is not shown as a message, so their side looked like one’s own words. Now they answer like people, and nobody answers a *Got it*.
+24. The cards *Me* and *My circle* on the first page need to be simpler.
+    - **Status:** done
+    - **Reply:** A title and one quiet line each. *Me* shows your name; the name of the radio is right above it already. *My circle* shows what matters most just now, such as “1 of 3 answered”; who is in it is under the mouse and on its page. *Equipment* in *Advanced* does the same.
+25. *Show removed*, below the bulletins in *Advanced*, is too prominent.
+    - **Status:** done
+    - **Reply:** One small line, such as “2 removed”, without a checkbox. *Clear all* only appears while they are unfolded, so nobody clears what they can’t see.
+26. *They will see*, while writing, changes between how Meshy draws it and the plain words in the same way as a chat.
+    - **Status:** done
+    - **Reply:** The same small pigeon below it. *In other apps*, which unfolded the same words, is gone.
 
 ## 1 January 2027: “Mom” in the slideshows
 

@@ -458,7 +458,7 @@ async def test_the_removed_ones_can_be_cleared(chat):
 
     async with chat.running():
         chat.radio.deliver(said("ROAD - Hope: closed | for now", 1))
-        chat.radio.deliver(said("WATER - Yale: unsafe | for now", 2))
+        chat.radio.deliver(said("WATER - Yale: out | for now", 2))
         await until(lambda: len(bulletins.overview(chat.db)) == 2)
         ids = [s["id"] for s in bulletins.overview(chat.db)]
         for id in ids:

@@ -70,6 +70,10 @@ class Pages:
             if file.is_file()
         }
         self.tags = {name: hashlib.sha256(data).hexdigest() for name, data in self.files.items()}
+        # Too large to keep in memory for the few times that somebody plays it
+        self.films = {name: folder / name for name in self.files if name.endswith(".mp4")}
+        for name in self.films:
+            del self.files[name]
         # Changes when any file does, so that an open page knows to load again.
         self.version = hashlib.sha256("".join(self.tags.values()).encode()).hexdigest()[:12]
         # The address of a file changes with the version, so a browser can keep it for good.
@@ -82,6 +86,8 @@ class Pages:
                 self.tags[name] = hashlib.sha256(self.files[name]).hexdigest()
 
     def answer(self, name: str, request: Request) -> Response:
+        if name in self.films:  # iPhones ask for parts
+            return FileResponse(self.films[name], media_type="video/mp4")
         if name not in self.files:
             return Response(status_code=404)
         # These open without the PC, too (offline.js). A newer version is noticed by theme.js.

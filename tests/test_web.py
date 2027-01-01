@@ -379,3 +379,10 @@ def test_an_egg_can_be_marked_and_taken_back(site):
             assert answer.status_code == 204
             assert client.get("/api/state").json()["plan"] == plan
         assert client.put("/api/plan/other", json={"marked": True}).status_code == 422
+
+
+def test_the_film_is_served_in_parts(site):
+    client = TestClient(site.app)
+    part = client.get("/static/story.mp4", headers={"Range": "bytes=4-7"})
+    assert (part.status_code, part.content) == (206, b"ftyp")
+    assert part.headers["content-type"] == "video/mp4"

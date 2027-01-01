@@ -68,6 +68,10 @@ function labelOf(words) {
 /** In front of the words of a message. */
 const labelParts = ({ label, loud }) => [...(loud ? [soundMark()] : []), ...(label ? [signChip(label), " "] : [])];
 
+/** The words that somebody typed beside a label, as from a typewriter: the label is drawn by Meshy, and
+ *  these are not (the owner's wish). Without a label they look as always. */
+const typedWords = ({ label, loud }, words) => (label || loud ? [make("span", { className: "typed" }, ...words)] : words);
+
 /** For a line in a list: "I'm OK: Home by six". */
 function labelInWords(words) {
   const { label, loud, rest } = labelOf(words);

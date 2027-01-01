@@ -3,6 +3,7 @@
 import asyncio
 import hashlib
 import hmac
+import itertools
 import random
 from collections import deque
 from collections.abc import Iterable
@@ -300,6 +301,9 @@ class DemoRadio(FakeRadio):
         self.info = replace(self.info, power=20, max_power=22, shares_position=True)
         self.info = replace(self.info, position=(49.2965, -123.14))
         self.random = random.Random(7)
+        self.answers = itertools.cycle(
+            ("OK, thanks for telling me", "Good to hear from you", "Got it, all fine here")
+        )
         names = ("Alice", "Bob", self.OUT_OF_RANGE)
         self.people = [
             Contact(fake_key(name), name, 1, 1_767_000_000 + i, hops=(0, 2, None)[i])
@@ -416,8 +420,10 @@ class DemoRadio(FakeRadio):
         name = next((c.name for c in self.people if c.public_key == key), "")
         self.default_ack = None if name == self.OUT_OF_RANGE else "late"
         sent = await super().send_direct(key, text, timestamp, attempt)
-        if self.default_ack and key != fake_key("Ridge room"):
-            answer = f"You said: {text}"[:120]
+        # Nobody answers a "Got it", and nobody repeats what you said: that looked like your words.
+        quiet = key == fake_key("Ridge room") or text.startswith(receipts.START)
+        if self.default_ack and not quiet:
+            answer = next(self.answers)
             if text.startswith("meshcore://channel/"):
                 answer = "Thanks for the invite!"  # never repeat a key
             reply = Incoming("dm", answer, timestamp, sender=key[:12], snr=8)
@@ -430,7 +436,8 @@ class DemoRadio(FakeRadio):
         for wait, path in ((0.6, self.far[-1:]), (1.1, self.far[-2:])):
             loop = asyncio.get_running_loop()
             loop.call_later(wait, self.emit, "echo", Echo(path, echo, timestamp))
-        self._answer_channel(slot, text, timestamp)
+        if not text.startswith(receipts.START):
+            self._answer_channel(slot, text, timestamp)
 
     def _answer_channel(self, slot: int, text: str, timestamp: int) -> None:
         words = "Bob: Heard you here"

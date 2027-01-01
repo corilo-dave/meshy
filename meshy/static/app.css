@@ -801,8 +801,6 @@ dd { margin: 0; overflow-wrap: anywhere; }
 .two { display: grid; grid-template-columns: 1fr 1fr; gap: .7rem; align-items: end; }
 .two > :last-child:nth-child(odd) { grid-column: 1 / -1; }
 .two > [hidden] { display: none; }
-.spot { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
-.spot span { flex: 1 0 auto; font-weight: 600; }
 :is(#sheet-body, #guide-body) select { width: 100%; min-height: var(--tap); padding: 0 .6rem; font-size: 1rem; background: var(--panel); color: var(--ink); border: 1px solid var(--edge); border-radius: var(--round); }
 #map-card .report { padding: 0; background: none; }
 #map-card .plain { justify-self: start; padding: 0; font-weight: 600; }
@@ -862,8 +860,6 @@ dd { margin: 0; overflow-wrap: anywhere; }
 .bulletin small.good { color: var(--good); }
 .bulletin small.late { color: var(--warn); font-weight: 600; }
 .bulletin > .plain { flex: none; padding: 0 .6rem; font-size: .875rem; font-weight: 600; }
-.fold-foot { padding: .6rem 1rem; }
-.fold-foot button { width: 100%; }
 .neighbours li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 .8rem; padding: .45rem 0; border-bottom: 1px solid var(--line); }
 .neighbours small { color: var(--quiet); }
 #report-something { display: flex; align-items: center; justify-content: center; gap: .3rem; }
@@ -918,10 +914,9 @@ dd { margin: 0; overflow-wrap: anywhere; }
 #ask-confirm[hidden] { display: none; }
 #ask-confirm input { width: 1.1rem; height: 1.1rem; margin: 0; accent-color: var(--accent); }
 .bulletin.ended { opacity: .6; }
-.show-removed { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
-.show-removed label { display: flex; align-items: center; gap: .6rem; min-height: var(--tap); font-size: .9375rem; cursor: pointer; }
-.show-removed .late { color: var(--warn); font-weight: 600; }
-.show-removed input { width: 1.15rem; height: 1.15rem; margin: 0; accent-color: var(--accent); }
+.show-removed { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 0; }
+.show-removed .plain { display: inline; width: auto; min-width: 0; min-height: 2rem; padding: 0; color: var(--quiet); font-size: .75rem; font-weight: 400; }
+.show-removed .late { color: var(--warn); font-size: inherit; }
 #bulletins-list .show-removed { padding: 0 1rem; border-bottom: 1px solid var(--line); }
 .services > .show-removed { grid-column: 1 / -1; }
 .report-actions .secondary, .report-actions .primary { flex: 1; white-space: nowrap; }
