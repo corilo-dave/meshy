@@ -107,10 +107,10 @@
 #side-list .note:empty { display: none; }
 #silent-fold > summary { padding: .5rem 1rem; color: var(--quiet); font-size: .875rem; cursor: pointer; }
 [data-level=advanced] #plain-foot { padding: .5rem .7rem calc(.5rem + env(safe-area-inset-bottom)); }
-[data-level=advanced] #open-guide { padding: .35rem .8rem; }
+[data-level=advanced] #plain-foot button { min-height: 2.4rem; }
 #side-equipment { padding: .9rem .8rem; }
 #side-equipment > * + * { margin-top: 1.2rem; }
-#device-fold { border: 0; }
+#device-fold { padding: 0 1rem .4rem; border: 1px solid var(--line); background: var(--raised); }
 #device-fold > summary { padding: 0; border: 0 !important; }
 #device-fold .note { padding: 0 0 .6rem; }
 #device-fold .fold-foot { padding: .6rem 0; }

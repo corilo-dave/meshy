@@ -78,8 +78,8 @@ function showTelemetry(m) {
   const route_ = tick("Which repeaters", way ? readPath(m.path).map((r) => r.name).join(" → ") : m.hops ? "Not known" : "None, it came directly", true, way);
   const reach = tick("Distance", far ? `${kilometres(far)} from their radio` : "Not known: one of you has not shared a position", true, Boolean(far));
   const spot = tick("Where my radio is", radio.position ? "To about 100 m. It puts you on their map" : "Your radio has no position", radio.shares_position, Boolean(radio.position));
-  const place = field("Your area", { value: localStorage.getItem("my area") ?? "", placeholder: "Such as Kitsilano", required: true, maxLength: 30, autocapitalize: "words" });
-  const note = field("Anything else?", { maxLength: 60, placeholder: "Antenna on the roof", autocapitalize: "sentences" });
+  const place = field("Your area", { value: localStorage.getItem("my area") ?? "", placeholder: "Your neighbourhood", required: true, maxLength: 30, autocapitalize: "words" });
+  const note = field("Anything else?", { maxLength: 60, placeholder: "Such as: Antenna on the roof", autocapitalize: "sentences" });
   const text = make("p", { className: "key" });
   const room = make("p", { className: "quiet" });
   const clientId = uuid();

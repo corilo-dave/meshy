@@ -18,73 +18,73 @@ The owner’s feedback reaches the coding agent here, and the agent answers here
 ### Me page
 
 1. Keep the pigeon picker.
-    - **Status:** new
-    - **Reply:**
+    - **Status:** done
+    - **Reply:** Kept as it is.
 2. Put the name field above the sample message. Remove the label in parentheses from the sample; it only shows how the name looks.
-    - **Status:** new
-    - **Reply:**
+    - **Status:** done
+    - **Reply:** The sample now reads “Oak Street (name): Home by six”, without a label, and follows while you type. It is below the name.
 3. Make two clear sections: “In Meshy” (kept in Meshy) and “On the radio” (written to the radio). Make clear beside the radio name what can and can’t be changed.
-    - **Status:** new
-    - **Reply:**
+    - **Status:** done
+    - **Reply:** Two cards, *In Meshy* and *On the radio*. Beside the radio’s name it says that you can change it, and that others see it after an announcement. *Not changed here* lists the key, which never changes, and the region, with where to find it.
 4. In Meshy: three fields right on the page (my name, my neighbourhood, my city), not a separate form. One *Save* for all, enabled only when something has changed.
-    - **Status:** new
-    - **Reply:**
+    - **Status:** done
+    - **Reply:** Three fields on the page with one *Save*, which is off until something changed.
 5. On the radio: also show the real fields with their current values.
-    - **Status:** new
-    - **Reply:**
+    - **Status:** done
+    - **Reply:** Name, latitude, longitude and the switch to share the place, with their present values and a *Save to the radio* of their own. If the radio is not connected, they can be seen and not changed.
 6. Placeholder hints must never look like real values: very subtle, grey and italic, or none.
-    - **Status:** new
-    - **Reply:**
+    - **Status:** done
+    - **Reply:** Examples are gone from the fields about yourself and from the first steps. Elsewhere they are smaller, grey and italic, and begin with “Such as:”.
 7. **Important to the owner:** the radio’s place needs a map, to view it and to change it.
-    - **Status:** new
-    - **Reply:**
+    - **Status:** done
+    - **Reply:** A map on the page. It stands still, so that a thumb can scroll past it. *Change the place* lets you drag it below the pin, and the numbers follow. It shows streets if the street maps are on the PC, and the shoreline if not.
 
 ### My circle
 
 8. Keep the “eggs in the basket” setup progress.
-    - **Status:** new
-    - **Reply:**
+    - **Status:** done
+    - **Reply:** Kept.
 9. “The flock is out since 22:27” was unclear and looked wrong; the owner expected a time that afternoon. Store UTC, show the viewer’s local time and the time since, in hours or days: “since 3:27 pm, 2 hours ago”.
     - Claude’s note from reading the code, not reproduced: this may not be a UTC bug. `drawTwo` in `flock.js` uses `clock()`, which already converts to the browser’s time zone. But it shows a flight for up to two days without naming the day, so 22:27 may have been the evening before. `clock()` is also always 24-hour (`hourCycle: "h23"` in `base.js`), while the owner’s example is “3:27 pm”. Check both, and the time zone the phone’s browser reports.
-    - **Status:** new
-    - **Reply:**
+    - **Status:** done
+    - **Reply:** The time was in UTC: 22:27 UTC is 3:27 pm here. Meshy did convert it, to the time zone that the browser reported, so that browser must have said UTC, as some do for privacy or in a remote session. I tested this with a browser set to UTC, not on the phone itself. Such a browser now gets the PC’s time zone. Times follow the device’s own 12- or 24-hour style. The card now says “Sent at 3:27 p.m., 2 hours ago. Waiting for …”, with the day if it was not today.
 10. Order: practice and setup, then the circle, then the message area.
-    - **Status:** new
-    - **Reply:**
+    - **Status:** done
+    - **Reply:** Practice and setup, then the circle, then the message, at both levels.
 11. Save space by making the circle interactive: it shows whether a message is sent or pending. Tap it to see that message or write a new one.
     - Claude’s suggestion, not confirmed by the owner: keep “I need help” visible without an extra tap.
-    - **Status:** new
-    - **Reply:**
+    - **Status:** done
+    - **Reply:** On a phone only the circle shows, with the last message and who got it. Press its middle, or *Write a message*, and the form takes its place; after sending, the circle is back and lights up. I took up the suggestion: *I need help* is always below the circle, and opens the form with its label and the alarm on. On a wide screen there is room for both side by side.
 12. Message labels: remove “turns the alarm on” from “I need help”, but keep that behaviour. Use an even grid with equal widths and font size, and balance the white and black text so none looks bigger. Consider putting “I need help” first.
-    - **Status:** new
-    - **Reply:**
+    - **Status:** done
+    - **Reply:** An even grid, *I need help* first. All words are in the same colour, size and weight, and the colour is on the picture beside them, so none looks bigger. On messages, white words are a little lighter in weight for the same reason. The label still turns the alarm on, and the red note says so.
 
 ### First screen
 
 13. Replace “Everything else” with two buttons: a cog for settings, and help, which includes what MeshCore and Meshy are.
     - Claude’s suggestion, not confirmed by the owner: a question mark for help, with setup under the cog.
-    - **Status:** new
-    - **Reply:**
+    - **Status:** done
+    - **Reply:** *Settings* (cog) and *Help* (question mark). I followed the suggestion: setting up and changing things are at the top of *Settings*. *Help* has what MeshCore and Meshy are, how circles work, reaching someone, fixing something, and both slideshows.
 14. Make the manage links quieter: an ellipsis beside Groups and Channels that opens the manage page, and a plus beside People that covers add and edit.
     - Claude’s suggestion, not confirmed by the owner: finger-sized tap areas and accessible labels.
-    - **Status:** new
-    - **Reply:**
+    - **Status:** done
+    - **Reply:** An ellipsis for groups and channels, a plus for people. They are grey, always there, and as large as a fingertip needs.
 
 ### Advanced mode
 
 15. Mostly good as it is. Carry over the changes above where they apply, including separate settings and help buttons.
-    - **Status:** new
-    - **Reply:**
+    - **Status:** done
+    - **Reply:** The same Me page, order, labels, buttons and icons.
 16. My equipment: remove the “More figures” expander. Always show those figures, below the hop chart.
-    - **Status:** new
-    - **Reply:**
+    - **Status:** done
+    - **Reply:** Always shown, below the charts.
 17. Remove “The active radio” and its name. The colour bar and the information below it are enough.
     - Claude’s suggestion, not confirmed by the owner: show just the name if there are several radios.
-    - **Status:** new
-    - **Reply:**
+    - **Status:** done
+    - **Reply:** Gone. With several radios only the name is there, as suggested, because a colour alone does not work for everyone.
 18. Give the “Repeaters, rooms and sensors” expander a light background colour.
-    - **Status:** new
-    - **Reply:**
+    - **Status:** done
+    - **Reply:** It has the light green of the card beside it.
 19. Optional: explore one chart for live traffic and hops.
-    - **Status:** new
-    - **Reply:**
+    - **Status:** question
+    - **Reply:** Not built, because you called it optional. The bars of *Live traffic* already show hops, by their shade. My proposal: one chart with a row for each number of hops, a dot for each transmission, the newest at the right, and a larger dot for a stronger signal. It would show at a glance whether you hear neighbours directly or only through repeaters. Shall I make it? It is in `ideas.md` meanwhile.

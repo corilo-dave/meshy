@@ -17,6 +17,7 @@
 <script src="/static/base.js" defer></script>
 <script src="/static/qr.js" defer></script>
 <script src="/static/map.js" defer></script>
+<script src="/static/placemap.js" defer></script>
 <script src="/static/groups.js" defer></script>
 <script src="/static/home.js" defer></script>
 <script src="/static/devices.js" defer></script>
@@ -164,25 +165,22 @@
         <div class="fold-foot"><button id="report-something" type="button" class="plain">Add a bulletin</button><button id="choose-signs" type="button" class="plain">Pins to choose from</button><button id="bulletins-help" type="button" class="plain">How they work</button></div>
               </details>
       <details id="groups-fold" class="fold">
-        <summary><h2>Groups</h2> <span class="count"></span></summary>
+        <summary><h2>Groups</h2> <span class="count"></span> <button type="button" class="icon tool" data-manage="groups" title="Manage groups" aria-label="Manage groups"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12v.01M12 12v.01M19 12v.01"/></svg></button></summary>
         <ul id="groups-list"></ul>
-        <div class="fold-foot"><button type="button" class="plain" data-manage="groups">Manage groups</button></div>
       </details>
       <details id="people-fold" class="fold">
-        <summary><h2>People</h2> <span class="count"></span></summary>
+        <summary><h2>People</h2> <span class="count"></span> <button type="button" class="icon tool" data-manage="people" title="Add or manage people" aria-label="Add or manage people"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></summary>
         <ul id="people-list"></ul>
         <details id="silent-fold">
           <summary>Not heard for over a month <span class="count"></span></summary>
           <ul id="silent-list"></ul>
         </details>
         <p id="people-note" class="note"></p>
-        <div class="fold-foot"><button id="manage-people" type="button" class="plain" data-manage="people">Manage people</button></div>
       </details>
       <details id="channels-fold" class="fold">
-        <summary><h2>Channels and rooms</h2> <span class="count"></span></summary>
+        <summary><h2>Channels and rooms</h2> <span class="count"></span> <button type="button" class="icon tool" data-manage="channels" title="Manage channels" aria-label="Manage channels"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12v.01M12 12v.01M19 12v.01"/></svg></button></summary>
         <p id="listening" class="note" hidden></p>
         <ul id="channels-list"></ul>
-        <div class="fold-foot"><button type="button" class="plain" data-manage="channels">Manage channels</button></div>
       </details>
       <details id="left-fold" class="fold">
         <summary><h2>Left</h2> <span class="count"></span></summary>
@@ -204,7 +202,8 @@
       <div id="plain-rows"></div>
     </div>
     <div id="plain-foot">
-      <button id="open-guide" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8zM10.3 3h3.4l.5 2.6 1.7.9 2.5-.9 1.7 2.9-2 1.8v1.9l2 1.8-1.7 2.9-2.5-.9-1.7.9-.5 2.6h-3.4l-.5-2.6-1.7-.9-2.5.9-1.7-2.9 2-1.8v-1.9l-2-1.8 1.7-2.9 2.5.9 1.7-.9z"/></svg><span><b>Everything else</b><small>Set up, settings and help</small></span><svg class="on" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+      <button id="open-settings" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8zM10.3 3h3.4l.5 2.6 1.7.9 2.5-.9 1.7 2.9-2 1.8v1.9l2 1.8-1.7 2.9-2.5-.9-1.7.9-.5 2.6h-3.4l-.5-2.6-1.7-.9-2.5.9-1.7-2.9 2-1.8v-1.9l-2-1.8 1.7-2.9 2.5.9 1.7-.9z"/></svg><b>Settings</b></button>
+      <button id="open-guide" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM9.2 9.5a2.9 2.9 0 1 1 4.4 2.5c-1 .6-1.6 1.1-1.6 2.3M12 17.2v.01"/></svg><b>Help</b></button>
     </div>
   </section>
 
@@ -219,8 +218,9 @@
         <div id="home-news"></div>
         <section id="overview-state" aria-labelledby="overview-title" hidden></section>
         <div id="plain-two"></div>
+        <section id="main-circle" hidden></section>
         <section id="tell-box" aria-labelledby="tell-title">
-          <h2 id="tell-title">Let your circle know</h2>
+          <div class="tell-head"><h2 id="tell-title">Let your circle know</h2><button id="tell-cancel" type="button" class="plain">Cancel</button></div>
           <p id="tell-who" class="quiet"></p>
           <form id="tell">
             <div id="tell-paper">
@@ -242,7 +242,6 @@
             <p id="tell-sent" role="status" hidden></p>
           </form>
         </section>
-        <section id="main-circle" hidden></section>
         <div id="home-body"></div>
       </div>
     </div>
@@ -364,8 +363,8 @@
     </header>
     <div id="home-page">
       <div id="radio-list"></div>
-      <section id="active-radio" aria-labelledby="active-title">
-        <header><div><h3 id="active-title"></h3><p id="facts" class="quiet"></p></div><div class="active-do"><button id="announce" type="button" class="secondary" title="Tells radios in reach that yours is here, so that others can add you. Once in a while is enough.">Announce my radio</button><button id="check-everything" type="button" class="secondary">Check everything</button></div></header>
+      <section id="active-radio" aria-label="How the radio is doing">
+        <header><div><h3 id="active-title" hidden></h3><p id="facts" class="quiet"></p></div><div class="active-do"><button id="announce" type="button" class="secondary" title="Tells radios in reach that yours is here, so that others can add you. Once in a while is enough.">Announce my radio</button><button id="check-everything" type="button" class="secondary">Check everything</button></div></header>
         <div id="tiles" class="tiles"></div>
         <div id="signal-charts">
       <figure id="signal-figure">
@@ -388,7 +387,7 @@
         </div>
       </figure>
         </div>
-        <details id="more-figures"><summary>More figures</summary><div id="more-tiles" class="tiles"></div></details>
+        <div id="more-tiles" class="tiles"></div>
       </section>
       <details id="device-fold" class="fold">
         <summary><h2>Repeaters, rooms and sensors</h2> <span class="count"></span></summary>

@@ -268,6 +268,7 @@ function setRadio(radio) {
   drawSettings();
   refreshGuide();
   clockGap = radio.now - Date.now() / 1000;
+  setZone(state.utc_offset);
   drawRadio();
 }
 
@@ -501,6 +502,7 @@ $("check-everything").onclick = () => showGuide("checkup");
 $("choose-signs").onclick = showSigns;
 startTell();
 $("open-guide").onclick = () => showGuide();
+$("open-settings").onclick = () => openPage("settings");
 $("close-guide").onclick = closeGuide;
 $("guide-back").onclick = guideBack;
 $("close-settings").onclick = goHome;
@@ -522,7 +524,10 @@ $("alarm").oncancel = (event) => {
 };
 $("report-something").setAttribute("aria-haspopup", "true");
 $("bulletins-help").onclick = showAboutBulletins;
-for (const button of document.querySelectorAll("[data-manage]")) button.onclick = () => showManage(button.dataset.manage);
+for (const button of document.querySelectorAll("[data-manage]")) button.onclick = (event) => {
+  event.preventDefault(); // it is in the heading that folds
+  showManage(button.dataset.manage);
+};
 $("leave-bulletin").onclick = () => $("back").onclick();
 for (const name of PANELS) {
   $(`open-${name}`).onclick = () => (isOpen(name) ? closePanel(name) : showPanel(name));
@@ -556,7 +561,8 @@ function drawFacts() {
   $("active-radio").hidden = noRadio();
   $("announce").hidden = radio.status !== "connected";
   $("active-radio").dataset.colour = state.radios.length > 1 ? state.radios.find((r) => r.now).colour : "";
-  $("active-title").textContent = `${state.radios.length > 1 ? "The active radio" : "How it is doing"}: ${radio.name || RADIO[radio.status]}`;
+  $("active-title").hidden = state.radios.length < 2; // the colour alone would not do for everyone
+  $("active-title").textContent = radio.name;
   const { stats } = radio;
   // What tells whether it works comes first. A dash keeps the place of what is not known yet.
   const tiles = [

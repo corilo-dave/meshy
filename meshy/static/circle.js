@@ -103,7 +103,7 @@ function wholeCircle() {
 /** What is known about one part of the circle, in a few words. */
 function nodeWords(node) {
   const { message } = node;
-  if (!message) return isPerson(node) ? "Nothing sent lately" : countWords(heardCount(node), "person", "people");
+  if (!message) return isPerson(node) ? "One person" : countWords(heardCount(node), "person", "people");
   if (message.status === "failed") return "Not confirmed";
   if (message.status === "queued") return "Waiting to be sent";
   if (isPerson(node)) return node.people[0].seen ? "Got it" : node.people[0].got ? "Arrived" : "No sign yet";
@@ -139,7 +139,7 @@ function nodePanel(node, foldable = false) {
       make("small", { textContent: facts(p) }));
   };
   const box = make("section", { className: "node", data: { node: node.id } },
-    make("header", {}, badgeFor(person ? "people" : "groups", node.title, person ? node.id.slice(3, 19) : undefined), make("div", {}, bold(node.title), make("small", { textContent: `${person ? "One person" : "Group"} · ${nodeWords(node)}` })),
+    make("header", {}, badgeFor(person ? "people" : "groups", node.title, person ? node.id.slice(3, 19) : undefined), make("div", {}, bold(node.title), make("small", { textContent: person && !node.message ? "One person" : `${person ? "One person" : "Group"} · ${nodeWords(node)}` })),
       ...(foldable ? [make("button", { type: "button", className: "icon", ariaLabel: "Close", data: { focus: "close node" }, onclick: () => showNode(null) }, lineIcon("M6 6l12 12M18 6L6 18"))] : [])),
     ...(nodeMeaning(node) ? [quiet(nodeMeaning(node))] : []),
     ...(person ? (facts(node.people[0]) ? [quiet(facts(node.people[0]))] : []) : node.people.length ? [make("ul", {}, ...node.people.map(row))] : []),
@@ -250,7 +250,8 @@ function showCircleHelp() {
 }
 const circleTag = (on) => (on ? [make("span", { className: "circle-tag", textContent: "My circle" })] : []);
 
-function circlePicture(circle, tagged = false) {
+/** `tell` is for one's own circle: its middle opens the form, and not a chat. */
+function circlePicture(circle, tagged = false, tell = null) {
   const { id, title } = circle;
   const [state_, words] = middleWords(circle);
   const { points, waiting, complete } = pointsOf(circle);
@@ -267,13 +268,12 @@ function circlePicture(circle, tagged = false) {
     button.classList.toggle("above", y < 40); // its name, so that it stays clear of the middle
     box.append(button);
   });
-  box.append(make("button", { type: "button", className: "middle", ariaLabel: `${title}: ${words}. Write to everyone`, data: { focus: `circle ${id}` }, onclick: () => writeTo(id) },
+  box.append(make("button", { type: "button", className: "middle", ariaLabel: `${title}: ${words}. Write to everyone`, data: { focus: `circle ${id}` }, onclick: tell ?? (() => writeTo(id)) },
     ...circleTag(tagged), make("b", { textContent: id ? title : "Tell all" }), make("span", { textContent: words }), lineIcon(complete ? "M5 12.5l4.5 4.5L19 7" : "M4 12 20 4l-5 16-3.5-6.5z")));
   return box;
 }
 
 function writeTo(id) {
-  if (!id) return $("tell-text").focus(); // the whole circle: the form beside it
   if (!chatBy(id)) return startDirect(contactIn(id)); // nobody wrote yet
   openChat(id);
   $("text").focus();
@@ -319,7 +319,10 @@ function drawCircles() {
     const { message } = main;
     fill("main-circle", ...heading, ...askCards(),
       ...(message ? [make("p", { className: "last-told" }, `“${labelInWords(writerOf(message.text).words)}”`, make("small", { textContent: ago(message.at) }))] : ADVANCED ? [quiet("Nothing sent to them in the last three days.")] : []),
-      ...(ADVANCED ? [] : [make("div", { className: "circles one" }, circlePicture(main))]),
+      ...(ADVANCED ? [] : [make("div", { className: "circles one" }, circlePicture(main, false, () => startWriting()))]),
+      make("div", { className: "write-tools" },
+        make("button", { type: "button", className: "write-help", data: { focus: "write help" }, onclick: () => startWriting("help") }, signIcon("help"), "I need help"),
+        make("button", { type: "button", className: "secondary write", textContent: "Write a message", data: { focus: "write" }, onclick: () => startWriting() })),
       ...(several && !ADVANCED && !openNode ? [quiet("Press a group or a person to see who got it.")] : []),
       ...shown_.map((node) => nodePanel(node, several && !ADVANCED)), help);
   } else fill("main-circle", ...heading, quiet("The people you check in with first: groups, single people, or some of each. Choose once, and practise now and then. That is all it takes to be ready."), other("Choose your circle", showTargets), help);

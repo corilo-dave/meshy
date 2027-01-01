@@ -52,6 +52,7 @@ function signChip(key) {
   const chip = make("span", { className: "sign" }, signIcon(key), title);
   chip.style.background = colour;
   chip.style.color = inkOn(colour);
+  chip.classList.toggle("on-dark", inkOn(colour) === "#ffffff"); // white words look bolder than black ones
   return chip;
 }
 

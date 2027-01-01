@@ -49,7 +49,7 @@ function linkRows(link) {
 }
 
 function nameForm(key, name, radioName, label, done) {
-  const input = field("Your name for them", { value: name === radioName ? "" : name, placeholder: radioName, maxLength: 60, autocapitalize: "words" });
+  const input = field("Your name for them", { value: name === radioName ? "" : name, placeholder: `Now shown as ${radioName}`, maxLength: 60, autocapitalize: "words" });
   const note = quiet(`Only you see it. Their radio calls itself ${radioName}. Leave this empty to use that.`);
   return sheetForm(label, [input.row, note], () => api("PUT", `/contacts/${key}/nickname`, { name: input.input.value }), done);
 }
@@ -114,7 +114,7 @@ function joined(channel, region) {
 }
 
 function showJoin() {
-  const name = field("Channel name", { placeholder: "#hiking", required: true });
+  const name = field("Channel name", { placeholder: "Such as: #hiking", required: true });
   openSheet(
     "Join a channel",
     sheetForm("Join", [name.row, quiet("Anyone who knows the name can read this channel. Capital letters matter.")],

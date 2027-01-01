@@ -48,7 +48,7 @@ Meshy needs from the internet. After that it starts Meshy and opens the page, wi
 internet needed. For an icon on the desktop, right-click `start.bat`, choose *Show more
 options*, *Send to*, *Desktop (create shortcut)*, and name it Meshy.
 
-**For the rest of the household,** open *Settings* (in *Everything else*, at the bottom of the list) and choose
+**For the rest of the household,** open *Settings* (at the bottom of the list) and choose
 *Print emergency instructions*. That is one sheet, filled in with your own radio, address
 and access code, for someone who has never used it. It has the photo
 of the active radio, and *Our repeaters*: photo, name and place of those that you look after. Write in the box where each
@@ -71,8 +71,8 @@ Then, each time, with no internet needed:
 Open http://localhost:8080/ and enter the access code that it prints. Press Ctrl+C to
 stop it. On Mac or Linux, use `.venv/bin/` in place of `.venv\Scripts\`.
 
-**The first page of *Basic*** starts with two cards, *Me* and *My circle*. Below them are bulletins, your groups, people and channels, each with a small link to
-add or remove some (on a computer, it shows when the mouse is there). *Everything else*, at the bottom, has setup, settings and help.
+**The first page of *Basic*** starts with two cards, *Me* and *My circle*. Below them are bulletins, your groups, people and channels, each with a small button to
+add or remove some. At the bottom are *Settings*, which also has setup, and *Help*, which also explains what MeshCore and Meshy are.
 
 **Pigeons.** In *Basic*, everyone is a pigeon of their own, with other feathers, crest and eyes. Point at one with the mouse for the initial. That is only for fun, only on your
 device, and never sent. *Me* gives you another one, and *Settings* has *Pigeons* or *Initials*.
@@ -91,7 +91,7 @@ middle to write to everyone, or a face to write to that person. After you send s
 whom you invited is faint until they were heard in the group, and nobody waits for them. People who use another MeshCore app have
 no *Got it* button, so their part stays unlit.
 
-**Set up and share** is the one place for all that is done once, in *Everything else*. First **your emergency plan**, in seven steps that show what is done: a radio, your people, a
+**Set up and share** is the one place for all that is done once, in *Settings*. First **your emergency plan**, in seven steps that show what is done: a radio, your people, a
 group, a practice, a backup, your phones and the printed sheet. Both screens show how far you are. Then
 **bring others in**: invite someone, give a neighbour Meshy, help them choose a radio, find people nearby, and in
 *Advanced* put up a repeater or make a room. *Settings* only has how Meshy behaves.
@@ -146,6 +146,8 @@ phone's camera at the code: it opens Meshy and signs in. Everyone writes as the 
 so sign your messages. On the phone, *Settings* also shows how to put an icon on the home
 screen.
 
+**In a power cut, rely on the laptop, not on phones.** Without power there is usually no Wi-Fi. A laptop with a charged battery runs Meshy in its own browser and powers the radio over USB, with no Wi-Fi and no internet: that is enough to keep a family connected. Phones are nice to have.
+
 An older `config.toml` may say `host = "127.0.0.1"`, which keeps Meshy to this PC. Change
 it to `"0.0.0.0"`. While the PC is plugged in, Meshy keeps it
 awake (*Settings*, *Keep the computer awake*). On battery Windows still puts it to sleep, and then no alarm sounds. If the router gives the PC
@@ -198,7 +200,7 @@ radio confirms the message.
 
 ## When something is wrong
 
-All help works without the internet. In Meshy, *Check everything* (on *My equipment*, or in *Basic* under *Everything else*, *Fix something*)
+All help works without the internet. In Meshy, *Check everything* (on *My equipment*, or under *Help*, *Something isn’t working*)
 tests the radio, the PC and your setup, and *Get help*. If Meshy does not start, read
 `help.txt`: `start.bat` opens it by itself after a problem. The printed sheet has the most
 important parts.

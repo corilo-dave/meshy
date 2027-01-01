@@ -69,12 +69,15 @@ function drawLabels() {
     box.hidden = true;
     fitTell();
     $("tell-text").focus();
-  } }, content);
-  box.replaceChildren(pick("", make("span", { className: "sign none", textContent: "None" })), ...labels.map((key) => {
-    const button_ = pick(key, signChip(key));
-    if (key === "help") button_.append(alarmMark("Turns the alarm on"));
-    return button_;
-  }));
+  } }, ...[content].flat());
+  // A call for help first. All words look alike, whatever the colour beside them.
+  const inOrder = [...labels].sort((a, b) => (b === "help") - (a === "help"));
+  box.replaceChildren(...inOrder.map((key) => {
+    const icon = make("i", {}, signIcon(key));
+    icon.style.background = SIGNS[key][1];
+    icon.style.color = inkOn(SIGNS[key][1]);
+    return pick(key, [icon, SIGNS[key][0]]);
+  }), pick("", [make("i"), "No label"]));
 }
 
 /** The neighbourhood, the exact place of the radio, or none. */
@@ -91,6 +94,29 @@ function drawPlaces() {
   $("tell-place-row").querySelector("span").hidden = Boolean(placeChosen());
 }
 
+
+/** On a narrow page the form takes the place of the circle while one writes (the owner's wish: the
+ *  circle is what one sees, and it says what became of the last message). */
+function startWriting(label) {
+  if (label === "help") {
+    quickLabel = label;
+    chosenLabel = tellLoud = true; // in sight, as when one chooses the label
+  }
+  told = null;
+  $("tell-labels").hidden = true;
+  $("my-circle").classList.add("writing");
+  fitTell();
+  $("tell-text").focus();
+  $("tell-box").scrollIntoView({ block: "nearest" });
+}
+
+function stopWriting() {
+  $("my-circle").classList.remove("writing");
+  $("tell-labels").hidden = true;
+  if (quickLabel === "help") quickLabel = ""; // it was not sent, and must not stay for the next one
+  chosenLabel = tellLoud = false;
+  fitTell();
+}
 
 function drawTell() {
   if (!state || !emergency) return;
@@ -146,6 +172,8 @@ async function sendTell(event) {
     chosenLabel = tellLoud = false;
     if (tellPlace === "exact") tellPlace = localStorage.getItem("tell place") ?? "";
     $("tell-text").value = "";
+    $("my-circle").classList.remove("writing");
+    if (!$("tell-box").offsetParent) toast(`On its way to ${title}.`);
     refreshHome(0);
   } catch (problem) {
     error.textContent = problem.message;
@@ -171,6 +199,7 @@ function startTell() {
   $("tell-loud").querySelector("input").oninput = (event) => { // before the form hears of it, which draws it again
     tellLoud = event.target.checked;
   };
+  $("tell-cancel").onclick = stopWriting;
   $("tell").onsubmit = sendTell;
   $("tell").oninput = () => {
     if ($("tell-text").value) told = null;

@@ -522,6 +522,7 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
             "on_pc": _on_this_pc(request),
             "radio": chat().radio_state(),
             "radios": app.state.radios.overview(),
+            "utc_offset": time.localtime().tm_gmtoff // 60,
             "environment": config.environment,
             "page": pages.version,
             "version": version(),

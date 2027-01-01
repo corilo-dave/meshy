@@ -89,7 +89,7 @@ const RADIO_STEPS = {
         welcomed();
         guideTo("radio");
       }),
-      quiet("You find it again under “How does this work?”."),
+      quiet("You find both again under Help."),
     ],
   },
   radio: {
@@ -125,7 +125,7 @@ const RADIO_STEPS = {
         [bold("The kind for where you live."), " Shops call it 868 MHz in Europe, and 915 MHz in the Americas, Australia and New Zealand. The wrong kind reaches almost nobody."],
         [bold("An antenna for the same frequency."), " Most radios come with one."],
         [bold("A USB cable that also carries data."), " Many only charge."],
-        [bold("Something to run it on"), " when the power is out: a battery that fits it, or a power bank."]),
+        [bold("A laptop with a good battery,"), " to run Meshy when the power is out. The two-way radio can get its power from the laptop."]),
       quiet("Everyone you want to reach needs a two-way radio of their own. So get two, and give one to somebody."),
       big("I have it here", () => guideTo("flash", { ...trip(data), fresh: true })),
       other("How does this work?", showPrimer),
@@ -274,7 +274,7 @@ const RADIO_STEPS = {
     part: "radio",
     title: "Type its number",
     draw({ radio, ...data }) {
-      const pin = field("The six digits on the radio’s screen", { inputMode: "numeric", required: true, maxLength: 7, autocomplete: "off", placeholder: "123456" });
+      const pin = field("The six digits on the radio’s screen", { inputMode: "numeric", required: true, maxLength: 7, autocomplete: "off" });
       return [
         say(`Look at the screen of ${radio.name.replace(/^MeshCore-/, "")}. It shows a number with six digits. A radio without a screen usually has 123456.`),
         sheetForm("Connect", [pin.row], async () => {
@@ -345,7 +345,7 @@ const RADIO_STEPS = {
         const current_ = data.fresh ? undefined : regionList.find(inRegion(now_));
         const unnamed = data.fresh && /^[0-9A-F]{8}$/i.test(now_.name); // its first name is a part of its key
         const name = field("Your radio’s name", { value: unnamed ? "" : now_.name, required: true, maxLength: 31, autocomplete: "off", autocapitalize: "words", placeholder: "Oak Street 12" });
-        const person = field("Your first name (optional)", { value: myName(), maxLength: 30, autocapitalize: "words", placeholder: "Ann" });
+        const person = field("Your first name (optional)", { value: myName(), maxLength: 30, autocapitalize: "words" });
         const region = select("Region", [...(current_ ? [] : [["", data.fresh ? "Choose your region" : regionWords(now_)]]), ...regionList.map((r) => [r.title, r.title])], current_?.title ?? "");
         region.input.required = Boolean(data.fresh);
         const near = placeFields();

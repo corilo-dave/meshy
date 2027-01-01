@@ -31,7 +31,7 @@ const PLAN = {
   group: ["Your circle", "The people you check in with first", () => circleNames()],
   practice: ["A practice that worked", "A check-in, only to try it", () => `The last one was ${daysAgo(emergency.practice.last_success.at)}`],
   backup: ["A backup of the radio", "If it breaks, a new one takes its place", () => "Save a new one when you join a group"],
-  phones: ["Meshy on your phones", "For everyone at home, over Wi-Fi", () => "Add another whenever you like"],
+  phones: ["Meshy on your phones", "Nice to have. Without power there is no Wi-Fi, and the computer does it all", () => "Add another whenever you like"],
   paper: ["The printed sheet", "For whoever is at home when no screen works", () => "Print it again when something changes"],
 };
 /** All that it takes (the owner's words): a circle, and a practice with it now and then. */
@@ -205,14 +205,17 @@ const STEPS = {
   // Where to begin
 
   start: {
-    title: "What would you like to do?",
+    title: "Help",
     draw: () => [make("div", {},
-      choice("Set up and share", "Your plan, and bringing others in", () => guideTo("plan")),
-      choice("Reach someone", "Add a person, start a group, or find a local channel", () => guideTo("reach")),
-      choice("Change or remove something", "Names, people, groups, and how Meshy looks", () => guideTo("change")),
-      choice("Fix something", "We’ll find out what is wrong, together", () => guideTo("trouble")),
-      choice("Settings", "Your radio, check-ins and sound", () => openPage("settings")),
-      choice("How does this work?", "Two-way radios and messages, in plain words", showPrimer))],
+      choice("What are MeshCore and Meshy?", "Two-way radios, messages and your circle, in plain words", showPrimer),
+      choice("How circles work", "Who hears you, whose alarm sounds, and who got it", showCircleHelp),
+      choice("How do I reach someone?", "Add a person, start a group, or find a local channel", () => guideTo("reach")),
+      choice("Something isn’t working", "We’ll find out what is wrong, together", () => guideTo("trouble"))),
+    make("h3", { textContent: "To watch, in a few minutes" }),
+    make("div", {},
+      choice("When the pigeons fly", "How messages travel by two-way radio", () => (location.href = "/slides")),
+      choice("Meshy completes the circle", "What Meshy does for families and neighbours", () => (location.href = "/meshy"))),
+    quiet("Setting up, and changing or removing something, is in Settings.")],
   },
   primer: {
     title: "How MeshCore works",
@@ -395,7 +398,7 @@ const STEPS = {
     part: "people",
     title: "What do you call them?",
     draw({ person }) {
-      const input = field("Their name", { value: person.name === person.radio_name ? "" : person.name, placeholder: person.radio_name, maxLength: 60, autocapitalize: "words" });
+      const input = field("Their name", { value: person.name === person.radio_name ? "" : person.name, placeholder: `Now shown as ${person.radio_name}`, maxLength: 60, autocapitalize: "words" });
       return [
         say(`Their radio calls itself ${person.radio_name}. You can use a name you’ll recognise. Only you see it.`),
         sheetForm("Save", [input.row], () => api("PUT", `/contacts/${person.public_key}/nickname`, { name: input.input.value }), async () => {
@@ -584,7 +587,7 @@ const STEPS = {
       const box = make("div", { className: "guide" }, quiet("Loading…"));
       api("GET", "/card").then(({ phones, access_code }) => {
         const parts = phones.length
-          ? [say("Connect the phone to the same Wi-Fi as this computer. Then point its camera at this code."), qrPicture(`${phones[0]}/#code=${encodeURIComponent(access_code)}`, "QR code that opens Meshy on a phone"), quiet(`Or type ${phones[0]} in its browser. The access code is ${access_code}.`)]
+          ? [say("This is nice to have. In a power cut the Wi-Fi is usually off, and then you use Meshy on this computer."), say("Connect the phone to the same Wi-Fi as this computer. Then point its camera at this code."), qrPicture(`${phones[0]}/#code=${encodeURIComponent(access_code)}`, "QR code that opens Meshy on a phone"), quiet(`Or type ${phones[0]} in its browser. The access code is ${access_code}.`)]
           : [say("Meshy is set to work only on this computer. In the file config.toml, change host to \"0.0.0.0\" and start Meshy again.")];
         box.replaceChildren(...parts);
       }, (error) => box.replaceChildren(make("p", { className: "error", textContent: error.message })));
@@ -640,7 +643,7 @@ const STEPS = {
     title: "Channels near you",
     draw() {
       setTimeout(refreshNearby); // once it is on the page
-      const name = field("Its name", { placeholder: "#hiking", required: true });
+      const name = field("Its name", { placeholder: "Such as: #hiking", required: true });
       return [
         say("Open channels are for anyone. Strangers can read what you write there."),
         make("div", { className: "nearby" }, quiet("Listening…")),
@@ -782,9 +785,10 @@ const STEPS = {
     draw: () => [
       make("ol", { className: "steps" },
         make("li", { textContent: "Check in with your circle now, while everything still runs. Say when you will be on again." }),
-        make("li", { textContent: "Keep the radio on. It needs very little: a power bank lasts it a long time." }),
-        make("li", { textContent: "The computer needs far more. When its battery runs low, turn it off and use the radio with a phone." }),
-        make("li", { textContent: "Your Wi-Fi box is probably off, so phones can’t open Meshy. The computer itself still can." }),
+        make("li", { textContent: "Write and read on the computer itself, in its browser. It needs no Wi-Fi and no internet." }),
+        make("li", { textContent: "Make a laptop last: dim its screen, and close every other program. If you can, charge it from a power bank made for laptops, or in the car. The radio takes very little, and can run from the laptop’s USB port." }),
+        make("li", { textContent: "Phones can’t open Meshy while the Wi-Fi is off. Nothing is missed: it is all on the computer." }),
+        make("li", { textContent: "Is the battery getting low? Agree with your circle on times to check in, and turn everything off in between. At the very end, the radio also works with a phone." }),
         make("li", { textContent: ADVANCED ? "Report the power cut, so that others know how far it reaches." : "Tell others where the power is out, on the first screen, with the label Heads up." })),
       ...(ADVANCED ? [big("Report it", () => addBulletin({ title: "Power is out", symbol: "power" }))] : []),
       other("Use the radio with a phone", () => guideTo("withoutPC")),
@@ -871,6 +875,7 @@ function checks(health) {
   else add("good", "Practice", `It last worked ${daysAgo(practice.last_success.at)}.`);
 
   if (health.power && !health.power.plugged) add(health.power.percent < 30 ? "bad" : "poor", "This computer’s power", `It runs on its battery, with ${health.power.percent}% left. Windows can put it to sleep, and then no alarm sounds.`, "powerOut", "What to do");
+  else if (!health.power && state.awake.can) add("poor", "This computer’s power", "It has no battery, so it stops in a power cut. A laptop with a charged battery keeps you connected.", "powerOut", "What to do");
   else if (health.power) add("good", "This computer’s power", `Plugged in, with ${health.power.percent}% in the battery.`);
   if (state.awake.can && state.awake.plugged_in && !state.awake.holding) add("poor", "Staying awake", state.awake.wanted ? "Windows did not let Meshy keep this computer awake. Turn off sleep in its settings." : "This computer may go to sleep, and then no alarm sounds. Settings has a switch for that.");
   if (!health.open_to_phones) add("poor", "Phones at home", "Meshy is set to work only on this computer.", "phones");

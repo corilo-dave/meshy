@@ -16,8 +16,8 @@ function placeInWords(room = 99) {
 
 /** The two fields, for the page where one starts and for a page of their own. */
 function placeFields() {
-  const hood = field("Your neighbourhood", { value: state.place.hood, maxLength: 30, autocapitalize: "words", placeholder: "Mount Pleasant" });
-  const city = field("Your city or town", { value: state.place.city, maxLength: 30, autocapitalize: "words", placeholder: "Vancouver" });
+  const hood = field("Your neighbourhood", { value: state.place.hood, maxLength: 30, autocapitalize: "words" });
+  const city = field("Your city or town", { value: state.place.city, maxLength: 30, autocapitalize: "words" });
   const save = async () => {
     if (hood.input.value === state.place.hood && city.input.value === state.place.city) return;
     await api("PUT", "/place", { hood: hood.input.value, city: city.input.value });
