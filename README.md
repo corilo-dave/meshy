@@ -8,7 +8,7 @@ internet.
 
 - **Let your circle know:** choose the groups and people you think of first. One message goes to all of them, with a label if you like, such as *I'm OK*,
   *I need help* or *On my way*.
-- **Circles:** each group is a circle with everybody's face on it. It lights up as people press *Got it*, and closes when all have.
+- **Circles:** each group is a circle with everybody's face on it, and *My circle* holds your groups and people. Each part lights up as people press *Got it*: dotted while not everyone there has answered, and solid once everyone Meshy knows of there has.
 - **Practise:** Meshy checks that it works, and reminds you to try again.
 - **Bulletins:** put a name on a pin, for everyone to see on the map (*Advanced*). *Basic* lists them in words, with how far away they are.
 - **A slideshow for newcomers:** *How MeshCore works*, *When the pigeons fly* explains it all with carrier pigeons, to watch alone or show to neighbours in full screen. Somebody who starts without a radio is offered it first. A second one, *Meshy completes the circle*, shows what Meshy adds for families and neighbours.
@@ -105,7 +105,7 @@ instead of drawings: your last practice, what is still to be done, and a row wit
 **Your groups** are in the list, like people and channels. Open one to see it as a circle, above its messages or beside them (*Hide the picture* folds it away). Press the
 middle to write to everyone, or a face to write to that person. After you send something, the ring shows who pressed *Got it*. Someone
 whom you invited is faint until they were heard in the group, and nobody waits for them. People who use another MeshCore app have
-no *Got it* button, so their part stays unlit.
+no *Got it* button, so their part stays grey.
 
 **Set up and share** is the one place for all that is done once, in *Settings*. Setting up asks only what is needed to begin: the
 radio, its name, yours and your town, from which Meshy suggests the radio's region; your people; and *Who would you check on first?* Whoever you tick

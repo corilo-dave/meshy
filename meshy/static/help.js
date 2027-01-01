@@ -76,10 +76,10 @@ function helpPage() {
     other("How it works, in more detail", () => guideTo("primer")),
 
     make("h2", { textContent: "What makes Meshy different" }),
-    feature(sample("An example circle. Family and Hiro got the message, Oak Street has not answered yet.", sampleCircle()), "Your circle",
+    feature(sample("An example circle. Three of four in Family have answered, so its line is dotted. Hiro has answered, and that line is solid. Oak Street has not answered yet.", sampleCircle()), "Your circle",
       "Choose your people once: family, neighbours, a friend across town. From then on, one message tells them all.", "How circles work", showCircleHelp),
     feature(sample("A message: I’m OK. All three of us are at home. Power is out. Got by Ann, Ben and Hiro.", sampleMessage()), "You know who got it",
-      "People press “Got it”, and you see their names. If somebody doesn’t answer, you know whom to look for."),
+      "People press “Got it”, and you see their names. In your circle, a dotted line means that not everyone has answered yet, and a solid one that everyone has. So you know whom to look for."),
     feature(helpPicture("alarm"), "A sound, to help them notice",
       "You can play one in the homes that have you in their circle. They may not hear it, so don’t count on it as a warning. Only people in your own circle can play one in yours. It does not reach 911."),
     feature(sample("Two bulletins: the power is out on Oak Street, and there is safe drinking water at the community hall.", sampleBulletins()), "What is going on nearby",
