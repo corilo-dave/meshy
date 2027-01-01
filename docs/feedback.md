@@ -13,6 +13,12 @@ The owner’s feedback reaches the coding agent here, and the agent answers here
 - New feedback goes on top, as a new dated section. This file is public: no names, places,
   radio names, codes or keys.
 
+## 31 December 2026: connecting a radio on a second computer
+
+1. It was hard to get the radio connected, though the same one was seen without trouble the day before.
+    - **Status:** question
+    - **Reply:** Not reproduced: the radio was not in reach of the computer that I can test on. Two faults found and fixed that fit. The search left out a radio if Windows missed its name. And after a reset or new firmware, Windows kept an old pairing that no longer worked, and Meshy never offered to make a new one; now there is *Pair it again*. If no radio answers, the page also says that another computer or phone may hold it, and whether Bluetooth works at all. What did the screen say when it failed?
+
 ## 31 December 2026: an alarm without a message
 
 1. The phone sometimes sounds the alarm, and not in response to a message.

@@ -11,11 +11,11 @@ let restoring = null; // how far a backup is, from the PC (radios.py)
 const trip = ({ then, fresh, restore }) => ({ then, fresh, restore });
 
 /** The first radio is used at once. Any other is only added to the list. */
-async function takeRadio(transport, where, data) {
+async function takeRadio(transport, where, data, found) {
   if (!state.radios.some((r) => r.key)) {
     await api("PUT", "/radio", { transport, where });
     state.radio.chosen = true;
-    return guideTo("connecting", trip(data));
+    return guideTo("connecting", { ...trip(data), radio: found });
   }
   toast("Connecting to it. This can take a minute.");
   const { radio } = await api("POST", "/radios", { transport, where });
@@ -254,12 +254,17 @@ const RADIO_STEPS = {
         if (!box.isConnected) return;
         const row = (name, about, button, action) => make("li", { className: "found" }, make("div", {}, bold(name), make("small", { textContent: about })), doing(other(button), action));
         const near = (signal) => (signal > -60 ? "Very close" : signal > -80 ? "Nearby" : "Further away");
-        const radios = found.radios.map((r) => row(r.name.replace(/^MeshCore-/, ""), `${near(r.signal)} · ${r.paired ? "paired before" : "over Bluetooth"}`, "This one", r.paired ? use("ble", r.address) : async () => guideTo("pin", { ...trip(data), radio: r })));
+        const pair = (r) => async () => guideTo("pin", { ...trip(data), radio: r });
+        const radios = found.radios.map((r) => row(r.name.replace(/^MeshCore-/, ""), `${near(r.signal)} · ${r.paired ? "paired before" : "over Bluetooth"}`, "This one", r.paired ? () => takeRadio("ble", r.address, data, r) : pair(r)));
+        const paired = found.radios.filter((r) => r.paired);
         const ports = found.ports.filter((p) => p.likely).map((p) => row("On a USB cable", p.name, data.fresh ? "Try it" : "This one", use("serial", p.port)));
         const rest = found.ports.filter((p) => !p.likely).map((p) => row(p.port, p.name, "Try it", use("serial", p.port)));
         box.replaceChildren(
           ...(found.problem ? [make("p", { className: "warning", textContent: found.problem })] : []),
-          ...(radios.length || ports.length ? [make("ul", {}, ...radios, ...ports)] : [say("No radio answered. Is its screen lit? Is a phone still connected to it? Bring it closer and look again.")]),
+          ...(radios.length || ports.length ? [make("ul", {}, ...radios, ...ports)] : [say("No radio answered. Is its screen lit? Bring it closer and look again."),
+            quiet("A radio talks to one device at a time, and hides from all others meanwhile. So turn off Bluetooth on phones that used it, and close Meshy on any other computer that did."),
+            ...(found.others ? [quiet(`Bluetooth on this computer works: it found ${countWords(found.others, "other device", "other devices")}.`)] : found.problem ? [] : [quiet("This computer found no Bluetooth device at all. Turn its Bluetooth off and on again.")])]),
+          ...(paired.length ? [make("details", {}, make("summary", { textContent: "It was paired before, but doesn’t connect" }), quiet("After a reset or new firmware, a radio forgets this computer. Then pair it again, with the number on its screen."), ...paired.map((r) => doing(other(`Pair ${r.name.replace(/^MeshCore-/, "")} again`), pair(r))))] : []),
           // The one on the cable is the same radio, which with this firmware only takes power there.
           ...(data.fresh && ports.length ? [quiet("With “Companion Bluetooth”, choose it by its name and not the USB cable, which then only gives it power.")] : []),
           ...(rest.length ? [make("details", {}, make("summary", { textContent: "It’s on a cable, but not listed" }), quiet("Only a radio with MeshCore’s USB firmware works over a cable. With the Bluetooth firmware, the cable only gives it power."), make("ul", {}, ...rest))] : []),
@@ -279,7 +284,7 @@ const RADIO_STEPS = {
         say(`Look at the screen of ${radio.name.replace(/^MeshCore-/, "")}. It shows a number with six digits. A radio without a screen usually has 123456.`),
         sheetForm("Connect", [pin.row], async () => {
           await api("POST", "/radio/pair", { address: radio.address, pin: pin.input.value });
-          await takeRadio("ble", radio.address, data);
+          await takeRadio("ble", radio.address, data, radio);
         }, () => {}),
         quiet("Connecting can take up to a minute."),
         other("It doesn’t work", () => guideTo("windows", trip(data))),
@@ -308,7 +313,7 @@ const RADIO_STEPS = {
           choice("Restore a backup instead", "Did you save an earlier radio to a file? This one then takes its place, with the same name, groups and people. If you don’t know, you have none", () => guideTo("restore", trip(data)))];
       }
       const parts = [looking("Talking to your radio. This can take a minute…")];
-      if (state.radio.status === "disconnected" && state.radio.detail) parts.push(quiet(`Last try: ${state.radio.detail}`), other("Help me fix it", () => guideTo("fix")), other("Choose another radio", () => guideTo("find", trip(data))));
+      if (state.radio.status === "disconnected" && state.radio.detail) parts.push(quiet(`Last try: ${state.radio.detail}`), ...(data.radio ? [other("Pair it again", () => guideTo("pin", { ...trip(data), radio: data.radio }))] : []), other("Help me fix it", () => guideTo("fix")), other("Choose another radio", () => guideTo("find", trip(data))));
       return parts;
     },
   },

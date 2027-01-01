@@ -2,6 +2,7 @@
 
 import asyncio
 import time
+from types import SimpleNamespace
 
 import pytest
 from fastapi.testclient import TestClient
@@ -78,6 +79,47 @@ def test_pairing(db, monkeypatch, status, problem):
     else:
         asyncio.run(setup.pair(ADDRESS, "012345"))
     assert asked == [(ADDRESS, "012345")]
+
+
+def test_a_radio_is_found_even_if_its_name_was_missed():
+    service = [radio_setup.SERVICE.upper()]
+    assert radio_setup.radio_name("MeshCore-Oak", ADDRESS, []) == "MeshCore-Oak"
+    assert radio_setup.radio_name("", ADDRESS, service) == "Radio EE:FF"
+    assert radio_setup.radio_name("Oak", ADDRESS, service) == "Oak"
+    assert radio_setup.radio_name("Headphones", ADDRESS, []) is None
+
+
+def test_typing_the_number_replaces_an_old_pairing(monkeypatch):
+    pytest.importorskip("winrt.windows.devices.enumeration")
+    steps = []
+
+    class Custom:
+        def add_pairing_requested(self, answer):
+            return 1
+
+        def remove_pairing_requested(self, token):
+            pass
+
+        async def pair_async(self, kinds):
+            steps.append("pair")
+            return SimpleNamespace(status=SimpleNamespace(name="PAIRED"))
+
+    class Pairing:
+        custom = Custom()
+        is_paired = True
+
+        async def unpair_async(self):
+            steps.append("unpair")
+            self.is_paired = False
+
+    device = SimpleNamespace(pairing=Pairing())
+
+    async def find(address):
+        return device
+
+    monkeypatch.setattr(radio_setup, "_windows_device", find)
+    assert asyncio.run(radio_setup._pair_windows(ADDRESS, "123456")) == "PAIRED"
+    assert steps == ["unpair", "pair"]
 
 
 def test_no_bluetooth_is_explained(db, monkeypatch):
