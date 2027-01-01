@@ -15,7 +15,7 @@
 #app .status-panel.ready { background: var(--sky); }
 .status-panel .words { flex: 1; min-width: 0; min-height: 0; padding: 0; border-radius: 8px; text-align: left; }
 .status-panel .words :is(span, small) { display: block; }
-.status-panel small { font: 400 15px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; overflow-wrap: anywhere; }
+.status-panel small { font: 400 15px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; overflow-wrap: anywhere; white-space: pre-line; }
 .status-panel b { font: 700 24px/1.1 var(--panel-font); }
 .status-panel.alarm b { color: var(--bad); }
 .status-panel > .secondary { flex: 1 0 100%; margin-bottom: 5px; }

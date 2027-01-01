@@ -142,6 +142,15 @@ The owner’s own words, from trying preview 138, summed up by the coding agent.
 28. All controls for bulletins in *Advanced* behind three dots, with a page of their own.
     - **Status:** done
     - **Reply:** The page *Bulletins* has the help icon at the top right, *Add a bulletin*, and *Labels and pins to choose from*, which unfolds. This takes the place of the three icons of point 21.
+29. *Passed on by a repeater* is an icon below a sent message, dim until it happened, and pressing it shows more.
+    - **Status:** done
+    - **Reply:** A small mast, with a number for several repeaters. It opens *How it went out*: which repeaters, how well your radio heard them, and how far away they are. Nothing is sent for that. The signal is kept from now on, so older messages don’t have it.
+30. *Offline* in the panel: the time breaks in the middle of “33 s ago”.
+    - **Status:** done
+    - **Reply:** Two lines: when it was, and below it how long ago.
+31. Below a message there is either the pigeon or *As sent*, never both.
+    - **Status:** done
+    - **Reply:** In the chat and while writing.
 
 ## 1 January 2027: “Mom” in the slideshows
 

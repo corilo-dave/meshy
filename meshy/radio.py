@@ -137,6 +137,7 @@ class Echo:
     text: str = ""  # in a channel, with the sender's name in front
     timestamp: int = 0
     ends: tuple[str, str] | None = None  # to whom and from whom, of a private message
+    snr: float | None = None  # how well the last of those repeaters was heard
 
 
 # Called with "waiting", "contacts" or "lost" and None, "ack" and a code, "heard" and
@@ -295,11 +296,12 @@ def to_echo(packet: dict) -> Echo | None:
         if not hops:
             return None
         passed = split_path(packet.get("path"), hops, size - 1) or passed
+    snr = packet.get("snr")
     payload = bytes(packet.get("pkt_payload") or b"")
     if packet.get("payload_type") == PRIVATE_TEXT and len(payload) > 4:
-        return Echo(passed, ends=(payload[:1].hex(), payload[1:2].hex()))
+        return Echo(passed, ends=(payload[:1].hex(), payload[1:2].hex()), snr=snr)
     if packet.get("payload_type") == GROUP_TEXT and packet.get("message"):
-        return Echo(passed, packet["message"], packet.get("sender_timestamp", 0))
+        return Echo(passed, packet["message"], packet.get("sender_timestamp", 0), snr=snr)
     return None
 
 

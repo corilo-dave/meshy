@@ -899,7 +899,15 @@ dd { margin: 0; overflow-wrap: anywhere; }
 .got-it.asked { margin: .2rem 0; padding: 0 .9rem; border: 1.5px solid var(--accent); border-radius: var(--round); background: var(--panel); color: var(--accent); }
 .got-it[aria-pressed=true] { color: var(--accent); }
 .message.picked .bubble { outline: 2px solid var(--accent); outline-offset: 1px; }
-.passed { color: var(--good); }
+.meta .passed { display: inline-flex; align-items: center; gap: .15rem; min-width: 1.6rem; padding: 0 .2rem; color: inherit; font-size: .75rem; text-decoration: none; vertical-align: middle; opacity: .4; }
+.meta .passed.lit { color: var(--good); opacity: 1; }
+.meta .passed:is(:hover, :focus-visible) { opacity: 1; }
+.passed svg { width: 1.05rem; height: 1.05rem; }
+.passed-by { display: grid; }
+.passed-by li { display: flex; align-items: center; gap: .8rem; padding: .6rem 0; border-bottom: 1px solid var(--line); }
+.passed-by li > svg:first-child { flex: none; width: 1.4rem; height: 1.4rem; color: var(--good); }
+.passed-by div { flex: 1; min-width: 0; }
+.passed-by small { display: block; color: var(--quiet); }
 #picked { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .6rem; padding: .5rem .5rem .5rem 1rem; border-top: 1px solid var(--line); background: var(--panel); }
 #picked[hidden] { display: none; }
 #new-below:has(+ #picked:not([hidden])) { display: none; } /* it would cover Send */

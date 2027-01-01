@@ -206,7 +206,7 @@ class ChatService:
         else:
             name, _, text = echo.text.partition(": ")
             id = self.db.sent_to_channel(text, echo.timestamp) if name == self.name else None
-        if id is not None and self.db.add_passed_on(id, echo.passed):
+        if id is not None and self.db.add_passed_on(id, echo.passed, echo.snr):
             self.publish("message_status", self.db.message(id))
 
     # “Got it”

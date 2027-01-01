@@ -435,7 +435,7 @@ class DemoRadio(FakeRadio):
         echo = f"{self.info.name}: {text}"
         for wait, path in ((0.6, self.far[-1:]), (1.1, self.far[-2:])):
             loop = asyncio.get_running_loop()
-            loop.call_later(wait, self.emit, "echo", Echo(path, echo, timestamp))
+            loop.call_later(wait, self.emit, "echo", Echo(path, echo, timestamp, snr=6.5))
         if not text.startswith(receipts.START):
             self._answer_channel(slot, text, timestamp)
 

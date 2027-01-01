@@ -149,7 +149,7 @@ function drawTopCards() {
   const words = circle ? middleWords(circle)[1].replace(" have", "").replace("Nobody has answered yet", "No answer yet") : "";
   const helping = people?.some((p) => p.help);
   // The words say what the colour means: what is new comes first, and then who counts on us.
-  const news = helping ? "Somebody needs help" : !chosen_.length ? "Choose who is in it" : circle?.mentioned_at ? "You were mentioned" : circle?.unread ? `${circle.unread} new` : asks.length ? "Somebody counts on you" : circle?.message ? words : practice.due ? "Time to practise" : "Ready";
+  const news = helping ? "Somebody needs help" : !chosen_.length ? "Not chosen yet" : circle?.mentioned_at ? "You were mentioned" : circle?.unread ? `${circle.unread} new` : asks.length ? "Somebody counts on you" : circle?.message ? words : practice.due ? "Time to practise" : "Ready";
   // A title and one line: what matters most just now. The rest is on the page that it opens.
   const card = (className, picture_, title, line, onclick, more = "") => make("button", { type: "button", className: `top-card ${className}`, title: more, data: { focus: `card ${title}` }, onclick }, picture_, make("b", { textContent: title }), make("small", { textContent: line }));
   const mine = chosen_.length > 1 ? make("span", { className: "face tint1", textContent: chosen_.length, ariaHidden: "true" }) : !chosen_.length ? make("span", { className: "face", textContent: "?", ariaHidden: "true" }) : chosen_[0].id.startsWith("dm-") ? badgeFor("people", chosen_[0].title, chosen_[0].id.slice(3, 19)) : groupFace(chosen_[0].id);
@@ -260,7 +260,7 @@ function drawStatusPanels() {
   // The basic screen has a line for this above its list.
   const helping = ADVANCED && emergency?.people.find((p) => p.help);
   const [word, detail] = offline
-    ? ["Offline", `As it was ${since(offlineCopy.at)}`]
+    ? ["Offline", `As it was ${since(offlineCopy.at).replace(", ", "\n")}`] // the time, and below it how long ago
     : helping
     ? [`${helping.name} needs help`, "Press to read it"]
     : missing

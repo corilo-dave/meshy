@@ -341,8 +341,8 @@ the way drawn, and a line below the message that it is about. Others read:
 
     TELEMETRY - Stanley Park: heard @[Alice] at 15:26 (k3f9), 5 hops, SNR -5 dB, via 8e>a1>2c | 6h
 
-**Passed on by a repeater** means that your radio heard a repeater send your message on, so it got
-out. It costs nothing. It does not mean that anyone read it, and not hearing it proves nothing.
+**Passed on by a repeater.** The small mast below a message of yours lights up when your radio heard a repeater send it on, so it got
+out, with a number if there were several. It is dim until then. Press it for which ones, how well you heard them and how far away they are. It costs nothing. It does not mean that anyone read it, and not hearing it proves nothing.
 
 ## Finding a message
 

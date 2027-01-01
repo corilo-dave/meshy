@@ -99,6 +99,11 @@ async def test_a_repeater_passes_it_on(chat):
         chat.radio.emit("echo", Echo(("a1",), f"{name}: Bring water", ts))
         chat.radio.emit("echo", Echo(("a1", "b2"), f"{name}: Bring water", ts))
         assert chat.db.message(id)["passed"] == ["a1", "b2"]
+        assert chat.db.message(id)["passed_snr"] == {}
+        # Only the last of them is the one that was heard, and its best signal counts.
+        for snr in (3, 7, 5):
+            chat.radio.emit("echo", Echo(("a1", "b2"), f"{name}: Bring water", ts, snr=snr))
+        assert chat.db.message(id)["passed_snr"] == {"b2": 7}
         told = len(chat.events)
         chat.radio.emit("echo", Echo(("a1",), f"{name}: Bring water", ts))
         chat.radio.emit("echo", Echo(("c3",), "Someone: Bring water", ts))
