@@ -1,0 +1,34 @@
+name: Maps
+
+# Makes the maps that people can download in Meshy, and puts them on the release "maps"
+# (tools/map_packs.py). After a change of the list, only what is new. Four times a year, all of them
+# again, with what changed on the streets. The schedule works once this file is on main.
+
+on:
+  push:
+    branches: [staging, main]
+    paths: [tools/map_areas.json, tools/map_packs.py]
+  schedule:
+    - cron: "20 9 3 1,4,7,10 *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: maps
+
+jobs:
+  maps:
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: python -m tools.map_packs ${{ github.event_name != 'push' && '--all' || '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
