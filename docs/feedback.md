@@ -13,6 +13,15 @@ The owner’s feedback reaches the coding agent here, and the agent answers here
 - New feedback goes on top, as a new dated section. This file is public: no names, places,
   radio names, codes or keys.
 
+## 31 December 2026: Meshy without the computer
+
+1. Meshy as an app on the phone that still shows the help, the circle, its history and the practices when the computer is off, with *Go offline* in the bar that says so. No sending.
+    - **Status:** done
+    - **Reply:** Built without the certificate that phones ask for: the browser keeps the page itself. Tried in a browser on the PC, also closed and opened again with Meshy switched off. Please try it on the phone: use Meshy once, close it, switch the computer’s Meshy off, and open it again.
+2. Could the map for the radio’s place be Meshy’s own?
+    - **Status:** done
+    - **Reply:** It is: the same Protomaps files on the computer. Their streets come from OpenStreetMap, which must be named. It now says “From this computer · © OpenStreetMap”.
+
 ## 31 December 2026: the keyboard on a phone
 
 1. With the keyboard open, half of the page is gone and there is an empty space above the keyboard.

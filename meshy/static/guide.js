@@ -206,7 +206,7 @@ const STEPS = {
 
   start: {
     title: "Help",
-    draw: () => [make("div", {},
+    draw: () => offline ? offlineHelp() : [make("div", {},
       choice("What are MeshCore and Meshy?", "Two-way radios, messages and your circle, in plain words", showPrimer),
       choice("How circles work", "Who hears you, whose alarm sounds, and who got it", showCircleHelp),
       choice("How do I reach someone?", "Add a person, start a group, or find a local channel", () => guideTo("reach")),
@@ -805,7 +805,7 @@ const STEPS = {
         make("li", { textContent: `Connect to MeshCore-${state.radio.name || "and the name of your radio"}. The number is on the radio’s screen. If it has none, try 123456.` }),
         make("li", { textContent: "To come back, close that app and start Meshy again. Messages you read on the phone stay on the phone." })),
       quiet("This is also on the printed sheet, and in help.txt in the Meshy folder."),
-      other("Print the sheet now", () => guideTo("paper")),
+      ...(offline ? [] : [other("Print the sheet now", () => guideTo("paper"))]),
     ],
   },
   unreachable: {

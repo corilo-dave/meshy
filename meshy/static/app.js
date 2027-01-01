@@ -10,8 +10,13 @@ let retryTimer = 0;
 let retryDelay = 1000;
 
 function setReachable(yes) {
-  $("banner").hidden = yes;
-  $("banner").textContent = yes ? "" : "Can’t reach the PC. Check your Wi-Fi.";
+  if (offline) return; // it says so already
+  const box = $("banner");
+  if (box.hidden !== yes || (!yes && !box.children.length)) {
+    box.hidden = yes;
+    box.replaceChildren(...(yes ? [] : [make("span", { textContent: "Can’t reach the PC. Check your Wi-Fi." }),
+      ...(savedCopy() ? [make("button", { type: "button", textContent: "Go offline", title: "Help, your circle and its messages, without the computer", onclick: goOffline })] : [])]));
+  }
   drawStatusPanels();
 }
 
@@ -24,6 +29,7 @@ function connect() {
   const ws = (socket = new WebSocket(`ws://${location.host}/ws`));
   ws.onopen = async () => {
     // Load after the live updates have started, so nothing falls in between.
+    goOnline();
     try {
       await reload();
       retryDelay = 1000;
@@ -47,7 +53,7 @@ function connect() {
     retryTimer = setTimeout(connect, retryDelay);
     retryDelay = Math.min(retryDelay * 2, 15000);
     // Finds out whether the PC is gone or only the login has ended.
-    await api("GET", "/state").catch(() => {});
+    await api("GET", "/state", undefined, true).catch(() => {});
   };
 }
 
@@ -202,14 +208,13 @@ const onUpdate = {
 
 let reloads = 0;
 let reloadTimer = 0;
-let pageVersion = null;
 async function reload() {
   const turn = ++reloads;
   const fresh = await api("GET", "/state");
   if (turn !== reloads) return;
   // Meshy was updated while this page was open. Drafts are saved, so start afresh.
-  pageVersion ??= fresh.page;
-  if (fresh.page !== pageVersion) return location.reload();
+  if (newerPage(fresh.page)) return;
+  keepPages().catch(() => {});
   // Keep a chat that was opened but has no messages yet: the PC has not heard of it.
   const fresher = new Set(fresh.conversations.map((c) => c.id));
   const unsent = state?.conversations.filter((c) => c.unsaved && c.id === current && !fresher.has(c.id)) ?? [];
@@ -235,6 +240,8 @@ async function reload() {
 // Login
 
 function showLogin() {
+  goOnline();
+  forgetCopy(); // whoever has no access here may not see what was saved, either
   state = null;
   clearTimeout(retryTimer);
   if (socket) {
@@ -664,12 +671,19 @@ startMap();
 const given = location.hash.startsWith("#code=") ? decodeURIComponent(location.hash.slice(6)) : "";
 if (given || !location.hash) history.replaceState(null, "", "/");
 followAddress();
-api("GET", "/state").then(connect, (error) => {
-  if (!(error instanceof Unreachable)) {
-    if (!given) return;
-    $("code").value = given;
-    return $("login-form").requestSubmit();
-  }
-  $("app").hidden = false;
-  retryTimer = setTimeout(() => location.reload(), 5000);
-});
+/** Never loads the page again to try: without the PC, that would leave nothing. */
+function begin() {
+  api("GET", "/state", undefined, true).then(connect, (error) => {
+    if (!(error instanceof Unreachable)) {
+      if (!given) return;
+      $("code").value = given;
+      return $("login-form").requestSubmit();
+    }
+    $("app").hidden = false;
+    goOffline();
+    retryTimer = setTimeout(begin, 5000);
+  });
+}
+if (sessionStorage.getItem("offline")) goOffline(); // the slideshow leads back here
+else if (savedCopy()) setTimeout(() => state || !$("login").hidden || goOffline(), 4000); // a PC that is off does not even refuse
+begin();

@@ -40,6 +40,10 @@ version does not start, the old one comes back. A copy of the repository uses `g
 the new ZIP over the old folder.
 The bottom of *Settings* says which version you have.
 
+**Without the computer.** A phone or browser that used Meshy before can still open it when the computer is off or out of reach: the help, the slideshows, your circle, your practices and
+the latest messages with your circle. Press *Go offline* in the red bar, or just open Meshy. Nothing can be sent or received then, and no alarm sounds. It goes back by itself when the computer
+answers. What is shown is kept on that device. A phone can clear it after a while, so print the sheet too.
+
 **Previews.** *Include previews*, in the same place, also offers what is still being tried out. You then get whichever is newer, the preview or the
 release. Turn it off, and you keep the preview until the next release takes its place, which is the best way back. *Go back now instead* returns to the
 latest release at once. That is an older version, so it may not understand everything that the preview saved; your messages are copied first.

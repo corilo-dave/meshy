@@ -19,6 +19,7 @@ function placeButtons() {
       $("home-page").append(parts[1]);
     }
     $("list").append($("plain-foot"));
+    $("cards").after($("offline-box"));
     return drawHome();
   }
   // Without a radio there is only one thing to do, and it goes where one looks first.
@@ -258,7 +259,9 @@ function drawStatusPanels() {
   const missing = reachable && noRadio();
   // The basic screen has a line for this above its list.
   const helping = ADVANCED && emergency?.people.find((p) => p.help);
-  const [word, detail] = helping
+  const [word, detail] = offline
+    ? ["Offline", `As it was ${since(offlineCopy.at)}`]
+    : helping
     ? [`${helping.name} needs help`, "Press to read it"]
     : missing
     ? ["No radio yet", "Let’s connect it"]
@@ -276,7 +279,10 @@ function drawStatusPanels() {
     for (const [name_, on_] of [["ready", ready && !low], ["alarm", Boolean(helping)]]) box.classList.toggle(name_, on_);
     // The way home from anywhere: beside the list, no other button is needed for it.
     const words = make("button", { type: "button", className: "words", title: helping ? "Read it" : "Home", onclick: helping ? showCircle : goHome }, make("span", { role: "status" }, make("b", { textContent: word }), make("small", { textContent: detail })));
-    const fix = make("button", { type: "button", className: "secondary", textContent: missing ? "Connect my radio" : "Help me fix it", onclick: () => (missing ? beginSetup() : showGuide(reachable ? "fix" : "unreachable")) });
-    box.replaceChildren(words, pigeonButton(!ready), ...((missing ? ADVANCED : !reachable || (!ready && status !== "connecting")) ? [fix] : []));
+    const fix = offline ? make("button", { type: "button", className: "secondary", textContent: "Try to connect", onclick: () => {
+      toast("Looking for the computer. Meshy also does that by itself.");
+      connect();
+    } }) : make("button", { type: "button", className: "secondary", textContent: missing ? "Connect my radio" : "Help me fix it", onclick: () => (missing ? beginSetup() : showGuide(reachable ? "fix" : "unreachable")) });
+    box.replaceChildren(words, pigeonButton(!ready), ...((offline || (missing ? ADVANCED : !reachable || (!ready && status !== "connecting"))) ? [fix] : []));
   }
 }

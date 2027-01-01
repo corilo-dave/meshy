@@ -15,3 +15,17 @@ document.querySelector("meta[name=theme-color]").content = THEME === "dark" ? "#
 const switchedAt = sessionStorage.getItem("switched at");
 sessionStorage.removeItem("switched at");
 if (switchedAt) document.documentElement.dataset.switched = "";
+
+// The browser keeps this page, so that it opens without the computer (offline.js). So ask first of
+// all whether there is a newer one. This is here, on its own, so that a fault elsewhere in an old
+// page cannot keep it from being replaced.
+const PAGE_VERSION = document.documentElement.dataset.page;
+const startHash = location.hash; // with the access code, if it was scanned
+function newerPage(version) {
+  if (!version || version === PAGE_VERSION || sessionStorage.getItem("newer page") === version) return false;
+  sessionStorage.setItem("newer page", version);
+  if (startHash.startsWith("#code=")) history.replaceState(null, "", startHash);
+  location.reload();
+  return true;
+}
+fetch("/page", { cache: "no-store" }).then(async (answer) => answer.ok && newerPage(await answer.text())).catch(() => {});

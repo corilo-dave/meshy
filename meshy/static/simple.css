@@ -212,6 +212,19 @@
 .checks button { flex: none; }
 .count { font-weight: 600; }
 
+/* Without the computer (offline.js): what needs it is gone */
+.offline :is(#plain-urgent, #plain-invites, #plain-news, #plain-rows, #plain-foot, #plain-two, #side-list, #side-equipment, #finder, #home-news, #home-body, #overview-state, #tell-box, #change-circle, #map, .write-tools, .ask-card, .me-row, .equipment-card, .sky-button, .last-told + .quiet) { display: none !important; }
+.offline #chat :is(#show-group, #open-filter, #chat-map, #open-channel, #chat-groups, #edit-name, #pinned, .got-it, .invite button, .act) { display: none !important; }
+.offline .pigeon-button { pointer-events: none; }
+.offline :is(#plain-cards, #cards) { grid-template-columns: minmax(0, 1fr); }
+#offline-box:not([hidden]) { display: grid; gap: .8rem; padding: 1rem 0; }
+#offline-box h2 { margin: .4rem 0 0; font: 700 1.3rem/1.15 var(--label); }
+[data-level=advanced] #offline-box { padding: 1rem; overflow-y: auto; }
+.practice-history { display: grid; margin: 0; padding: 0; list-style: none; }
+.practice-history li { display: grid; padding: .5rem 0; border-top: 1px solid var(--line); }
+.practice-history small { color: var(--quiet); font-size: .875rem; }
+#banner button { min-height: 2rem; margin-left: .8rem; padding: 0 .9rem; border: 1.5px solid currentcolor; border-radius: var(--round-pill); color: inherit; font-weight: 700; }
+
 /* Last, so that it wins over the rules above */
 @media (min-width: 48rem) {
   [data-level=simple] #app { grid-template-columns: var(--list) minmax(0, 1fr); }

@@ -55,7 +55,9 @@ class Unreachable extends Error {
   }
 }
 
-async function api(method, path, body) {
+/** `really` also asks the PC while the page is offline. */
+async function api(method, path, body, really = false) {
+  if (offline && !really) return askCopy(method, path);
   let response;
   try {
     response = await fetch("/api" + path, {

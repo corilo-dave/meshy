@@ -98,6 +98,7 @@ function drawPlaces() {
 /** On a narrow page the form takes the place of the circle while one writes (the owner's wish: the
  *  circle is what one sees, and it says what became of the last message). */
 function startWriting() {
+  if (offline) return toast(OFFLINE_WORDS);
   told = null;
   $("tell-labels").hidden = true;
   $("my-circle").classList.add("writing");

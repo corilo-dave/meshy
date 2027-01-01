@@ -1,0 +1,135 @@
+"use strict";
+
+// Without the computer: the help, one's circle with its practices, and its latest messages. Nothing
+// can be sent, and nothing comes in. A phone refuses the usual way to keep a page (a service worker)
+// for a plain address at home, so the browser keeps the page itself for a month (web.py), and what
+// is shown in it is saved here, on this device. Loaded before app.js, which provides the helpers.
+
+let offline = false;
+let keepTimer = 0;
+const OFFLINE_WORDS = "You are offline. This needs the computer that runs Meshy.";
+const savedPlace = "saved for offline";
+
+function savedCopy() {
+  try {
+    return JSON.parse(localStorage.getItem(savedPlace));
+  } catch {
+    return null;
+  }
+}
+const forgetCopy = () => localStorage.removeItem(savedPlace);
+
+/** Soon, because changes often come together. */
+function keepSoon() {
+  keepTimer ||= setTimeout(() => {
+    keepTimer = 0;
+    keepCopy().catch(() => {});
+  }, 3000);
+}
+
+/** Only one's circle: no other people, groups or channels. */
+async function keepCopy() {
+  if (offline || !state || !emergency || state.looking_around) return;
+  const before = state;
+  const chats = state.conversations.filter((c) => isMine(c.id));
+  const messages = {};
+  for (const { id } of chats) messages[id] = await api("GET", `/conversations/${encodeURIComponent(id)}/messages?limit=${PAGE}`);
+  if (offline || state !== before) return; // what came meanwhile is saved by its own turn
+  const copy = {
+    at: now(), emergency, messages,
+    circles: { groups: circles.filter((c) => isMine(c.id)), mine: myNodes, asks: [] },
+    state: {
+      ...state, conversations: chats, signals: [], invites: [], alert: { ...state.alert, calls: [] }, update: { ...state.update, new: null },
+      people: { ...state.people, contacts: state.people.contacts.filter((p) => inMyCircle(p.public_key)), found: [], devices: [], places: [] },
+      radio: { ...state.radio, chosen: true, status: "disconnected", stats: null },
+    },
+  };
+  try {
+    localStorage.setItem(savedPlace, JSON.stringify(copy));
+  } catch { // no room: the help matters more than old messages
+    localStorage.setItem(savedPlace, JSON.stringify({ ...copy, messages: {} }));
+  }
+}
+
+/** The pages beside this one, so that they also open without the computer. */
+async function keepPages() {
+  if (localStorage.getItem("kept pages") === PAGE_VERSION) return;
+  for (const page of ["/slides", "/meshy"]) {
+    const text = await (await fetch(page, { cache: "reload" })).text();
+    for (const [, file] of text.matchAll(/(?:href|src)="(\/static\/[^"]+)"/g)) await fetch(file);
+  }
+  localStorage.setItem("kept pages", PAGE_VERSION);
+}
+
+let offlineCopy = null;
+
+function goOffline() {
+  const copy = savedCopy();
+  if (!copy || offline) return;
+  offline = true;
+  offlineCopy = copy;
+  sessionStorage.setItem("offline", "yes");
+  if ($("sheet").open) $("sheet").close();
+  ({ state, emergency } = copy);
+  ({ groups: circles, mine: myNodes, asks } = copy.circles);
+  services = [];
+  setZone(state.utc_offset);
+  $("app").classList.add("offline");
+  $("login").hidden = true;
+  $("app").hidden = false;
+  $("banner").hidden = true;
+  if (!["", "#circle", "#guide"].includes(location.hash) && !chatBy(decodeURIComponent(location.hash.slice(1)))) backToList();
+  drawOffline();
+  drawRadio();
+  drawAlarm();
+  drawList();
+  drawHome();
+  if (current) loadChat().catch(() => {});
+  refreshGuide();
+}
+
+/** The computer answered. Everything is drawn again from what it says. */
+function goOnline() {
+  if (!offline) return;
+  offline = false;
+  offlineCopy = null;
+  sessionStorage.removeItem("offline");
+  $("app").classList.remove("offline");
+  drawOffline();
+}
+
+/** What the page would ask the computer for, from the saved copy. */
+function askCopy(method, path) {
+  const chat = method === "GET" && path.match(/^\/conversations\/([^/]+)\/messages\?limit/);
+  const messages = chat && offlineCopy.messages[decodeURIComponent(chat[1])];
+  if (messages) return messages;
+  throw new Error(OFFLINE_WORDS);
+}
+
+const offlineHelp = () => [
+  make("div", {},
+    choice("Reach the computer again", "What to look at first", () => showGuide("unreachable")),
+    choice("The power is out", "What to switch off, and what to keep", () => showGuide("powerOut")),
+    choice("Use the radio with this phone", "If the computer doesn’t work at all", () => showGuide("withoutPC")),
+    choice("What are MeshCore and Meshy?", "Two-way radios, messages and your circle, in plain words", showPrimer),
+    choice("How circles work", "Who hears you, whose alarm sounds, and who got it", showCircleHelp)),
+  make("h3", { textContent: "To watch, in a few minutes" }),
+  make("div", {},
+    choice("When the pigeons fly", "How messages travel by two-way radio", () => (location.href = "/slides")),
+    choice("Meshy completes the circle", "What Meshy does for families and neighbours", () => (location.href = "/meshy")))];
+
+function drawOffline() {
+  const box = $("offline-box");
+  box.hidden = !offline;
+  if (!offline) return box.replaceChildren();
+  box.replaceChildren(
+    make("p", { className: "warning", textContent: "Nothing can be sent or received here, and no alarm sounds." }),
+    make("h2", { textContent: "Help" }), ...offlineHelp());
+}
+
+/** On the page of the circle: when one practised with each, and how it went. */
+function practiceHistory() {
+  const rows = emergency.practice.parts.map(({ title, last_try: last, last_success: success }) =>
+    make("li", {}, bold(title), make("small", { textContent: [success ? `Answered ${since(success.at)}` : "Never answered yet", ...(last && !last.answer ? [`last tried ${since(last.created_at)}`] : [])].join(", ") })));
+  return rows.length ? [make("h3", { textContent: "Practices" }), make("ul", { className: "practice-history" }, ...rows)] : [];
+}

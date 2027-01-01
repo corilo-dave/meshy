@@ -183,6 +183,11 @@ def test_page_never_builds_html_from_text():
         assert unsafe not in script.replace("crypto.randomUUID() needs", "")
 
 
+def plain(page):
+    """As it is on disk: only the version is added, so that a browser can keep it."""
+    return re.sub(r'(\?v=\w{12}(?="))|( data-page="\w{12}")', "", page)
+
+
 def test_printed_instructions(client, site):
     assert client.get("/card").status_code == 200
     card = client.get("/api/card").json()
@@ -194,7 +199,7 @@ def test_printed_instructions(client, site):
     client.cookies.clear()
     assert client.get("/api/card").status_code == 401
     # The page itself holds nothing of this household. It is filled in after logging in.
-    assert client.get("/card").text == (STATIC / "card.html").read_text(encoding="utf-8")
+    assert plain(client.get("/card").text) == (STATIC / "card.html").read_text(encoding="utf-8")
 
 
 @pytest.mark.parametrize(
@@ -204,7 +209,7 @@ def test_slideshow(client, site, address, file, count):
     """It holds nothing of this household, so anyone at home can open it without the code."""
     client.cookies.clear()
     page = client.get(address).text
-    assert page == (STATIC / file).read_text(encoding="utf-8")
+    assert plain(page) == (STATIC / file).read_text(encoding="utf-8")
     for part in re.findall(r'(?:src|href)="(/static/[^"]+)"', page):
         assert client.get(part).status_code == 200, part
     # The content security policy would drop a style in the page without a word.

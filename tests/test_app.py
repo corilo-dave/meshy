@@ -92,6 +92,23 @@ def test_a_running_copy_keeps_the_page_it_started_with(tmp_path, monkeypatch):
         assert running.get(f"/static/{outside}").status_code == 404
 
 
+def test_a_browser_keeps_the_page_for_when_the_pc_is_off(tmp_path, monkeypatch):
+    monkeypatch.setattr(web, "STATIC", tmp_path)
+    (tmp_path / "index.html").write_text('<html lang="en"><script src="/static/app.js"></script>')
+    (tmp_path / "card.html").write_text("Meshy")
+    (tmp_path / "app.js").write_text("one")
+    running = client()
+    version = running.get("/page").text
+    page = running.get("/")
+    assert "max-age=2592000" in page.headers["cache-control"]
+    assert f'data-page="{version}"' in page.text and f'"/static/app.js?v={version}"' in page.text
+    assert "immutable" in running.get(f"/static/app.js?v={version}").headers["cache-control"]
+    # An old page that asks for its files must not keep the new ones under their old address.
+    assert running.get("/static/app.js?v=old").headers["cache-control"] == "no-store"
+    assert running.get("/page").headers["cache-control"] == "no-store"
+    assert running.get("/card").headers["cache-control"] == "no-cache"  # it shows the access code
+
+
 def test_docs_pages_are_off():
     for path in ("/docs", "/redoc", "/openapi.json"):
         assert client().get(path).status_code == 404

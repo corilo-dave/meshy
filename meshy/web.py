@@ -51,6 +51,7 @@ STATIC = Path(__file__).parent / "static"
 # Windows can be set up to give these another type, and then browsers refuse them.
 mimetypes.add_type("text/javascript", ".js")
 mimetypes.add_type("text/javascript", ".mjs")
+KEPT = ("index.html", "slides.html", "meshy.html")  # a browser opens these for a month by itself
 LOGIN_TRIES = 5
 LOGIN_WAIT = 60
 
@@ -68,15 +69,30 @@ class Pages:
         self.tags = {name: hashlib.sha256(data).hexdigest() for name, data in self.files.items()}
         # Changes when any file does, so that an open page knows to load again.
         self.version = hashlib.sha256("".join(self.tags.values()).encode()).hexdigest()[:12]
+        # The address of a file changes with the version, so a browser can keep it for good.
+        for name in self.files:
+            if name.endswith((".html", ".css")) and not name.startswith("vendor/"):
+                text = self.files[name].decode()
+                text = re.sub(r'"(/static/[\w./-]+)"', rf'"\1?v={self.version}"', text)
+                text = text.replace("<html ", f'<html data-page="{self.version}" ', 1)
+                self.files[name] = text.encode()
+                self.tags[name] = hashlib.sha256(self.files[name]).hexdigest()
 
     def answer(self, name: str, request: Request) -> Response:
         if name not in self.files:
             return Response(status_code=404)
-        tag = f'"{self.tags[name]}"'
-        if request.headers.get("if-none-match") == tag:
-            return Response(status_code=304, headers={"ETag": tag})
+        # These open without the PC, too (offline.js). A newer version is noticed by theme.js.
+        keep = "no-cache"
+        if name in KEPT:
+            keep = "private, max-age=2592000"
+        elif asked := request.query_params.get("v"):
+            right = asked == self.version
+            keep = "private, max-age=31536000, immutable" if right else "no-store"
+        headers = {"ETag": f'"{self.tags[name]}"', "Cache-Control": keep}
+        if request.headers.get("if-none-match") == headers["ETag"]:
+            return Response(status_code=304, headers=headers)
         kind = mimetypes.guess_type(name)[0] or "application/octet-stream"
-        return Response(self.files[name], media_type=kind, headers={"ETag": tag})
+        return Response(self.files[name], media_type=kind, headers=headers)
 
 
 class Hub:
@@ -439,7 +455,10 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
         )
         response.headers["X-Content-Type-Options"] = "nosniff"
         api = request.url.path.startswith("/api/")
-        response.headers["Cache-Control"] = "no-store" if api else "no-cache"
+        if api:
+            response.headers["Cache-Control"] = "no-store"
+        else:
+            response.headers.setdefault("Cache-Control", "no-cache")
         photo = request.url.path.startswith("/api/photos/") and request.url.query
         if photo and response.status_code == 200:
             # Its address changes with it, so a list that is drawn again need not load it again.
@@ -461,6 +480,13 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
     @app.get("/static/{name:path}")
     def page_file(name: str, request: Request) -> Response:
         return pages.answer(name, request)
+
+    @app.get("/page")
+    def page_version() -> Response:
+        """For a page that the browser kept: whether there is a newer one."""
+        return Response(
+            pages.version, media_type="text/plain", headers={"Cache-Control": "no-store"}
+        )
 
     @app.get("/alarm.wav")
     def alarm() -> Response:

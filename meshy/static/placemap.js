@@ -51,7 +51,7 @@ function placeMap(position, moved) {
       smallStreets?.remove();
       smallStreets = streets_ = map;
       canvas.getContext("2d").clearRect(0, 0, canvas.width, canvas.height);
-      box.append(make("small", { textContent: "© OpenStreetMap" }));
+      box.append(make("small", { textContent: "From this computer · © OpenStreetMap" }));
       paintSmall();
     }, () => {});
   }

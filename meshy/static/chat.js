@@ -44,9 +44,9 @@ function drawChatFrame() {
   $("chat-about").textContent = c.device ? `${c.device === "room" ? "Room" : "Sensor"} · ${device ? deviceWords(device) : "no longer in your contacts"}` : c.kind === "dm" ? (c.radio_name && c.radio_name !== c.title ? `Radio name: ${c.radio_name}` : "Direct message") : c.active ? about[c.channel_kind] : `You left this ${groupWord(c)}`;
   $("open-channel").hidden = c.device ? !device : c.kind === "channel" ? false : !c.can_send;
   $("device-login").hidden = !device || device.kind !== "room" || c.can_send;
-  $("composer").hidden = !c.can_send;
-  $("read-only").hidden = c.can_send;
-  $("read-only").textContent = c.device ? (!device ? "Your radio no longer knows it." : c.device === "sensor" ? "Its alerts appear here. You can’t write to a sensor." : device.logged_in_at ? "This room lets you read, but not write." : "Log in to read and write here.") : c.kind === "dm" ? "This person is not in your contacts, so you can’t write to them. Add them under People." : `You left this ${groupWord(c)}. Its history is kept here.`;
+  $("composer").hidden = offline || !c.can_send;
+  $("read-only").hidden = !offline && c.can_send;
+  $("read-only").textContent = offline ? `You are offline. This is how it was ${since(offlineCopy.at)}.` : c.device ? (!device ? "Your radio no longer knows it." : c.device === "sensor" ? "Its alerts appear here. You can’t write to a sensor." : device.logged_in_at ? "This room lets you read, but not write." : "Log in to read and write here.") : c.kind === "dm" ? "This person is not in your contacts, so you can’t write to them. Add them under People." : `You left this ${groupWord(c)}. Its history is kept here.`;
   fitText();
 }
 

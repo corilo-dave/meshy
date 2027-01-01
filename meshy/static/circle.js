@@ -20,6 +20,7 @@ function refreshCircles(wait = 400) {
     const fresh = await api("GET", "/circles").catch(() => null);
     if (!fresh) return;
     ({ groups: circles, mine: myNodes, asks } = fresh);
+    keepSoon();
     drawCircles();
     if (ADVANCED) {
       drawOverview();
@@ -142,7 +143,7 @@ function nodePanel(node, foldable = false) {
     ...(nodeMeaning(node) ? [quiet(nodeMeaning(node))] : []),
     ...(person ? (facts(node.people[0]) ? [quiet(facts(node.people[0]))] : []) : node.people.length ? [make("ul", {}, ...node.people.map(row))] : []),
     make("div", { className: "node-tools" }, make("button", { type: "button", className: "plain", textContent: "Open the chat", data: { focus: `chat ${node.id}` }, onclick: () => writeTo(node.id) }),
-      ...(person || !chat ? [] : [make("button", { type: "button", className: "plain", textContent: "About this group", data: { focus: `about ${node.id}` }, onclick: () => showGroup(chat) })])));
+      ...(person || !chat || offline ? [] : [make("button", { type: "button", className: "plain", textContent: "About this group", data: { focus: `about ${node.id}` }, onclick: () => showGroup(chat) })])));
   return box;
 }
 
@@ -267,11 +268,12 @@ function circlePicture(circle, tagged = false, tell = null) {
     box.append(button);
   });
   box.append(make("button", { type: "button", className: "middle", ariaLabel: `${title}: ${words}. Write to everyone`, data: { focus: `circle ${id}` }, onclick: tell ?? (() => writeTo(id)) },
-    ...circleTag(tagged), make("b", { textContent: id ? title : "Tell all" }), make("span", { textContent: words }), lineIcon(complete ? "M5 12.5l4.5 4.5L19 7" : "M4 12 20 4l-5 16-3.5-6.5z")));
+    ...circleTag(tagged), make("b", { textContent: id || offline ? title : "Tell all" }), make("span", { textContent: words }), lineIcon(complete ? "M5 12.5l4.5 4.5L19 7" : "M4 12 20 4l-5 16-3.5-6.5z")));
   return box;
 }
 
 function writeTo(id) {
+  if (offline && !chatBy(id)) return toast("No messages from there are saved on this device.");
   if (!chatBy(id)) return startDirect(contactIn(id)); // nobody wrote yet
   openChat(id);
   $("text").focus();
@@ -280,6 +282,7 @@ function writeTo(id) {
 function pressPoint(circle, p) {
   if (p.me) return showMe();
   if (p.node) return showNode(openNode === p.node.id ? null : p.node.id);
+  if (offline) return toast(OFFLINE_WORDS);
   const contact = p.public_key && contactBy(p.public_key);
   if (contact) return startDirect(contact);
   if (p.more) return showGroup(chatBy(circle.id));
@@ -339,7 +342,7 @@ function drawCircles() {
       make("div", { className: "write-tools" },
         make("button", { type: "button", className: "secondary write", textContent: "Write a message", data: { focus: "write" }, onclick: () => startWriting() })),
       ...(several && !ADVANCED && !openNode ? [quiet("Press a group or a person to see who got it.")] : []),
-      ...shown_.map((node) => nodePanel(node, several && !ADVANCED)), help);
+      ...shown_.map((node) => nodePanel(node, several && !ADVANCED)), ...(offline ? practiceHistory() : []), help);
   } else fill("main-circle", ...heading, quiet("The people you check in with first: groups, single people, or some of each. Choose once, and practise now and then. That is all it takes to be ready."), other("Choose your circle", showTargets), help);
   drawChatCircle();
   drawTopCards();
