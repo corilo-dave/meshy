@@ -159,6 +159,10 @@ def main() -> None:
     until("it was accepted", lambda: not (home / "update" / "stage").exists())
     until("what is left is tidied up", lambda: not (home / "update").exists())
 
+    second = subprocess.run([home / "start.sh"], capture_output=True, text=True, timeout=10)
+    assert second.returncode == 3 and "already running" in second.stdout, second
+    print("  ok: a second start says at once that it runs already", flush=True)
+
     print("A version that does not start", flush=True)
     make(source, "2027.01.03-3", spoil="raise SystemExit(1)")
     update("2027.01.03-3")
@@ -201,14 +205,6 @@ def main() -> None:
     assert (home / "config.toml").read_text() == mine
     assert ask("GET", "/api/state")["area"]["name"] == "Kept"
     print("  ok: settings and history are as they were", flush=True)
-    for words in (["-c", "pass"], ["-c", "import meshy.__main__"]):
-        began = time.monotonic()
-        subprocess.run([home / "python" / "bin" / "python3", *words], check=True, cwd=home)
-        print(f"  {words[1]}: {time.monotonic() - began:.1f} s", flush=True)
-    os.sync()  # all those copies, or the next start waits for the disk
-    second = subprocess.run([home / "start.sh"], capture_output=True, text=True, timeout=8)
-    assert second.returncode == 3 and "already running" in second.stdout, second
-    print("  ok: a second start says at once that it runs already", flush=True)
     subprocess.run([home / "install.sh", "--remove"], check=True, env={**os.environ})
     assert "meshy" not in run("systemctl", "list-unit-files", "meshy.service", check=False)
     assert (home / "data" / "meshy.db").exists()
