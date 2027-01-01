@@ -137,7 +137,7 @@ function drawMaps(box = document.querySelector(".maps-now")) {
 function askForMap() {
   const { name, lat, lon } = state.area;
   const words = new URLSearchParams({ title: `Map request: ${name}`, body: `A map for Meshy, please.\n\nPlace: ${lat.toFixed(1)}, ${lon.toFixed(1)}\n` });
-  const link = make("a", { className: "button secondary", href: `${DOWNLOAD.replace("releases/latest", "issues/new")}?${words}`, target: "_blank", rel: "noopener noreferrer", textContent: "Ask for a map of my area" });
+  const link = make("a", { className: "button secondary", href: `${REPOSITORY}/issues/new?${words}`, target: "_blank", rel: "noopener noreferrer", textContent: "Ask for a map of my area" });
   return [
     make("p", {}, bold(`There is no map with streets for ${name} yet.`), " The simple map works there, with its towns and shores."),
     link,

@@ -248,7 +248,7 @@ const STEPS = {
         make("div", {},
           ...(privateGroups().length ? [choice("Invite someone to your group", "Anyone who has a radio", () => guideTo("whichGroup"))] : []),
           choice(`Say hello on ${MESHY_CHANNEL}`, state.plan.includes("hello") ? "You did. An open channel for people who use Meshy" : "An open channel for people who use Meshy", () => guideTo("hello", { then: "plan" })),
-          choice("Give a neighbour Meshy", "It is free. A code to scan, and the steps", showShareMeshy),
+          choice("Give a neighbour Meshy", "A page that shows what it is for, and how to get it", showShareMeshy),
           choice("Help someone choose a radio", "What they need, and what to avoid", () => guideTo("buy")),
           choice("Find people nearby", "Open channels in use around you", () => guideTo("channel")),
           ...(ADVANCED ? [

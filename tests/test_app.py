@@ -122,8 +122,11 @@ def test_map_data_is_shipped():
     assert land["shapes"]
 
 
-DOWNLOAD = "https://github.com/corilo-dave/meshy/releases/latest"
-FLASHER = "https://flasher.meshcore.io"
+OUTSIDE_PLACES = {
+    "WEB_PAGE": "https://corilo-dave.github.io/meshy/",
+    "REPOSITORY": "https://github.com/corilo-dave/meshy",
+    "FLASHER": "https://flasher.meshcore.io",
+}
 OUTSIDE = r'<a href="https://[^"]+" target="_blank" rel="noopener noreferrer">'
 
 
@@ -134,8 +137,8 @@ def test_pages_use_no_other_host():
         if file.suffix in {".html", ".css", ".js"}:
             text = file.read_text(encoding="utf-8")
             # Links to press and codes to scan, never loaded
-            text = text.replace(f'const DOWNLOAD = "{DOWNLOAD}";', "")
-            text = text.replace(f'const FLASHER = "{FLASHER}";', "")
+            for name, address in OUTSIDE_PLACES.items():
+                text = text.replace(f'const {name} = "{address}";', "")
             text = re.sub(OUTSIDE, "<a>", text)
             assert not re.search(r"(https?:)?//[a-z0-9-]+\.[a-z]", text), file.name
 

@@ -34,7 +34,7 @@ processor, extract it, and run `./install.sh`. Meshy then starts with the comput
 root, and comes back after a crash or a power cut. [The steps](docs/download.md). So far it was tried
 on GitHub's Linux machines, for both processors and without a radio, and not yet on a real Raspberry Pi.
 
-**Share it:** *Set up and share*, *Give a neighbour Meshy* (also under *Me*) shows that page as a code to scan. Never give anyone
+**Share it:** *Set up and share*, *Give a neighbour Meshy* (also under *Me*) shows [the page for newcomers](https://corilo-dave.github.io/meshy/) as a code to scan. Never give anyone
 your own Meshy folder: it holds your messages and your access code.
 
 **New versions.** GitHub builds the downloads from the files in the repository, runs all tests, and
