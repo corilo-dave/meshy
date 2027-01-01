@@ -91,7 +91,7 @@ stop it. On Mac or Linux, use `.venv/bin/` in place of `.venv\Scripts\`.
 add or remove some. At the bottom are *Settings*, which also has setup, and *Help*, which shows in pictures what Meshy is for and how it works. *The night the lights went out* tells it in a minute, and two slideshows tell more. On a phone, they are stories to scroll through.
 
 **Pigeons.** In *Basic*, everyone is a pigeon of their own, with other feathers, crest and eyes. Point at one with the mouse for the initial. That is only for fun, only on your
-device, and never sent. *Me* gives you another one, and *Settings* has *Pigeons* or *Initials*.
+device, and never sent. Press yours under *Me* for another one. Those you tried stay beside it until you close the page, so you can go back. *Settings* has *Pigeons* or *Initials*.
 
 **My circle.** Your circle is your own list of the groups and people to tell first, in any mix. A group is shared by everyone in it; a circle is yours, and nobody is told whom you chose. Choose it once, and practise with it now and then: that is all it takes
 to be ready. *My circle* opens its page: what you write there goes to every group and person in your circle, one after the other, and each is a point on the ring. A part of the ring is grey without any sign, dotted green once somebody got it, and solid green once everyone that Meshy knows of there pressed *Got it*. A person is dotted while only their radio confirmed the message. The middle counts the people: *5 of 13 have answered*. Press a point to see who is in it and who answered. With a single group, the ring shows its people. *How circles work* explains it all in the app. At its

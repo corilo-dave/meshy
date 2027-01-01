@@ -511,9 +511,18 @@
 @media (hover: hover) { .face.bird:hover::after, :is(button, li):hover > .face.bird::after { opacity: 1; } }
 button:focus-visible > .face.bird::after { opacity: 1; }
 .point.waits .face.bird svg { opacity: .55; }
-.my-pigeon { display: flex; align-items: center; gap: 1.2rem; padding: .3rem 0; }
-.my-pigeon .face { flex: none; width: 5.5rem; height: 5.5rem; font-size: 2rem; }
-.my-pigeon .plain { min-height: 2.2rem; padding: 0; text-decoration: underline; text-underline-offset: .2em; }
+.my-pigeon { display: flex; align-items: center; gap: 1rem 1.2rem; padding: .3rem 0; }
+.another { position: relative; flex: none; min-height: 0; padding: 0; border-radius: 50%; }
+.another .face { width: 5.5rem; height: 5.5rem; font-size: 2rem; }
+#app .my-pigeon .face.bird::after { display: none; } /* here one presses it, and the name is right below */
+.another i { position: absolute; right: -.1rem; bottom: -.1rem; display: grid; place-items: center; width: 1.9rem; height: 1.9rem; border: 1.5px solid var(--edge); border-radius: 50%; background: var(--panel); color: var(--accent); }
+.another i svg { width: 1.05rem; height: 1.05rem; stroke-width: 2.2; }
+@media (hover: hover) { .another i { opacity: 0; transition: opacity .15s; } .another:is(:hover, :focus-visible) i { opacity: 1; } } /* a phone has no hover, so there it is always in sight */
+.tried { display: flex; flex-wrap: wrap; gap: .3rem; }
+.tried button { min-height: 0; padding: .15rem; border: 2px solid transparent; border-radius: 50%; opacity: .7; }
+.tried button:hover { opacity: 1; }
+.tried [aria-pressed=true] { border-color: var(--accent); opacity: 1; }
+.tried .face { width: 2.4rem; height: 2.4rem; }
 
 /* An alarm will sound: nothing else looks like this */
 .sound-note:not([hidden]) { display: flex; align-items: center; justify-content: space-between; gap: .8rem; color: var(--orange); font-size: .9375rem; line-height: 1.35; }

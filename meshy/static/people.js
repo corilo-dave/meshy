@@ -158,7 +158,7 @@ function showPerson(p) {
   showNames(p, history);
   openSheet(
     "About this person",
-    ...pigeonCard(p.public_key.slice(0, 16), p.name, `${p.name}’s pigeon`, "Only for fun, and only on this device."),
+    ...pigeonCard(p.public_key.slice(0, 16), p.name),
     name,
     make("h3", { textContent: "Why are they here?" }),
     quiet(why),

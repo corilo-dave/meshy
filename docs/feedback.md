@@ -75,6 +75,10 @@ The owner’s own words, from trying preview 138, summed up by the coding agent.
     - **Status:** done
     - **Reply:** The backup, the phones and the printed sheet each have a box. The circle and the practice have none: they show by themselves whether a message really gets through. *Check everything* still says so if Meshy knows of no backup.
 
+9. On the page *Me*: no text about the pigeon, a small icon on it to get another one, and a way back to those before, for as long as the page is open.
+    - **Status:** done
+    - **Reply:** Press the pigeon for another one. Up to eight that one tried wait beside it, and the one from the beginning always stays. The icon shows under the mouse, and always on a phone, which has no mouse. The same on the page of a person.
+
 ## 1 January 2027: “Mom” in the slideshows
 
 Written by Claude. The owner decided this while planning a film from the story slideshow. These files are yours to
