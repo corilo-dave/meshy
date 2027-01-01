@@ -277,6 +277,8 @@ two numbers such as `49.2827, -123.1207` show how far that is, and a pin on the 
 addresses, email addresses, phone numbers and MeshCore links do what they say. Web links need the
 internet.
 
+**What was really sent.** Meshy draws some messages in another way than they were sent: labels, hellos, invitations, telemetry, the name in front. A small pigeon below a message says so. Press it to see the exact words, as other apps show them. Where only a name was taken from the front, the pigeon shows under the mouse, or on a phone once you press the message.
+
 **People in a group.** The button with a number above a group lists everyone you invited and every name
 heard there. Press one for their messages in the group and what is known about them. MeshCore has no
 member list, so someone who only reads is not on it.

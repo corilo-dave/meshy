@@ -869,6 +869,15 @@ dd { margin: 0; overflow-wrap: anywhere; }
 .receipts { display: flex; flex-wrap: wrap; align-items: center; gap: .1rem .8rem; font-size: .8125rem; }
 .out .receipts { justify-content: flex-end; }
 .receipts svg { width: 1rem; height: 1rem; }
+/* Drawn by Meshy: a small pigeon, which shows the words that were sent */
+.meta .drawn { display: inline-flex; align-items: center; gap: .35rem; min-width: 0; padding: 0 .2rem; color: inherit; font-weight: 400; text-decoration: none; opacity: .6; }
+.drawn svg { width: 1.35rem; height: 1.05rem; }
+.drawn:is(:hover, :focus-visible, .as-sent), .message:hover .drawn { opacity: 1; }
+.drawn.hushed:not(:focus-visible) { visibility: hidden; }
+@media (hover: hover) { .message:hover .drawn.hushed { visibility: visible; } }
+.bubble.as-sent { border-style: dashed; font: .9375rem/1.5 ui-monospace, Consolas, monospace; overflow-wrap: anywhere; white-space: pre-wrap; }
+.card-kind { display: inline-flex; align-items: center; gap: .35rem; }
+.card-kind svg { flex: none; width: 1.1rem; height: 1.1rem; }
 .got { display: inline-flex; align-items: center; gap: .25rem; color: var(--good); font-weight: 600; }
 .got.late { color: var(--warn); }
 .got-it { display: inline-flex; align-items: center; gap: .25rem; padding: 0 .3rem; margin: -.5rem 0; color: var(--quiet); font-size: .8125rem; font-weight: 600; }

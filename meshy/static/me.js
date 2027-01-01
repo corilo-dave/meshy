@@ -229,7 +229,7 @@ function contactCard(shared, mine) {
   };
   const button = mine || shared.key === state.radio.public_key ? []
     : [contact ? make("button", { type: "button", className: "secondary", textContent: "Message", onclick: () => startDirect(contact) }) : doing(make("button", { type: "button", className: "primary", textContent: "Add to my people" }), add)];
-  return make("div", { className: "bubble invite contact-card" }, make("small", { textContent: mine ? "You shared who you are" : "How to reach" }),
+  return make("div", { className: "bubble invite contact-card" }, cardKind("M3 5.5h18v13H3zM8.5 12a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM5.5 15.5a3 3 0 0 1 6 0M14 10h4M14 13.5h4", mine ? "You shared who you are" : "How to reach"),
     make("b", { textContent: shared.name }), make("small", { textContent: `Radio ${shared.radio} · key ${shared.key.slice(0, 8)}` }), ...button);
 }
 

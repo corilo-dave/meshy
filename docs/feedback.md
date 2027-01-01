@@ -86,6 +86,10 @@ The owner’s own words, from trying preview 138, summed up by the coding agent.
     - **Status:** done
     - **Reply:** It looks up and nods. Not for whoever set their device to less movement.
 
+12. Every message that Meshy draws in its own way can be viewed as text, as bulletins could. It is clear that Meshy did that, and the button is unobtrusive. Sharing who one is has an icon.
+    - **Status:** done
+    - **Reply:** A small pigeon at the end of the line below a message: it says that Meshy drew it, and pressing it shows what was sent. Hellos, contact cards and invitations have an icon each.
+
 ## 1 January 2027: “Mom” in the slideshows
 
 Written by Claude. The owner decided this while planning a film from the story slideshow. These files are yours to

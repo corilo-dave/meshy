@@ -152,20 +152,6 @@ function reportCard(report, at, ...more) {
 
 const NOTE_PATHS = { got: "M5 12.5l4.5 4.5L19 7", ended: "M6 6l12 12M18 6L6 18" };
 
-const asText = new Set(); // the bulletins that are shown as the sentence that was sent
-
-/** Below a bulletin in a chat: the other way to see that one. */
-function viewButton(m) {
-  const text = asText.has(m.id);
-  const words = text ? "View as Meshy shows it" : "View as text";
-  const button = make("button", { type: "button", className: "got-it aside", title: text ? "As Meshy draws it" : "What was sent, as other apps show it", data: { focus: `view ${m.id}` } }, lineIcon(text ? "M4 5h16v14H4zM4 10h16" : "M5 7h14M5 12h14M5 17h9"), words);
-  button.onclick = () => {
-    if (!asText.delete(m.id)) asText.add(m.id);
-    drawPicked(); // in place, with the focus kept
-  };
-  return button;
-}
-
 /** Telemetry in a chat is a card. Bulletins are pinned above it, and the chat only says what
  *  changed (pinned.js). */
 function chatReport(m) {
