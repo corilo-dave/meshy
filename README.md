@@ -95,7 +95,7 @@ device, and never sent. *Me* gives you another one, and *Settings* has *Pigeons*
 
 **My circle.** Your circle is your own list of the groups and people to tell first, in any mix. A group is shared by everyone in it; a circle is yours, and nobody is told whom you chose. Choose it once, and practise with it now and then: that is all it takes
 to be ready. *My circle* opens its page: what you write there goes to every group and person in your circle, one after the other, and each is a point on the ring. A part of the ring is grey without any sign, dotted green once somebody got it, and solid green once everyone that Meshy knows of there pressed *Got it*. A person is dotted while only their radio confirmed the message. The middle counts the people: *5 of 13 have answered*. Press a point to see who is in it and who answered. With a single group, the ring shows its people. *How circles work* explains it all in the app. At its
-top, *Set up* is a nest where an egg fills each outline of your plan, and *Practise* is a flock that flies out with your practice and is home once somebody answered. *Change* adds or removes some, and so does
+top, *Your nest* has two eggs: your circle, and a practice that worked. With both you are ready, and there is room for more. *Practise* is a flock that flies out with your practice and is home once somebody answered. *Change* adds or removes some, and so does
 *Add to my circle* on the page of a group or person. Open channels cannot be in a circle, because any stranger could then play a sound in your home. *Advanced* has the same page, with figures
 instead of drawings: your last practice, what is still to be done, and a row with a light for each person, which goes on when they press *Got it*.
 
@@ -107,9 +107,11 @@ middle to write to everyone, or a face to write to that person. After you send s
 whom you invited is faint until they were heard in the group, and nobody waits for them. People who use another MeshCore app have
 no *Got it* button, so their part stays unlit.
 
-**Set up and share** is the one place for all that is done once, in *Settings*. First **your emergency plan**, in seven steps that show what is done: a radio, your people, a
-group, a practice, a backup, your phones and the printed sheet. Both screens show how far you are. Then
-**bring others in**: invite someone, give a neighbour Meshy, help them choose a radio, find people nearby, and in
+**Set up and share** is the one place for all that is done once, in *Settings*. Setting up asks only what is needed to begin: the
+radio, its name, yours and your town, from which Meshy suggests the radio's region; your people; and *Who would you check on first?* Whoever you tick
+is in your circle at once. With two or more, Meshy offers to make a private group for them. Once they have written there, it asks whether your
+circle should use the group, so that nobody gets everything twice. Then comes a practice. That makes **two eggs in your nest**, and you are ready. More eggs are for
+whoever wants to be better prepared: a backup, your phones and the printed sheet. Below them, **bring others in**: invite someone, give a neighbour Meshy, help them choose a radio, find people nearby, and in
 *Advanced* put up a repeater or make a room. *Settings* only has how Meshy behaves.
 
 **Your radio.** You can start Meshy without one. *Try it with pretend people* leads you through three short steps and then lets you look around, with a simulated radio and pretend people, clearly marked, and sends nothing. With a radio of your own, it is under *Add a radio*, *A simulated radio*: five groups full of people who answer, open channels, repeaters, a room and a sensor. **Meanwhile your own radio is not connected**, for everyone at home, so it ends by itself after an hour, when you press *Leave*, or when Meshy restarts. Meshy leads you through all of it: what to look for, putting
@@ -439,7 +441,7 @@ airtime. *Stop* is under *Bulletins*.
 
 The map shows every radio that shares its position, and needs no internet. A simple map of the
 whole world comes with Meshy: shores, borders, and the towns with more than 5,000 people. *Settings*,
-*Your area and maps* (also a step of setting up) asks for the nearest town, so that every map
+*Your area and maps* asks for the nearest town, as setting up does, so that every map
 begins there. That stays in Meshy, and is not the place of your radio.
 
 **A map with streets.** The same page offers a ready-made one for everything within 80 km of a city,

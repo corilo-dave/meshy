@@ -46,7 +46,7 @@ function middleWords({ id, unread, mentioned_at: called, message, people }) {
   // For the whole circle, how far the message got comes first: what is new is in the list.
   if (!id && message?.status === "sent") {
     const [answered, all] = answeredOf(myNodes);
-    return !all ? ["", "Nobody has answered yet"] : answered === all && myNodes.every(heardCount) ? ["complete", `All ${all} have answered`] : ["", answered ? `${answered} of ${all} have answered` : `None of ${all} has answered yet`];
+    return all && answered === all && myNodes.every(heardCount) ? ["complete", `All ${all} have answered`] : ["", answered ? `${answered} of ${all} have answered` : "Nobody has answered yet"];
   }
   if (called) return ["called", "You were mentioned"];
   if (unread) return ["new", `${unread} new`];
@@ -174,6 +174,38 @@ function showNode(id) {
   if (id) $("main-circle").querySelector(".node")?.scrollIntoView({ block: "nearest", behavior: "smooth" });
 }
 
+/** People who are in the circle one by one and have meanwhile written in a group of ours. There one
+ *  message reaches them all, and otherwise they would get it twice. Only the owner changes it. */
+function groupCards() {
+  const single = myNodes.filter(isPerson);
+  const left = new Set(JSON.parse(localStorage.getItem("circle as it is") ?? "[]"));
+  return circles.flatMap((group) => {
+    const there = single.filter((node) => group.people.some((p) => p.in && p.public_key === node.id.slice(3)));
+    const key = `${group.id} ${there.map((node) => node.id).join(" ")}`;
+    if (!there.length || (there.length < 2 && !isMine(group.id)) || left.has(key)) return [];
+    const names = listed.format(there.map((node) => node.title));
+    const both = there.length > 1;
+    return [make("section", { className: "ask-card" }, bold(`${names} ${both ? "are" : "is"} in ${group.title} now`),
+      quiet(isMine(group.id) ? `The group is in your circle, too, so they get each message twice.` : "One message to the group reaches them all, and there they can answer each other."),
+      make("div", { className: "node-tools" },
+        make("button", { type: "button", className: "secondary", textContent: isMine(group.id) ? "Only use the group" : `Use ${group.title} instead`, data: { focus: `use ${group.id}` }, onclick: async () => {
+          const ids = myCircle().map((one) => one.id).filter((id) => id !== group.id && !there.some((node) => node.id === id));
+          try {
+            emergency = await api("PUT", "/emergency", { circle: [group.id, ...ids] });
+          } catch (error) {
+            return toast(error.message);
+          }
+          toast(`Your circle now reaches ${names} in ${group.title}.`);
+          drawHome();
+          refreshCircles(0);
+        } }),
+        make("button", { type: "button", className: "plain", textContent: "Leave it as it is", data: { focus: `leave ${group.id}` }, onclick: () => {
+          localStorage.setItem("circle as it is", JSON.stringify([...left, key]));
+          drawCircles();
+        } })))];
+  });
+}
+
 /** Somebody has us in their circle and is not in ours. Only the owner can add them. */
 function askCards() {
   return asks.map((ask) => {
@@ -209,9 +241,13 @@ async function changeCircle(id, on) {
   return true;
 }
 
-/** To tick any mix of groups and people. Every change is kept at once. */
-function circlePicker(changed = () => {}) {
+/** To tick any mix of groups and people. Every change is kept at once. When setting up it is `short`:
+ *  first the people, and a field to find one right away. */
+function circlePicker(changed = () => {}, short = false) {
   const box = make("div", { className: "circle-picker" });
+  const many = state.people.contacts.length > 6;
+  const search = field("Find somebody", { type: "search", autocapitalize: "words" });
+  search.input.oninput = () => draw_();
   const draw_ = () => {
     const focused = focusedIn(box);
     const row = (kind, id, name, about) => {
@@ -225,6 +261,17 @@ function circlePicker(changed = () => {}) {
     };
     const part = (title, about, rows, none) => [make("h3", { textContent: title }), quiet(rows.length ? about : none), ...rows];
     const n = myCircle().length;
+    if (short) {
+      const words = plainName(search.input.value);
+      const rows = [
+        ...state.people.contacts.filter((p) => plainName(`${p.name} ${p.radio_name}`).includes(words)).map((p) => row("people", `dm-${p.public_key}`, p.name || "No name", circleAbout(`dm-${p.public_key}`, heardWords(p)))),
+        ...privateGroups().filter((c) => plainName(c.title).includes(words)).map((c) => row("groups", c.id, c.title, circleAbout(c.id, "Everyone in this group"))),
+      ];
+      const parts = [make("div", { className: "pick-rows" }, ...(rows.length ? rows : [quiet(words ? "Nobody by that name." : "You have nobody here yet.")])), make("p", { className: "picked-circle", role: "status" }, bold(n ? `${circleNames()} ${n > 1 || myCircle()[0].kind === "channel" ? "are" : "is"} in your circle` : "Nobody is in your circle yet"), ...(n > 5 ? [make("small", { textContent: `Each message is sent ${n} times, so the last ones hear of it late.` })] : []))];
+      if (!box.children.length) box.append(...(many ? [search.row] : []), make("div", {}));
+      box.lastChild.replaceChildren(...parts); // and the field keeps what is typed
+      return refocus(box, focused);
+    }
     box.replaceChildren(
       make("p", { className: "picked-circle", role: "status" }, bold(n ? `In your circle: ${circleNames()}` : "Nobody is in your circle yet"), make("small", { textContent: n > 5 ? `Each message is sent ${n} times, one after the other. That takes a while, so with more than five, the last ones hear of it late.` : n > 1 ? `Each message is sent ${n} times, once to each. Groups go first.` : n ? "You can add more, or leave it at that." : "Tick a group, a person, or several." })),
       ...part("Groups", "Everyone in the group hears you, with one message.", privateGroups().map((c) => row("groups", c.id, c.title, circleAbout(c.id, "Private group"))), "You are not in a private group yet."),
@@ -357,7 +404,7 @@ function drawCircles() {
   const heading = ADVANCED ? [make("h2", { textContent: "Your circle" })] : [];
   if (main) {
     const { message } = main;
-    fill("main-circle", ...heading, ...askCards(),
+    fill("main-circle", ...heading, ...askCards(), ...(offline ? [] : groupCards()),
       ...(message ? [make("p", { className: "last-told" }, `“${labelInWords(writerOf(message.text).words)}”`, make("small", { textContent: ago(message.at) }))] : ADVANCED ? [quiet("Nothing sent to them in the last three days.")] : []),
       ...(ADVANCED ? [] : [make("div", { className: "circles one" }, circlePicture(main, false, () => startWriting()))]),
       make("div", { className: "write-tools" },

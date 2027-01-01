@@ -33,22 +33,22 @@ function drawOverview() {
   box.hidden = !state || !emergency || noRadio();
   if (box.hidden) return;
   const { practice, mine } = emergency;
-  const left = state.looking_around ? [] : planLeft(); // a simulation cannot be set up
-  const done = Object.keys(PLAN).length - left.length;
+  const [left, more] = state.looking_around ? [[], []] : [eggsLeft(), eggsLeft(MORE_EGGS)]; // a simulation cannot be set up
   const ready = isReady();
   const tiles = [practiceTile(practice), circleTile(), newsTile(),
-    ...(state.looking_around ? [] : [["Set up", `${done} of ${done + left.length}`, ready && left.length ? "The rest is extra" : left.length ? "" : "All done", left.length ? "" : "good"]])];
+    ...(state.looking_around ? [] : [["Your nest", left.length ? "Not complete" : "Complete", left.length ? "" : more.length ? "Room for more eggs" : "And full", left.length ? "late" : "good"]])];
   const todo = [
     ...(mine?.status === "failed" ? [["Your last check-in may not have arrived", mine.text, () => openTarget(mine.parts.find((one) => one.status === "failed").conversation_id)]] : []),
     ...(practice.due && !left.includes("practice") ? [["Practise a check-in", practice.last_success ? "The last one was a while ago" : "None has worked yet", () => showGuide("practice")]] : []),
-    ...left.map((part) => [PLAN[part][0], PLAN[part][1], () => doPart(part)]),
+    ...left.map((part) => [NEST[part][0], NEST[part][1], () => doPart(part)]),
   ];
+  const extras = more.map((part) => [MORE_EGGS[part][0], MORE_EGGS[part][1], () => doPart(part)]);
+  const lists = [["Outstanding", todo], ["Put more eggs in your nest", ready ? extras : []]].filter(([, rows]) => rows.length);
   const focused = focusedIn(box);
   box.replaceChildren(
     make("header", {}, make("h2", { id: "overview-title", textContent: ready ? "Ready" : "Not ready yet" }), make("button", { type: "button", className: "secondary", textContent: "Practise now", data: { focus: "practise" }, onclick: () => showGuide("practice") })),
     make("div", { className: "tiles" }, ...tiles.map(([label, value, note, tone]) => make("div", { className: `tile ${tone}` }, make("span", { textContent: label }), make("b", { textContent: value }), make("small", { textContent: note })))),
     quiet(ready ? "Your radio works, you have a circle, and a practice reached it." : READY_WORDS),
-    ...(todo.length ? [make("div", { className: "todo" }, make("h3", { textContent: ready ? "Extras, when you have time" : "Outstanding" }), make("ul", {}, ...todo.map(([title, why, onclick]) => make("li", {}, make("button", { type: "button", data: { focus: `todo ${title}` }, onclick }, make("b", { textContent: title }), make("small", { textContent: why }))))))]
-      : []));
+    ...lists.map(([title, rows]) => make("div", { className: "todo" }, make("h3", { textContent: title }), make("ul", {}, ...rows.map(([words, why, onclick]) => make("li", {}, make("button", { type: "button", data: { focus: `todo ${words}` }, onclick }, make("b", { textContent: words }), make("small", { textContent: why }))))))));
   refocus(box, focused);
 }

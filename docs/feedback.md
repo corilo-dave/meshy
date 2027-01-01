@@ -87,13 +87,13 @@ is behind *Tell me more* on the same page.
     - **Now:** the radio’s name, one’s own, the neighbourhood, the city and the region, each with its explanation, on one long page. Then comes a photo, and then a map that asks for the town again.
     - **Agreed with the owner:** up front are the radio’s name, one’s first name, and the town, once. Meshy suggests the region of the radio from the town, and one confirms it. The neighbourhood and the photo come later.
     - **Watch out:** never set the region without asking. The neighbours may use another one, and one town can fit several in the list.
-    - **Status:** new
-    - **Reply:**
+    - **Status:** done
+    - **Reply:** One short page: the two names, the town, and the region that follows from it. The button says “Continue with Canada”. Where people use several regions (Southern California, Portugal, parts of Australia) or none is known, nothing is chosen. The neighbourhood is under *Me* and with the first hello, and the photo is offered with the printed sheet. The map with streets is no longer a step.
 3. The step for the circle begins with the people, and not with an explanation.
     - **Now:** three paragraphs, about 110 words, on circles, alarms and private groups, before one can choose anybody.
     - **Agreed with the owner:** one question, “Who would you check on first?”, and people to tick. One person is the circle. For several, Meshy offers a private group, named “Family” unless one changes it. The last line says what was made: “Ann and Ben are in your circle, in a group called Family.” *Tell me more* has the rest. The owner wants people to be able to look for somebody right away.
-    - **Status:** new
-    - **Reply:**
+    - **Status:** done
+    - **Reply:** Done with one change, which the owner agreed to: whoever is ticked is in the circle at once, because a group only works after the others have accepted it. With two or more, a group called “Family” is offered next. Once they have written there, a card asks whether the circle should use the group, so that nobody gets everything twice. With more than six people there is a field to find somebody.
 4. Somebody who was invited to Meshy gets the one who invited them added.
     - **The owner’s idea:** send somebody a message with a link, “Here, join”, that leads to the download. Could the installer know who invited them, so that this person is added by itself?
     - **Claude’s note:** the download is the same file for everybody, so it can’t know. The invitation can: one message with the link to the download and one’s own `meshcore://contact/add` link, from *Give a neighbour Meshy*, which has only the download now.
@@ -112,8 +112,8 @@ is behind *Tell me more* on the same page.
     - **Agreed with the owner:** only the nest stays, and the bar with the steps goes. Two eggs are necessary, the circle and a practice that worked, and with them it is complete. The others are optional, in the same nest.
     - **The owner’s words for the others:** “Put more eggs in your nest”, to encourage people to be a bit more prepared. Not “bonus eggs” on the screen.
     - **Claude’s suggestion:** “You’re ready. Want to be even better prepared? Put more eggs in your nest.” Then the backup, the phones and the printed sheet, each with a few words on why. No “2 of 7”. The radio and the people need no egg, because there is no circle without them.
-    - **Status:** new
-    - **Reply:**
+    - **Status:** done
+    - **Reply:** As suggested. The bar with the steps is gone, and there is no count. Before the nest is complete, the other eggs are behind *More eggs, for later*.
 7. *Change or remove something* goes from *Settings*.
     - **Now:** it repeats what one can change where one sees it: under *Me*, *Your radio*, and the buttons beside People, Groups and Channels.
     - **Agreed with the owner,** who doesn’t use it.

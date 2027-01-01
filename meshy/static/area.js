@@ -162,26 +162,100 @@ function showArea(choosing = !state.area) {
     quiet(`${ADVANCED ? "You see it beside your chats, and under Me." : "You see it under Me, where you set the place of your radio. On the advanced screen it also shows who is where."} Maps © OpenStreetMap, made by Protomaps. Towns from GeoNames, outlines from Natural Earth.`));
 }
 
-/** Two steps of setting up. Either can be left out. */
-const AREA_STEPS = {
-  area: {
-    part: "names",
-    title: "About where do you live?",
-    draw: ({ then }) => [say(WHY_AREA), areaChooser(() => guideTo("areaMap", { then }), "Continue"), other("Not now", guideOn)],
-  },
-  areaMap: {
-    part: "names",
-    title: "A map with streets",
-    draw: () => [
-      say("Would you like one? It is nice to have, and works without the internet once it is here. You need none to send messages."),
-      mapsPart(),
-      big("Continue", guideOn),
-      quiet("You find it again in Settings, under “Your area and maps”."),
-    ],
-  },
+// The town, as one of the questions when setting up, and the region of the radio that follows from it
+
+/** Asked once. Without one everything works, too. */
+function townPart(changed) {
+  let town = state.area;
+  const box = make("div", { className: "town-part" });
+  const draw_ = () => {
+    if (town) return box.replaceChildren(make("div", { className: "area-row" }, make("div", {}, make("small", { textContent: "Your town" }), bold(town.name), make("small", { textContent: town.country ? townWhere(town) : "" })), other("Change", () => {
+      town = null;
+      draw_();
+      changed(null);
+      box.querySelector("input").focus();
+    })));
+    const search = field("Your town, or the nearest city (optional)", { type: "search", value: state.place.city, autocapitalize: "words", placeholder: "Type its name" });
+    const list = make("div", { className: "towns" });
+    const pick = (found) => {
+      town = found;
+      draw_();
+      changed(town);
+    };
+    const find = () => {
+      const found = findTowns(search.input.value, 5);
+      list.replaceChildren(...found.map((one) => choice(one.name, townWhere(one), () => pick(one))), ...(!found.length && search.input.value.trim().length > 2 ? [quiet("Not in the list. Type a larger town nearby.")] : []));
+    };
+    search.input.oninput = find;
+    search.input.onkeydown = (event) => {
+      if (event.key !== "Enter") return;
+      event.preventDefault(); // it chooses the town, and does not send the form
+      const [first] = findTowns(search.input.value, 1);
+      if (first) pick(first);
+    };
+    box.replaceChildren(search.row, list);
+    find();
+  };
+  draw_();
+  return {
+    box,
+    async save() {
+      if (!town || town === state.area) return;
+      const area = { name: town.name, lat: town.lat, lon: town.lon };
+      await api("PUT", "/area", area);
+      state.area = area;
+      if (!state.place.city) await api("PUT", "/place", { hood: state.place.hood, city: town.name }).then(() => (state.place.city = town.name), () => {});
+    },
+  };
+}
+
+const EUROPE = "AT BE BG HR CY DK EE FI FR DE GR IE IT LV LT LU MT PL RO SI ES SE GB NO IS LI MC SM AD VA".split(" ");
+/** What people use in each country, by the titles in regions.py. Where there are several, somebody
+ *  has to say which one: one town can fit two, and the wrong one hears nobody. */
+const REGIONS_OF = {
+  CA: () => ["Canada"],
+  US: ({ state: where, lat }) => (where === "California" && lat < 36 ? ["USA - Southern California", "USA"] : ["USA"]),
+  AU: ({ state: where }) => (["South Australia", "Western Australia"].includes(where) ? ["Australia: SA, WA"] : where === "Queensland" ? ["Australia: QLD"] : ["Australia", "Australia (Narrow)", "Australia (Mid)"]),
+  NZ: ({ state: where }) => (/Gisborne/.test(where) ? ["New Zealand (Gisborne)", "New Zealand (Narrow)"] : ["New Zealand (Narrow)"]),
+  NL: ({ state: where }) => (where === "Limburg" ? ["Netherlands (Limburg)", "Netherlands"] : ["Netherlands"]),
+  PT: () => ["Portugal 868", "Portugal 433"],
+  BR: () => ["Brazil"], CR: () => ["Costa Rica"], CZ: () => ["Czech Republic (Narrow)"], HU: () => ["Hungary"], SK: () => ["Slovakia"],
+  CH: () => ["Switzerland"], TH: () => ["Thailand"], VN: () => ["Vietnam (Narrow)"],
 };
-/** After the names and the photo of the radio, once. */
-const onToArea = () => (state.area || state.looking_around ? guideOn() : guideTo("area", { then: guide.data.then }));
+const regionsOf = (town) => REGIONS_OF[town.country]?.(town) ?? (EUROPE.includes(town.country) ? ["EU/UK (Narrow)"] : []);
+
+/** It is never set without somebody seeing which: the button says it, too. */
+function regionPart(radio, fresh) {
+  const before = fresh ? undefined : regionList.find(inRegion(radio));
+  const list = select("The region of the radio", [["", fresh || !radio.frequency ? "Choose your region" : before ? before.title : regionWords(radio)], ...regionList.map((r) => [r.title, r.title])], before?.title ?? "");
+  if (before) list.input.options[0].remove();
+  list.input.required = Boolean(fresh);
+  const words = quiet("");
+  const said = (text) => (words.textContent = text);
+  said(fresh ? "Choose your town first, and Meshy suggests one." : "It has to be the same as your neighbours’.");
+  const chosen = () => regionList.find((r) => r.title === list.input.value);
+  let suggested = null;
+  return {
+    box: make("div", { className: "region-part" }, list.row, words),
+    chosen,
+    button: () => (chosen() && !(before && inRegion(before)(chosen())) ? `Continue with ${chosen().title}` : "Continue"),
+    suggest(town) {
+      const titles = town ? regionsOf(town) : [];
+      const where = town && countryNames.of(town.country);
+      // What was suggested for another town goes. What somebody chose by hand stays.
+      if (suggested && list.input.value === suggested) list.input.value = "";
+      suggested = null;
+      if (!town) return said("It has to be the same as your neighbours’.");
+      if (!titles.length) return said(`Meshy knows no usual region for ${where}. Ask the people near you which one they use.`);
+      const fits = before && titles.some((title) => inRegion(before)(regionList.find((r) => r.title === title)));
+      if (fits) return said(`That is usual around ${town.name}.`);
+      if (titles.length > 1) return said(`Around ${town.name}, people use ${new Intl.ListFormat("en", { type: "disjunction" }).format(titles)}. Ask your neighbours which one.`);
+      if (before) return said(`Around ${town.name}, ${titles[0]} is usual. Change it if your neighbours use that.`);
+      if (!list.input.value) list.input.value = suggested = titles[0];
+      said(`That is usual around ${town.name}. Do your neighbours use another one? Then choose theirs.`);
+    },
+  };
+}
 
 /** A map came or went: the large map begins again with what there is now. */
 function mapsChanged(maps) {

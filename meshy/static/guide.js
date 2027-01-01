@@ -8,36 +8,37 @@
 let guide = null; // {step, data, walk, trail}
 
 const WHERE_REGION = ADVANCED ? "in My equipment, under Set up" : "in Settings, under your radio";
-/** What is walked through in one go, each with a word that stays in sight. Few, because a
- *  household does this once and wants to be done. The rest of the plan is offered at the end. */
-const SETUP_WORDS = { radio: "Radio", names: "Names", people: "People", group: "Circle", practice: "Practice" };
-const SETUP = Object.keys(SETUP_WORDS);
+/** What is walked through in one go. Few, because a household does this once and wants to be done.
+ *  What can wait is offered later, as more eggs for the nest. */
+const SETUP = ["radio", "names", "people", "checkins", "practice"];
 const privateGroups = () => state.conversations.filter((c) => c.active && c.channel_kind === "private");
 const isDone = {
   radio: () => !noRadio(),
   names: () => localStorage.getItem("my name") !== null, // asked on this device: it may stay empty
   people: () => state.people.contacts.length > 0,
-  group: () => myCircle().length > 0,
+  checkins: () => myCircle().length > 0,
   practice: () => Boolean(emergency?.practice.last_success),
   backup: () => state.radio.backed_up,
   phones: () => state.plan.includes("phones"),
   paper: () => state.plan.includes("paper"),
 };
-/** The emergency plan of a household, in the order that makes sense: what it is called, why, and
- *  how it is once it is done. */
-const PLAN = {
-  radio: ["A radio that works", "From what to look for to the first connection", () => state.radio.name],
-  people: ["Your people", "Who matters most when nothing else works", () => countWords(state.people.contacts.length, "contact", "contacts")],
-  group: ["Your circle", "The people you check in with first", () => circleNames()],
-  practice: ["A practice that worked", "A check-in, only to try it", () => `The last one was ${daysAgo(emergency.practice.last_success.at)}`],
+/** The nest (the owner's idea): two eggs that it takes, and others for whoever wants to be better
+ *  prepared. Each with what it is called, why, and how it is once it is done. */
+const NEST = {
+  checkins: ["Your circle", "The people you’d check on first", () => circleNames()],
+  practice: ["A practice that worked", "A test message, to see that it finds them", () => `The last one was ${daysAgo(emergency.practice.last_success.at)}`],
+};
+const MORE_EGGS = {
   backup: ["A backup of the radio", "If it breaks, a new one takes its place", () => "Save a new one when you join a group"],
-  phones: ["Meshy on your phones", "Nice to have. Without power there is no Wi-Fi, and the computer does it all", () => "Add another whenever you like"],
+  phones: ["Meshy on your phones", "Handy at home. Without power there is no Wi-Fi, and the computer does it all", () => "Add another whenever you like"],
   paper: ["The printed sheet", "For whoever is at home when no screen works", () => "Print it again when something changes"],
 };
+const EGGS_OF = { ...NEST, ...MORE_EGGS };
 /** All that it takes (the owner's words): a circle, and a practice with it now and then. */
-const isReady = () => isDone.radio() && state.radio.status === "connected" && isDone.group() && isDone.practice() && !emergency.practice.due;
+const isReady = () => isDone.radio() && state.radio.status === "connected" && isDone.checkins() && isDone.practice() && !emergency.practice.due;
 const READY_WORDS = "To be ready for an emergency you need a circle, and to practise with it now and then. That is all.";
-const planLeft = () => Object.keys(PLAN).filter((part) => !isDone[part]());
+const eggsLeft = (eggs = NEST) => Object.keys(eggs).filter((part) => !isDone[part]());
+const MORE_WORDS = "Want to be even better prepared? Put more eggs in your nest.";
 /** One part of it, from elsewhere than the plan itself. */
 const doPart = (part) => showGuide(part, { then: "plan" });
 const markPlan = (part) => {
@@ -119,9 +120,6 @@ function drawGuide() {
   const step = STEPS[guide.step];
   const part = SETUP.indexOf(step.part ?? guide.step);
   const box = make("div", { className: "guide" });
-  if (guide.walk && part >= 0) {
-    box.append(make("ol", { className: "progress", ariaLabel: `Getting ready, part ${part + 1} of ${SETUP.length}` }, ...SETUP.map((one, i) => make("li", { className: i < part ? "past" : i === part ? "now" : "", textContent: SETUP_WORDS[one] }))));
-  }
   box.append(...step.draw(guide.data));
   const live = box.querySelector(".live") ?? make("div", { className: "live" }); // a step can say where
   if (!live.parentNode) box.append(live);
@@ -185,9 +183,6 @@ const circleWords = () => [
   say("When something happens, you check in with them. You write one message, and they all get it. Set it up once, and practise now and then: that’s all it takes to be ready."),
 ];
 
-/** There is a group, and nobody has said yet that it should hear from them. */
-const onlyChoose = () => Boolean(guide?.walk) && !isDone.group() && privateGroups().length > 0;
-
 const myCardLink = () => `meshcore://contact/add?name=${encodeURIComponent(state.radio.name)}&public_key=${state.radio.public_key}&type=1`;
 const inviteIds = {}; // so that pressing Invite twice sends one message
 
@@ -218,27 +213,25 @@ const STEPS = {
     title: "Set up and share",
     draw: () => [],
     live() {
-      const left = planLeft();
-      const row = (part, i) => {
-        const [title, why, done] = PLAN[part];
-        const open = left.includes(part) ? "" : " is-done";
-        const button = choice(title, open ? done() : why, () => (part === "group" && open ? guideTo("checkins", { then: "plan" }) : part === "radio" && open ? showRadios() : guideTo(part, { then: "plan" })));
-        button.className += ` part${open}${part === left[0] ? " is-next" : ""}`;
-        button.prepend(make("i", { textContent: open ? "" : i + 1, ariaHidden: "true" }));
-        if (open) button.ariaLabel = `${title}, done`;
+      const row = (part) => {
+        const [title, why, done] = EGGS_OF[part];
+        const whole = isDone[part]();
+        const button = choice(title, whole ? done() : why, () => guideTo(part, { then: "plan" }));
+        button.className += ` part${whole ? " is-done" : ""}${part === eggsLeft()[0] ? " is-next" : ""}`;
+        button.prepend(make("i", { ariaHidden: "true" }));
+        if (whole) button.ariaLabel = `${title}, done`;
         return button;
       };
-      const next = left.find((part) => SETUP.includes(part));
+      const complete = !eggsLeft().length;
+      const next = !complete && SETUP.find((part) => !isDone[part]());
+      const more = eggsLeft(MORE_EGGS).length;
+      const extras = make("div", {}, ...Object.keys(MORE_EGGS).map(row));
       return [
-        make("h3", { textContent: "Your emergency plan" }),
-        left.length ? quiet(isReady() ? `You’re ready: you have a circle, and a practice reached it. ${7 - left.length} of 7 done, and the rest is extra.` : `${READY_WORDS} The rest makes it easier. ${7 - left.length} of 7 done.`) : make("div", { className: "worked" }, pigeon(), make("div", {}, bold("You’re ready!"), say("Practise now and then. Meshy reminds you."))),
-        ...(next ? [big(left.length === 7 ? "Start" : "Carry on", () => showGuide(next, {}, true))] : []),
-        make("div", {}, ...Object.keys(PLAN).map(row)),
-        ...(!ADVANCED && left.length && !state.plan.includes("rest") ? [make("button", { type: "button", className: "plain", textContent: "Stop reminding me of the rest", onclick: () => {
-          markPlan("rest");
-          drawHome();
-          refreshGuide();
-        } })] : []),
+        make("div", { className: "big-nest" }, nestPicture()),
+        say(!complete ? "Two eggs make you ready: your circle, and a practice that worked." : more ? `You’re ready. ${MORE_WORDS}` : "You’re ready, and your nest is full. Practise now and then. Meshy reminds you."),
+        ...(next ? [big(isDone.checkins() || !noRadio() ? "Carry on" : "Start", () => showGuide(next, {}, true))] : []),
+        make("div", {}, ...Object.keys(NEST).map(row)),
+        ...(complete ? [make("h3", { textContent: "More eggs" }), extras] : [reveal("More eggs, for later", extras)]),
         make("h3", { textContent: "Bring others in" }),
         quiet("The more radios there are around you, the further your messages reach."),
         make("div", {},
@@ -316,7 +309,6 @@ const STEPS = {
   },
 
   ...RADIO_STEPS, // setup.js
-  ...AREA_STEPS, // area.js
   hello: HELLO_STEP, // hello.js
 
   // Setting up, part by part
@@ -416,35 +408,35 @@ const STEPS = {
   },
 
   group: {
-    // With a group already there, it only has to be chosen.
-    title: () => (onlyChoose() || !isDone.group() ? STEPS.checkins.title : "Make a group"),
+    title: "Make a group",
     draw(data) {
-      if (onlyChoose()) return STEPS.checkins.draw(data);
+      // From the circle: these are in it already, and the group is an offer.
+      const asked = data.people ?? [];
       const name = field("What shall we call it?", { value: privateGroups().length ? "" : "Family", required: true, maxLength: 31, autocapitalize: "sentences" });
       const ticks = state.people.contacts.map((p) => {
-        const input = make("input", { type: "checkbox" });
+        const input = make("input", { type: "checkbox", checked: asked.includes(p.public_key) });
         return { p, input, row: make("label", { className: "switch" }, input, make("span", {}, make("b", { textContent: p.name }), make("small", { textContent: heardWords(p) }))) };
       });
-      const first = !isDone.group();
+      const names = listed.format(ticks.filter((t) => t.input.checked).map((t) => t.p.name));
       return [
-        ...(first ? circleWords() : []),
-        say(`${first ? "The easiest way is a private group: one" : "In a group, one"} message reaches everyone, and only people you invite can read it.`),
+        ...(asked.length ? [say(`${names} are in your circle now. Would you like a group with them, too? There they can also answer each other.`)] : [say("In a group, one message reaches everyone, and only people you invite can read it.")]),
         sheetForm("Make the group", [name.row, ...(ticks.length ? [make("b", { textContent: "Who belongs in it?" }), make("div", { className: "pick-people" }, ...ticks.map((t) => t.row)), quiet("Those you tick get a message that lets them in. You can invite more later.")] : [])],
           () => api("POST", "/channels", { kind: "private", name: name.input.value }), async (made) => {
-            if (first) emergency = await api("PUT", "/emergency", { circle: [made.id] }).catch(() => emergency);
             const chosen = ticks.filter((t) => t.input.checked);
             const failed = [];
             for (const { p } of chosen) await api("POST", `/channels/${made.id}/invites`, { public_key: p.public_key, how: "message", client_id: uuid() }).catch(() => failed.push(p.name));
             await reload();
             drawPlain();
             if (failed.length) toast(`Not invited: ${failed.join(", ")}. Try again here.`);
-            // It asked for a group so as to choose it, and that is done now.
-            const then = data.then === "checkins" && first ? data.after : data.then;
-            if (!chosen.length || failed.length) return guideTo("invite", { id: made.id, then });
-            guide.data = { then };
+            if (!chosen.length || failed.length) return guideTo("invite", { id: made.id, then: data.then });
+            if (asked.length) toast(`They are invited to ${name.input.value}. Once they have written there, Meshy asks whether your circle should use it.`);
+            guide.data = { then: data.then };
             guideOn();
           }),
-        ...(guide.walk ? [other("It’s just one person", () => guideTo("checkins"))] : []),
+        ...(asked.length ? [other("Not now", () => {
+          guide.data = { then: data.then };
+          guideOn();
+        })] : []),
       ];
     },
   },
@@ -453,7 +445,7 @@ const STEPS = {
     draw: () => [make("div", {}, ...privateGroups().map((c) => choice(c.title, "", () => guideTo("invite", { id: c.id }))))],
   },
   invite: {
-    part: "group",
+    part: "checkins",
     title: "Who belongs in it?",
     draw(data) {
       api("GET", `/channels/${data.id}/people`).then((people) => {
@@ -487,7 +479,7 @@ const STEPS = {
     },
   },
   code: {
-    part: "group",
+    part: "checkins",
     title: "Let them scan this",
     draw({ id }) {
       const c = chatBy(id);
@@ -500,25 +492,26 @@ const STEPS = {
     },
   },
 
+  /** It begins with the people (the owner's feedback). Who is ticked is in it at once; a group only
+   *  works after the others have accepted it, so it is offered afterwards. */
   checkins: {
-    part: "group",
-    title: "Who is in your circle?",
+    title: "Who would you check on first?",
     draw(data) {
-      const go = big("Continue", guideOn);
-      const ready = () => {
-        go.disabled = !isDone.group();
-        nav.hidden = go.disabled; // no way out twice
-      };
-      const nav = quiet("You can change this at any time, on the page of your circle.");
-      const picker = circlePicker(ready);
+      const single = () => myCircle().filter((one) => one.kind === "dm").map((one) => one.id.slice(3));
+      const before = single();
+      const go = big("Continue", () => {
+        const people = single();
+        const fresh_ = people.some((key) => !before.includes(key));
+        if (fresh_ && people.length > 1 && !state.looking_around) return guideTo("group", { people, then: data.then });
+        guideOn();
+      });
+      const ready = () => (go.disabled = !isDone.checkins());
       ready();
       return [
-        ...circleWords(),
-        make("button", { type: "button", className: "plain", textContent: "How circles work", onclick: showCircleHelp }),
-        picker,
-        ...(privateGroups().length ? [] : [other("Make a group", () => guideTo("group", { then: "checkins", after: data.then }))]),
-        ...(state.people.contacts.length ? [] : [other("Add a person", () => guideTo("people", { then: "checkins" }))]),
-        go, nav,
+        circlePicker(ready, true),
+        other(state.people.contacts.length ? "Somebody is missing" : "Find my people", () => guideTo("people", { then: "checkins" })),
+        go,
+        reveal("Tell me more", ...circleWords(), make("button", { type: "button", className: "plain", textContent: "How circles work", onclick: showCircleHelp })),
       ];
     },
   },
@@ -535,18 +528,20 @@ const STEPS = {
       const people = all.filter((one) => one.kind === "dm").map((one) => one.title);
       const clientId = uuid();
       return [
-        say(`Let’s try it. This is a check-in marked TEST, so nobody worries. It goes to your circle: ${circleNames()}.`),
-        ...(groups.length ? [say(`In ${listed.format(groups)}, somebody has to press “Got it” or write back. One is enough${groups.length > 1 ? " in each" : ""}, so tell them it’s coming, if you can.`)] : []),
-        ...(people.length ? [say(`${listed.format(people)} ${people.length > 1 ? "need" : "needs"} to do nothing: their radio confirms it by itself.`)] : []),
+        say(`This sends a test to ${circleNames()}. It is marked TEST, so nobody worries.`),
         make("div", {}, quiet("They will read:"), make("p", { className: "key", textContent: groups.length ? asRead(state.radio.name, text) : text })),
-        practise(big("Send the practice check-in"), data, clientId),
+        practise(big("Send the practice"), data, clientId),
+        reveal("Tell me more",
+          ...(groups.length ? [say(`In ${listed.format(groups)}, somebody has to press “Got it” or write back. One is enough${groups.length > 1 ? " in each" : ""}, so tell them it’s coming, if you can.`)] : []),
+          ...(people.length ? [say(`${listed.format(people)} ${people.length > 1 ? "need" : "needs"} to do nothing: their radio confirms it by itself.`)] : []),
+          say("Practise now and then. Meshy reminds you.")),
       ];
     },
     live(data) {
       const { practice } = emergency;
       const last = practiceSent(data);
       const { last_success: success } = practice;
-      if (!isDone.group()) return [];
+      if (!isDone.checkins()) return [];
       if (!last) return success ? [quiet(`It last worked ${daysAgo(success.at)}.`)] : [];
       const again = make("button", { type: "button", className: "plain", textContent: "Send another to everyone", onclick: () => {
         data.again = true;
@@ -560,12 +555,12 @@ const STEPS = {
       const open = practice.parts.filter((one) => !one.last_try?.answer);
       const stuck = open.filter((one) => !one.last_try || ["failed", "unanswered"].includes(one.last_try.status));
       const list = make("ol", { className: "so-far", role: "status" }, ...practice.parts.map((one) => make("li", { className: open.includes(one) ? "now" : "past" }, bold(one.title), make("small", { textContent: words(one) }))));
-      if (!open.length) return [good("It worked!", practice.parts.length > 1 ? "Every part of your circle answered." : ""), list, say("Your circle hears you. Meshy reminds you to practise again."), big("Continue", guideOn), again];
+      if (!open.length) return [good("It worked!", practice.parts.length > 1 ? "It got through to every part of your circle." : ""), list, say("Your circle hears you. Meshy reminds you to practise again."), big("Continue", guideOn), again];
       const lost = stuck.length > 0;
       return [
         list,
         ...stuck.map((one) => practise(other(`Practise with ${one.title}${one.last_try ? " again" : ""}`), data, uuid(), one.id)),
-        ...(lost ? [] : [say("You don’t have to wait here. Meshy keeps listening, and this part of your plan gets its tick by itself.")]),
+        ...(lost ? [] : [say("You don’t have to wait here. Meshy keeps listening, and the egg comes by itself.")]),
         big("Continue", guideOn),
         other("Nobody answers", () => guideTo("silence")),
         again,
@@ -615,6 +610,7 @@ const STEPS = {
         markPlan("paper");
         location.href = "/card";
       }),
+      ...(state.radios.some((r) => r.now && r.key && !photoOf(r.key)) ? [other("Add a photo of the radio first", () => guideTo("photo", { then: "paper" }))] : []),
       quiet("Keep it with the radio."),
     ],
   },
@@ -860,7 +856,7 @@ function checks(health) {
   if (health.waiting) add(connected ? "poor" : "bad", "Your messages", `${health.waiting} ${health.waiting === 1 ? "is" : "are"} waiting to be sent.`, connected ? null : "fix");
   else if (health.failed) add("poor", "Your messages", `${health.failed} in the last day ${health.failed === 1 ? "was" : "were"} not confirmed.`, "notConfirmed", "What it means");
   if (!state.people.contacts.length) add("poor", "Your people", "You have nobody to write to yet.", "people", "Add someone");
-  if (!isDone.group()) add("bad", "Your circle", "Nobody hears your check-ins yet.", "checkins", "Choose");
+  if (!isDone.checkins()) add("bad", "Your circle", "Nobody hears your check-ins yet.", "checkins", "Choose");
   else add("good", "Your circle", `Your check-ins go to ${circleNames()}.`);
   const { practice } = emergency;
   if (practice.due || !practice.last_success) add("poor", "Practice", practice.last_success ? `It last worked ${daysAgo(practice.last_success.at)}.` : "You have never had an answer. Try it before you need it.", "practice", "Practise");

@@ -183,10 +183,6 @@
 .guide-nav { display: flex; justify-content: space-between; border-top: 1px solid var(--line); padding-top: .4rem; }
 .guide-nav:not(:has(> :not([hidden]))) { display: none; }
 .guide-nav button:only-child { margin-inline: 0 auto; }
-.progress { display: flex; gap: .35rem; font-size: .8125rem; }
-.progress li { flex: 1; min-width: 0; padding-top: .35rem; border-top: .35rem solid var(--line); color: var(--quiet); text-align: center; }
-.progress .past { border-color: var(--hill); }
-.progress .now { border-color: var(--pink); color: var(--ink); font-weight: 700; }
 :is(#guide-back, #sheet-back) { margin-left: -.5rem; }
 /* What has happened so far, and what comes next */
 .so-far { display: grid; gap: 0; }
@@ -336,8 +332,9 @@
 .no-radio :is(#plain-cards, #my-circle, #plain-news, #plain-home > header, #plain-rows, #plain-urgent, #plain-invites, #side-list, #finder) { display: none !important; }
 #plain-start:not([hidden]) { display: grid; gap: .9rem; }
 #plain-start h2 { font: 700 1.5rem/1.15 var(--label); }
-.who-part { display: grid; gap: .5rem; }
-.who-part h3 { margin-top: .6rem; }
+.town-part, .region-part { display: grid; gap: .5rem; }
+.big-nest svg { display: block; stroke: none; fill: none; overflow: visible; width: min(15rem, 70%); margin: 0 auto; }
+.pick-rows { display: grid; gap: .3rem; }
 
 /* The simulation: nobody may take it for the real thing. Stripes are used for nothing else. */
 #simulation { position: fixed; z-index: 3; inset: var(--shift, 0px) 0 auto; display: flex; align-items: center; justify-content: center; gap: 10px; height: var(--bar); padding: env(safe-area-inset-top) 8px 0 16px; background: repeating-linear-gradient(-45deg, #f2c230 0 14px, #e3ae12 14px 28px); color: #17130a; font: 600 14px/1.1 system-ui, sans-serif; }

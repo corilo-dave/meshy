@@ -14,6 +14,7 @@ from fastapi.testclient import TestClient
 
 from meshy import __main__ as program
 from meshy import config, web
+from meshy.regions import REGIONS
 from meshy.web import create_app
 
 ROOT = Path(__file__).parent.parent
@@ -199,3 +200,12 @@ def test_only_this_pc_hears_which_copy_runs():
     assert TestClient(app).get("/api/running").status_code == 409
     here = TestClient(app, client=("127.0.0.1", 5000)).get("/api/running").json()
     assert here["folder"] == str(Path.cwd()) and here["version"]
+
+
+def test_the_regions_that_a_town_suggests_exist():
+    script = (STATIC / "area.js").read_text(encoding="utf-8")
+    part = script[script.index("const REGIONS_OF") : script.index("/** It is never set without")]
+    # Not the states that it compares with
+    part = re.sub(r'=== "[^"]+"|\["South Australia", "Western Australia"\]', "", part)
+    named = set(re.findall(r'"([^"]+)"', part))
+    assert len(named) > 15 and named <= {region.title for region in REGIONS}
