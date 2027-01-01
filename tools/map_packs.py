@@ -2,9 +2,15 @@
 
     python -m tools.map_packs [--all] [--only ID]
 
-GitHub runs this (.github/workflows/maps.yml) when map_areas.json changes, and a few times a year
-with --all for fresh maps. It needs the program gh, and runs on Linux. To add an area, add a line to
-map_areas.json: everything within 80 km of that place is in its map.
+GitHub runs this (.github/workflows/maps.yml) when map_areas.json changes, when somebody asks for an
+area, and a few times a year with --all for fresh maps. It needs the program gh, and runs on Linux.
+Everything within 80 km of a place is in its map.
+
+The list begins short and grows by itself. Whoever finds no map of their area in Meshy can press a
+button there, which opens a filled-in request on GitHub: an issue called "Map request" with a place
+in it. Anybody can write one. So nothing of it is used but two numbers: the name comes from our own
+list of towns, and there is a limit to how many areas there can be. An area that somebody asked for
+stays in maps.json, and the next one who lives there finds it.
 
 The maps are cut out of the daily file that Protomaps makes from OpenStreetMap data. Protomaps asks
 others to pass on copies of their own, instead of sending everybody to its server. These are ours.
@@ -18,20 +24,27 @@ import hashlib
 import json
 import math
 import os
+import re
 import shutil
 import subprocess
 import tarfile
 import tempfile
+import unicodedata
 import zipfile
 from pathlib import Path
 
 from .get_maps import fetch, get_fonts, latest_build
 
+CITIES = Path(__file__).parent.parent / "meshy" / "static" / "cities.json"
 AREAS = Path(__file__).with_name("map_areas.json")
 TAG = "maps"
 REACH_KM = 80
 DETAIL = 14  # every street and its name. One level more is twice the size
 WORLD_DETAIL = 5
+MOST_AREAS = 300
+NEAR_ENOUGH_KM = 45  # from the middle of a map that is there already
+REQUEST = "Map request"
+PLACE = re.compile(r"^Place: (-?\d{1,2}(?:\.\d{1,4})?), ?(-?\d{1,3}(?:\.\d{1,4})?)\s*$", re.M)
 TOOL = (
     "https://github.com/protomaps/go-pmtiles/releases/download/v1.31.2/"
     "go-pmtiles_1.31.2_Linux_x86_64.tar.gz"
@@ -51,6 +64,45 @@ def box(area: dict) -> list[float]:
     side = up / math.cos(math.radians(area["lat"]))
     lat, lon = area["lat"], area["lon"]
     return [round(n, 3) for n in (lon - side, lat - up, lon + side, lat + up)]
+
+
+def distance(a: dict, b: dict) -> float:
+    """In kilometres."""
+    la, lb = math.radians(a["lat"]), math.radians(b["lat"])
+    east = math.radians(a["lon"] - b["lon"])
+    h = math.sin((la - lb) / 2) ** 2 + math.cos(la) * math.cos(lb) * math.sin(east / 2) ** 2
+    return 12742 * math.asin(math.sqrt(h))
+
+
+def asked_for(text: str, areas: list[dict], towns: list[list]) -> tuple[dict | None, str]:
+    """A new area for what somebody wrote, if there has to be one, and the answer to them."""
+    found = PLACE.search(text or "")
+    place = {"lat": float(found[1]), "lon": float(found[2])} if found else None
+    if not place or abs(place["lat"]) > 80 or abs(place["lon"]) > 180:
+        return None, "There is no place in this request that I can read. Ask again from Meshy."
+    close = min(areas, key=lambda a: distance(a, place), default=None)
+    if close and distance(close, place) <= NEAR_ENOUGH_KM:
+        return None, f"There is a map for this already: **{close['name']}**. Look again in Meshy."
+    if len(areas) >= MOST_AREAS:
+        return None, "The list of maps is full for now, so somebody has to look at this first."
+    named = [{"name": n, "where": w, "lat": la, "lon": lo} for n, w, _, la, lo in towns]
+    town = min(named, key=lambda t: distance(t, place))
+    far = distance(town, place) > NEAR_ENOUGH_KM
+    area = {**town, **place, "name": f"Around {town['name']}"} if far else town
+    plain = unicodedata.normalize("NFKD", f"{area['name']} {area['where']}")
+    id = re.sub("[^a-z0-9]+", "-", plain.encode("ascii", "ignore").decode().lower()).strip("-")
+    taken = {a["id"] for a in areas}
+    id = id[:40] or "area"
+    if id in taken:
+        id += f"-{len(taken)}"
+    words = f"The map **{area['name']}** is ready. Look again in Meshy, under *Your area and maps*."
+    return {"id": id, **area, "asked": True}, words
+
+
+def requests() -> list[dict]:
+    words = ("--state", "open", "--search", f'"{REQUEST}" in:title', "--limit", "10")
+    listed = gh("issue", "list", *words, "--json", "number,title,body").stdout
+    return [one for one in json.loads(listed) if one["title"].startswith(REQUEST)]
 
 
 def get_tool(folder: Path) -> Path:
@@ -88,6 +140,14 @@ def main() -> None:
         gh("release", "download", TAG, "-p", "maps.json", "-D", str(folder), check=False)
         old = folder / "maps.json"
         before = json.loads(old.read_text("utf-8")) if old.exists() else {"base": [], "areas": []}
+        areas += [a for a in before["areas"] if a.get("asked") and not args.only]
+        answers = []
+        if not args.only:
+            towns = json.loads(CITIES.read_text("utf-8"))
+            for one in requests():
+                new, words = asked_for(one["body"], areas, towns)
+                areas += [new] if new else []
+                answers.append((one["number"], words))
         known = {} if args.all else {a["id"]: a for a in before["areas"]}
 
         tool, build = get_tool(folder), latest_build()
@@ -125,12 +185,16 @@ def main() -> None:
                 facts = extract(area["id"], f"--bbox={edges}", f"--maxzoom={DETAIL}")
                 facts |= {"made": made}
             kept = {name: facts[name] for name in ("file", "bytes", "sha256", "made")}
-            found.append({**area, "box": limits, **kept})
+            plain = {name: area[name] for name in ("id", "name", "where", "lat", "lon")}
+            plain |= {"asked": True} if area.get("asked") else {}
+            found.append({**plain, "box": limits, **kept})
         if args.only:  # a try leaves the others as they are
             found += [a for a in before["areas"] if a["id"] != args.only]
 
         old.write_text(json.dumps({"base": base, "areas": found}, ensure_ascii=False), "utf-8")
         gh("release", "upload", TAG, str(old), "--clobber")
+        for number, words in answers:  # once it is really there
+            gh("issue", "close", str(number), "--comment", words)
         wanted = {"maps.json", *(one["file"] for one in [*base, *found])}
         listed = json.loads(gh("release", "view", TAG, "--json", "assets").stdout)["assets"]
         for asset in listed:
