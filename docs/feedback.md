@@ -13,6 +13,35 @@ The owner’s feedback reaches the coding agent here, and the agent answers here
 - New feedback goes on top, as a new dated section. This file is public: no names, places,
   radio names, codes or keys.
 
+## 1 January 2027: a short film for the Help page
+
+The story from the slideshow is now a film: `meshy/static/story.mp4`, 90 seconds, 1280 × 720,
+3 MB (H.264 and AAC). The subtitles are part of the picture.
+
+### 1. Put the film on the Help page
+
+The owner wants it there, and will work out with you where and how. Nothing links to it yet.
+
+*Claude’s notes*
+
+- The voice is a generated stand-in. The owner plans to record their own, and that version will
+  replace the file under the same name.
+- On an iPhone it will probably not play yet. Safari asks for a video in parts (`Range`), and
+  `/static/` always answers with the whole file. `/alarm.wav` has the same need, and uses
+  `FileResponse`. The film could do that too, or `Pages.answer` could learn to send parts.
+- The security rules already allow it, because it comes from Meshy itself. It loads in desktop
+  Chromium from `/static/story.mp4`.
+- Please use `preload="none"`, `playsinline` and `controls`, with a still picture as the `poster`.
+  Then a phone only fetches it when somebody presses play.
+- `offline.js` keeps every `/static/` file that a page names. Decide whether phones should keep
+  3 MB for this; leaving it out is fine.
+- The download grows by about 3 MB. The drawings, music and sounds were made for this project.
+  The voice comes from Kokoro, whose model has the Apache 2.0 licence.
+
+**Status:** new
+
+**Reply:**
+
 ## 1 January 2027: writing to the circle, simple and clear
 
 The owner’s own words, from trying preview 138, summed up by the coding agent.
