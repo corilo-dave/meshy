@@ -866,7 +866,7 @@ function checks(health) {
   if (practice.due || !practice.last_success) add("poor", "Practice", practice.last_success ? `It last worked ${daysAgo(practice.last_success.at)}.` : "You have never had an answer. Try it before you need it.", "practice", "Practise");
   else add("good", "Practice", `It last worked ${daysAgo(practice.last_success.at)}.`);
 
-  if (health.power && !health.power.plugged) add(health.power.percent < 30 ? "bad" : "poor", "This computer’s power", `It runs on its battery, with ${health.power.percent}% left. Windows can put it to sleep, and then no alarm sounds.`, "powerOut", "What to do");
+  if (health.power && !health.power.plugged) add(health.power.percent < 30 ? "bad" : "poor", "This computer’s power", `It runs on its battery, with ${health.power.percent}% left. It can go to sleep, and then no alarm sounds.`, "powerOut", "What to do");
   else if (!health.power && state.awake.can) add("poor", "This computer’s power", "It has no battery, so it stops in a power cut. A laptop with a charged battery keeps you connected.", "powerOut", "What to do");
   else if (health.power) add("good", "This computer’s power", `Plugged in, with ${health.power.percent}% in the battery.`);
   if (state.awake.can && state.awake.plugged_in && !state.awake.holding) add("poor", "Staying awake", state.awake.wanted ? "Windows did not let Meshy keep this computer awake. Turn off sleep in its settings." : "This computer may go to sleep, and then no alarm sounds. Settings has a switch for that.");

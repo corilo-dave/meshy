@@ -298,8 +298,13 @@ const RADIO_STEPS = {
   },
   windows: {
     part: "radio",
-    title: "Pair it in Windows instead",
-    draw: (data) => [
+    title: () => (state.windows ? "Pair it in Windows instead" : "Pair it in the computer’s settings"),
+    draw: (data) => !state.windows ? [
+      say("Do this on the computer that runs Meshy."),
+      steps("Open its Bluetooth settings.", "Choose the name that starts with MeshCore.", "Type the number on the radio’s screen."),
+      quiet("A computer without a screen, such as a Raspberry Pi? Put MeshCore’s “Companion USB” on the radio, and connect it with a USB cable. That needs no pairing."),
+      big("Done. Find it again", () => guideTo("find", trip(data))),
+    ] : [
       say("Do this on the computer that runs Meshy."),
       doing(other("Open Windows’ Bluetooth settings"), () => api("POST", "/radio/windows")),
       steps("Press Add device, then Bluetooth.", "Choose the name that starts with MeshCore.", "Type the number on the radio’s screen, and press Connect."),

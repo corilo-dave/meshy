@@ -23,21 +23,28 @@ radio, and the other tests by hand in [docs/spec.md](docs/spec.md), are still to
 ## Get it
 
 **On Windows:** open the [download page](https://github.com/corilo-dave/meshy/releases/latest),
-get *Meshy-Windows.zip*, extract all of it, and double-click `start.bat`. It has everything
-inside. [The steps, and the warning Windows may show](docs/download.md).
+get *Meshy-Setup.exe* and open it. It has everything inside, and puts Meshy in
+`%LOCALAPPDATA%\Meshy` with an icon. There is also a ZIP.
+[The steps, and the warning Windows shows](docs/download.md).
+
+**On Linux or a Raspberry Pi** (64-bit Debian, Ubuntu, Mint or Raspberry Pi OS): get the *Meshy-Linux* file for its
+processor, extract it, and run `./install.sh`. Meshy then starts with the computer, as you and not as
+root, and comes back after a crash or a power cut. [The steps](docs/download.md). So far it was tried
+on GitHub's Linux machines, for both processors and without a radio, and not yet on a real Raspberry Pi.
 
 **Share it:** *Set up and share*, *Give a neighbour Meshy* (also under *Me*) shows that page as a code to scan. Never give anyone
 your own Meshy folder: it holds your messages and your access code.
 
-**New versions.** GitHub builds the ZIP from the files in the repository, runs all tests, and
+**New versions.** GitHub builds the downloads from the files in the repository, runs all tests, and
 tries it. A merge to `main` then puts it on the download page. A push to `staging` replaces the
 [preview](https://github.com/corilo-dave/meshy/releases/tag/preview), which is for testing and
 may be half finished. A download asks
 GitHub once a day whether there is a newer release, tells it nothing about you, and says nothing if there is no
 internet. *Settings*, *New versions* has *Check now*, says when it last looked, and turns it off with *Look by itself*. Nothing updates by itself: press *Update now*. Meshy
 checks the download, copies your messages into `data/before-update`, replaces itself and starts again. If the new
-version does not start, the old one comes back. A copy of the repository uses `git pull` instead. By hand: extract
-the new ZIP over the old folder.
+version does not start, the old one comes back. On Linux, that also holds if the power goes in the middle. A copy of the repository uses `git pull` instead. By hand: open the
+new installer, or extract the new file over the old folder. To move from a copy of the repository to the
+download, close Meshy and copy `config.toml` and `data` into the new folder before its first start.
 The bottom of *Settings* says which version you have.
 
 **Without the computer.** A phone or browser that used Meshy before can still open it when the computer is off or out of reach: the help, the slideshows, your circle, your practices and

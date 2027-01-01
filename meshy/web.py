@@ -9,6 +9,7 @@ import mimetypes
 import re
 import secrets
 import socket
+import sys
 import time
 from dataclasses import asdict
 from pathlib import Path
@@ -567,6 +568,7 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
             "place": app.state.radios.place(),
             "signs": app.state.radios.signs(),
             "on_pc": _on_this_pc(request),
+            "windows": sys.platform == "win32",
             "radio": chat().radio_state(),
             "radios": app.state.radios.overview(),
             "utc_offset": time.localtime().tm_gmtoff // 60,

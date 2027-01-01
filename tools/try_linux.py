@@ -201,11 +201,15 @@ def main() -> None:
     assert (home / "config.toml").read_text() == mine
     assert ask("GET", "/api/state")["area"]["name"] == "Kept"
     print("  ok: settings and history are as they were", flush=True)
+    for words in (["-c", "pass"], ["-c", "import meshy.__main__"]):
+        began = time.monotonic()
+        subprocess.run([home / "python" / "bin" / "python3", *words], check=True, cwd=home)
+        print(f"  {words[1]}: {time.monotonic() - began:.1f} s", flush=True)
     second = subprocess.run([home / "start.sh"], capture_output=True, text=True, timeout=60)
     assert second.returncode == 3 and "already running" in second.stdout, second
     print("  ok: a second start says that it runs already", flush=True)
     subprocess.run([home / "install.sh", "--remove"], check=True, env={**os.environ})
-    assert "meshy" not in run("systemctl", "list-unit-files", "meshy.service")
+    assert "meshy" not in run("systemctl", "list-unit-files", "meshy.service", check=False)
     assert (home / "data" / "meshy.db").exists()
     print("All of it works.", flush=True)
 

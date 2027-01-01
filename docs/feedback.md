@@ -100,41 +100,41 @@ going back, and the buttons on the page. Windows must go on working exactly as n
 
 1. *Update now* works on a Raspberry Pi as it does on Windows: pressed on a phone, with no screen or keyboard on the Pi, and the old version comes back if the new one does not start.
     - **Done when:** a real update, a broken one, and going back from a preview to a release all work on a real Pi, each started from a phone. `config.toml` and `data` are untouched. See point 7.
-    - **Status:** new
-    - **Reply:**
+    - **Status:** in progress
+    - **Reply:** Works on GitHub’s own Linux machines for both processors: a real update, a broken one, and back from a preview, each over the page. Left: a real Pi, from a phone.
 2. A download for the Pi, built by GitHub beside the Windows one.
     - **Now:** `tools/package.py` stops unless it runs on Windows, and fetches the `win_amd64` packages and Python’s embeddable ZIP, which python.org makes for Windows only. `package.yml` builds and publishes one file.
     - **Claude’s suggestion:** a second build job on GitHub’s own ARM64 Linux machine (`ubuntu-24.04-arm`, free for public repositories), never a self-hosted one. For Python, a relocatable build with a fixed version and SHA-256, such as `python-build-standalone`. Then an update never depends on the Python of the system, and installs nothing from the internet by itself. Build for 64-bit Raspberry Pi OS, and say plainly that 32-bit is not supported.
     - **Watch out:** make it a `.tar.gz`, not a ZIP: Python’s `zipfile` drops the permission to execute, and the links that such a Python contains. Start the unpacked copy in the build, as the Windows job does. Publish both files together, or neither. Keep the names `Meshy-Windows.zip` and `Meshy-Preview.zip`, because every copy out there looks for exactly those, and do not rename `package.yml`.
-    - **Status:** new
-    - **Reply:**
+    - **Status:** done
+    - **Reply:** `Meshy-Linux-arm64.tar.gz` and, in addition, `Meshy-Linux-x86_64.tar.gz` for ordinary laptops, which have a battery. Everything is published together, or nothing.
 3. Meshy starts with the Pi, and again after a crash or a power cut.
     - **Now:** only `start.bat` exists.
     - **Claude’s suggestion:** a systemd service, running as an ordinary user and not as root, and a small script that sets it up once. `Restart=always`, because Meshy stops itself normally when it updates.
-    - **Status:** new
-    - **Reply:**
+    - **Status:** done
+    - **Reply:** `install.sh`, with a systemd service that runs as the person. `--remove` undoes it.
 4. `updates.py` knows which system it runs on.
     - **Now:** `can_update()` asks for `win32`. `FILE` and `PREVIEW_FILE` name only the Windows files. `unpack()` reads only a ZIP. `try_it()` and `_install()` call `python/python.exe`.
     - **Claude’s suggestion:** choose the file name, the way to unpack and the path of Python in one place for each system. A Pi with another processor or a 32-bit system is never offered an update that cannot run. The check that nothing lands outside the folder must also hold for the new format, links included (`tarfile` has `filter="data"`).
-    - **Status:** new
-    - **Reply:**
+    - **Status:** done
+    - **Reply:** As suggested. The build for each processor only looks for its own file.
 5. The swap works on Linux, and goes back if it fails.
     - **Now, in `swap.py`:** `ended()` uses `ctypes.windll`, `start()` uses `cmd`, `start.bat` and `CREATE_NEW_CONSOLE`, and going back uses `taskkill`.
     - **The trap:** as a service, the swap cannot simply be a process that Meshy starts. When Meshy stops, systemd by default ends everything that the service started, the swap too. With `Restart=always` it also starts the old Meshy again, perhaps while files are being moved.
     - **Claude’s suggestion:** let the service start a small launcher instead of Meshy. Meshy downloads and checks the new version as now, leaves a note that it is ready, and stops. The launcher sees the note, swaps the files, starts Meshy, waits for its page to answer, and puts the old version back if it does not. That needs no root, and no process that outlives the service. The launcher must survive being replaced itself.
-    - **Status:** new
-    - **Reply:**
+    - **Status:** done
+    - **Reply:** As suggested, with `launcher.py`. `swap.py` stays for Windows, unchanged.
 6. A power cut in the middle of an update must not leave a Pi that does not start.
     - **Why:** on a box without a screen, nobody can repair it from a phone. Today a swap that is cut off leaves some files in `update/old` and some in place, and nothing finishes it at the next start.
     - **Claude’s suggestion:** the launcher notes each stage on disk, and at every start first finishes or undoes what was left. Keep the old version until the new one has answered. Note that `_keep_looking()` deletes `update` soon after a start.
-    - **Status:** new
-    - **Reply:**
+    - **Status:** done
+    - **Reply:** Each stage is on disk first. Tests cut the power at every single step, and cut it again while that is being undone.
 7. Tests, and the texts.
     - **Automatic:** the choice of file for each system, a file with a path or link that leads outside, a version that does not start, and a swap cut off at each stage.
     - **By hand, with the owner, on a real Pi:** the three updates of point 1, and pulling the plug during one. Use previews for this.
     - **Texts:** the README, `docs/download.md` (also shown on the release page), `help.txt` and `spec.md` describe the download and its updates for Windows only. How somebody with a clone from `git` moves to the download, with their `config.toml` and `data`, belongs there too: a clone does not update from the page, and that stays so.
-    - **Status:** new
-    - **Reply:**
+    - **Status:** in progress
+    - **Reply:** The automatic tests and the texts are done, and the build also updates a real service. Left: by hand on a real Pi, and pulling its plug.
 
 8. A ready-made Meshy image: flash it to a card with Raspberry Pi Imager, put it in the Pi, and it runs. Nothing to install or type.
     - **Done when:** somebody who never used a terminal gets from the file to Meshy on their phone, on a real Pi, with no screen and no internet at the Pi.
