@@ -1,12 +1,12 @@
 "use strict";
 
-// The map: a canvas with the shoreline, drawn without the internet. Loaded before
+// The map: a canvas over the outline of the world (world.js) or the streets, without the internet. Loaded before
 // app.js, which calls startMap() and provides $, make, draw and state.
 
 const NIGHT = THEME === "dark";
 const COLOR = NIGHT
-  ? { person: "#f0a3b8", repeater: "#5f9fe0", room: "#e6e5dc", sensor: "#86c98f", water: "#0c1824", land: "#191c1e", shore: "#4a555d", grid: "rgb(160 165 163 / .1)", ring: "rgb(240 163 184 / .3)", pulse: "240 163 184", quiet: "#a0a5a3", ink: "#e6e5dc", halo: "#0c0e10", route: "#dba23f", alert: "#ff9a45", onAlert: "#17130a", onPerson: "#17130a" }
-  : { person: "#a8345f", repeater: "#2f6f9f", room: "#25332c", sensor: "#2f7d4f", water: "#c7dde2", land: "#f6f5f0", shore: "#8fa9a6", grid: "rgb(37 51 44 / .07)", ring: "rgb(168 52 95 / .35)", pulse: "168 52 95", quiet: "#4f6057", ink: "#25332c", halo: "#ffffff", route: "#5b3f8c", alert: "#c2500a", onAlert: "#ffffff", onPerson: "#ffffff" };
+  ? { person: "#f0a3b8", repeater: "#5f9fe0", room: "#e6e5dc", sensor: "#86c98f", water: "#0c1824", land: "#191c1e", shore: "#4a555d", border: "#7a6a62", grid: "rgb(160 165 163 / .1)", ring: "rgb(240 163 184 / .3)", pulse: "240 163 184", quiet: "#a0a5a3", ink: "#e6e5dc", halo: "#0c0e10", route: "#dba23f", alert: "#ff9a45", onAlert: "#17130a", onPerson: "#17130a" }
+  : { person: "#a8345f", repeater: "#2f6f9f", room: "#25332c", sensor: "#2f7d4f", water: "#c7dde2", land: "#f6f5f0", shore: "#8fa9a6", border: "#b9a1a8", grid: "rgb(37 51 44 / .07)", ring: "rgb(168 52 95 / .35)", pulse: "168 52 95", quiet: "#4f6057", ink: "#25332c", halo: "#ffffff", route: "#5b3f8c", alert: "#c2500a", onAlert: "#ffffff", onPerson: "#ffffff" };
 const KINDS = {
   1: { name: "Person", plural: "People", color: COLOR.person },
   2: { name: "Repeater", plural: "Repeaters", color: COLOR.repeater },
@@ -15,11 +15,9 @@ const KINDS = {
 };
 const EARTH_KM = 40075; // around the equator
 
-let land = null; // {fill, water, shore} once loaded
 // The middle, as fractions of a square world (Web Mercator), and that world's width in
 // pixels. The street map uses the same system, so both line up.
 let view = null; // {x, y, size}
-let origin = { lat: 0, lon: 0 };
 let streets = null; // the MapLibre map, once it is ready
 let streetsAsked = false;
 let chosen = null; // public key
@@ -157,45 +155,19 @@ function limitView() {
   view.x = Math.max(0, Math.min(1, view.x));
 }
 
-async function loadLand() {
-  const { scale, box, shapes } = await (await fetch("/static/land.json")).json();
-  const [west, south, east, north] = box.map((side) => Math.round(side * scale));
-  origin = { lon: (box[0] + box[2]) / 2, lat: (box[1] + box[3]) / 2 };
-  const fill = new Path2D();
-  const water = new Path2D();
-  const shore = new Path2D();
-  const [middleX, middleY] = [worldX(origin.lon), worldY(origin.lat)];
-  const at = (x, y) => [(worldX(x / scale) - middleX) * LAND_SIZE, (worldY(y / scale) - middleY) * LAND_SIZE];
-  for (const [level, steps] of shapes) {
-    const target = level % 2 ? fill : water;
-    let [x, y] = steps;
-    const start = [x, y];
-    target.moveTo(...at(x, y));
-    shore.moveTo(...at(x, y));
-    const go = (nx, ny) => {
-      // The cut edges of the map are not shoreline.
-      const cut = (x === nx && (x === west || x === east)) || (y === ny && (y === south || y === north));
-      if (cut) shore.moveTo(...at(nx, ny));
-      else shore.lineTo(...at(nx, ny));
-      [x, y] = [nx, ny];
-    };
-    for (let i = 2; i < steps.length; i += 2) {
-      go(x + steps[i], y + steps[i + 1]);
-      target.lineTo(...at(x, y));
-    }
-    go(...start);
-    target.closePath();
-  }
-  land = { fill, water, shore };
-  redraw();
-}
-
-const LAND_SIZE = 100000; // keeps the numbers in the paths large enough to be exact
-
 /** Show you and most of the others. A few far away would make everything tiny. */
 function fitMap() {
   const points = [...places(), ...onMap()];
-  const middle = me() ?? points[0] ?? origin;
+  const middle = me() ?? points[0] ?? state.area;
+  if (!middle) { // somebody new, anywhere
+    view = { x: 0.5, y: 0.4, size: 512 };
+    limitView();
+    return redraw();
+  }
+  if (!points.length && !me()) {
+    view = { x: worldX(middle.lon), y: worldY(middle.lat), size: 60000 };
+    return redraw();
+  }
   const near = points.sort((a, b) => distance(middle, a) - distance(middle, b)).slice(0, Math.ceil(points.length * 0.85));
   near.push(middle);
   fitTo(near);
@@ -228,7 +200,7 @@ function zoom(factor, x = $("map-canvas").clientWidth / 2, y = $("map-canvas").c
   redraw();
 }
 
-// The street map, for when its files are on the PC. Without them, the shoreline is used.
+// The street map, for when its files are on the PC (area.js). Without them there is the outline.
 
 const LAND_COLORS = NIGHT
   ? {
@@ -262,7 +234,7 @@ function streetFlavor() {
   return flavor;
 }
 
-/** The world in little detail, and the region with every street on top of it. */
+/** The world in little detail, and on top of it each area that is here with every street. */
 function streetStyle() {
   const here = location.origin;
   const source = (name) => ({ type: "vector", url: `pmtiles://${here}/maps/${name}.pmtiles` });
@@ -274,10 +246,10 @@ function streetStyle() {
       .map((layer) => {
         const copy = { ...layer, id: `${name} ${layer.id}`, layout: { ...layer.layout } };
         for (const key of Object.keys(copy.layout)) if (key.startsWith("icon-")) delete copy.layout[key];
-        if (name === "region") copy.minzoom = Math.max(6, layer.minzoom ?? 0);
+        if (name !== "world") copy.minzoom = Math.max(6, layer.minzoom ?? 0);
         return copy;
       });
-  const names = ["world", "region"].filter((name) => state.maps[name]);
+  const names = ["world", ...(state.maps.region ? ["region"] : []), ...state.maps.areas.map((a) => a.id)];
   const all = names.flatMap((name, i) => layersOf(name).filter((layer) => i === 0 || layer.type !== "background"));
   return {
     version: 8,
@@ -317,26 +289,24 @@ async function newStreets(container) {
   return map;
 }
 
+let streetsTurn = 0;
 async function loadStreets() {
-  streets = await newStreets($("map-streets"));
+  const turn = ++streetsTurn;
+  const made = await newStreets($("map-streets"));
+  if (turn !== streetsTurn) return made.remove(); // the maps changed meanwhile
+  streets = made;
   $("map-credit").hidden = false;
   redraw();
 }
 
-/** The shoreline, for a world of this many pixels. x and y are where its middle goes. */
-function paintLand(c, x, y, size) {
-  c.save();
-  c.translate(x, y);
-  c.scale(size / LAND_SIZE, size / LAND_SIZE);
-  c.fillStyle = COLOR.land;
-  c.fill(land.fill);
-  c.fillStyle = COLOR.water;
-  c.fill(land.water);
-  c.strokeStyle = COLOR.shore;
-  c.lineWidth = (1.2 * LAND_SIZE) / size;
-  c.lineJoin = "round";
-  c.stroke(land.shore);
-  c.restore();
+function restartStreets() {
+  streetsTurn++;
+  streets?.remove();
+  streets = null;
+  streetsAsked = false;
+  $("map-credit").hidden = true;
+  if (mapOpen()) openMap();
+  else redraw();
 }
 
 // Drawing
@@ -367,11 +337,7 @@ function paint(now) {
   const font = getComputedStyle(document.documentElement).getPropertyValue("--label");
   c.setTransform(ratio, 0, 0, ratio, 0, 0);
   c.clearRect(0, 0, width, height);
-  if (!streets) {
-    c.fillStyle = COLOR.water;
-    c.fillRect(0, 0, width, height);
-  }
-  if (land && !streets) paintLand(c, ...toScreen(origin), view.size);
+  if (!streets) paintWorld(c, view, width, height);
   drawGrid(c, width, height, font);
 
   const home = me();
@@ -444,6 +410,7 @@ function paint(now) {
     label(c, p.name, x, y, taken, font, related?.keys.has(p.public_key) ?? false, p.type === 1 ? FACE + 5 : 11);
     c.globalAlpha = 1;
   }
+  if (!streets) paintTowns(c, view, width, height, taken);
   for (const p of pins) drawPin(c, p.name, ...toScreen(p), font);
   drawAlertsOnTop(c, font);
 }
@@ -537,7 +504,7 @@ function drawGrid(c, width, height, font) {
     const x = Math.round(toScreen({ lat: 0, lon: i * step })[0]) + 0.5;
     c.moveTo(x, 0);
     c.lineTo(x, height);
-    if (x > 60) c.fillText(`${Math.abs(i * step).toFixed(digits)}°${i < 0 ? "W" : "E"}`, x + 4, 16);
+    if (x > 60 && Math.abs(i * step) <= 180) c.fillText(`${Math.abs(i * step).toFixed(digits)}°${i < 0 ? "W" : "E"}`, x + 4, 16);
   }
   c.stroke();
 }
@@ -815,7 +782,6 @@ function mapButton(item, words) {
 }
 
 function choosePlace(key, centre = false) {
-  if (mapPicker && !key) return; // its question stays until it is answered
   chosen = key;
   selected = null;
   markShown();
@@ -829,7 +795,6 @@ function choosePlace(key, centre = false) {
 }
 
 function drawMapCard() {
-  if (mapPicker) return;
   const p = state?.people.places.find((place) => place.public_key === chosen);
   $("map-find").value = p ? chosen : "";
   const card = [];
@@ -945,8 +910,10 @@ function heardOnMap() {
 
 function openMap() {
   // Without any map behind them, the radios and distances still work.
-  if (!land) loadLand().catch(() => {});
-  if (!streetsAsked && state?.maps.world && state.maps.fonts) {
+  if (!world) loadWorld().then(redraw, () => {});
+  const wanted = Boolean(state) && hasStreets();
+  $("map-get").hidden = !state || state.looking_around || Boolean(state.maps.areas.length || state.maps.region);
+  if (!streetsAsked && wanted) {
     streetsAsked = true;
     loadStreets().catch((error) => console.warn("The street map did not load.", error));
   }
@@ -997,10 +964,11 @@ function startMap() {
     fitUntil = 0;
     if (view) zoom(Math.exp(-Math.max(-150, Math.min(150, event.deltaY)) / 300), event.offsetX, event.offsetY);
   }, { passive: false });
+  $("map-get").onclick = () => showArea();
   $("map-in").onclick = () => zoom(1.6);
   $("map-out").onclick = () => zoom(1 / 1.6);
   $("map-fit").onclick = fitMap;
-  $("map-bulletin").onclick = () => addBulletin();
+  $("map-bulletin").onclick = () => addBulletin({ near: view && { ...placeAt(view.x, view.y), size: view.size } }); // it begins where one is looking
   $("map-find").onchange = (event) => {
     const p = state.people.places.find((place) => place.public_key === event.target.value);
     if (p) hiddenKinds.delete(p.type);

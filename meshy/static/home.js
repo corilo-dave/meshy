@@ -18,6 +18,7 @@ function refreshHome(wait = 300) {
     const fresh = await api("GET", "/emergency").catch(() => null);
     if (!fresh || turn !== homeTurn) return;
     emergency = fresh;
+    keepSoon();
     drawHome();
     drawStatusPanels();
     drawSettings();
@@ -55,7 +56,7 @@ function outcomeWords({ parts }) {
   if (parts.length > 1) {
     const names = (list) => listed.format(list.map((one) => one.to));
     const [heard, open] = [parts.filter((one) => one.answer), parts.filter((one) => !one.answer)];
-    return [heard.length ? `Reached ${names(heard)}.` : "", open.length ? `No sign yet from ${names(open)}.` : ""].filter(Boolean).join(" ");
+    return [heard.length ? `There is an answer or a confirmation from ${names(heard)}.` : "", open.length ? `No sign yet from ${names(open)}.` : ""].filter(Boolean).join(" ");
   }
   const [{ status, answer, to }] = parts;
   if (answer) return answer.how === "delivered" ? `Delivered to ${answer.by}’s radio ${ago(answer.at)}.` : `${who(answer.by)} has written since, ${ago(answer.at)}. Open the chat to read it.`;
@@ -138,9 +139,10 @@ function daysAgo(seconds) {
 }
 
 function showTargets() {
+  if (offline) return toast(OFFLINE_WORDS);
   const help = make("button", { type: "button", className: "plain", textContent: "How circles work", onclick: showCircleHelp });
   openSheet("Who is in your circle?",
-    quiet("The people you check in with first: groups, single people, or some of each. Your check-ins go to all of them, and their alarms sound at your home."),
+    quiet("The people you check in with first: groups, single people, or some of each. Your check-ins go to all of them, and they can play a sound in your home."),
     help, circlePicker(), big("Done", () => $("sheet").close()));
 }
 
@@ -165,10 +167,10 @@ async function showInstall() {
     ? ["Tap the Share button: a square with an arrow pointing up. If you don’t see it, tap ••• first.", "Scroll down and tap Add to Home Screen.", "Tap Add."]
     : ["Tap the browser’s menu: ⋮, usually at the top right.", "Tap Add to Home screen. Some phones call it Install.", "Tap Add."];
   openSheet(
-    "Add Meshy to this phone",
+    "Install Meshy on this phone",
     quiet("Keep this open while you do these steps."),
     make("ol", { className: "steps" }, ...steps.map((textContent) => make("li", { textContent }))),
-    quiet(`The icon opens ${location.host} and signs in by itself. It works on this home’s Wi-Fi, while Meshy is running on the computer. If the computer’s address changes, scan its code and add the icon again.`),
+    quiet(`The icon opens ${location.host} and signs in by itself. It works on this home’s Wi-Fi, while Meshy is running on the computer. Open it once here at home, and it can later show the help and your circle without the computer, too. If the computer’s address changes, scan its code and add the icon again.`),
   );
   history.replaceState(history.state, "", `#code=${encodeURIComponent(code)}`);
   $("sheet").addEventListener("close", () => {

@@ -12,13 +12,14 @@ const roomForHome = matchMedia("(min-width: 48rem)"); // as in simple.css
 function placeButtons() {
   if (ADVANCED) {
     // The list of the equipment is beside its page, and on a phone at the top of it.
-    const parts = [$("radio-list"), $("device-fold")];
+    const parts = [$("radio-list"), $("device-panels")];
     if (roomForHome.matches) $("side-equipment").append(...parts);
     else {
       $("home-page").prepend(parts[0]);
       $("home-page").append(parts[1]);
     }
     $("list").append($("plain-foot"));
+    $("cards").after($("offline-box"));
     return drawHome();
   }
   // Without a radio there is only one thing to do, and it goes where one looks first.
@@ -36,7 +37,7 @@ function drawStart() {
   box.append(make("h2", { textContent: "Start with your two-way radio" }),
     say("Meshy sends your messages from radio to radio, without phone network or internet. So first it needs a two-way radio (a transceiver): one that sends as well as it listens."),
     big("Set up my two-way radio", beginSetup),
-    make("div", {}, lookChoice()));
+    make("div", {}, choice("What is this for?", "One family’s evening, in a minute", () => watchSlides("radio", "/story")), lookChoice()));
 }
 
 const latestFirst = (a, b) => (b.at ?? 0) - (a.at ?? 0) || a.name.localeCompare(b.name);
@@ -62,9 +63,9 @@ const nameAndRadio = (p) => (p.name && p.radio_name && p.name !== p.radio_name ?
 
 const initialsOf = (name) => (name.match(/[\p{L}\p{N}]+/gu) ?? []).map((word) => [...word][0]).slice(0, 2).join("").toUpperCase() || "?";
 
-function badgeFor(kind, name, id) {
+function badgeFor(kind, name, id, people) {
   if (kind === "people" && pigeonsOn()) return pigeonFace(name, id);
-  if (kind === "groups") return groupFace(id);
+  if (kind === "groups") return groupFace(id, people);
   if (kind === "channels") return make("span", { className: "face hash", textContent: "#", ariaHidden: "true" });
   const tint = [...name].reduce((sum, letter) => sum + letter.codePointAt(0), 0) % 4;
   return make("span", { className: `face tint${tint}`, textContent: initialsOf(name), ariaHidden: "true" });
@@ -72,8 +73,8 @@ function badgeFor(kind, name, id) {
 
 /** A group is three small circles, so that nobody takes it for a person (the owner's wish). They
  *  are people who were heard in it, and empty as long as there are fewer. */
-function groupFace(id) {
-  const people = (circles.find((c) => c.id === id) ?? myNodes.find((node) => node.id === id))?.people ?? [];
+function groupFace(id, known) {
+  const people = known ?? (circles.find((c) => c.id === id) ?? myNodes.find((node) => node.id === id))?.people ?? [];
   const small = (p, i) => {
     if (!p) return make("i", { className: `tint${i + 1}` });
     return pigeonsOn() ? make("i", {}, pigeonHead(p.public_key?.slice(0, 16) ?? pigeonId(p.name))) : make("i", { className: `tint${i + 1}`, textContent: initialsOf(p.name).slice(0, 1) });
@@ -87,12 +88,12 @@ function plainRow(kind, item) {
     "button",
     { type: "button", className: `who${item.unread ? " unread" : ""}${item.id === current ? " current" : ""}`, data: { focus: item.id }, onclick: () => (item.person ? startDirect(item.person) : openChat(item.id)) },
     badgeFor(kind, item.name, kind === "groups" ? item.id : undefined),
-    make("b", {}, ...withRadio(kind === "channels" ? item.name.replace(/^#/, "") : item.name, item.radio), ...circleTag(kind === "people" ? inMyCircle(item.id.slice(3)) : isMine(item.id))),
+    make("b", {}, ...withRadio(kind === "channels" ? item.name.replace(/^#/, "") : item.name, item.radio)),
     make("small", { textContent: item.at ? (today ? clock(item.at) : dayName(item.at)) : "" }),
     make("span", { className: "news", textContent: item.text || "Say hello" }),
   );
   if (item.unread) button.append(make("i", { className: "new", ariaLabel: `${item.unread} new` }));
-  return make("li", {}, button);
+  return make("li", {}, button, ...circleMark(kind === "people" ? inMyCircle(item.id.slice(3)) : isMine(item.id)));
 }
 
 let asked = false; // for a radio, once each time the page is opened
@@ -110,8 +111,8 @@ function drawPlain() {
   // Calls for help stay above the list, where they are seen from any chat.
   const news = plainNews();
   const urgent = news.filter((line) => line.classList.contains("needs-help"));
-  // On a phone the list starts low, so say at the top who wrote. Channels can wait.
-  const wrote = roomForHome.matches ? [] : [...people, ...groups].filter((item) => item.unread);
+  // The list starts low, on a laptop too, so say at the top who wrote. Channels can wait.
+  const wrote = [...people, ...groups].filter((item) => item.unread);
   if (wrote.length) urgent.push(plainLine(`New from ${listed.format(wrote.length > 3 ? [...wrote.slice(0, 2).map((item) => item.name), `${wrote.length - 2} more`] : wrote.map((item) => item.name))}`, wrote[0].text, "", () => openChat(wrote[0].id)));
   urgent.push(...updateNews()); // at the top: below the form, nobody found it
   $("plain-urgent").replaceChildren(...urgent);
@@ -145,19 +146,21 @@ function drawTopCards() {
   const { practice, people } = emergency ?? {};
   const chosen_ = myCircle();
   const circle = wholeCircle();
-  const [tone, words] = circle ? middleWords(circle) : ["", ""];
+  const words = circle ? middleWords(circle)[1].replace(" have", "").replace("Nobody has answered yet", "No answer yet") : "";
   const helping = people?.some((p) => p.help);
-  const news = helping ? "Somebody needs help" : !chosen_.length ? "Choose who is in it" : asks.length ? "Somebody counts on you" : circle?.message || circle?.unread ? words : practice.due ? "Time to practise" : "Ready when you need it";
-  const card = (className, picture_, title, name, detail, onclick) => make("button", { type: "button", className: `top-card ${className}`, data: { focus: `card ${title}` }, onclick }, picture_, make("b", { textContent: title }), make("span", { textContent: name }), make("small", { textContent: detail }));
+  // The words say what the colour means: what is new comes first, and then who counts on us.
+  const news = helping ? "Somebody needs help" : !chosen_.length ? "Choose who is in it" : circle?.mentioned_at ? "You were mentioned" : circle?.unread ? `${circle.unread} new` : asks.length ? "Somebody counts on you" : circle?.message ? words : practice.due ? "Time to practise" : "Ready";
+  // A title and one line: what matters most just now. The rest is on the page that it opens.
+  const card = (className, picture_, title, line, onclick, more = "") => make("button", { type: "button", className: `top-card ${className}`, title: more, data: { focus: `card ${title}` }, onclick }, picture_, make("b", { textContent: title }), make("small", { textContent: line }));
   const mine = chosen_.length > 1 ? make("span", { className: "face tint1", textContent: chosen_.length, ariaHidden: "true" }) : !chosen_.length ? make("span", { className: "face", textContent: "?", ariaHidden: "true" }) : chosen_[0].id.startsWith("dm-") ? badgeFor("people", chosen_[0].title, chosen_[0].id.slice(3, 19)) : groupFace(chosen_[0].id);
   const { stats, status } = state.radio;
   const low = stats?.battery_mv < 3500;
   const lost = state.people.devices.some((d) => d.problem);
-  const equipment = () => card(`equipment-card${status !== "connected" || low || lost ? " due" : ""}`, lineIconFace("M12 9v12M8 21h8M8.5 10.5a4.5 4.5 0 0 1 0-6M15.5 4.5a4.5 4.5 0 0 1 0 6M5.5 13a8.5 8.5 0 0 1 0-11M18.5 2a8.5 8.5 0 0 1 0 11"), "Equipment", RADIO[status], low ? "Battery low" : lost ? "One does not answer" : stats ? `${(stats.battery_mv / 1000).toFixed(2)} V` : "", () => openPage("home"));
+  const equipment = () => card(`equipment-card${status !== "connected" || low || lost ? " due" : ""}`, lineIconFace("M12 9v12M8 21h8M8.5 10.5a4.5 4.5 0 0 1 0-6M15.5 4.5a4.5 4.5 0 0 1 0 6M5.5 13a8.5 8.5 0 0 1 0-11M18.5 2a8.5 8.5 0 0 1 0 11"), "Equipment", status !== "connected" ? RADIO[status] : low ? "Battery low" : lost ? "One does not answer" : stats ? `${(stats.battery_mv / 1000).toFixed(2)} V` : RADIO[status], () => openPage("home"));
   const focused = focusedIn($(ADVANCED ? "cards" : "plain-cards"));
   $(ADVANCED ? "cards" : "plain-cards").replaceChildren(
-    card("me-row", badgeFor("people", myName() || "Me", "me"), "Me", myName() || "Add your name", meWords(), chooseMe),
-    card(`circle-card${helping || ["new", "called"].includes(tone) ? " new" : practice?.due || asks.length ? " due" : ""}`, make("div", { className: "ring" }, ...(circle ? [ringOf(circle)] : []), mine), "My circle", chosen_.length ? circleNames() : "Not chosen yet", news, showCircle),
+    card("me-row", badgeFor("people", myName() || "Me", "me"), "Me", myName() || "Add your name", chooseMe),
+    card(`circle-card${helping || circle?.mentioned_at || circle?.unread ? " new" : ""}`, make("div", { className: "ring" }, ...(circle ? [ringOf(circle)] : []), mine), "My circle", news, showCircle, chosen_.length ? circleNames() : ""),
     ...(ADVANCED ? [equipment()] : []));
   refocus($(ADVANCED ? "cards" : "plain-cards"), focused);
 }
@@ -170,10 +173,9 @@ function showCircle() {
 }
 $("leave-circle").onclick = leaveHome;
 $("change-circle").onclick = showTargets;
+$("circle-help").onclick = showCircleHelp;
 
 const plainLine = (title, detail, className, onclick) => make("button", { type: "button", className: `line ${className}`, data: { focus: `line ${title}` }, onclick }, make("b", { textContent: title }), make("span", { textContent: detail }));
-
-const FEW_BULLETINS = 3; // more than this wait behind a button
 
 /** One bulletin in words: what, where from here, until when and from whom. */
 function bulletinLine(s) {
@@ -189,16 +191,16 @@ function bulletinLine(s) {
 
 const openBulletin = (s) => !isBlip(s) && (!s.ended || unsent(s));
 
-/** What is happening around here, to read. There is no map here, and adding one is for the advanced
- *  level. Alerts are above, with the calls for help. Nothing is shown when nothing is reported. */
+/** What is happening around here, in one line: one's own people come first on this page (the owner's
+ *  feedback). Alerts are above, with the calls for help. Nothing is shown when nothing is reported. */
 function bulletinsNow() {
   const all = services.filter((s) => openBulletin(s) && s.kind !== "alert");
   // Without this, hiding the only one could not be undone.
   const hidden = removed.some((s) => s.removed === "here" && !isBlip(s));
-  if (!all.length && !hidden) return [];
-  const more = all.length > FEW_BULLETINS || hidden;
-  return [make("section", {}, make("h2", { textContent: "Bulletins" }), ...all.slice(0, FEW_BULLETINS).map(bulletinLine),
-    ...(more ? [make("button", { type: "button", className: "plain", textContent: all.length > FEW_BULLETINS ? `Show all ${all.length} bulletins` : "Show hidden bulletins", data: { focus: "all bulletins" }, onclick: () => showGuide("reports") })] : []))];
+  if (!all.length) return hidden ? [plainLine("Bulletins", "Some are hidden", "", () => showGuide("reports"))] : [];
+  const mine = all.find((s) => s.mine && (askAgain(s) || reportNews(s)[1] === "late"));
+  const words = mine ? `${askAgain(mine) ? "Is yours still true?" : "Yours may not have arrived:"} ${reportWords(mine)}` : listed.format(all.length > 2 ? [reportWords(all[0]), `${all.length - 1} more`] : all.map(reportWords));
+  return [plainLine(`${countWords(all.length, "bulletin", "bulletins")} nearby`, words, mine ? "due" : "", () => showGuide("reports"))];
 }
 
 /** What matters now, above everything else: calls for help, alerts, and your check-in. */
@@ -258,7 +260,9 @@ function drawStatusPanels() {
   const missing = reachable && noRadio();
   // The basic screen has a line for this above its list.
   const helping = ADVANCED && emergency?.people.find((p) => p.help);
-  const [word, detail] = helping
+  const [word, detail] = offline
+    ? ["Offline", `As it was ${since(offlineCopy.at)}`]
+    : helping
     ? [`${helping.name} needs help`, "Press to read it"]
     : missing
     ? ["No radio yet", "Let’s connect it"]
@@ -267,7 +271,7 @@ function drawStatusPanels() {
     : ready && state.looking_around
       ? ["Simulation", "None of this is real"]
     : ready
-      ? ["Ready", low ? "The radio’s battery is low. Plug it in." : `Connected to ${name}${state.simulated ? ", which is simulated" : ""}`]
+      ? [ADVANCED ? "Radio connected" : "Ready", low ? "The radio’s battery is low. Plug it in." : `${ADVANCED ? name : `Connected to ${name}`}${state.simulated ? ", which is simulated" : ""}`]
       : [status === "connecting" ? "Looking for the radio…" : "Radio not connected", /different radio/.test(why) ? why : "Meshy keeps trying"];
   const key = [word, detail].join("|");
   for (const box of document.querySelectorAll(".status-panel")) {
@@ -276,7 +280,10 @@ function drawStatusPanels() {
     for (const [name_, on_] of [["ready", ready && !low], ["alarm", Boolean(helping)]]) box.classList.toggle(name_, on_);
     // The way home from anywhere: beside the list, no other button is needed for it.
     const words = make("button", { type: "button", className: "words", title: helping ? "Read it" : "Home", onclick: helping ? showCircle : goHome }, make("span", { role: "status" }, make("b", { textContent: word }), make("small", { textContent: detail })));
-    const fix = make("button", { type: "button", className: "secondary", textContent: missing ? "Connect my radio" : "Help me fix it", onclick: () => (missing ? beginSetup() : showGuide(reachable ? "fix" : "unreachable")) });
-    box.replaceChildren(words, pigeonButton(!ready), ...((missing ? ADVANCED : !reachable || (!ready && status !== "connecting")) ? [fix] : []));
+    const fix = offline ? make("button", { type: "button", className: "secondary", textContent: "Try to connect", onclick: () => {
+      toast("Looking for the computer. Meshy also does that by itself.");
+      connect();
+    } }) : make("button", { type: "button", className: "secondary", textContent: missing ? "Connect my radio" : "Help me fix it", onclick: () => (missing ? beginSetup() : showGuide(reachable ? "fix" : "unreachable")) });
+    box.replaceChildren(words, pigeonButton(!ready), ...((offline || (missing ? ADVANCED : !reachable || (!ready && status !== "connecting"))) ? [fix] : []));
   }
 }

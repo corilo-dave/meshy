@@ -10,7 +10,6 @@ let summaries = []; // what several people say about one place
 let automatic = []; // sensors whose weather is shared by itself
 let servicesLoaded = false;
 let servicesTimer = 0;
-let mapPicker = null; // called with the place that is tapped on the map
 
 const WINDS = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
 const CLOUD = "M7 15.5a3.8 3.8 0 0 1 .3-7.5 5 5 0 0 1 9.5 1.2 3.2 3.2 0 0 1 .4 6.3z";
@@ -151,20 +150,6 @@ function reportCard(report, at, ...more) {
 }
 
 const NOTE_PATHS = { got: "M5 12.5l4.5 4.5L19 7", ended: "M6 6l12 12M18 6L6 18" };
-
-const asText = new Set(); // the bulletins that are shown as the sentence that was sent
-
-/** Below a bulletin in a chat: the other way to see that one. */
-function viewButton(m) {
-  const text = asText.has(m.id);
-  const words = text ? "View as Meshy shows it" : "View as text";
-  const button = make("button", { type: "button", className: "got-it aside", title: text ? "As Meshy draws it" : "What was sent, as other apps show it", data: { focus: `view ${m.id}` } }, lineIcon(text ? "M4 5h16v14H4zM4 10h16" : "M5 7h14M5 12h14M5 17h9"), words);
-  button.onclick = () => {
-    if (!asText.delete(m.id)) asText.add(m.id);
-    drawPicked(); // in place, with the focus kept
-  };
-  return button;
-}
 
 /** Telemetry in a chat is a card. Bulletins are pinned above it, and the chat only says what
  *  changed (pinned.js). */
@@ -326,21 +311,25 @@ function drawBulletins() {
   refocus($("bulletins-list"), focused);
 }
 
-/** A switch, and what it shows. It is only there when something was removed. */
+/** A quiet line that unfolds them. It is only there when something was removed, and one can only clear
+ *  what one is looking at (the owner's wish). */
 function removedPart(row) {
   const removed_ = removed.filter((s) => !isBlip(s));
   if (!removed_.length) return [];
   const on = localStorage.getItem("show removed") === "yes";
   const open = removed_.filter((s) => s.removal === "failed").length;
-  const box = make("input", { type: "checkbox", checked: on, data: { focus: "show removed" } });
-  box.onchange = () => {
-    localStorage.setItem("show removed", box.checked ? "yes" : "no");
+  const show = make("button", { type: "button", className: "plain", ariaExpanded: String(on), data: { focus: "show removed" }, onclick: () => {
+    localStorage.setItem("show removed", on ? "no" : "yes");
     drawBulletins();
     drawHome();
-  };
+  } }, on ? "Hide removed" : `${removed_.length} removed`, ...(open ? [make("small", { className: "late", textContent: ` · ${open} not confirmed` })] : []));
   const rows = on ? removed_.map(row) : [];
   for (const one of rows) one.classList.add("ended");
-  return [make("li", { className: "show-removed" }, make("label", {}, box, `Show removed (${removed_.length})`, ...(open ? [make("small", { className: "late", textContent: `${open} not confirmed` })] : []))), ...rows];
+  // One that others may not have heard of yet stays: it is still on their screens.
+  const ids = removed_.filter((s) => !s.removal).map((s) => s.id);
+  const put = (cleared) => api("PUT", "/services/cleared", { ids, cleared }).then(() => refreshServices(0));
+  const clear = make("button", { type: "button", className: "plain", textContent: "Clear all", title: "Take them off this list for good", data: { focus: "clear removed" }, onclick: () => put(true).then(() => toast(`${countWords(ids.length, "bulletin", "bulletins")} cleared.`, "Undo", () => put(false)), (error) => toast(error.message)) });
+  return [make("li", { className: "show-removed" }, show, ...(on && ids.length ? [clear] : [])), ...rows];
 }
 
 // One bulletin, in the place of a chat. It stays open when its sender updates it.
@@ -349,7 +338,7 @@ let reading = null; // {id, first}
 
 function showBulletin(s) {
   if (ADVANCED) return openPage(`bulletin-${s.id}`);
-  openSheet("Bulletin", make("ul", { className: "services one-bulletin", data: { id: String(s.id) } }));
+  openSheet("Bulletin", make("ul", { className: "services one-bulletin", data: { id: String(s.id) } }), ...(s.position ? spotMap(s.position.map((n) => n.toFixed(5)).join(","), `bulletin ${s.id}`) : []));
   drawOne();
 }
 
@@ -364,7 +353,7 @@ function drawReading() {
   const s = readingNow();
   const focused = focusedIn($("bulletin-body"));
   if (!s) return $("bulletin-body").replaceChildren(make("div", {}, quiet(services.length || servicesLoaded ? "This is no longer reported. Its sender removed it, or it ended." : "Loading…")));
-  const box = make("div", {}, make("ul", { className: "services" }, reportRow(s, showBulletinForm)));
+  const box = make("div", {}, make("ul", { className: "services" }, reportRow(s, addBulletin)));
   const actions = make("div", { className: "report-actions" });
   if (s.position && !s.ended && !s.removed) actions.append(other("Show on the map", () => showReportOnMap(s)));
   if (chatOf(s)) actions.append(other("Open the chat", () => openChat(s.conversation_id)));
@@ -599,28 +588,6 @@ let signs = []; // where each report's sign was drawn
 const layerOf = (s) => (isBlip(s) ? "telemetry" : s.conversation_id);
 const onMap = () => mappable().filter((s) => !hiddenChats.has(layerOf(s)));
 
-function pickOnMap(done, cancel, without = null) {
-  $("sheet").close();
-  if (!mapOpen()) showPanel("map");
-  forgetShown();
-  mapPicker = (p) => {
-    mapPicker = null;
-    choosePlace(null);
-    done(p);
-  };
-  $("map-card").hidden = false;
-  const skip = without ? [other("Without a place", () => {
-    mapPicker = null;
-    choosePlace(null);
-    without();
-  })] : [];
-  $("map-card").replaceChildren(make("b", { textContent: "Tap the place" }), make("p", { textContent: "Drag and zoom first if you need to." }), ...skip, other("Cancel", () => {
-    mapPicker = null;
-    choosePlace(null);
-    cancel();
-  }));
-}
-
 function showReportOnMap({ kind, place, position: [lat, lon] }) {
   if ($("sheet").open) $("sheet").close();
   if (!mapOpen()) showPanel("map");
@@ -782,12 +749,8 @@ function drawSign(c, font, sign) {
   c.globalAlpha = 1;
 }
 
-/** Returns true if a tap was meant for a report, or for choosing a place. */
+/** Returns true if a tap was meant for a report. */
 function tapReport(x, y) {
-  if (mapPicker) {
-    mapPicker(toPlace(x, y));
-    return true;
-  }
   const hit = signs.find((sign) => x > sign.left - 4 && x < sign.right + 4 && y > sign.top - 2 && y < sign.top + 32);
   if (hit) showMapReport(hit.s);
   return Boolean(hit);

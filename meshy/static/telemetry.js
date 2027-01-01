@@ -54,13 +54,11 @@ const telemetryAbout = (m) => (m.code ? services.filter((s) => isBlip(s) && s.va
 /** Below a message: what others said about how it arrived, and the way to say so yourself. */
 function telemetryParts(m) {
   const about = telemetryAbout(m);
-  const parts = about.map((s) => make("button", { type: "button", className: "got-it heard-by", title: "How it arrived", onclick: () => showBulletin(s) }, lineIcon(TELEMETRY_ICON), `Heard by ${telemetryLabel(s, "you")}`));
-  const open = conversation();
-  if (ADVANCED && m.direction === "in" && !m.service && !m.invite && !m.receipt && open?.can_send && (m.hops !== null || m.snr !== null) && !about.some((s) => s.mine)) {
-    parts.push(make("button", { type: "button", className: "got-it aside", title: "Tell them how it arrived here", data: { focus: `telemetry ${m.id}` }, onclick: () => showTelemetry(m) }, lineIcon(TELEMETRY_ICON), "Telemetry"));
-  }
-  return parts;
+  return about.map((s) => make("button", { type: "button", className: "got-it heard-by", title: "How it arrived", onclick: () => showBulletin(s) }, lineIcon(TELEMETRY_ICON), `Heard by ${telemetryLabel(s, "you")}`));
 }
+
+/** Whether one could still tell its sender. It is offered on the page "How it arrived" (signal.js). */
+const canTell = (m) => m.direction === "in" && !m.service && !m.invite && !m.receipt && Boolean(conversation()?.can_send) && (m.hops !== null || m.snr !== null) && !telemetryAbout(m).some((s) => s.mine);
 
 function showTelemetry(m) {
   const { radio } = state;

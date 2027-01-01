@@ -45,7 +45,7 @@ THE RADIO DOES NOT CONNECT
 5. Restart the computer.
 
 Is the radio broken, or lost? With a backup file, a new one takes its place. In Meshy:
-Settings, Set up a new radio, My radio broke.
+Help, Something wrong?, Something isn't working, My radio broke, or is lost.
 
 
 USE A PHONE INSTEAD, WITHOUT THIS COMPUTER

@@ -2,14 +2,14 @@
 
 // A group as a circle (the owner's idea): everybody is a point on it, oneself at the bottom. One's
 // own circle can have several groups and people, and then each of those is a point. The
-// middle writes to all, a face to that person. After a message of ours, the part of the ring at
-// each person lights up once they say "Got it", and it closes when everybody has. The words in the
-// middle say the same. Loaded before app.js, which provides the helpers used here.
+// middle writes to all. After a message of ours, the part of the ring at
+// each of them is dotted once there is a sign of somebody, and solid once all of them said "Got it".
+// The words in the middle count the people who did. Never say more than that: in an emergency, somebody
+// could stop looking for the others (the owner's feedback). Loaded before app.js, which provides the helpers used here.
 
 let circles = []; // each private group
 let myNodes = []; // the groups and people of one's own circle, with the last message to all of it
 let asks = []; // who has us in their circle, and is not in ours
-let openNode = null; // which part of the circle is shown in detail
 let circlesTimer = 0;
 const MOST_POINTS = 10; // more people than this are one point together
 
@@ -20,6 +20,7 @@ function refreshCircles(wait = 400) {
     const fresh = await api("GET", "/circles").catch(() => null);
     if (!fresh) return;
     ({ groups: circles, mine: myNodes, asks } = fresh);
+    keepSoon();
     drawCircles();
     if (ADVANCED) {
       drawOverview();
@@ -42,7 +43,10 @@ function middleWords({ id, unread, mentioned_at: called, message, people }) {
   const inside = people.filter((p) => p.in);
   const got = inside.filter((p) => p.got).length;
   // For the whole circle, how far the message got comes first: what is new is in the list.
-  if (!id && message?.status === "sent") return got === inside.length ? ["complete", "Reached them all"] : ["", `Reached ${got} of ${inside.length}`];
+  if (!id && message?.status === "sent") {
+    const [answered, all] = answeredOf(myNodes);
+    return all && answered === all && myNodes.every(heardCount) ? ["complete", `All ${all} have answered`] : ["", answered ? `${answered} of ${all} have answered` : "Nobody has answered yet"];
+  }
   if (called) return ["called", "You were mentioned"];
   if (unread) return ["new", `${unread} new`];
   const one = id.startsWith("dm-");
@@ -50,20 +54,33 @@ function middleWords({ id, unread, mentioned_at: called, message, people }) {
   if (message.status === "failed") return ["lost", "Not sent"];
   if (message.status === "queued") return ["", "Waiting to be sent"];
   if (!inside.length) return ["", "Nobody heard here yet"];
-  if (one) return got ? ["complete", "It arrived"] : ["", "Sent, not confirmed yet"];
-  return got === inside.length ? ["complete", "Everyone got it"] : ["", `${got} of ${inside.length} got it`];
+  if (one) return inside[0].seen ? ["complete", "They got it"] : got ? ["", "Arrived, no answer yet"] : ["", "Sent, not confirmed yet"];
+  return got === inside.length ? ["complete", inside.length > 1 ? `All ${got} got it` : "They got it"] : ["", `${got} of ${inside.length} got it`];
 }
+
+/** How many people pressed "Got it", of all that Meshy knows of. Whoever is there twice counts once. */
+function answeredOf(nodes) {
+  const all = new Map();
+  for (const node of nodes) for (const p of node.people) {
+    const key = p.public_key ?? p.name;
+    if (p.in) all.set(key, all.get(key) || (isPerson(node) ? p.seen : p.got));
+  }
+  return [[...all.values()].filter(Boolean).length, all.size];
+}
+
+/** Whether there is a sign of anybody at this point, and whether all of them said "Got it". */
+const hasAll = (p) => p.all ?? (p.seen ?? p.got);
 
 /** Everybody on it, whether all have it, and whether anybody is waited for. */
 function pointsOf({ message, people }) {
   const waiting = Boolean(message) && message.status !== "failed";
   const inside = people.filter((p) => p.in);
-  const complete = waiting && inside.length > 0 && inside.every((p) => p.got);
+  const complete = waiting && inside.length > 0 && inside.every(hasAll);
   // Those who were never heard come last, and are the first to be left out of a full circle.
   const sorted = [...inside, ...people.filter((p) => !p.in)];
   const rest = sorted.length > MOST_POINTS ? sorted.splice(MOST_POINTS - 1) : [];
   const me_ = { me: true, name: myName() || "Me", in: true, got: true };
-  const points = [me_, ...sorted, ...(rest.length ? [{ more: rest.length, in: true, got: rest.every((p) => p.got || !p.in), name: `${rest.length} more` }] : [])];
+  const points = [me_, ...sorted, ...(rest.length ? [{ more: rest.length, in: true, got: rest.some((p) => p.got), all: rest.every((p) => hasAll(p) || !p.in), name: `${rest.length} more` }] : [])];
   return { points, waiting, complete };
 }
 
@@ -71,7 +88,7 @@ function ringOf(circle) {
   const { points, waiting, complete } = pointsOf(circle);
   const step = 360 / points.length;
   return draw("svg", { viewBox: "0 0 100 100", "aria-hidden": "true" },
-    ...(points.length === 1 ? [draw("circle", { cx: 50, cy: 50, r: RADIUS, class: "alone" })] : points.map((p, i) => arc(90 + i * step, step / 2 - (complete ? -0.5 : 2.5), complete || (waiting && p.got && p.in) ? "lit" : p.in ? "" : "faint"))));
+    ...(points.length === 1 ? [draw("circle", { cx: 50, cy: 50, r: RADIUS, class: "alone" })] : points.map((p, i) => arc(90 + i * step, step / 2 - (complete ? -0.5 : 2.5), complete || (waiting && p.got && p.in) ? (complete || hasAll(p) ? "lit" : "lit some") : p.in ? "" : "faint"))));
 }
 
 const myCircle = () => emergency?.circle ?? [];
@@ -84,7 +101,7 @@ const heardCount = (node) => node.people.filter((p) => p.in).length;
 const isPerson = (node) => node.id.startsWith("dm-");
 
 /** One's circle as it is drawn. A single group shows its people. Otherwise each group and person
- *  is one point, and one "Got it" in a group shows that the message got through to it. */
+ *  is one point. */
 function wholeCircle() {
   if (myNodes.length < 2) return myNodes[0];
   const sent = myNodes.map((node) => node.message).filter(Boolean);
@@ -94,7 +111,7 @@ function wholeCircle() {
     unread: myNodes.reduce((sum, node) => sum + node.unread, 0),
     mentioned_at: Math.max(0, ...myNodes.map((node) => node.mentioned_at ?? 0)) || null,
     message: sent.length ? { ...sent[0], status: every("failed") ? "failed" : every("queued") ? "queued" : "sent" } : null,
-    people: myNodes.map((node) => ({ node, name: node.title, public_key: isPerson(node) ? node.id.slice(3) : null, in: true, got: gotCount(node) > 0, ...(isPerson(node) ? { arrived: node.people[0].got && !node.people[0].seen } : {}) })),
+    people: myNodes.map((node) => ({ node, name: node.title, public_key: isPerson(node) ? node.id.slice(3) : null, in: true, got: gotCount(node) > 0, all: isPerson(node) ? node.people[0].seen : gotCount(node) > 0 && gotCount(node) === heardCount(node) })),
   };
 }
 
@@ -108,48 +125,65 @@ function nodeWords(node) {
   return heardCount(node) ? `${gotCount(node)} of ${heardCount(node)} got it` : "Nobody heard yet";
 }
 
-/** The same with what it means, because "arrived" and "got it" are easily mistaken. */
-function nodeMeaning(node) {
-  const { message } = node;
-  if (!message) return isPerson(node) ? "" : "These are the people your radio has heard in this group. The network has no list of members, so somebody who only listens can be missing.";
-  if (message.status === "queued") return "It goes out by itself as soon as your radio is connected.";
-  if (message.status === "failed") return "Nothing came back. Their radio may be off, or out of reach.";
-  if (isPerson(node)) return node.people[0].seen ? "They pressed “Got it”, so they have read it." : node.people[0].got ? "It is on their radio, which confirms that by itself, even if nobody is at home. You know that they read it when they press “Got it” or write back." : "Their radio has not confirmed it yet. It may be off, or out of reach.";
-  return gotCount(node) ? "One “Got it” is enough to know that your message got through to the group. Whoever has not pressed it may still have read it." : "Nobody has pressed “Got it” yet. Some may have read it all the same.";
-}
-
-/** Who is in one part of the circle, and who answered. The advanced level adds when their radio
- *  was heard, and over how many repeaters. */
-function nodePanel(node, foldable = false) {
-  const person = isPerson(node);
-  const chat = chatBy(node.id);
-  const facts = (p) => {
+/** Everybody that a message to the circle goes to, in one list below the ring (the owner's wish: nothing
+ *  to press on the ring). One line for each: who, and how far it is. The advanced level adds when their
+ *  radio was heard, and over how many repeaters. */
+function recipients() {
+  const line = (node, p) => {
     const contact = p.public_key && contactBy(p.public_key);
-    const status = person ? "" : !p.in ? "Invited, not heard here yet" : !node.message ? "" : p.got ? "Got it" : "No answer yet";
+    const status = !p.in ? "Not heard here yet" : !node.message ? "" : p.got ? "Got it" : "No answer yet";
     const far = ADVANCED && contact ? `${heardWords(contact)}${contact.hops === null ? "" : contact.hops ? `, ${countWords(contact.hops, "repeater", "repeaters")} away` : ", directly"}` : "";
-    const counts = p.counts_at ? `Has you in their circle (${ago(p.counts_at)})` : "";
-    return [status, counts, far].filter(Boolean).join(" · ");
-  };
-  const row = (p) => {
-    const contact = p.public_key && contactBy(p.public_key);
     return make("li", {}, make("i", { className: !p.in ? "faint" : node.message && p.got ? "lit" : "" }),
-      contact ? make("button", { type: "button", className: "link", textContent: p.name, title: "About them", onclick: () => showPerson(contact) }) : bold(p.name),
-      make("small", { textContent: facts(p) }));
+      contact ? make("button", { type: "button", className: "link", textContent: p.name, title: "About them", onclick: () => showPerson(contact) }) : make("span", { textContent: p.name }),
+      ...(p.counts_at ? [make("span", { className: "counts", title: `Has you in their circle (${ago(p.counts_at)})`, role: "img", ariaLabel: "Has you in their circle" }, lineIcon(RING))] : []),
+      make("small", { textContent: [status, far].filter(Boolean).join(" · ") }));
   };
-  const box = make("section", { className: "node", data: { node: node.id } },
-    make("header", {}, badgeFor(person ? "people" : "groups", node.title, person ? node.id.slice(3, 19) : node.id), make("div", {}, bold(node.title), make("small", { textContent: person && !node.message ? "One person" : `${person ? "One person" : "Group"} · ${nodeWords(node)}` })),
-      ...(foldable ? [make("button", { type: "button", className: "icon", ariaLabel: "Close", data: { focus: "close node" }, onclick: () => showNode(null) }, lineIcon("M6 6l12 12M18 6L6 18"))] : [])),
-    ...(nodeMeaning(node) ? [quiet(nodeMeaning(node))] : []),
-    ...(person ? (facts(node.people[0]) ? [quiet(facts(node.people[0]))] : []) : node.people.length ? [make("ul", {}, ...node.people.map(row))] : []),
-    make("div", { className: "node-tools" }, make("button", { type: "button", className: "plain", textContent: "Open the chat", data: { focus: `chat ${node.id}` }, onclick: () => writeTo(node.id) }),
-      ...(person || !chat ? [] : [make("button", { type: "button", className: "plain", textContent: "About this group", data: { focus: `about ${node.id}` }, onclick: () => showGroup(chat) })])));
+  const part = (node) => {
+    const person = isPerson(node);
+    const contact = person && contactIn(node.id);
+    const icon = (title, d, onclick) => make("button", { type: "button", className: "icon", title, ariaLabel: `${title}: ${node.title}`, data: { focus: `${title} ${node.id}` }, onclick }, lineIcon(d));
+    return make("section", {},
+      make("header", {}, badgeFor(person ? "people" : "groups", node.title, person ? node.id.slice(3, 19) : node.id, node.people), make("div", {}, bold(node.title), make("small", { textContent: nodeWords(node) })),
+        icon("Open the chat", "M4 5h16v11.5H10L5.5 20v-3.5H4z", () => writeTo(node.id)),
+        ...(offline ? [] : person ? (contact ? [icon("About them", SYMBOLS.info[1], () => showPerson(contact))] : []) : chatBy(node.id) ? [icon("About this group", SYMBOLS.info[1], () => showGroup(chatBy(node.id)))] : [])),
+      ...(person || !node.people.length ? [] : [make("ul", {}, ...node.people.map((p) => line(node, p)))]));
+  };
+  const saved = localStorage.getItem("recipients");
+  const box = make("details", { className: "reveal recipients", open: saved ? saved === "open" : ADVANCED }, make("summary", { textContent: "Who gets it", data: { focus: "recipients" } }), make("div", {}, ...myNodes.map(part)));
+  box.ontoggle = () => localStorage.setItem("recipients", box.open ? "open" : "closed");
   return box;
 }
 
-function showNode(id) {
-  openNode = id;
-  drawCircles();
-  if (id) $("main-circle").querySelector(".node")?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+/** People who are in the circle one by one and have meanwhile written in a group of ours. There one
+ *  message reaches them all, and otherwise they would get it twice. Only the owner changes it. */
+function groupCards() {
+  const single = myNodes.filter(isPerson);
+  const left = new Set(JSON.parse(localStorage.getItem("circle as it is") ?? "[]"));
+  return circles.flatMap((group) => {
+    const there = single.filter((node) => group.people.some((p) => p.in && p.public_key === node.id.slice(3)));
+    const key = `${group.id} ${there.map((node) => node.id).join(" ")}`;
+    if (!there.length || (there.length < 2 && !isMine(group.id)) || left.has(key)) return [];
+    const names = listed.format(there.map((node) => node.title));
+    const both = there.length > 1;
+    return [make("section", { className: "ask-card" }, bold(`${names} ${both ? "are" : "is"} in ${group.title} now`),
+      quiet(isMine(group.id) ? `The group is in your circle, too, so they get each message twice.` : "One message to the group reaches them all, and there they can answer each other."),
+      make("div", { className: "node-tools" },
+        make("button", { type: "button", className: "secondary", textContent: isMine(group.id) ? "Only use the group" : `Use ${group.title} instead`, data: { focus: `use ${group.id}` }, onclick: async () => {
+          const ids = myCircle().map((one) => one.id).filter((id) => id !== group.id && !there.some((node) => node.id === id));
+          try {
+            emergency = await api("PUT", "/emergency", { circle: [group.id, ...ids] });
+          } catch (error) {
+            return toast(error.message);
+          }
+          toast(`Your circle now reaches ${names} in ${group.title}.`);
+          drawHome();
+          refreshCircles(0);
+        } }),
+        make("button", { type: "button", className: "plain", textContent: "Leave it as it is", data: { focus: `leave ${group.id}` }, onclick: () => {
+          localStorage.setItem("circle as it is", JSON.stringify([...left, key]));
+          drawCircles();
+        } })))];
+  });
 }
 
 /** Somebody has us in their circle and is not in ours. Only the owner can add them. */
@@ -159,7 +193,7 @@ function askCards() {
     const who_ = ask.who.length > 2 ? `${ask.who[0]} and ${ask.who.length - 1} others` : listed.format(ask.who.map((name) => who(name)));
     const has = ask.who.length > 1 ? "have" : "has";
     return make("section", { className: "ask-card" }, bold(person ? `${ask.title} counts on you` : `${who_} ${has} ${ask.title} in their circle`),
-      quiet(person ? "You are in their circle, and they are not in yours. So their alarm would not sound here." : `You are in that group, and it is not in your circle. So an alarm from there would not sound here${ask.who.length > 1 ? "" : ", unless it comes from somebody in your circle"}.`),
+      quiet(person ? "You are in their circle, and they are not in yours. So if they play a sound with a message, it would not play here." : `You are in that group, and it is not in your circle. So a sound from there would not play here${ask.who.length > 1 ? "" : ", unless it comes from somebody in your circle"}.`),
       make("div", { className: "node-tools" },
         make("button", { type: "button", className: "secondary", textContent: `Add ${ask.title} to my circle`, data: { focus: `add ${ask.id}` }, onclick: () => changeCircle(ask.id, true) }),
         make("button", { type: "button", className: "plain", textContent: "No, leave it", data: { focus: `decline ${ask.id}` }, onclick: async () => {
@@ -187,9 +221,13 @@ async function changeCircle(id, on) {
   return true;
 }
 
-/** To tick any mix of groups and people. Every change is kept at once. */
-function circlePicker(changed = () => {}) {
+/** To tick any mix of groups and people. Every change is kept at once. When setting up it is `short`:
+ *  first the people, and a field to find one right away. */
+function circlePicker(changed = () => {}, short = false) {
   const box = make("div", { className: "circle-picker" });
+  const many = state.people.contacts.length > 6;
+  const search = field("Find somebody", { type: "search", autocapitalize: "words" });
+  search.input.oninput = () => draw_();
   const draw_ = () => {
     const focused = focusedIn(box);
     const row = (kind, id, name, about) => {
@@ -203,11 +241,22 @@ function circlePicker(changed = () => {}) {
     };
     const part = (title, about, rows, none) => [make("h3", { textContent: title }), quiet(rows.length ? about : none), ...rows];
     const n = myCircle().length;
+    if (short) {
+      const words = plainName(search.input.value);
+      const rows = [
+        ...state.people.contacts.filter((p) => plainName(`${p.name} ${p.radio_name}`).includes(words)).map((p) => row("people", `dm-${p.public_key}`, p.name || "No name", circleAbout(`dm-${p.public_key}`, heardWords(p)))),
+        ...privateGroups().filter((c) => plainName(c.title).includes(words)).map((c) => row("groups", c.id, c.title, circleAbout(c.id, "Everyone in this group"))),
+      ];
+      const parts = [make("div", { className: "pick-rows" }, ...(rows.length ? rows : [quiet(words ? "Nobody by that name." : "You have nobody here yet.")])), make("p", { className: "picked-circle", role: "status" }, bold(n ? `${circleNames()} ${n > 1 || myCircle()[0].kind === "channel" ? "are" : "is"} in your circle` : "Nobody is in your circle yet"), ...(n > 5 ? [make("small", { textContent: `Each message is sent ${n} times, so the last ones hear of it late.` })] : []))];
+      if (!box.children.length) box.append(...(many ? [search.row] : []), make("div", {}));
+      box.lastChild.replaceChildren(...parts); // and the field keeps what is typed
+      return refocus(box, focused);
+    }
     box.replaceChildren(
-      make("p", { className: "picked-circle", role: "status" }, bold(n ? `In your circle: ${circleNames()}` : "Nobody is in your circle yet"), make("small", { textContent: n > 5 ? `Each message is sent ${n} times, one after the other. That takes a while, so with more than five, the last ones hear of an alarm late.` : n > 1 ? `Each message is sent ${n} times, once to each. Groups go first.` : n ? "You can add more, or leave it at that." : "Tick a group, a person, or several." })),
+      make("p", { className: "picked-circle", role: "status" }, bold(n ? `In your circle: ${circleNames()}` : "Nobody is in your circle yet"), make("small", { textContent: n > 5 ? `Each message is sent ${n} times, one after the other. That takes a while, so with more than five, the last ones hear of it late.` : n > 1 ? `Each message is sent ${n} times, once to each. Groups go first.` : n ? "You can add more, or leave it at that." : "Tick a group, a person, or several." })),
       ...part("Groups", "Everyone in the group hears you, with one message.", privateGroups().map((c) => row("groups", c.id, c.title, circleAbout(c.id, "Private group"))), "You are not in a private group yet."),
       ...part("People", "For somebody who is in none of these groups. Whoever is in one hears you already.", state.people.contacts.map((p) => row("people", `dm-${p.public_key}`, p.name || "No name", circleAbout(`dm-${p.public_key}`, inMyCircle(p.public_key) && !isMine(`dm-${p.public_key}`) ? "Already hears you through a group" : heardWords(p)))), "You have no contacts yet."),
-      quiet("Open channels are not here: anyone can write in them, so any stranger could set off your alarm."));
+      quiet("Open channels are not here: anyone can write in them, so any stranger could play a sound in your home."));
     refocus(box, focused);
   };
   draw_();
@@ -224,10 +273,10 @@ function circleChoice(id, name, again) {
   const mine = isMine(id);
   const person = id.startsWith("dm-");
   const words = mine
-    ? `${person ? "They are" : "This group is"} in your circle. Your check-ins go ${person ? "to them" : "here"}, and ${person ? "their alarm" : "an alarm from here"} sounds at your home.`
-    : person && inMyCircle(id.slice(3)) ? "They are in your circle through a group. Their alarm sounds at your home, and they hear your check-ins there."
-    : `${person ? "They are" : "This group is"} not in your circle. ${person ? "Their alarm" : "An alarm from here"} does not sound at your home${person ? "" : ", unless somebody of your circle sends it"}.`;
-  return make("div", { className: "circle-choice" }, quiet(myCircle().length ? words : "You have not chosen a circle yet: the groups and people that hear your check-ins, and whose alarm sounds at your home."),
+    ? `${person ? "They are" : "This group is"} in your circle. Your check-ins go ${person ? "to them" : "here"}, and ${person ? "they" : "people here"} can play a sound in your home.`
+    : person && inMyCircle(id.slice(3)) ? "They are in your circle through a group. They can play a sound in your home, and they hear your check-ins there."
+    : `${person ? "They are" : "This group is"} not in your circle. A sound from ${person ? "them" : "here"} does not play in your home${person ? "" : ", unless somebody of your circle sends it"}.`;
+  return make("div", { className: "circle-choice" }, quiet(myCircle().length ? words : "You have not chosen a circle yet: the groups and people that hear your check-ins, and who can play a sound in your home."),
     doing(other(mine ? "Take out of my circle" : "Add to my circle", null), async () => {
       if (await changeCircle(id, !mine)) again();
     }));
@@ -239,51 +288,46 @@ function showCircleHelp() {
   openSheet("How circles work",
     ...part("A group is shared. A circle is yours.", "A group is a chat: everyone in it reads the same messages. Your circle is your own list of the groups and people to tell first when something happens. Every home makes its own.", "So you can be in a group with somebody without being in each other’s circle."),
     ...part("When you check in", "Your message goes to each group and person in your circle, one after the other. You write it once."),
-    ...part("Who got it", "A person’s radio confirms by itself that a message arrived. That does not mean that anybody has read it.", "In a group, nothing is confirmed until somebody presses “Got it”. One is enough to know that it got through. Press on the group to see who did."),
-    ...part("Whose alarm sounds here", "The alarm of anyone in your circle: a person you added, or anybody in a group you added. If one person reaches you in two ways, it sounds once.", "Yours sounds in the homes that have you in their circle, in the same way. That is their choice, so ask them."),
+    ...part("Who got it", "A person’s radio confirms by itself that a message arrived. That does not mean that anybody has read it.", "In a group, nothing is confirmed until somebody presses “Got it”. The list below the ring says who did.", "On the ring, grey means no sign yet. Dotted green means that there is a sign of somebody, but not everyone has answered. Solid green means that everyone Meshy knows of there pressed “Got it”."),
+    ...part("Playing a sound", "Somebody can play a sound together with a message, so that you notice it. It is loud. Only people in your circle can do that in your home: a person you added, or anybody in a group you added.", "Yours plays in the homes that have you in their circle. That is their choice, so ask them. It is no warning system: they may not hear it."),
     ...part("Who has you in theirs", "Nobody is told whom you chose. But a practice only goes to one’s own circle, so when Ann practises with you, Meshy knows that you are in hers. And when you press “Got it” in a chat of your circle, your answer says so.", "Meshy shows this beside each name, with how long ago it was. If nothing is shown, that does not mean no: they may have an older Meshy, or not have answered yet."),
     ...part("Who is in a group", "The radio network keeps no list of members. Meshy shows who wrote there, and whom you invited. Somebody who only listens may be missing."),
     ...part("What to agree on", "Ask the people in your group to add it to their circles too, and practise once in a while."),
     big("Choose who is in my circle", showTargets));
 }
-const circleTag = (on) => (on ? [make("span", { className: "circle-tag", textContent: "My circle" })] : []);
+const RING = "M12 5a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM12 5v.01M5.9 15.5v.01M18.1 15.5v.01M12 12v.01";
+/** On the picture of whoever is in one's circle. A button of its own, beside that of the row. */
+const circleMark = (on) => (on ? [make("button", { type: "button", className: "circle-mark", title: "In my circle. Press to open it", ariaLabel: "In my circle. Open it", onclick: showCircle }, lineIcon(RING))] : []);
 
-/** `tell` is for one's own circle: its middle opens the form, and not a chat. */
-function circlePicture(circle, tagged = false, tell = null) {
+/** Only its middle can be pressed. `tell` is for one's own circle, where that opens the form. In a
+ *  `still` one nothing can: in an open group, the message box is beside it already. */
+function circlePicture(circle, tell = null, still = false) {
   const { id, title } = circle;
   const [state_, words] = middleWords(circle);
   const { points, waiting, complete } = pointsOf(circle);
   const step = 360 / points.length;
   const box = make("div", { className: `circle ${state_}${complete ? " whole" : ""}${points.length > 5 || !id ? " large" : ""}${points.length > 8 ? " crowd" : ""}`, data: { id } }, ringOf(circle));
   points.forEach((p, i) => {
-    const what = p.node ? `${p.name}: ${nodeWords(p.node)}. Show more` : p.me ? "You" : !p.in ? `${p.name}, invited but not heard here yet` : waiting ? `${p.name}, ${p.got ? "got it" : "has not confirmed yet"}` : p.name;
-    const face = p.more ? make("span", { className: "face", textContent: `+${p.more}` }) : badgeFor(p.node && !p.public_key ? "groups" : "people", p.name, p.me ? "me" : p.public_key?.slice(0, 16) ?? p.node?.id);
-    const button = make("button", { type: "button", className: `point${p.in ? "" : " faint"}${waiting && !p.me ? (p.arrived ? " got arrived" : p.got ? " got" : p.in ? " waits" : "") : ""}`, title: p.me || p.more || p.node ? what : `${what}. Write to them`, ariaLabel: p.me || p.more || p.node ? what : `${what}. Write to them`, data: { focus: `point ${id} ${p.public_key ?? p.name}` }, onclick: () => pressPoint(circle, p) }, face, make("small", {}, p.me ? "Me" : p.name, ...(p.node ? [make("em", { textContent: nodeWords(p.node) })] : [])));
-    if (p.node) button.ariaExpanded = String(openNode === p.node.id);
+    const what = p.node ? `${p.name}: ${nodeWords(p.node)}` : p.me ? "You" : !p.in ? `${p.name}, invited but not heard here yet` : waiting ? `${p.name}, ${p.got ? "got it" : "has not confirmed yet"}` : p.name;
+    const face = p.more ? make("span", { className: "face", textContent: `+${p.more}` }) : badgeFor(p.node && !p.public_key ? "groups" : "people", p.name, p.me ? "me" : p.public_key?.slice(0, 16) ?? p.node?.id, p.node?.people);
+    const point_ = make("span", { className: `point${p.in ? "" : " faint"}${waiting && !p.me ? (p.got && p.in ? (hasAll(p) ? " got" : " got some") : p.in ? " waits" : "") : ""}`, title: what }, face, make("small", {}, p.me ? "Me" : p.name, ...(p.node ? [make("em", { textContent: nodeWords(p.node) })] : [])));
     const [x, y] = spotOn(90 + i * step);
-    button.style.left = `${x}%`;
-    button.style.top = `${y}%`;
-    button.classList.toggle("above", y < 40); // its name, so that it stays clear of the middle
-    box.append(button);
+    point_.style.left = `${x}%`;
+    point_.style.top = `${y}%`;
+    point_.classList.toggle("above", y < 40); // its name, so that it stays clear of the middle
+    box.append(point_);
   });
-  box.append(make("button", { type: "button", className: "middle", ariaLabel: `${title}: ${words}. Write to everyone`, data: { focus: `circle ${id}` }, onclick: tell ?? (() => writeTo(id)) },
-    ...circleTag(tagged), make("b", { textContent: id ? title : "Tell all" }), make("span", { textContent: words }), lineIcon(complete ? "M5 12.5l4.5 4.5L19 7" : "M4 12 20 4l-5 16-3.5-6.5z")));
+  const press = still ? {} : { type: "button", ariaLabel: `${title}: ${words}. Write to everyone`, data: { focus: `circle ${id}` }, onclick: tell ?? (() => writeTo(id)) };
+  box.append(make(still ? "div" : "button", { className: "middle", ...press },
+    make("b", { textContent: id || offline ? title : "Tell all" }), make("span", { textContent: still && !circle.message ? "Shows who got your last message" : words }), ...(still && !complete ? [] : [lineIcon(complete ? "M5 12.5l4.5 4.5L19 7" : "M4 12 20 4l-5 16-3.5-6.5z")])));
   return box;
 }
 
 function writeTo(id) {
+  if (offline && !chatBy(id)) return toast("No messages from there are saved on this device.");
   if (!chatBy(id)) return startDirect(contactIn(id)); // nobody wrote yet
   openChat(id);
   $("text").focus();
-}
-
-function pressPoint(circle, p) {
-  if (p.me) return showMe();
-  if (p.node) return showNode(openNode === p.node.id ? null : p.node.id);
-  const contact = p.public_key && contactBy(p.public_key);
-  if (contact) return startDirect(contact);
-  if (p.more) return showGroup(chatBy(circle.id));
-  toast(`Your radio does not have ${p.name} as a contact. Write to the group instead.`);
 }
 
 /** The open group as a circle, beside its messages or above them: who got the last one of ours.
@@ -294,16 +338,17 @@ function drawChatCircle() {
   box.hidden = !circle || noRadio();
   if (box.hidden) return box.replaceChildren();
   const calm = { ...circle, unread: 0, mentioned_at: null }; // that is on the screen already
-  const folded = localStorage.getItem("group circle") === "folded";
+  // On a phone the messages come first.
+  const folded = (localStorage.getItem("group circle") ?? (roomForHome.matches ? "open" : "folded")) === "folded";
   const { message } = circle;
   const words = message ? middleWords(calm)[1] : "";
   const focused = focusedIn(box);
-  const fold = make("button", { type: "button", className: "plain", textContent: folded ? `Show the picture${words ? ` · ${words}` : ""}` : "Hide the picture", ariaExpanded: String(!folded), data: { focus: "fold circle" }, onclick: () => {
+  const fold = make("button", { type: "button", className: "plain", textContent: folded ? (words ? `${words} · Show who` : "Show who is here") : "Hide the picture", ariaExpanded: String(!folded), data: { focus: "fold circle" }, onclick: () => {
     localStorage.setItem("group circle", folded ? "open" : "folded");
     drawChatCircle();
   } });
   box.classList.toggle("folded", folded);
-  box.replaceChildren(...(folded ? [] : [circlePicture(calm, isMine(circle.id)),
+  box.replaceChildren(...(folded ? [] : [circlePicture(calm, null, true),
     ...(message ? [make("p", { className: "last-told" }, `“${labelInWords(writerOf(message.text).words)}”`, make("small", { textContent: ago(message.at) }))] : [])]), fold);
   refocus(box, focused);
 }
@@ -325,22 +370,17 @@ function drawCircles() {
     box.replaceChildren(...content);
     refocus(box, focused);
   };
-  if (openNode && !myNodes.some((node) => node.id === openNode)) openNode = null;
-  const several = myNodes.length > 1;
-  const shown_ = myNodes.filter((node) => ADVANCED || !several || node.id === openNode);
-  const help = make("button", { type: "button", className: "plain", textContent: "How circles work", data: { focus: "circle help" }, onclick: showCircleHelp });
   // On its own page in the basic level, the title is there already.
   const heading = ADVANCED ? [make("h2", { textContent: "Your circle" })] : [];
   if (main) {
     const { message } = main;
-    fill("main-circle", ...heading, ...askCards(),
+    fill("main-circle", ...heading, ...askCards(), ...(offline ? [] : groupCards()),
       ...(message ? [make("p", { className: "last-told" }, `“${labelInWords(writerOf(message.text).words)}”`, make("small", { textContent: ago(message.at) }))] : ADVANCED ? [quiet("Nothing sent to them in the last three days.")] : []),
-      ...(ADVANCED ? [] : [make("div", { className: "circles one" }, circlePicture(main, false, () => startWriting()))]),
+      ...(ADVANCED ? [] : [make("div", { className: "circles one" }, circlePicture(main, () => startWriting()))]),
       make("div", { className: "write-tools" },
         make("button", { type: "button", className: "secondary write", textContent: "Write a message", data: { focus: "write" }, onclick: () => startWriting() })),
-      ...(several && !ADVANCED && !openNode ? [quiet("Press a group or a person to see who got it.")] : []),
-      ...shown_.map((node) => nodePanel(node, several && !ADVANCED)), help);
-  } else fill("main-circle", ...heading, quiet("The people you check in with first: groups, single people, or some of each. Choose once, and practise now and then. That is all it takes to be ready."), other("Choose your circle", showTargets), help);
+      recipients(), ...(offline ? practiceHistory() : []));
+  } else fill("main-circle", ...heading, quiet("The people you check in with first: groups, single people, or some of each. Choose once, and practise now and then. That is all it takes to be ready."), other("Choose your circle", showTargets));
   drawChatCircle();
   drawTopCards();
 }

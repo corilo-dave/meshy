@@ -22,7 +22,7 @@ from .db import Database
 log = logging.getLogger("meshy")
 
 SOUND = Path(__file__).parent / "static" / "alarm.wav"
-SOUND_FOR = 5 * 60  # seconds. The page keeps showing it after that.
+MINUTES = 3  # unless the home chose another, from 1 to 5. The page keeps showing it after that.
 TRY_FOR = 4
 TWICE = 15 * 60  # seconds in which the same words from the same radio are one alarm
 TOO_OLD = 24 * 3600  # it waited on the radio while Meshy was off
@@ -62,11 +62,16 @@ class Alerts:
         self._came: dict[tuple, tuple] = {}  # radio and words: through which chat, and when
         self._end: asyncio.TimerHandle | None = None
 
+    @property
+    def minutes(self) -> int:
+        return int(self.home.get("alert_minutes") or MINUTES)
+
     def overview(self) -> dict:
         return {
             "calls": list(self.calls.values()),
             "sound": self.home.get("alert_sound") != "no",
             "can_sound": self.play is not None,
+            "minutes": self.minutes,
         }
 
     def hear(
@@ -120,7 +125,7 @@ class Alerts:
         }
         log.warning("An alert came in.")  # not from whom, or what it says
         if new:
-            self._sound(True, SOUND_FOR)
+            self._sound(True, self.minutes * 60)
         self._changed()
 
     @staticmethod
@@ -150,7 +155,7 @@ class Alerts:
             return None
         name = name or message["sender_name"] or ""
         word = signs.LABELS.get(kind, "")
-        title = "{} needs help" if kind == "help" else "Alarm from {}" + (word and f": {word}")
+        title = "{} needs help" if kind == "help" else "Message from {}" + (word and f": {word}")
         words = {"kind": "help" if kind == "help" else "alarm", "title": title}
         return ("help", name or radio), over, {**words, "text": message["text"], "from": name}
 
@@ -167,6 +172,10 @@ class Alerts:
         self.home.set("alert_sound", "yes" if on else "no")
         if not on:
             self._sound(False)
+        self._changed()
+
+    def set_minutes(self, minutes: int) -> None:
+        self.home.set("alert_minutes", str(minutes))
         self._changed()
 
     def try_it(self) -> None:

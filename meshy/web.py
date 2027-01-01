@@ -9,6 +9,7 @@ import mimetypes
 import re
 import secrets
 import socket
+import sys
 import time
 from dataclasses import asdict
 from pathlib import Path
@@ -38,6 +39,7 @@ from .emergency import Emergency
 from .fake_radio import DemoRadio
 from .fake_town import TownRadio
 from .groups import Groups
+from .maps import Maps
 from .photos import MOST_BYTES as PHOTO_BYTES
 from .radio_setup import RadioSetup, open_windows_settings, usb_ports
 from .radios import COLOURS, PRETEND, Radios
@@ -51,6 +53,8 @@ STATIC = Path(__file__).parent / "static"
 # Windows can be set up to give these another type, and then browsers refuse them.
 mimetypes.add_type("text/javascript", ".js")
 mimetypes.add_type("text/javascript", ".mjs")
+# A browser opens these for a month by itself.
+KEPT = ("index.html", "story.html", "slides.html", "meshy.html")
 LOGIN_TRIES = 5
 LOGIN_WAIT = 60
 
@@ -66,17 +70,38 @@ class Pages:
             if file.is_file()
         }
         self.tags = {name: hashlib.sha256(data).hexdigest() for name, data in self.files.items()}
+        # Too large to keep in memory for the few times that somebody plays it
+        self.films = {name: folder / name for name in self.files if name.endswith(".mp4")}
+        for name in self.films:
+            del self.files[name]
         # Changes when any file does, so that an open page knows to load again.
         self.version = hashlib.sha256("".join(self.tags.values()).encode()).hexdigest()[:12]
+        # The address of a file changes with the version, so a browser can keep it for good.
+        for name in self.files:
+            if name.endswith((".html", ".css")) and not name.startswith("vendor/"):
+                text = self.files[name].decode()
+                text = re.sub(r'"(/static/[\w./-]+)"', rf'"\1?v={self.version}"', text)
+                text = text.replace("<html ", f'<html data-page="{self.version}" ', 1)
+                self.files[name] = text.encode()
+                self.tags[name] = hashlib.sha256(self.files[name]).hexdigest()
 
     def answer(self, name: str, request: Request) -> Response:
+        if name in self.films:  # iPhones ask for parts
+            return FileResponse(self.films[name], media_type="video/mp4")
         if name not in self.files:
             return Response(status_code=404)
-        tag = f'"{self.tags[name]}"'
-        if request.headers.get("if-none-match") == tag:
-            return Response(status_code=304, headers={"ETag": tag})
+        # These open without the PC, too (offline.js). A newer version is noticed by theme.js.
+        keep = "no-cache"
+        if name in KEPT:
+            keep = "private, max-age=2592000"
+        elif asked := request.query_params.get("v"):
+            right = asked == self.version
+            keep = "private, max-age=31536000, immutable" if right else "no-store"
+        headers = {"ETag": f'"{self.tags[name]}"', "Cache-Control": keep}
+        if request.headers.get("if-none-match") == headers["ETag"]:
+            return Response(status_code=304, headers=headers)
         kind = mimetypes.guess_type(name)[0] or "application/octet-stream"
-        return Response(self.files[name], media_type=kind, headers={"ETag": tag})
+        return Response(self.files[name], media_type=kind, headers=headers)
 
 
 class Hub:
@@ -165,6 +190,14 @@ class Place(BaseModel):
     city: str = Field(max_length=100)
 
 
+class Area(BaseModel):
+    """About where the home is: a town, for the maps. Not the place of the radio."""
+
+    name: str = Field(max_length=100)
+    lat: float = Field(ge=-85, le=85)
+    lon: float = Field(ge=-180, le=180)
+
+
 class Signs(BaseModel):
     """Which labels and pins the forms of this home offer."""
 
@@ -175,6 +208,19 @@ class Signs(BaseModel):
 
 class Marked(BaseModel):
     marked: bool
+
+
+# What somebody says about the nest. "unsaved" takes back a backup that Meshy knows of.
+PlanPart = Literal["phones", "paper", "backup", "unsaved", "rest", "hello"]
+
+
+class Cleared(BaseModel):
+    ids: list[int] = Field(max_length=1000)
+    cleared: bool
+
+
+class Minutes(BaseModel):
+    minutes: int = Field(ge=1, le=5)
 
 
 class NameMatch(BaseModel):
@@ -299,7 +345,7 @@ def database_path(config: Config) -> Path:
 
 
 def maps_path(config: Config) -> Path:
-    """Where tools/get_maps.py puts the offline maps: beside the database."""
+    """Where the maps with streets are (maps.py): beside the database."""
     return Path(config.data.path).parent / "maps"
 
 
@@ -404,12 +450,13 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
         app.state.updates.start()
         yield
         app.state.updates.close()
+        await maps.close()
         await radios.close()
 
     # The docs pages load files from a CDN, and this app must work offline.
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
     hub = app.state.hub = Hub()
-    maps = maps_path(config)
+    maps = app.state.maps = Maps(maps_path(config), hub.publish)
     pages = Pages(STATIC)
     version()  # now, before the files can change
     started = int(time.time())
@@ -433,13 +480,18 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
         # Older Safari does not count WebSockets as 'self', so name them.
         host = request.headers.get("host", "")
         sockets = f" ws://{host}" if re.fullmatch(r"[\w.:\[\]-]+", host) else ""
+        # Meshy itself opens the slideshows out of sight, so that the browser keeps them.
+        framed = "'self'" if request.url.path in ("/story", "/slides", "/meshy") else "'none'"
         response.headers["Content-Security-Policy"] = (
             f"default-src 'self'; connect-src 'self'{sockets}; img-src 'self' data:;"
-            " frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
+            f" frame-ancestors {framed}; base-uri 'none'; form-action 'self'"
         )
         response.headers["X-Content-Type-Options"] = "nosniff"
         api = request.url.path.startswith("/api/")
-        response.headers["Cache-Control"] = "no-store" if api else "no-cache"
+        if api:
+            response.headers["Cache-Control"] = "no-store"
+        else:
+            response.headers.setdefault("Cache-Control", "no-cache")
         photo = request.url.path.startswith("/api/photos/") and request.url.query
         if photo and response.status_code == 200:
             # Its address changes with it, so a list that is drawn again need not load it again.
@@ -462,6 +514,13 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
     def page_file(name: str, request: Request) -> Response:
         return pages.answer(name, request)
 
+    @app.get("/page")
+    def page_version() -> Response:
+        """For a page that the browser kept: whether there is a newer one."""
+        return Response(
+            pages.version, media_type="text/plain", headers={"Cache-Control": "no-store"}
+        )
+
     @app.get("/alarm.wav")
     def alarm() -> Response:
         return FileResponse(alerts.SOUND, media_type="audio/wav")  # iPhones ask for parts
@@ -473,6 +532,10 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
     @app.get("/card")
     def card_page(request: Request) -> Response:
         return pages.answer("card.html", request)
+
+    @app.get("/story")
+    def story_page(request: Request) -> Response:
+        return pages.answer("story.html", request)
 
     @app.get("/slides")
     def slides_page(request: Request) -> Response:
@@ -524,6 +587,7 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
             "place": app.state.radios.place(),
             "signs": app.state.radios.signs(),
             "on_pc": _on_this_pc(request),
+            "windows": sys.platform == "win32",
             "radio": chat().radio_state(),
             "radios": app.state.radios.overview(),
             "utc_offset": time.localtime().tm_gmtoff // 60,
@@ -536,11 +600,8 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
             "people": chat().people(),
             "invites": chat().open_invites(),
             "signals": list(chat().signals),
-            "maps": {
-                "world": (maps / "world.pmtiles").is_file(),
-                "region": (maps / "region.pmtiles").is_file(),
-                "fonts": (maps / "fonts").is_dir(),
-            },
+            "area": app.state.radios.area(),
+            "maps": maps.overview(),
         }
 
     @api.post("/alert/seen", status_code=204)
@@ -555,12 +616,16 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
     async def set_alert_sound(body: Marked) -> None:
         app.state.radios.alerts.set_sound(body.marked)
 
+    @api.put("/alert/minutes", status_code=204)
+    async def set_alert_minutes(body: Minutes) -> None:
+        app.state.radios.alerts.set_minutes(body.minutes)
+
     @api.put("/awake", status_code=204)
     async def set_awake(body: Marked) -> None:
         app.state.radios.awake.set_wanted(body.marked)
 
     @api.put("/plan/{part}", status_code=204)
-    async def mark_plan(part: Literal["phones", "paper", "rest", "hello"], body: Marked) -> None:
+    async def mark_plan(part: PlanPart, body: Marked) -> None:
         app.state.radios.mark_plan(part, body.marked)
 
     @api.put("/update", status_code=204)
@@ -607,6 +672,27 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
     @api.put("/place", status_code=204)
     async def set_place(body: Place) -> None:
         app.state.radios.set_place(body.hood, body.city)
+
+    @api.put("/area", status_code=204)
+    async def set_area(body: Area) -> None:
+        app.state.radios.set_area(body.name, body.lat, body.lon)
+
+    @api.get("/maps")
+    async def maps_to_download() -> dict:
+        return await maps.available()
+
+    @api.post("/maps/stop", status_code=204)
+    async def stop_map() -> None:
+        maps.stop()
+
+    @api.post("/maps/{id}", status_code=202)
+    async def download_map(id: str) -> dict:
+        await maps.download(id)
+        return maps.overview()
+
+    @api.delete("/maps/{id}", status_code=204)
+    async def remove_map(id: str) -> None:
+        maps.remove(id)
 
     @api.put("/signs", status_code=204)
     async def set_signs(body: Signs) -> None:
@@ -824,6 +910,10 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
     async def confirm_report(id: int, body: GotReport) -> dict:
         return {"message": chat().confirm_report(id, body.client_id)}
 
+    @api.put("/services/cleared", status_code=204)
+    async def clear_removed(body: Cleared) -> None:
+        chat().clear_removed(body.ids, body.cleared)
+
     @api.post("/services/{id}/hide", status_code=204)
     async def hide_report(id: int) -> None:
         chat().hide_report(id)
@@ -955,15 +1045,15 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
 
     # The page asks for small parts of these large files, with Range headers.
     @app.get("/maps/{name}.pmtiles", dependencies=[Depends(require_login)])
-    async def map_file(name: Literal["world", "region"]) -> FileResponse:
-        file = maps / f"{name}.pmtiles"
-        if not file.is_file():
+    async def map_file(name: str) -> FileResponse:
+        file = maps.file(name)
+        if not file:
             raise Refused("not_found", "That map is not on this PC.", 404)
         return FileResponse(file, media_type="application/octet-stream")
 
     @app.get("/maps/fonts/{font}/{part}.pbf", dependencies=[Depends(require_login)])
     async def map_font(font: str, part: str) -> FileResponse:
-        file = maps / "fonts" / font / f"{part}.pbf"
+        file = maps.folder / "fonts" / font / f"{part}.pbf"
         safe = re.fullmatch(r"[A-Za-z ]+", font) and re.fullmatch(r"\d+-\d+", part)
         if not safe or not file.is_file():
             raise Refused("not_found", "That lettering is not on this PC.", 404)

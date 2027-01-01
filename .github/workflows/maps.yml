@@ -1,0 +1,40 @@
+name: Maps
+
+# Makes the maps that people can download in Meshy, and puts them on the release "maps"
+# (tools/map_packs.py). After a change of the list, or when somebody asks for an area (an issue that
+# Meshy fills in), only what is new. Four times a year, all of them again, with what changed on the
+# streets. Requests and the schedule work once this file is on main. Anybody can write an issue, so
+# nothing from one may ever be put into a command here: the tool reads it, and only two numbers of it.
+
+on:
+  push:
+    branches: [staging, main]
+    paths: [tools/map_areas.json, tools/map_packs.py]
+  issues:
+    types: [opened]
+  schedule:
+    - cron: "20 9 3 1,4,7,10 *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: maps
+
+jobs:
+  maps:
+    if: github.event_name != 'issues' || startsWith(github.event.issue.title, 'Map request')
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: write
+      issues: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: python -m tools.map_packs ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '--all' || '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}

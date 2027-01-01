@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>The night the lights went out: Meshy in a minute</title>
+<link rel="icon" href="/static/icon.png">
+<link rel="stylesheet" href="/static/slides.css">
+<script src="/static/slides.js" defer></script>
+</head>
+<body data-short="yes" data-onward="/slides" data-onward-words="How does it work?">
+<!-- The shortest one: what it is for, in seven pictures. It is built like the first slideshow
+     (slides.html), whose drawings it borrows. Say "two-way radio" everywhere, and keep it this short. -->
+<svg id="drawings" width="0" height="0" aria-hidden="true">
+  <symbol id="data-centre-off" overflow="visible"><rect x="-120" y="-180" width="226" height="184" rx="8" fill="#46554e"/><rect x="-100" y="-150" width="56" height="130" rx="5" fill="#33443b"/><rect x="-92" y="-138" width="40" height="12" rx="4" fill="#2a3831"/><rect x="-92" y="-110" width="40" height="12" rx="4" fill="#2a3831"/><rect x="-92" y="-82" width="40" height="12" rx="4" fill="#2a3831"/><rect x="-92" y="-54" width="40" height="12" rx="4" fill="#2a3831"/><rect x="-30" y="-150" width="56" height="130" rx="5" fill="#33443b"/><rect x="-22" y="-138" width="40" height="12" rx="4" fill="#2a3831"/><rect x="-22" y="-110" width="40" height="12" rx="4" fill="#2a3831"/><rect x="-22" y="-82" width="40" height="12" rx="4" fill="#2a3831"/><rect x="-22" y="-54" width="40" height="12" rx="4" fill="#2a3831"/><rect x="40" y="-150" width="56" height="130" rx="5" fill="#33443b"/><rect x="48" y="-138" width="40" height="12" rx="4" fill="#2a3831"/><rect x="48" y="-110" width="40" height="12" rx="4" fill="#2a3831"/><rect x="48" y="-82" width="40" height="12" rx="4" fill="#2a3831"/><rect x="48" y="-54" width="40" height="12" rx="4" fill="#2a3831"/></symbol>
+  <symbol id="house-1" overflow="visible"><rect x="52" y="-196" width="6" height="70" rx="3" fill="#25332c"/><circle cx="55" cy="-196" r="7" fill="#f0c25a"/><rect x="-80" y="-96" width="160" height="100" fill="#fff6df"/><path d="M-98-92 0-164 98-92z" fill="#a5633c"/><rect x="-58" y="-70" width="40" height="38" rx="3" fill="#f0c25a"/><path d="M-38-70v38M-58-51h40" stroke="#fff6df" stroke-width="4"/><rect x="18" y="-64" width="36" height="68" rx="3" fill="#7f4728"/></symbol>
+  <symbol id="house-2" overflow="visible"><rect x="-80" y="-96" width="160" height="100" fill="#fff6df"/><path d="M-98-92 0-164 98-92z" fill="#a5633c"/><rect x="-58" y="-70" width="40" height="38" rx="3" fill="#f0c25a"/><path d="M-38-70v38M-58-51h40" stroke="#fff6df" stroke-width="4"/><rect x="18" y="-64" width="36" height="68" rx="3" fill="#7f4728"/></symbol>
+  <symbol id="house-3" overflow="visible"><rect x="-80" y="-96" width="160" height="100" fill="#fbf7f7"/><path d="M-98-92 0-164 98-92z" fill="#8a2f50"/><rect x="-58" y="-70" width="40" height="38" rx="3" fill="#f0c25a"/><path d="M-38-70v38M-58-51h40" stroke="#fbf7f7" stroke-width="4"/><rect x="18" y="-64" width="36" height="68" rx="3" fill="#7f4728"/></symbol>
+  <symbol id="house-4" overflow="visible"><rect x="-80" y="-96" width="160" height="100" fill="#7c877f"/><path d="M-98-92 0-164 98-92z" fill="#4c3a30"/><rect x="-58" y="-70" width="40" height="38" rx="3" fill="#33443b"/><path d="M-38-70v38M-58-51h40" stroke="#7c877f" stroke-width="4"/><rect x="18" y="-64" width="36" height="68" rx="3" fill="#7f4728"/></symbol>
+  <symbol id="house-5" overflow="visible"><rect x="-80" y="-96" width="160" height="100" fill="#7c877f"/><path d="M-98-92 0-164 98-92z" fill="#47303a"/><rect x="-58" y="-70" width="40" height="38" rx="3" fill="#33443b"/><path d="M-38-70v38M-58-51h40" stroke="#7c877f" stroke-width="4"/><rect x="18" y="-64" width="36" height="68" rx="3" fill="#7f4728"/></symbol>
+  <symbol id="house-6" overflow="visible"><rect x="52" y="-196" width="6" height="70" rx="3" fill="#25332c"/><circle cx="55" cy="-196" r="7" fill="#f0c25a"/><rect x="-80" y="-96" width="160" height="100" fill="#fbf7f7"/><path d="M-98-92 0-164 98-92z" fill="#8a2f50"/><rect x="-58" y="-70" width="40" height="38" rx="3" fill="#f0c25a"/><path d="M-38-70v38M-58-51h40" stroke="#fbf7f7" stroke-width="4"/><rect x="18" y="-64" width="36" height="68" rx="3" fill="#7f4728"/></symbol>
+  <symbol id="loft" overflow="visible"><rect x="-6" y="-72" width="12" height="78" fill="#7f4728"/><path d="M14-52 52-66 60-44 22-30z" fill="#2f6f9f"/><path d="M0-44 34-48" stroke="#7f4728" stroke-width="6"/><rect x="-36" y="-124" width="72" height="56" rx="4" fill="#fff6df" stroke="#7f4728" stroke-width="4"/><path d="M-50-120 0-160 50-120z" fill="#a8345f"/><path d="M-22-74v-16a11 11 0 0 1 22 0v16zM6-74v-16a11 11 0 0 1 22 0v16z" fill="#5a3a2a"/><rect x="-3" y="-206" width="6" height="52" rx="3" fill="#7f4728"/><circle cx="0" cy="-206" r="7" fill="#f0c25a"/></symbol>
+  <symbol id="photo-ana" overflow="visible"><rect width="400" height="400" fill="#dfeadd"/><rect y="318" width="400" height="82" fill="#c9a56a"/><rect x="262" y="40" width="22" height="150" rx="11" fill="#25332c"/><rect x="254" y="150" width="38" height="34" rx="6" fill="#a9803f"/><rect x="90" y="176" width="220" height="176" rx="26" fill="#4f7a66" stroke="#33614a" stroke-width="8"/><rect x="114" y="204" width="138" height="78" rx="8" fill="#17211c"/><path d="M130 226h70M130 244h98M130 262h50" stroke="#dfeadd" stroke-width="7" stroke-linecap="round"/><circle cx="281" cy="222" r="10" fill="#33614a"/><circle cx="281" cy="258" r="10" fill="#33614a"/><circle cx="130" cy="318" r="7" fill="#f0c25a"/><rect x="172" y="340" width="56" height="20" rx="5" fill="#9aa8a0"/><path d="M228 298l6 13 14 2-10 10 2 14-12-7-12 7 2-14-10-10 14-2z" fill="#f0c25a"/></symbol>
+  <symbol id="photo-ben" overflow="visible"><rect width="400" height="400" fill="#d8e8f0"/><rect y="318" width="400" height="82" fill="#a5633c"/><rect x="262" y="40" width="22" height="150" rx="11" fill="#25332c"/><rect x="254" y="150" width="38" height="34" rx="6" fill="#a9803f"/><rect x="90" y="176" width="220" height="176" rx="26" fill="#c9708a" stroke="#8a2f50" stroke-width="8"/><rect x="114" y="204" width="138" height="78" rx="8" fill="#17211c"/><path d="M130 226h70M130 244h98M130 262h50" stroke="#fbe4ea" stroke-width="7" stroke-linecap="round"/><circle cx="281" cy="222" r="10" fill="#8a2f50"/><circle cx="281" cy="258" r="10" fill="#8a2f50"/><circle cx="130" cy="318" r="7" fill="#f0c25a"/><rect x="172" y="340" width="56" height="20" rx="5" fill="#9aa8a0"/><path d="M228 334c-22-14-22-32-10-34 6 0 9 4 10 8 1-4 4-8 10-8 12 2 12 20-10 34z" fill="#fbe4ea"/></symbol>
+  <symbol id="pigeon" overflow="visible"><path fill="#587a64" d="M62 40C66 14 82-12 104-24c2 24-8 50-26 68z"/><path fill="#6f957c" d="M36 54 4 58c-5 2-5 9-1 11l37 9z"/><path fill="#9dbda4" d="M27 60c0-20 18-29 38-28 2-19 12-26 23-24 11 2 15 12 13 24-1 9-5 17-7 27-4 19-20 28-37 28-18 0-30-11-30-27z"/><path fill="#e896ae" d="M66 34c8 8 22 9 34 3-1 8-4 14-6 22-10 3-23-2-30-13z"/><path fill="#f6c9d5" d="M64 46c7 9 19 13 30 11l-1 5c-12 2-24-2-31-10z"/><path fill="none" stroke="#7f4728" stroke-width="3.4" stroke-linecap="round" d="M99 37Q80 46 62 58"/><g transform="translate(56 66) rotate(-6) scale(1.15)" stroke="#7f4728" stroke-width="1.8" stroke-linejoin="round"><path fill="#fff6df" stroke="#a9803f" stroke-width="1.6" d="m-7-19 15-2 2 14-15 2z"/><path fill="none" stroke="#c9a56a" stroke-width="1.4" stroke-linecap="round" d="m-3.5-15 8-1M-3-11.5l8-1"/><rect x="-14" y="-9" width="28" height="20" rx="4" fill="#a5633c"/><path fill="#b97446" d="M-14-6q0-3 3-3h22q3 0 3 3v3q-6 7-14 7t-14-7z"/><rect x="-2.5" y="1" width="5" height="5.5" rx="1.2" fill="#f0c25a" stroke="none"/></g><circle cx="89" cy="20" r="4" fill="#25332c"/><circle cx="90.4" cy="18.6" r="1.3" fill="#fbfbf8"/><path fill="#e0a043" d="M101 20c5 0 9 2 11 5-3 3-7 4-12 4z"/><path fill="#6f957c" d="M36 52C16 28 12-4 22-28c22 12 42 42 46 74-8 14-22 16-32 6z"/><path fill="none" stroke="#dcebdd" stroke-width="2.4" stroke-linecap="round" d="M30-4c4 16 12 30 22 40M24 10c4 12 10 22 18 30"/></symbol>
+  <symbol id="tower-off" overflow="visible"><path d="M-52 4 0-330 52 4M-42-60H42M-32-124H32M-22-188H22M-42-60 32-124-22-188M42-60-32-124 22-188" fill="none" stroke="#5b6a64" stroke-width="8" stroke-linejoin="round"/><circle cx="0" cy="-346" r="14" fill="#3c4a43"/></symbol>
+  <symbol id="tree" overflow="visible"><rect x="-5" y="-30" width="10" height="34" fill="#7f4728"/><ellipse cx="0" cy="-58" rx="28" ry="38" fill="#7fa287"/></symbol>
+</svg>
+
+<header>
+  <a href="/">Back to Meshy</a>
+  <button id="full" type="button" hidden>Full screen</button>
+</header>
+
+<main id="story" hidden></main>
+<main id="show">
+<div id="stage"><div id="canvas" class="canvas">
+  <section id="slide-cover" data-phone="880 90 1000 930" class="night" hidden>
+    <svg aria-hidden="true" class="scene" viewBox="0 0 1920 1080"><circle cx="980" cy="150" r="4" fill="#f6ecd0" opacity=".8"/><circle cx="1120" cy="300" r="3" fill="#f6ecd0" opacity=".8"/><circle cx="1250" cy="130" r="5" fill="#f6ecd0" opacity=".8"/><circle cx="1400" cy="260" r="3" fill="#f6ecd0" opacity=".8"/><circle cx="1500" cy="120" r="4" fill="#f6ecd0" opacity=".8"/><circle cx="1790" cy="330" r="4" fill="#f6ecd0" opacity=".8"/><circle cx="1640" cy="390" r="3" fill="#f6ecd0" opacity=".8"/><circle cx="1020" cy="430" r="3" fill="#f6ecd0" opacity=".8"/><circle cx="1330" cy="430" r="4" fill="#f6ecd0" opacity=".8"/><circle cx="860" cy="260" r="3" fill="#f6ecd0" opacity=".8"/><circle cx="1660" cy="220" r="82" fill="#f3e3b3"/><circle cx="1622" cy="196" r="74" fill="#17211c"/><path d="M0 800C300 740 700 860 1100 800C1450 750 1700 780 1920 730V1080H0Z" fill="#33443b"/><path d="M0 930C500 860 900 970 1920 870V1080H0Z" fill="#293830"/><use href="#house-5" transform="translate(1090 870) scale(1.15)"/><use href="#house-5" transform="translate(1400 960) scale(1.3)"/><use href="#house-5" transform="translate(1710 860) scale(1.15)"/></svg>
+    <div class="covertext"><h1>The night the lights went out</h1><p class="sub">One storm, one family, and a two-way radio. It takes a minute.</p></div>
+    <div class="words">
+      <p>It is nine in the evening. The storm has taken the power, and the whole street is dark.</p>
+    </div>
+  </section>
+  <section id="slide-phones" data-phone="400 360 1110 650" class="night" hidden>
+    <svg aria-hidden="true" class="scene" viewBox="0 0 1920 1080"><path d="M0 760C200 720 400 640 590 640C760 640 820 560 1000 560C1150 560 1200 600 1330 600C1500 600 1700 700 1920 740V1080H0Z" fill="#33443b"/><path d="M0 870C300 850 500 900 700 875C900 850 1000 855 1130 860C1400 870 1600 890 1920 865V1080H0Z" fill="#293830"/><path d="M560 885C560 925 600 925 700 925H740M800 925H860C930 925 960 915 960 868M960 868C960 915 990 925 1060 925H1130M1190 925H1240C1330 925 1360 925 1360 880" fill="none" stroke="#5b6a64" stroke-width="9" stroke-linecap="round"/><path d="M753 908l34 34M787 908l-34 34M1143 908l34 34M1177 908l-34 34" stroke="#e896ae" stroke-width="7" stroke-linecap="round"/><g transform="translate(1230 400) scale(1)" fill="#4b5b63"><ellipse cx="0" cy="0" rx="150" ry="48"/><circle cx="-50" cy="-35" r="58"/><circle cx="40" cy="-48" r="72"/></g><g transform="translate(1660 405) scale(1.15)" fill="#4b5b63"><ellipse cx="0" cy="0" rx="150" ry="48"/><circle cx="-50" cy="-35" r="58"/><circle cx="40" cy="-48" r="72"/></g><g transform="translate(800 470) scale(0.8)" fill="#4b5b63"><ellipse cx="0" cy="0" rx="150" ry="48"/><circle cx="-50" cy="-35" r="58"/><circle cx="40" cy="-48" r="72"/></g><path d="M720 540l-14 44" stroke="#7f96a3" stroke-width="5" stroke-linecap="round"/><path d="M800 560l-14 44" stroke="#7f96a3" stroke-width="5" stroke-linecap="round"/><path d="M880 545l-14 44" stroke="#7f96a3" stroke-width="5" stroke-linecap="round"/><path d="M1130 480l-14 44" stroke="#7f96a3" stroke-width="5" stroke-linecap="round"/><path d="M1210 500l-14 44" stroke="#7f96a3" stroke-width="5" stroke-linecap="round"/><path d="M1310 480l-14 44" stroke="#7f96a3" stroke-width="5" stroke-linecap="round"/><path d="M1500 440l-14 44" stroke="#7f96a3" stroke-width="5" stroke-linecap="round"/><path d="M1580 470l-14 44" stroke="#7f96a3" stroke-width="5" stroke-linecap="round"/><path d="M1730 440l-14 44" stroke="#7f96a3" stroke-width="5" stroke-linecap="round"/><path d="M1790 480l-14 44" stroke="#7f96a3" stroke-width="5" stroke-linecap="round"/><path d="M1480 560l-14 44" stroke="#7f96a3" stroke-width="5" stroke-linecap="round"/><path d="M1600 590l-14 44" stroke="#7f96a3" stroke-width="5" stroke-linecap="round"/><path d="M1760 590l-14 44" stroke="#7f96a3" stroke-width="5" stroke-linecap="round"/><path d="M1100 600l-14 44" stroke="#7f96a3" stroke-width="5" stroke-linecap="round"/><path d="M1262 445l-48 82h36l-22 74 74-100h-40l30-56z" fill="#f0c25a"/><use href="#house-4" transform="translate(230 872)"/><use href="#tower-off" transform="translate(560 885)"/><use href="#data-centre-off" transform="translate(966 868)"/><use href="#tower-off" transform="translate(1360 880)"/><use href="#house-5" transform="translate(1690 880)"/></svg>
+    <p class="lab" data-at="100 892 260">Ana</p>
+    <p class="lab" data-at="1560 900 260">Mom</p>
+    <p class="pill bad" data-at="128 600">Not delivered</p>
+    
+    <div class="head"><h2>The phones are dead, too</h2><p class="sub">No signal, no internet. Is Mom all right?</p></div>
+    <div class="words">
+      <p>Ana picks up her phone. No bars. The cell tower has lost its power, and so has everything behind it. Ana’s mom lives alone across town.</p>
+      <details><summary>If someone asks</summary><p>Cell towers have batteries, but often only for a few hours.</p></details>
+    </div>
+  </section>
+  <section id="slide-radio" data-phone="1010 290 880 640" class="honey" hidden>
+    <svg aria-hidden="true" class="scene" viewBox="0 0 1920 1080"><path d="M0 850H1920V1080H0Z" fill="#d9b98a"/><path d="M0 850H1920V866H0Z" fill="#c9a56a"/><path d="M150 822H1010L1050 858H110Z" fill="#8c9a92"/><path d="M500 822h160l10 14H490z" fill="#75837b"/><path d="M1034 844C1110 844 1090 806 1160 806H1206" fill="none" stroke="#25332c" stroke-width="9" stroke-linecap="round"/><rect x="1196" y="794" width="30" height="24" rx="5" fill="#50636f"/><g transform="translate(1132 505)"><rect x="262" y="40" width="22" height="150" rx="11" fill="#25332c"/><rect x="254" y="150" width="38" height="34" rx="6" fill="#a9803f"/><rect x="90" y="176" width="220" height="176" rx="26" fill="#4f7a66" stroke="#33614a" stroke-width="8"/><rect x="114" y="204" width="138" height="78" rx="8" fill="#17211c"/><path d="M130 226h70M130 244h98M130 262h50" stroke="#dfeadd" stroke-width="7" stroke-linecap="round"/><circle cx="281" cy="222" r="10" fill="#33614a"/><circle cx="281" cy="258" r="10" fill="#33614a"/><circle cx="130" cy="318" r="7" fill="#f0c25a"/><rect x="172" y="340" width="56" height="20" rx="5" fill="#9aa8a0"/><path d="M228 298l6 13 14 2-10 10 2 14-12-7-12 7 2-14-10-10 14-2z" fill="#f0c25a"/></g><path d="M1430 560Q1500 470 1560 480" fill="none" stroke="#a8345f" stroke-width="9" stroke-linecap="round" stroke-dasharray="2 22"/></svg>
+    <div class="screen"><p class="bar">Meshy</p><div class="ready"><p class="r1">Ready</p><p class="r2">Ana’s two-way radio</p></div><div class="msg"><p class="to">To <b>my circle</b></p><p class="txt">(Ana) [OK] All of us are at home. Are you all right?</p><p class="send">Send</p></div></div>
+    <svg aria-hidden="true" class="scene" viewBox="0 0 1920 1080"><g class="fly"><use href="#pigeon" transform="translate(1535 317) scale(2.016) translate(4 32)"/></g></svg>
+    <p class="lab" data-at="220 884 720">Meshy, in the browser on Ana’s laptop</p>
+    <p class="lab" data-at="1082 884 520">A two-way radio (a transceiver)</p>
+    
+    <div class="head"><h2>One small radio still works</h2><p class="sub">Ana plugs it into her laptop. It needs no phone network and no internet.</p></div>
+    <div class="words">
+      <p>There is a small two-way radio beside her laptop. It sends short messages through the air, from one to the next, and the laptop’s battery is enough for both.</p>
+      <details><summary>If someone asks</summary><p>A two-way radio, also called a transceiver, sends as well as it listens. MeshCore is the software inside it. Meshy is the app on the laptop.</p></details>
+    </div>
+  </section>
+  <section id="slide-message" data-phone="100 350 820 520" class="honey" hidden>
+    <div class="note-card"><p class="to">To <b>my circle</b></p><div class="chips"><span class="ok2">I’m OK</span><span>I need help</span><span>More</span></div><p class="txt">All of us are at home. Are you all right?</p><p class="send">Send to your circle</p></div>
+    <svg aria-hidden="true" class="scene" viewBox="0 0 1920 1080"><path d="M930 600Q1140 340 1400 330M930 640Q1160 600 1400 610M930 690Q1140 860 1400 890" fill="none" stroke="#2f6f9f" stroke-width="8" stroke-linecap="round" stroke-dasharray="2 22"/><use href="#house-1" transform="translate(1580 430) scale(0.95)"/><use href="#house-3" transform="translate(1510 725) scale(0.8)"/><use href="#house-2" transform="translate(1680 725) scale(0.8)"/><use href="#house-4" transform="translate(1580 1000) scale(0.95)"/></svg>
+    <svg aria-hidden="true" class="scene" viewBox="0 0 1920 1080"><g class="fly"><use href="#pigeon" transform="translate(1080 335) scale(0.9 0.9)"/></g></svg>
+    <svg aria-hidden="true" class="scene" viewBox="0 0 1920 1080"><g class="fly second"><use href="#pigeon" transform="translate(1120 570) scale(0.9 0.9)"/></g></svg>
+    <svg aria-hidden="true" class="scene" viewBox="0 0 1920 1080"><g class="fly third"><use href="#pigeon" transform="translate(1080 790) scale(0.9 0.9)"/></g></svg>
+    
+    <div class="head"><h2>She writes it once</h2><p class="sub">It goes to everyone in her circle.</p></div>
+    <div class="words">
+      <p>Ana writes one message, and Meshy sends it to her whole circle: her family, the neighbours on Oak Street, and her mom. She chose them long ago, on a calm day.</p>
+      <details><summary>If someone asks</summary><p>A circle is your own list of the people to tell first. It can hold groups and single people.</p></details>
+    </div>
+  </section>
+  <section id="slide-flight" data-phone="90 380 960 620" class="honey" hidden>
+    <svg aria-hidden="true" class="scene" viewBox="0 0 1920 1080"><path d="M0 760C200 720 400 640 590 640C760 640 820 560 1000 560C1150 560 1200 600 1330 600C1500 600 1700 700 1920 740V1080H0Z" fill="#c9dac5"/><use href="#tree" transform="translate(420 735) scale(0.8)"/><use href="#tree" transform="translate(1590 700) scale(0.9)"/><use href="#loft" transform="translate(590 645)"/><use href="#loft" transform="translate(1000 565)"/><path d="M0 870C300 850 500 900 700 875C900 850 1000 855 1130 860C1400 870 1600 890 1920 865V1080H0Z" fill="#a9c6aa"/><use href="#tree" transform="translate(70 880) scale(1.2)"/><use href="#tree" transform="translate(930 872)"/><use href="#tree" transform="translate(1860 890) scale(1.2)"/><path d="M285 676Q492 602 700 672" fill="none" stroke="#a8345f" stroke-width="9" stroke-linecap="round" stroke-dasharray="2 20" opacity="1"/><path d="M700 672Q915 588 1130 658" fill="none" stroke="#a8345f" stroke-width="9" stroke-linecap="round" stroke-dasharray="2 20" opacity="1"/><path d="M1130 658Q1437 588 1745 684" fill="none" stroke="#a8345f" stroke-width="9" stroke-linecap="round" stroke-dasharray="2 20" opacity="1"/><use href="#loft" transform="translate(700 878)"/><use href="#loft" transform="translate(1130 864)"/><use href="#house-1" transform="translate(230 872)"/><use href="#house-6" transform="translate(1690 880)"/></svg>
+    <p class="lab" data-at="100 892 260">Ana</p>
+    <p class="lab" data-at="1560 900 260">Mom</p>
+    <div class="pola" data-at="362 694"><svg aria-hidden="true" viewBox="0 0 400 400"><use href="#photo-ana"/></svg><p>Ana’s<br>two-way radio</p></div>
+    <div class="pola" data-at="1400 700"><svg aria-hidden="true" viewBox="0 0 400 400"><use href="#photo-ben"/></svg><p>Mom’s<br>two-way radio</p></div>
+    <p class="lab" data-at="570 898 260">Repeater</p>
+    <p class="lab" data-at="1000 886 260">Repeater</p>
+    <svg aria-hidden="true" class="scene" viewBox="0 0 1920 1080"><g class="fly"><use href="#pigeon" transform="translate(432 545) scale(0.968) translate(4 32)"/></g></svg>
+    <svg aria-hidden="true" class="scene" viewBox="0 0 1920 1080"><g class="fly second"><use href="#pigeon" transform="translate(855 533) scale(0.968) translate(4 32)"/></g></svg>
+    <svg aria-hidden="true" class="scene" viewBox="0 0 1920 1080"><g class="fly third"><use href="#pigeon" transform="translate(1378 536) scale(0.968) translate(4 32)"/></g></svg>
+    
+    <div class="head"><h2>It flies from roof to roof</h2><p class="sub">Others, on roofs and hills, pass it on.</p></div>
+    <div class="words">
+      <p>Each two-way radio only reaches so far. But others, on roofs and hills, pick the message up and pass it on until it arrives. Nobody has to do anything for that.</p>
+      <details><summary>If someone asks</summary><p>These are called repeaters. People in the neighbourhood put them up. They need power of their own, such as a small solar panel.</p></details>
+    </div>
+  </section>
+  <section id="slide-got" data-phone="900 90 980 980" class="honey" hidden>
+    <svg aria-hidden="true" class="scene" viewBox="0 0 1920 1080"><path d="M1615 801A330 330 0 0 1 1165 801" fill="none" stroke="#2f6b47" stroke-width="20" stroke-linecap="round"/><path d="M1149 785A330 330 0 0 1 1149 335" fill="none" stroke="#2f6b47" stroke-width="20" stroke-linecap="round" stroke-dasharray=".1 34.5"/><path d="M1165 319A330 330 0 0 1 1615 319" fill="none" stroke="#a9bcae" stroke-width="10" stroke-linecap="round"/><path d="M1631 335A330 330 0 0 1 1631 785" fill="none" stroke="#2f6b47" stroke-width="20" stroke-linecap="round"/><circle cx="1390" cy="890" r="104" fill="#fbfbf8" stroke="#2f6b47" stroke-width="9"/><use href="#pigeon" transform="translate(1312 852) scale(1.2)"/><circle cx="1060" cy="560" r="104" fill="#fbfbf8" stroke="#2f6b47" stroke-width="11" stroke-linecap="round" stroke-dasharray=".1 21.68"/><use href="#house-1" transform="translate(1060 618) scale(0.66)"/><circle cx="1390" cy="230" r="104" fill="#fbfbf8" stroke="#a9bcae" stroke-width="5"/><use href="#house-3" transform="translate(1348 278) scale(0.42)"/><use href="#house-1" transform="translate(1432 278) scale(0.42)"/><circle cx="1720" cy="560" r="104" fill="#fbfbf8" stroke="#2f6b47" stroke-width="9"/><use href="#house-4" transform="translate(1720 618) scale(0.66)"/><circle cx="1798" cy="486" r="32" fill="#2f6b47"/><path d="M1784 486l10 11 20-22" fill="none" stroke="#fbfbf8" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <p class="lab node" data-at="1220 998 340"><span>Ana</span></p><p class="lab node" data-at="890 668 340"><span>Family<small>3 of 4 got it</small></span></p><p class="lab node" data-at="1220 338 340"><span>Oak Street<small>No answer yet</small></span></p><p class="lab node" data-at="1550 668 340"><span>Mom<small>Got it</small></span></p><p class="lab" data-at="1230 510 320">4 of 9<small>have answered</small></p>
+    
+    <div class="aside lower"><p><b>Solid</b> means that everyone there has pressed “Got it”. <b>Dotted</b> means not everyone yet.</p><p>Oak Street is still grey. Now Ana knows which door to knock on.</p></div>
+    <div class="head"><h2>Mom got it</h2><p class="sub narrow">So did most of the family. Oak Street hasn’t, so Ana goes and knocks.</p></div>
+    <div class="words">
+      <p>Two minutes later, the circle lights up. Ana’s mom has pressed “Got it”. She has read it, and her part is solid. One of the family hasn’t answered yet, so theirs is dotted. Oak Street is still grey, so Ana takes her torch and knocks on the door.</p>
+      <details><summary>If someone asks</summary><p>No answer doesn’t have to mean trouble. Their two-way radio may be off, or out of reach. But now you know whom to look for.</p></details>
+    </div>
+  </section>
+  <section id="slide-yours" data-phone="1040 310 850 640" class="night" hidden>
+    <svg aria-hidden="true" class="scene" viewBox="0 0 1920 1080"><clipPath id="one"><circle cx="1240" cy="690" r="170"/></clipPath><g clip-path="url(#one)"><use href="#photo-ana" transform="translate(1070 520) scale(.85)"/></g><circle cx="1240" cy="690" r="170" fill="none" stroke="#f0c25a" stroke-width="10"/><clipPath id="two"><circle cx="1690" cy="690" r="170"/></clipPath><g clip-path="url(#two)"><use href="#photo-ben" transform="translate(1520 520) scale(.85)"/></g><circle cx="1690" cy="690" r="170" fill="none" stroke="#f0c25a" stroke-width="10"/><path d="M1240 500Q1465 300 1690 500" fill="none" stroke="#f0c25a" stroke-width="9" stroke-linecap="round" stroke-dasharray="2 22"/></svg>
+    <svg aria-hidden="true" class="scene" viewBox="0 0 1920 1080"><g class="fly"><use href="#pigeon" transform="translate(1395 345) scale(1.15)"/></g></svg>
+    <p class="lab" data-at="1110 880 260">Yours</p><p class="lab" data-at="1560 880 260">Theirs</p>
+    <p class="n911">It does not reach 911. If any phone works, call 911 first.</p>
+    <div class="head"><h2>Your turn, before the next storm</h2><p class="sub narrow">One two-way radio for you, one for somebody you love, and Meshy.</p></div>
+    <div class="words">
+      <p>That is enough to begin. Set it up on a calm day, try it once together, and it is there when you need it.</p>
+      <details><summary>If someone asks</summary><p>Meshy is free, and so is MeshCore’s software. You pay for the two-way radios, once. There is no monthly bill.</p></details>
+    </div>
+  </section>
+</div></div>
+<div id="words" aria-live="polite"></div>
+</main>
+
+<nav aria-label="Slides">
+  <button id="back" type="button">Previous</button>
+  <span id="count"></span>
+  <button id="next" type="button">Next</button>
+</nav>
+</body>
+</html>

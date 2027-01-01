@@ -14,6 +14,7 @@ from fastapi.testclient import TestClient
 
 from meshy import __main__ as program
 from meshy import config, web
+from meshy.regions import REGIONS
 from meshy.web import create_app
 
 ROOT = Path(__file__).parent.parent
@@ -92,6 +93,23 @@ def test_a_running_copy_keeps_the_page_it_started_with(tmp_path, monkeypatch):
         assert running.get(f"/static/{outside}").status_code == 404
 
 
+def test_a_browser_keeps_the_page_for_when_the_pc_is_off(tmp_path, monkeypatch):
+    monkeypatch.setattr(web, "STATIC", tmp_path)
+    (tmp_path / "index.html").write_text('<html lang="en"><script src="/static/app.js"></script>')
+    (tmp_path / "card.html").write_text("Meshy")
+    (tmp_path / "app.js").write_text("one")
+    running = client()
+    version = running.get("/page").text
+    page = running.get("/")
+    assert "max-age=2592000" in page.headers["cache-control"]
+    assert f'data-page="{version}"' in page.text and f'"/static/app.js?v={version}"' in page.text
+    assert "immutable" in running.get(f"/static/app.js?v={version}").headers["cache-control"]
+    # An old page that asks for its files must not keep the new ones under their old address.
+    assert running.get("/static/app.js?v=old").headers["cache-control"] == "no-store"
+    assert running.get("/page").headers["cache-control"] == "no-store"
+    assert running.get("/card").headers["cache-control"] == "no-cache"  # it shows the access code
+
+
 def test_docs_pages_are_off():
     for path in ("/docs", "/redoc", "/openapi.json"):
         assert client().get(path).status_code == 404
@@ -106,6 +124,7 @@ def test_map_data_is_shipped():
 
 DOWNLOAD = "https://github.com/corilo-dave/meshy/releases/latest"
 FLASHER = "https://flasher.meshcore.io"
+OUTSIDE = r'<a href="https://[^"]+" target="_blank" rel="noopener noreferrer">'
 
 
 def test_pages_use_no_other_host():
@@ -117,6 +136,7 @@ def test_pages_use_no_other_host():
             # Links to press and codes to scan, never loaded
             text = text.replace(f'const DOWNLOAD = "{DOWNLOAD}";', "")
             text = text.replace(f'const FLASHER = "{FLASHER}";', "")
+            text = re.sub(OUTSIDE, "<a>", text)
             assert not re.search(r"(https?:)?//[a-z0-9-]+\.[a-z]", text), file.name
 
 
@@ -180,3 +200,12 @@ def test_only_this_pc_hears_which_copy_runs():
     assert TestClient(app).get("/api/running").status_code == 409
     here = TestClient(app, client=("127.0.0.1", 5000)).get("/api/running").json()
     assert here["folder"] == str(Path.cwd()) and here["version"]
+
+
+def test_the_regions_that_a_town_suggests_exist():
+    script = (STATIC / "area.js").read_text(encoding="utf-8")
+    part = script[script.index("const REGIONS_OF") : script.index("/** It is never set without")]
+    # Not the states that it compares with
+    part = re.sub(r'=== "[^"]+"|\["South Australia", "Western Australia"\]', "", part)
+    named = set(re.findall(r'"([^"]+)"', part))
+    assert len(named) > 15 and named <= {region.title for region in REGIONS}

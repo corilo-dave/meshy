@@ -384,6 +384,7 @@ def everything(db: "Database") -> list[dict]:
     who confirmed the latest version of a report, and `confirmed` what became of our own
     confirmation. `removed` is "sender" if they took it back, or "here" if it is hidden.
     `first` is the message that it began with, which stays the same through every change.
+    What was cleared from the list of the removed ones is left out. A new message about it is not.
     One of ours counts as removed at once, and `removal` says if others may not know yet."""
     now = int(time.time())
     hidden = db.hidden_reports()
@@ -460,7 +461,14 @@ def everything(db: "Database") -> list[dict]:
             "late": bool(due) and now > due + every / 2,
             "history": [point],
         }
-    return [s for s in services.values() if now < max(s["until"], s["due"] or 0) + KEPT]
+    cleared = db.cleared_reports()
+    return [
+        s
+        for s in services.values()
+        if now < max(s["until"], s["due"] or 0) + KEPT
+        # A removal of ours that others may not know of stays, until they do.
+        and not (s["removed"] and not s["removal"] and s["id"] in cleared)
+    ]
 
 
 def _who(message: dict) -> dict:

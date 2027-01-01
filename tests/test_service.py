@@ -94,6 +94,20 @@ async def test_unread_counts(chat):
 
 
 @scenario
+async def test_an_open_channel_says_whether_it_names_us(chat):
+    async with chat.running():
+        chat.radio.deliver(Incoming("channel", "Ann: morning all", 1, slot=0))
+        await until(lambda: chat.service.conversation(PUBLIC)["unread"] == 1)
+        assert not chat.service.conversation(PUBLIC)["mentioned"]
+        text = f"Ann: @[{chat.service.name}] are you there?"
+        chat.radio.deliver(Incoming("channel", text, 2, slot=0))
+        await until(lambda: chat.service.conversation(PUBLIC)["unread"] == 2)
+        assert chat.service.conversation(PUBLIC)["mentioned"]
+        chat.service.mark_read(PUBLIC, 10**9)
+        assert not chat.service.conversation(PUBLIC)["mentioned"]
+
+
+@scenario
 async def test_signal_details_are_saved(chat):
     chat.radio.inbox.extend([dm("a", 1, snr=-3.25, hops=2, path=("a1", "b2")), dm("b", 2)])
     async with chat.running():

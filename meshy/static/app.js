@@ -10,8 +10,13 @@ let retryTimer = 0;
 let retryDelay = 1000;
 
 function setReachable(yes) {
-  $("banner").hidden = yes;
-  $("banner").textContent = yes ? "" : "Can’t reach the PC. Check your Wi-Fi.";
+  if (offline) return; // it says so already
+  const box = $("banner");
+  if (box.hidden !== yes || (!yes && !box.children.length)) {
+    box.hidden = yes;
+    box.replaceChildren(...(yes ? [] : [make("span", { textContent: "Can’t reach the PC. Check your Wi-Fi." }),
+      ...(savedCopy() ? [make("button", { type: "button", textContent: "Go offline", title: "Help, your circle and its messages, without the computer", onclick: goOffline })] : [])]));
+  }
   drawStatusPanels();
 }
 
@@ -24,6 +29,7 @@ function connect() {
   const ws = (socket = new WebSocket(`ws://${location.host}/ws`));
   ws.onopen = async () => {
     // Load after the live updates have started, so nothing falls in between.
+    goOnline();
     try {
       await reload();
       retryDelay = 1000;
@@ -47,7 +53,7 @@ function connect() {
     retryTimer = setTimeout(connect, retryDelay);
     retryDelay = Math.min(retryDelay * 2, 15000);
     // Finds out whether the PC is gone or only the login has ended.
-    await api("GET", "/state").catch(() => {});
+    await api("GET", "/state", undefined, true).catch(() => {});
   };
 }
 
@@ -81,6 +87,15 @@ const onUpdate = {
     if (!state) return;
     state.place = place;
     fitTell();
+  },
+  area({ area }) {
+    if (!state) return;
+    state.area = area;
+    drawMaps();
+    drawSettings();
+  },
+  maps({ maps }) {
+    if (state) mapsChanged(maps);
   },
   signs({ signs }) {
     if (!state) return;
@@ -202,14 +217,13 @@ const onUpdate = {
 
 let reloads = 0;
 let reloadTimer = 0;
-let pageVersion = null;
 async function reload() {
   const turn = ++reloads;
   const fresh = await api("GET", "/state");
   if (turn !== reloads) return;
   // Meshy was updated while this page was open. Drafts are saved, so start afresh.
-  pageVersion ??= fresh.page;
-  if (fresh.page !== pageVersion) return location.reload();
+  if (newerPage(fresh.page)) return;
+  keepPages().catch(() => {});
   // Keep a chat that was opened but has no messages yet: the PC has not heard of it.
   const fresher = new Set(fresh.conversations.map((c) => c.id));
   const unsent = state?.conversations.filter((c) => c.unsaved && c.id === current && !fresher.has(c.id)) ?? [];
@@ -235,6 +249,8 @@ async function reload() {
 // Login
 
 function showLogin() {
+  goOnline();
+  forgetCopy(); // whoever has no access here may not see what was saved, either
   state = null;
   clearTimeout(retryTimer);
   if (socket) {
@@ -353,7 +369,6 @@ function drawPanels() {
   }
   if (open !== "map") {
     growMap(false);
-    mapPicker = null;
   }
 }
 
@@ -464,12 +479,9 @@ addEventListener("hashchange", followAddress);
 const showAboutBulletins = () => openSheet("How bulletins work", $("about-bulletins").content.cloneNode(true));
 
 function primerParts() {
-  const primer = $("primer").content.cloneNode(true);
-  primer.querySelector(".watch").onclick = (event) => {
-    event.preventDefault();
-    watchSlides(guide?.walk ? "radio" : "primer");
-  };
-  return [primer, make("h3", { textContent: "Bulletins, which are Meshy’s own" }), $("about-bulletins").content.cloneNode(true)];
+  const covers = make("div", { className: "covers" }, slidesCover("cover-pigeons", "When the pigeons fly", "How a message gets through when phones and the internet are down", "/slides"));
+  covers.firstChild.onclick = () => watchSlides(guide?.walk ? "radio" : "primer"); // and back to here
+  return [covers, $("primer").content.cloneNode(true), reveal("Bulletins, which are Meshy’s own", $("about-bulletins").content.cloneNode(true))];
 }
 /** In the guide it is one more step, so the arrow leads back to where one was. */
 const showPrimer = () => (guide ? guideTo("primer") : openSheet("How MeshCore works", ...primerParts()));
@@ -499,7 +511,6 @@ function openPage(name) {
 $("leave-home").onclick = leaveHome;
 $("announce").onclick = announceRadio;
 $("check-everything").onclick = () => showGuide("checkup");
-$("choose-signs").onclick = showSigns;
 startTell();
 $("open-guide").onclick = () => showGuide();
 $("open-settings").onclick = () => openPage("settings");
@@ -507,7 +518,6 @@ $("close-guide").onclick = closeGuide;
 $("guide-back").onclick = guideBack;
 $("close-settings").onclick = goHome;
 placeButtons();
-$("add-device").onclick = chooseKind;
 $("send-picked").onclick = sendPicked;
 $("radio-bar").onclick = showRadios;
 $("leave-simulation").onclick = () => lookAround(false).catch((error) => toast(error.message));
@@ -516,17 +526,19 @@ $("clear-picked").onclick = () => {
   clearPicked();
   drawPicked();
 };
-$("report-something").onclick = () => addBulletin();
 $("alarm-stop").onclick = stopAlarm;
 $("alarm").oncancel = (event) => {
   event.preventDefault(); // Escape stops it like the button
   stopAlarm();
 };
 $("report-something").setAttribute("aria-haspopup", "true");
-$("bulletins-help").onclick = showAboutBulletins;
 for (const button of document.querySelectorAll("[data-manage]")) button.onclick = (event) => {
   event.preventDefault(); // it is in the heading that folds
   showManage(button.dataset.manage);
+};
+for (const [id, action] of [["bulletins-help", showAboutBulletins], ["choose-signs", showSigns], ["report-something", () => addBulletin()]]) $(id).onclick = (event) => {
+  event.preventDefault(); // so are these
+  action();
 };
 $("leave-bulletin").onclick = () => $("back").onclick();
 for (const name of PANELS) {
@@ -604,24 +616,45 @@ if (ADVANCED) {
 addEventListener("keydown", (event) => {
   if (event.key !== "Escape" || event.defaultPrevented) return;
   if ($("sheet").open) return leaveSheet();
-  if (mapOpen() && !mapPicker && (chosen || selected)) clearMap();
+  if (mapOpen() && (chosen || selected)) clearMap();
   else if (!wide.matches && cover) closePanel(cover);
 });
 
-// Keep the text box above the phone's keyboard, which does not resize the page on iOS.
+// Keep the page above the phone's keyboard. iOS does not resize it: it shows a smaller part, and
+// moves that part down to where one types. So the page takes the height and the place of it.
 function fitScreen() {
   const view = window.visualViewport;
   if (!view || view.scale > 1.01) return;
   const follow = atBottom();
   const root = document.documentElement.style;
   root.setProperty("--height", `${view.height}px`);
+  root.setProperty("--shift", `${view.offsetTop}px`);
   const keyboard = window.innerHeight - view.height > 120;
   if (keyboard) root.setProperty("--bottom", "0px");
   else root.removeProperty("--bottom");
-  window.scrollTo(0, 0);
   if (follow) $("scroll").scrollTop = $("scroll").scrollHeight;
+  if (keyboard) showField();
 }
-window.visualViewport?.addEventListener("resize", fitScreen);
+
+/** What one types in stays in sight, in the smaller page. Only the part that scrolls is moved:
+ *  scrollIntoView would move the whole screen again. */
+function showField() {
+  const field = document.activeElement;
+  if (!field?.matches("input, textarea, select")) return;
+  let box = field.parentElement;
+  while (box && !(box.scrollHeight > box.clientHeight && /auto|scroll/.test(getComputedStyle(box).overflowY))) box = box.parentElement;
+  if (!box || box === document.documentElement || box === document.body) return;
+  const [inside, around] = [field.getBoundingClientRect(), box.getBoundingClientRect()];
+  const room = 16;
+  const top = around.top + ([...box.children].find((one) => one.matches("header"))?.offsetHeight ?? 0);
+  if (inside.bottom > around.bottom - room) box.scrollTop += inside.bottom - around.bottom + room;
+  else if (inside.top < top) box.scrollTop -= top - inside.top + room;
+}
+window.visualViewport?.addEventListener("resize", () => {
+  window.scrollTo(0, 0);
+  fitScreen();
+});
+window.visualViewport?.addEventListener("scroll", fitScreen);
 fitScreen();
 
 // Safari drops the connection in the background. Start afresh when the page is seen again.
@@ -643,12 +676,19 @@ startMap();
 const given = location.hash.startsWith("#code=") ? decodeURIComponent(location.hash.slice(6)) : "";
 if (given || !location.hash) history.replaceState(null, "", "/");
 followAddress();
-api("GET", "/state").then(connect, (error) => {
-  if (!(error instanceof Unreachable)) {
-    if (!given) return;
-    $("code").value = given;
-    return $("login-form").requestSubmit();
-  }
-  $("app").hidden = false;
-  retryTimer = setTimeout(() => location.reload(), 5000);
-});
+/** Never loads the page again to try: without the PC, that would leave nothing. */
+function begin() {
+  api("GET", "/state", undefined, true).then(connect, (error) => {
+    if (!(error instanceof Unreachable)) {
+      if (!given) return;
+      $("code").value = given;
+      return $("login-form").requestSubmit();
+    }
+    $("app").hidden = false;
+    goOffline();
+    retryTimer = setTimeout(begin, offline ? 15000 : 5000);
+  });
+}
+if (sessionStorage.getItem("offline")) goOffline(); // the slideshow leads back here
+else if (savedCopy()) setTimeout(() => state || !$("login").hidden || goOffline(), 2500); // a PC that is off does not even refuse
+begin();

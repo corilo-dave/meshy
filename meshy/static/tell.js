@@ -3,11 +3,8 @@
 // Letting one's circle know, on its page (basic) and on the overview (advanced).
 // Loaded before app.js, which provides the helpers.
 
-/** The label on the message, if any. The last one is kept, but never a call for help: the next
- *  ordinary message would look like one. */
-let quickLabel = localStorage.getItem("last label") ?? "";
+let quickLabel = ""; // the label on this message, if any. It is never kept for the next one
 let tellLoud = false; // whether this message sounds an alarm. Never kept for the next one
-let chosenLabel = false; // by hand, for this message: then it can go without any words
 let tellId = null; // {text, id}: so that pressing Send twice sends one message
 let told = null; // {to, title}: what was just sent, until the next one is written
 
@@ -50,40 +47,56 @@ function tellText() {
   return signed(`${label} ${withPlace(text, room)}`.trim(), limit);
 }
 
-/** The labels that this home chose, each as it will look. */
+const QUICK = ["ok", "help"]; // always in sight. Every home has them (signs.py)
+
+/** Small labels along the top edge of the box: they say something about this message, and send
+ *  nothing (the owner: this is no SOS button). Pressing one again takes it off. */
 function drawLabels() {
   const { labels } = state.signs;
   if (quickLabel && !labels.includes(quickLabel)) quickLabel = "";
-  const button = $("tell-label");
-  button.replaceChildren(quickLabel ? signChip(quickLabel) : "None");
-  const box = $("tell-labels");
-  button.ariaExpanded = String(!box.hidden);
-  if (box.hidden) return;
-  const pick = (key, content) => make("button", { type: "button", ariaPressed: String(key === quickLabel), onclick: () => {
-    // A call for help turns it on, in sight, and it can be turned off again.
-    if (key === "help") tellLoud = true;
+  const pick = (key) => () => {
+    // A call for help turns the sound on, in sight, and it can be turned off again.
+    if (key === "help" && quickLabel !== "help") tellLoud = true;
     else if (quickLabel === "help") tellLoud = false;
-    quickLabel = key;
-    chosenLabel = true;
+    quickLabel = quickLabel === key ? "" : key;
     told = null;
-    box.hidden = true;
+    $("tell-labels").hidden = true;
     fitTell();
-    $("tell-text").focus();
-  } }, ...[content].flat());
-  // A call for help first. All words look alike, whatever the colour beside them.
-  const inOrder = [...labels].sort((a, b) => (b === "help") - (a === "help"));
-  box.replaceChildren(...inOrder.map((key) => {
-    const icon = make("i", {}, signIcon(key));
-    icon.style.background = SIGNS[key][1];
-    icon.style.color = inkOn(SIGNS[key][1]);
-    return pick(key, [icon, SIGNS[key][0]]);
-  }), pick("", [make("i"), "No label"]));
+  };
+  // One colour for whichever is chosen. Its own colour is in the message, where it means something.
+  const chip = (key) => make("button", { type: "button", ariaPressed: String(key === quickLabel), data: { focus: `label ${key}` }, onclick: pick(key) }, signIcon(key), SIGNS[key][0]);
+  const more = $("tell-labels");
+  const others = labels.filter((key) => !QUICK.includes(key) && key !== quickLabel);
+  const focused = focusedIn($("tell-quick"));
+  $("tell-quick").replaceChildren(...QUICK.map(chip), ...(quickLabel && !QUICK.includes(quickLabel) ? [chip(quickLabel)] : []),
+    ...(others.length ? [make("button", { type: "button", className: "more", textContent: more.hidden ? "More" : "Fewer", ariaExpanded: String(!more.hidden), data: { focus: "label more" }, onclick: () => {
+      more.hidden = !more.hidden;
+      drawLabels();
+    } })] : []));
+  refocus($("tell-quick"), focused);
+  more.replaceChildren(...(more.hidden ? [] : others.map((key) => make("button", { type: "button", onclick: pick(key) }, signIcon(key), SIGNS[key][0]))));
+}
+
+let seenAsText = false;
+/** As Meshy draws it in the chat of whoever gets it, or as the words that go out: the same small pigeon
+ *  as in a chat changes between them (the owner's wish). In a group or channel, the radio puts its name
+ *  in front of those. */
+function drawSeen(text) {
+  const focused = focusedIn($("tell-seen"));
+  const { writer, words } = writerOf(text);
+  const said = labelOf(words);
+  const meta = make("p", { className: "meta" }, pigeonSwitch(seenAsText, "seen as text", () => {
+    seenAsText = !seenAsText;
+    drawSeen(text);
+  }));
+  $("tell-seen").replaceChildren(...(seenAsText ? [make("div", { className: "bubble as-sent", textContent: myCircle()[0]?.kind === "channel" ? asRead(state.radio.name, text) : text })] : [make("p", { className: "sender", textContent: `${state.radio.name}${writer ? ` (${writer})` : ""}` }), make("div", { className: "bubble" }, ...labelParts(said), ...typedWords(said, [said.rest]), ...spotMap(said.rest, "mine"))]), meta);
+  refocus($("tell-seen"), focused);
 }
 
 /** The neighbourhood, the exact place of the radio, or none. */
 function drawPlaces() {
   const words = placeInWords();
-  const options = [["", "None"], [words ? "hood" : "add", words || "Add my neighbourhood…"], ...(state.radio.position ? [["exact", "Exact, from my radio"]] : [])];
+  const options = [["", placeChosen() ? "No place" : "Add my place"], [words ? "hood" : "add", words || "Add my neighbourhood…"], ...(state.radio.position ? [["exact", "Exact, from my radio"]] : [])];
   const list = $("tell-place");
   const key = JSON.stringify(options);
   if (list.dataset.key !== key) {
@@ -91,13 +104,13 @@ function drawPlaces() {
     list.replaceChildren(...options.map(([value, textContent]) => make("option", { value, textContent })));
   }
   list.value = placeChosen();
-  $("tell-place-row").querySelector("span").hidden = Boolean(placeChosen());
 }
 
 
 /** On a narrow page the form takes the place of the circle while one writes (the owner's wish: the
  *  circle is what one sees, and it says what became of the last message). */
 function startWriting() {
+  if (offline) return toast(OFFLINE_WORDS);
   told = null;
   $("tell-labels").hidden = true;
   $("my-circle").classList.add("writing");
@@ -109,8 +122,8 @@ function startWriting() {
 function stopWriting() {
   $("my-circle").classList.remove("writing");
   $("tell-labels").hidden = true;
-  if (quickLabel === "help") quickLabel = ""; // it was not sent, and must not stay for the next one
-  chosenLabel = tellLoud = false;
+  quickLabel = ""; // it was not sent, and must not stay for the next one
+  tellLoud = false;
   fitTell();
 }
 
@@ -125,26 +138,28 @@ function fitTell() {
   if (!state || !emergency) return;
   drawPlaces();
   drawLabels();
-  $("tell-label-row").querySelector("span").hidden = Boolean(quickLabel);
   $("tell-text").placeholder = quickLabel ? SIGNS[quickLabel][2] : "Write a message…";
   const all = myCircle();
   const limit = tellLimit();
   const text = tellText();
-  const written = Boolean($("tell-text").value.trim()) || (chosenLabel && Boolean(quickLabel)) || (tellLoud && Boolean(quickLabel));
+  const wordless = !$("tell-text").value.trim();
+  const written = !wordless || Boolean(quickLabel); // a label can go without any words
   const left = limit - bytes(text);
-  $("tell-who").textContent = all.length > 1 ? `Goes to ${circleNames()}, one after the other.` : `Goes to ${circleNames()}.`;
-  // A label, a place or a name changes what they read. In a group or channel the radio puts its name in front.
+  $("tell-who").textContent = `To ${circleNames()}`;
+  // A label, a place or a name changes what they read.
   $("tell-preview").hidden = !written || text === $("tell-text").value.trim();
-  $("tell-preview").querySelector("p").textContent = all[0]?.kind === "channel" ? asRead(state.radio.name, text) : text;
-  $("tell-preview").querySelector("small").textContent = "They will read:";
+  if (!$("tell-preview").hidden) drawSeen(text);
   $("tell-left").textContent = left < 0 ? `${-left} characters too long` : left < 30 ? `${left} left` : "";
   $("tell-911").hidden = !["help", "heads", "warning"].includes(quickLabel); // the owner's wish: only when it matters
   $("tell-warning").textContent = [state.looking_around ? "This is a simulation: nobody gets it." : "", state.radio.status === "connected" ? "" : "The radio is not connected. Your message waits, and goes out when it is."].filter(Boolean).join(" ");
   $("tell").classList.toggle("started", written);
   $("tell-send").disabled = !all.length || left < 0 || !written;
-  $("tell-loud").querySelector("input").checked = tellLoud;
+  $("tell-loud").ariaPressed = String(tellLoud);
   warnOfAlarm($("tell-alarm"), $("tell-send"), tellLoud, true);
-  $("tell-send").textContent = `${tellLoud ? "Sound the alarm in your circle" : "Send to your circle"}${state.looking_around ? " (pretend)" : ""}`;
+  // What goes out with a call for help, or without words, is on the button: so that nobody sends it by mistake.
+  const named = quickLabel && (wordless || quickLabel === "help") ? `Send “${SIGNS[quickLabel][0]}”` : "";
+  $("tell-send").textContent = `${named || "Send to your circle"}${state.looking_around ? " (pretend)" : ""}`;
+  if (tellLoud) $("tell-send").append(soundMark());
   $("tell-sent").hidden = !told;
   if (told) $("tell-sent").replaceChildren(`Sent to ${told.title}. ${ADVANCED ? "The lights show who got it. " : "The ring shows who got it. "}`, ...(told.to ? [make("button", { type: "button", className: "plain", textContent: "Open the chat", onclick: () => openChat(told.to) })] : []));
 }
@@ -163,9 +178,8 @@ async function sendTell(event) {
     tellId = null;
     told = { to: ids.length === 1 ? ids[0] : null, title };
     refreshCircles(0);
-    if (quickLabel === "help") quickLabel = "";
-    localStorage.setItem("last label", quickLabel);
-    chosenLabel = tellLoud = false;
+    quickLabel = "";
+    tellLoud = false;
     if (tellPlace === "exact") tellPlace = localStorage.getItem("tell place") ?? "";
     $("tell-text").value = "";
     $("my-circle").classList.remove("writing");
@@ -178,10 +192,6 @@ async function sendTell(event) {
 }
 
 function startTell() {
-  $("tell-label").onclick = () => {
-    $("tell-labels").hidden = !$("tell-labels").hidden;
-    drawLabels();
-  };
   $("tell-place").oninput = (event) => {
     event.stopPropagation();
     if ($("tell-place").value === "add") {
@@ -192,8 +202,10 @@ function startTell() {
     if (tellPlace !== "exact") localStorage.setItem("tell place", tellPlace);
     fitTell();
   };
-  $("tell-loud").querySelector("input").oninput = (event) => { // before the form hears of it, which draws it again
-    tellLoud = event.target.checked;
+  $("tell-loud").onclick = () => {
+    tellLoud = !tellLoud;
+    told = null;
+    fitTell();
   };
   $("tell-cancel").onclick = stopWriting;
   $("tell").onsubmit = sendTell;

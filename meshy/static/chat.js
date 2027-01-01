@@ -20,8 +20,7 @@ function drawChatFrame() {
   const person = c.kind === "dm" && contactBy(c.public_key);
   $("chat-title").textContent = c.title;
   const group = c.active && c.channel_kind === "private";
-  $("chat-title").classList.toggle("only-heard", Boolean(person || group)); // a button shows it
-  $("open-group").hidden = !group;
+  $("chat-title").classList.toggle("only-heard", Boolean(person)); // a button shows it
   if ($("show-group").hidden && group) countGroup();
   if (chatGroupsOf !== c.id) {
     chatGroupsOf = c.id;
@@ -30,8 +29,6 @@ function drawChatFrame() {
     drawChatGroups();
   }
   $("show-group").hidden = !group;
-  $("open-group").firstElementChild.textContent = c.title;
-  $("open-group").ariaLabel = `${c.title}. People in this group`;
   $("edit-name").hidden = !person || !$("name-edit").hidden;
   $("edit-name").replaceChildren(...nameWithPencil(c.title));
   $("edit-name").ariaLabel = `${c.title}. Change name`;
@@ -44,9 +41,9 @@ function drawChatFrame() {
   $("chat-about").textContent = c.device ? `${c.device === "room" ? "Room" : "Sensor"} · ${device ? deviceWords(device) : "no longer in your contacts"}` : c.kind === "dm" ? (c.radio_name && c.radio_name !== c.title ? `Radio name: ${c.radio_name}` : "Direct message") : c.active ? about[c.channel_kind] : `You left this ${groupWord(c)}`;
   $("open-channel").hidden = c.device ? !device : c.kind === "channel" ? false : !c.can_send;
   $("device-login").hidden = !device || device.kind !== "room" || c.can_send;
-  $("composer").hidden = !c.can_send;
-  $("read-only").hidden = c.can_send;
-  $("read-only").textContent = c.device ? (!device ? "Your radio no longer knows it." : c.device === "sensor" ? "Its alerts appear here. You can’t write to a sensor." : device.logged_in_at ? "This room lets you read, but not write." : "Log in to read and write here.") : c.kind === "dm" ? "This person is not in your contacts, so you can’t write to them. Add them under People." : `You left this ${groupWord(c)}. Its history is kept here.`;
+  $("composer").hidden = offline || !c.can_send;
+  $("read-only").hidden = !offline && c.can_send;
+  $("read-only").textContent = offline ? `You are offline. This is how it was ${since(offlineCopy.at)}.` : c.device ? (!device ? "Your radio no longer knows it." : c.device === "sensor" ? "Its alerts appear here. You can’t write to a sensor." : device.logged_in_at ? "This room lets you read, but not write." : "Log in to read and write here.") : c.kind === "dm" ? "This person is not in your contacts, so you can’t write to them. Add them under People." : `You left this ${groupWord(c)}. Its history is kept here.`;
   fitText();
 }
 
@@ -112,11 +109,20 @@ function addMessages(messages) {
   countGroup(); // it may be from a new name
   if (atEnd) {
     $("messages").append(...messageRows(messages));
+    hushOlder();
     messagesDrawn();
   } else drawMessages();
   if (follow) toBottom();
   else $("new-below").hidden = false;
   markRead();
+}
+
+/** "Got it" is below the newest: where it was before, it steps back. */
+function hushOlder() {
+  for (const row of $("messages").querySelectorAll(".message.in")) {
+    const m = shown.get(Number(row.dataset.id));
+    if (m) row.querySelector(".got-it:not(.aside, .heard-by)")?.classList.toggle("hushed", !isGotInSight(m));
+  }
 }
 
 let drawnTo = { day: "", lined: false }; // where the rows end: the last day, and whether "New" is above
@@ -166,13 +172,51 @@ function messagesDrawn() {
   markShown();
 }
 
+// What Meshy draws in another way than it was sent. Everybody else reads only the words, so each of
+// these can be seen as them, too (the owner's wish).
+const asText = new Set(); // the messages that are shown as they were sent
+
+/** Whether Meshy made something of it: a card, a label, or only the name of who wrote it. */
+function drawnAs(m) {
+  if (m.invite || m.service || m.receipt || readHello(m.text) || sharedContact(m.text)) return "card";
+  const { writer, words } = writerOf(m.text);
+  const { label, loud } = labelOf(words);
+  return label || loud ? "label" : writer ? "name" : "";
+}
+
+/** The words that were sent. Of an invitation Meshy does not show the key. */
+const sentText = (m) => (m.invite ? m.text.replace(/meshcore:\/\/\S+/i, "[a link with the key of the group]") : m.text);
+
+/** A small pigeon at the end of the line below a message: Meshy drew this. Pressing it shows the words.
+ *  With only a name it stays out of sight until one points at the message or presses it. */
+function drawnMark(m) {
+  const how = drawnAs(m);
+  if (!how) return [];
+  const button = pigeonSwitch(asText.has(m.id), `view ${m.id}`, () => {
+    if (!asText.delete(m.id)) asText.add(m.id);
+    drawPicked(); // in place, with the focus kept
+  });
+  button.classList.toggle("hushed", how === "name" && !asText.has(m.id) && pressedMessage !== m.id);
+  return [button];
+}
+
+/** From how Meshy draws something to what was sent, and back. Also for what one is writing (tell.js). */
+function pigeonSwitch(text, focus, onclick) {
+  const words = text ? "This is what was sent. Show it as Meshy draws it" : "Drawn by Meshy. View as text";
+  return make("button", { type: "button", className: `drawn${text ? " as-sent" : ""}`, title: words, ariaLabel: words, ariaPressed: String(text), data: { focus }, onclick }, draw("svg", { viewBox: "0 0 132 100", "aria-hidden": "true" }, draw("use", { href: "#pigeon" })), ...(text ? ["As sent"] : []));
+}
+
+/** What a card is, with its picture. */
+const cardKind = (path, words) => make("small", { className: "card-kind" }, lineIcon(path), words);
+
 function drawMessage(m, channel, room) {
   const row = make("li", { className: `message ${m.direction}`, data: { id: String(m.id) } });
   if (m.direction === "in" && (channel || room)) {
     const name = m.sender_name;
     row.append(make("p", { className: "sender" }, ...(name && channel ? [linkButton(who(name), "Who is this?", () => showMention(name)), ...whoParts(name).slice(1)] : withRadio(name || "Unknown", m.signed))));
   }
-  const plain = !m.invite && !m.service && !m.receipt;
+  const raw = asText.has(m.id);
+  const plain = !raw && !m.invite && !m.service && !m.receipt;
   const { writer, words } = plain ? writerOf(m.text) : { writer: "", words: m.text };
   // Several people can write with one radio: the name is beside that of the radio.
   if (writer && row.firstChild) row.firstChild.append(` (${writer})`);
@@ -180,9 +224,9 @@ function drawMessage(m, channel, room) {
   const said = plain ? labelOf(words) : { label: "", rest: words };
   row.classList.toggle("picked", confirming.has(m.id));
   row.classList.toggle("spotlit", Boolean(spotlight) && isFrom(m, spotlight));
-  row.append(...(m.invite ? inviteCard(m) : m.service && !asText.has(m.id) ? [chatReport(m)] : m.receipt ? [receiptNote(m)] : readHello(m.text) ? [helloCard(m)] : sharedContact(m.text) ? [contactCard(sharedContact(m.text), m.direction === "out")] : [make("div", { className: "bubble" }, ...quoteOf(m), ...labelParts(said), ...richText(asText.has(m.id) ? m.text : said.rest))]));
+  row.append(...(raw ? [make("div", { className: "bubble as-sent", textContent: sentText(m) })] : m.invite ? inviteCard(m) : m.service ? [chatReport(m)] : m.receipt ? [receiptNote(m)] : readHello(m.text) ? [helloCard(m)] : sharedContact(m.text) ? [contactCard(sharedContact(m.text), m.direction === "out")] : [make("div", { className: "bubble" }, ...quoteOf(m), ...labelParts(said), ...typedWords(said, richText(said.rest)), ...spotMap(said.rest, m.id))]));
   const time = make("time", { textContent: clock(m.created_at) });
-  const meta = make("p", { className: "meta" }, m.direction === "in" ? make("span", { className: "heard-line" }, time, ...signalDetail(m)) : time);
+  const meta = make("p", { className: "meta" }, time, ...(m.direction === "in" ? signalDetail(m) : []));
   if (m.direction === "out") {
     // "Not confirmed" would be wrong for a channel, which never confirms.
     const label = m.status === "failed" && channel ? "Not sent" : room && m.status === "delivered" ? "Posted" : STATUS[m.status];
@@ -200,8 +244,11 @@ function drawMessage(m, channel, room) {
       meta.append(" · ", act("Cancel", () => api("DELETE", `/messages/${m.id}`)));
     }
   }
-  const receipts = [...(m.service ? [viewButton(m)] : []), ...receiptParts(m)];
-  row.append(meta, ...(receipts.length ? [make("div", { className: "receipts" }, ...receipts)] : []));
+  if (canConfirm(m) || drawnAs(m) === "name") row.onclick = (event) => event.target.closest(".bubble") && pressMessage(m, event);
+  const [got, below] = receiptParts(m);
+  meta.append(...got);
+  meta.append(...drawnMark(m));
+  row.append(meta, ...(below.length ? [make("div", { className: "receipts" }, ...below)] : []));
   return row;
 }
 
@@ -212,7 +259,7 @@ function inviteCard({ id, text, invite }) {
   const card = make(
     "div",
     { className: "bubble invite" },
-    make("small", { textContent: `Invitation to a ${groupWord(invite)}` }),
+    cardKind("M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20a6.5 6.5 0 0 1 13 0M19 8v6M16 11h6", `Invitation to a ${groupWord(invite)}`),
     make("b", { textContent: invite.name }),
   );
   if (invite.region) card.append(make("small", { textContent: REGION }));
@@ -308,7 +355,7 @@ function fitText() {
   $("counter").textContent = left < 0 ? `${-left} over the limit` : `${left} left`;
   $("counter").classList.toggle("over", left < 0);
   warnOfAlarm($("send-alarm"), $("send"), Boolean(state) && isLoud(box.value), isMine(current));
-  $("send").ariaLabel = $("send").title = $("send").classList.contains("sounds-alarm") ? "Send, and sound the alarm" : "Send";
+  $("send").ariaLabel = $("send").title = $("send").classList.contains("with-sound") ? "Send, and play a sound" : "Send";
   $("send").disabled = sending || left < 0 || !box.value.trim();
   if (follow) $("scroll").scrollTop = $("scroll").scrollHeight;
 }

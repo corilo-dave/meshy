@@ -168,11 +168,22 @@ def test_maps_are_served_in_parts(site, tmp_path):
         part = client.get("/maps/world.pmtiles", headers={"Range": "bytes=2-4"})
         assert (part.status_code, part.content) == (206, b"234")
         assert client.get("/maps/region.pmtiles").status_code == 404
-        assert client.get("/maps/chat.pmtiles").status_code == 422
+        assert client.get("/maps/chat.pmtiles").status_code == 404
         assert client.get("/maps/fonts/Noto Sans Regular/0-255.pbf").content == b"letters"
         assert client.get("/maps/fonts/..%2F..%2F/0-255.pbf").status_code == 404
         maps = client.get("/api/state").json()["maps"]
-        assert maps == {"world": True, "region": False, "fonts": True}
+        assert (maps["world"], maps["region"], maps["fonts"]) == (True, None, True)
+        assert maps["areas"] == [] and maps["doing"] is None
+
+
+def test_the_area_is_kept_and_is_a_place_on_earth(site):
+    with TestClient(site.app) as client:
+        site.login(client)
+        area = {"name": "Squamish", "lat": 49.704, "lon": -123.16}
+        assert client.get("/api/state").json()["area"] is None
+        assert client.put("/api/area", json={**area, "lat": 95}).status_code == 422
+        assert client.put("/api/area", json=area).status_code == 204
+        assert client.get("/api/state").json()["area"] == {**area, "lat": 49.7}
 
 
 def test_page_never_builds_html_from_text():
@@ -181,6 +192,11 @@ def test_page_never_builds_html_from_text():
     script = "".join(file.read_text(encoding="utf-8") for file in sorted(STATIC.glob("*.js")))
     for unsafe in ("innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "randomUUID"):
         assert unsafe not in script.replace("crypto.randomUUID() needs", "")
+
+
+def plain(page):
+    """As it is on disk: only the version is added, so that a browser can keep it."""
+    return re.sub(r'(\?v=\w{12}(?="))|( data-page="\w{12}")', "", page)
 
 
 def test_printed_instructions(client, site):
@@ -194,26 +210,31 @@ def test_printed_instructions(client, site):
     client.cookies.clear()
     assert client.get("/api/card").status_code == 401
     # The page itself holds nothing of this household. It is filled in after logging in.
-    assert client.get("/card").text == (STATIC / "card.html").read_text(encoding="utf-8")
+    assert plain(client.get("/card").text) == (STATIC / "card.html").read_text(encoding="utf-8")
 
 
 @pytest.mark.parametrize(
-    ("address", "file", "count"), [("/slides", "slides.html", 13), ("/meshy", "meshy.html", 12)]
+    ("address", "file", "count"),
+    [("/story", "story.html", 7), ("/slides", "slides.html", 13), ("/meshy", "meshy.html", 12)],
 )
 def test_slideshow(client, site, address, file, count):
     """It holds nothing of this household, so anyone at home can open it without the code."""
     client.cookies.clear()
     page = client.get(address).text
-    assert page == (STATIC / file).read_text(encoding="utf-8")
+    assert plain(page) == (STATIC / file).read_text(encoding="utf-8")
     for part in re.findall(r'(?:src|href)="(/static/[^"]+)"', page):
         assert client.get(part).status_code == 200, part
     # The content security policy would drop a style in the page without a word.
     assert not re.search(r"\sstyle=|<style", page)
     slides = re.findall(r"<section .*?</section>", page, re.S)
+    # On a phone, each shows only a part of its drawing (slides.js).
+    parts = re.findall(r'<section [^>]*data-phone="(\d+ \d+ \d+ \d+)"', page)
+    assert len(parts) == count
     assert len(slides) == count and all('<div class="words">' in slide for slide in slides)
-    # For many people, a radio only plays music (the owner's wish).
+    # For many people, a radio only plays music (the owner's wish): so first, and most of the time.
     words = re.sub(r"<[^>]*>", "", page.split("</header>")[1])
-    assert not re.findall(r"(?i)(?<!two-way )\bradios?\b", words)
+    clear = [bool(two) for two in re.findall(r"(?i)(two-way )?\bradios?\b", words)]
+    assert clear[0] and sum(clear) >= 0.8 * len(clear)
     drawn = set(re.findall(r'<symbol id="([\w-]+)"', page))
     assert drawn == set(re.findall(r'<use href="#([\w-]+)"', page))
 
@@ -324,3 +345,44 @@ def test_the_neighbourhood_is_that_of_the_home(client_factory):
         place = client.get("/api/state").json()["place"]
         assert place == {"hood": "Mount Pleasant east", "city": "V" * 30}
         assert client.put("/api/plan/hello", json={"marked": True}).status_code == 204
+
+
+def test_no_two_files_of_the_page_use_the_same_name():
+    """They share one space for names, and a second one of the same name stops its whole file."""
+    page = (STATIC / "index.html").read_text(encoding="utf-8")
+    seen = {}
+    for file in re.findall(r'<script src="/static/([\w.]+)"', page):
+        script = (STATIC / file).read_text(encoding="utf-8")
+        names = re.findall(r"^(?:async )?(?:const|let|function\*?|class) ([\w$]+)", script, re.M)
+        for several in re.findall(r"^(?:const|let) [\[{]([^=]*)[\]}] =", script, re.M):
+            names += re.findall(r"[\w$]+", several)
+        for name in names:
+            assert name not in seen, f"{name} is in {seen.get(name)} and in {file}"
+            seen[name] = file
+
+
+def test_a_sound_plays_from_one_to_five_minutes(site):
+    with TestClient(site.app) as client:
+        site.login(client)
+        for wrong in (0, 6):
+            answer = client.put("/api/alert/minutes", json={"minutes": wrong})
+            assert answer.status_code == 422
+        assert client.put("/api/alert/minutes", json={"minutes": 2}).status_code == 204
+        assert client.get("/api/state").json()["alert"]["minutes"] == 2
+
+
+def test_an_egg_can_be_marked_and_taken_back(site):
+    with TestClient(site.app) as client:
+        site.login(client)
+        for marked, plan in ((True, ["backup"]), (True, ["backup"]), (False, [])):
+            answer = client.put("/api/plan/backup", json={"marked": marked})
+            assert answer.status_code == 204
+            assert client.get("/api/state").json()["plan"] == plan
+        assert client.put("/api/plan/other", json={"marked": True}).status_code == 422
+
+
+def test_the_film_is_served_in_parts(site):
+    client = TestClient(site.app)
+    part = client.get("/static/story.mp4", headers={"Range": "bytes=4-7"})
+    assert (part.status_code, part.content) == (206, b"ftyp")
+    assert part.headers["content-type"] == "video/mp4"

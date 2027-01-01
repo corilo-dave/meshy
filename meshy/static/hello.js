@@ -19,9 +19,10 @@ function placeFields() {
   const hood = field("Your neighbourhood", { value: state.place.hood, maxLength: 30, autocapitalize: "words" });
   const city = field("Your city or town", { value: state.place.city, maxLength: 30, autocapitalize: "words" });
   const save = async () => {
-    if (hood.input.value === state.place.hood && city.input.value === state.place.city) return;
-    await api("PUT", "/place", { hood: hood.input.value, city: city.input.value });
-    state.place = { hood: hood.input.value.trim(), city: city.input.value.trim() };
+    const wanted = { hood: hood.input.value.trim(), city: city.input.value.trim() }; // now: one may type on meanwhile
+    if (wanted.hood === state.place.hood && wanted.city === state.place.city) return;
+    await api("PUT", "/place", wanted);
+    state.place = wanted;
   };
   return { hood, city, save };
 }
@@ -62,7 +63,7 @@ function helloCard(m) {
     else if (!contacts.length && found.length === 1) buttons.push(doing(make("button", { type: "button", className: "primary", textContent: "Add to my people" }), async () => added((await api("POST", "/contacts", { public_key: found[0].public_key })).person)));
   }
   return make("div", { className: "bubble invite hello-card" },
-    make("div", { className: "hello-who" }, badgeFor("people", name), make("div", {}, make("small", { textContent: m.direction === "out" ? "You said hello" : "Says hello" }), make("b", { textContent: name }), ...(place ? [make("span", { textContent: place })] : []))),
+    make("div", { className: "hello-who" }, badgeFor("people", name), make("div", {}, cardKind("M4 5h16v11.5H10L5.5 20v-3.5H4zM8 9.5h8M8 12.5h5", m.direction === "out" ? "You said hello" : "Says hello"), make("b", { textContent: name }), ...(place ? [make("span", { textContent: place })] : []))),
     ...(note ? [make("p", {}, ...richText(note))] : []), make("small", { textContent: `Radio ${radio}` }), ...buttons);
 }
 

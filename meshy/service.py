@@ -671,10 +671,18 @@ class ChatService:
             "active": bool(conversation["active"]),
             "can_send": bool(conversation["active"]) and known,
             "limit": TEXT_BYTES - used,
+            "mentioned": self._is_mentioned(conversation),
             "device": device,  # a "room" or "sensor", or None for a person or channel
             # Whether an invite to this group fits in one message
             "invite_fits": len(invite) <= TEXT_BYTES,
         }
+
+    def _is_mentioned(self, conversation: dict) -> bool:
+        """Whether something new there names this radio."""
+        if not conversation["unread"]:
+            return False
+        new = self.db.latest_incoming(conversation["id"], conversation["unread"])
+        return any(f"@[{self.name}]" in message["text"] for message in new)
 
     def conversations(self) -> list[dict]:
         return [self.describe(c) for c in self.db.conversations()]
@@ -836,6 +844,11 @@ class ChatService:
         if not message or not message["service"]:
             raise Refused("not_found", "That is not a report.", 404)
         self.db.hide_report(id)
+        self.publish("services", {})
+
+    def clear_removed(self, ids: list[int], cleared: bool) -> None:
+        """Off the list of the removed ones, or back on it. In the chat, the words stay."""
+        self.db.clear_reports(ids, cleared)
         self.publish("services", {})
 
     def unhide_report(self, id: int) -> None:

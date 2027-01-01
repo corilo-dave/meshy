@@ -24,6 +24,22 @@ function canConfirm(m) {
   return !isOpenChannel(c) || (m.got ?? []).length < ENOUGH;
 }
 
+/** Each one takes airtime, so it is only in sight where it helps (the owner's feedback): below a message
+ *  with a label, one that asks for it, and the newest, from where "Add all new" takes the others along.
+ *  For any other, one presses the message. */
+function isGotInSight(m) {
+  if (confirming.size || m.id === pressedMessage || PLEASE.test(m.text) || labelOf(writerOf(m.text).words).label) return true;
+  return ![...shown.values()].some((other_) => other_.id > m.id && other_.direction === "in" && !other_.receipt && !other_.service);
+}
+let pressedMessage = null;
+
+/** To press a message, and not a link in it or words that one marks. */
+function pressMessage(m, event) {
+  if (event.target.closest("a, button") || String(getSelection())) return;
+  pressedMessage = pressedMessage === m.id ? null : m.id;
+  drawPicked();
+}
+
 /** One that is shown with the messages it is about needs no line of its own. */
 const isQuietReceipt = (m) => m.receipt && !m.unknown && (m.direction === "in" || ["sent", "delivered"].includes(m.status));
 
@@ -33,7 +49,8 @@ function receiptNote(m) {
   return make("div", { className: "bubble bulletin-note", title: m.text }, tick(), make("span", { textContent: receiptWords(m) + (m.unknown ? ", of before Meshy kept them" : "") }));
 }
 
-/** Below a message: who got it, and the way to say that you did. */
+/** The way to say that one got it, for the line below a message, and what belongs under that: who did,
+ *  and how it arrived there. One that asks to be confirmed has its button there, where it stands out. */
 function receiptParts(m) {
   const parts = [];
   const names = (m.got ?? []).map((name) => who(name) || conversation()?.title || "someone");
@@ -43,17 +60,16 @@ function receiptParts(m) {
   if (canConfirm(m)) {
     const on = confirming.has(m.id);
     const asked = PLEASE.test(m.text);
-    const button = make("button", { type: "button", className: `got-it${asked ? " asked" : ""}`, ariaPressed: String(on), data: { focus: `got ${m.id}` } }, tick(), on ? "Chosen" : "Got it");
+    const button = make("button", { type: "button", className: `got-it${asked ? " asked" : ""}${isGotInSight(m) ? "" : " hushed"}`, ariaPressed: String(on), data: { focus: `got ${m.id}` } }, tick(), on ? "Chosen" : "Got it");
     button.onclick = () => {
       if (on) confirming.delete(m.id);
       else if (confirming.size >= MOST_PICKED) return toast(`At most ${MOST_PICKED} at once.`);
       else confirming.add(m.id);
       drawPicked();
     };
-    parts.push(button);
+    return [asked ? [] : [button], [...parts, ...(asked ? [button] : []), ...telemetryParts(m)]];
   }
-  parts.push(...telemetryParts(m));
-  return parts;
+  return [[], [...parts, ...telemetryParts(m)]];
 }
 
 /** The repeaters that we heard passing on a message of ours. */
@@ -78,7 +94,7 @@ function gotPreview(text, chat, about, words) {
     make("div", {}, `In Meshy, ${about} shows: `, make("span", { className: "got" }, tick(), words)),
     make("div", { textContent: "Other apps show this message:" }),
     make("p", { className: "key", textContent: text }),
-    ...(/\(you are in my circle\) \[/.test(text) ? [make("small", { className: "quiet", textContent: "It also tells them that this chat is in your circle, so they know that their alarm sounds at your home." })] : []),
+    ...(/\(you are in my circle\) \[/.test(text) ? [make("small", { className: "quiet", textContent: "It also tells them that this chat is in your circle, so they know that they can play a sound in your home." })] : []),
     make("small", { className: "quiet", textContent: `${readers} Nothing is sent until you press Send.` }));
 }
 

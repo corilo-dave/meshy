@@ -12,7 +12,7 @@ function lights(circle) {
   const missing = inside.filter((p) => !got.includes(p)).map((p) => p.name);
   const words = !inside.length ? "Nobody heard here yet"
     : !waiting ? countWords(inside.length, "person", "people")
-    : missing.length ? `${got.length} of ${inside.length} got it. Not yet: ${listed.format(missing)}` : "Everyone got it";
+    : missing.length ? `${got.length} of ${inside.length} got it. Not yet: ${listed.format(missing)}` : `All ${inside.length} got it`;
   return make("span", { className: "lights", title: words, role: "img", ariaLabel: words },
     ...circle.people.slice(0, 24).map((p) => make("i", { className: !p.in ? "faint" : waiting && p.got ? "lit" : "" })),
     ...(waiting ? [make("small", { textContent: `${got.length}/${inside.length}` })] : []));
@@ -24,13 +24,13 @@ function chatRow(c) {
   const circle = circles.find((one) => one.id === c.id && c.channel_kind === "private");
   const row = make("button", { className: "conversation with-face", data: { focus: `chat ${c.id}` }, onclick: () => openChat(c.id) },
     faceOf(c),
-    make("span", { className: "name" }, ...withRadio(c.title, c.kind === "dm" ? c.radio_name : null), ...circleTag(isMine(c.id) || (c.kind === "dm" && inMyCircle(c.public_key)))),
+    make("span", { className: "name" }, ...withRadio(c.title, c.kind === "dm" ? c.radio_name : null)),
     make("span", { className: "when", textContent: when }),
     make("span", { className: "last", textContent: preview(c) }), ...unreadBadge(c), ...(circle ? [lights(circle)] : []));
   row.classList.toggle("unread", c.unread > 0);
   row.classList.toggle("current", c.id === current);
   row.classList.toggle("left", !c.active);
-  return make("li", {}, row);
+  return make("li", {}, row, ...circleMark(isMine(c.id) || (c.kind === "dm" && inMyCircle(c.public_key))));
 }
 
 function unreadBadge(c) {
@@ -39,7 +39,8 @@ function unreadBadge(c) {
   return [make("span", { className: "badge", textContent: count, ariaLabel: `${count} unread` })];
 }
 
-/** What is new comes first, whatever it is. Everything is also in its own part. */
+/** What is new from one's own people comes first: in private, in a group, and wherever one was
+ *  mentioned (the owner's feedback). Everything is also in its own part, where an open channel has its count. */
 function drawSide() {
   const focused = focusedIn($("side-list"));
   const active = state.conversations.filter((c) => c.active);
@@ -47,7 +48,7 @@ function drawSide() {
     $(`${name}-list`).replaceChildren(...rows.map(chatRow));
     countFold(name, rows.length, always);
   };
-  const fresh = active.filter((c) => c.unread);
+  const fresh = active.filter((c) => c.unread && (c.mentioned || !(isOpenChannel(c) || c.device)));
   $("new-part").hidden = !fresh.length;
   $("new-list").replaceChildren(...fresh.map(chatRow));
   fill("groups", active.filter((c) => c.channel_kind === "private").sort((a, b) => isMine(b.id) - isMine(a.id)));

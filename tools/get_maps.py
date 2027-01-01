@@ -1,6 +1,7 @@
-"""Downloads the maps that Meshy shows without the internet. Run once, while online:
+"""Downloads a map for a place that has no ready-made one. Most people never need this: in Meshy,
+*Settings*, *Your area and maps* does it (meshy/maps.py). Run once, while online:
 
-    python -m tools.get_maps
+    python -m tools.get_maps --box west,south,east,north
 
 It takes about 500 MB: the whole world in little detail, and one region in full. Give
 --box for another region. The files go in data/maps. Copy that folder to use them on

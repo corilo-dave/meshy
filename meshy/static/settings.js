@@ -28,8 +28,7 @@ function drawSettings() {
   const back = { from: () => openPage("settings") };
   $("settings-body").replaceChildren(make("div", {},
     card("Set up",
-      choice("Set up and share", "Your emergency plan, and bringing others in", () => showGuide("plan", back)),
-      choice("Change or remove something", "Names, people, groups, radios, and how Meshy looks", () => showGuide("change", back))),
+      choice("Set up and share", "Your nest, and bringing others in", () => showGuide("plan", back))),
     // What is done once is under "Set up and share" (the plan, in guide.js), and only there.
     ...(ADVANCED ? [] : [card("Your radio", none
       ? choice("Connect your radio", radioWords, () => showGuide("radio"))
@@ -38,7 +37,8 @@ function drawSettings() {
     ...(ADVANCED ? [] : [card("People", avatarChoice())]),
     card("Alerts", ...alarmSettings(), ...(ADVANCED ? [gotIt] : [])),
     card("At home",
-      ...(canInstall ? [choice("Add Meshy to this phone", "Puts an icon on its home screen", showInstall)] : []),
+      ...(state.looking_around ? [] : [choice("Your area and maps", areaWords(), () => showArea())]),
+      ...(canInstall ? [choice("Install as an app", "An icon on this phone’s home screen, which also opens without the computer", showInstall)] : []),
       choice("Connect a phone", "Shows a code for its camera", showConnectPhone),
       ...(state.awake.can ? [settingSwitch("Keep the computer awake", awakeWords(), state.awake.wanted, (on) => api("PUT", "/awake", { marked: on }).catch((error) => toast(error.message)))] : [])),
     quiet(ADVANCED ? "The sun or moon changes the colours, and the pigeon with the headset leads back to the basic screen. Both only on this device." : "The sun or moon changes the colours, and the pigeon leads to the advanced screen. Both only on this device."),
@@ -105,7 +105,7 @@ function drawUpdate() {
     make("p", {}, "Version ", make("b", { textContent: version }), ` ${back ? "is older than yours" : "is ready"}. You have ${state.version}.`),
     ...(back ? [make("p", { className: "warning", textContent: "It is better to wait for the next release, if nothing is wrong. An older version may not understand everything that the preview saved." }), quiet("Your messages are copied first, into the folder data, before-update.")]
       : /^Preview/.test(version) ? [quiet("This is a preview: it can be half finished.")] : []),
-    quiet("It downloads about 20 MB, so do it while there is internet. Meshy is away for a minute or two. Messages wait on the radio meanwhile. Your messages and settings stay, and if the new version does not start, the old one comes back."),
+    quiet(`It downloads ${state.update.bytes ? megabytes(state.update.bytes) : "some 20 to 50 MB"}, so do it while there is internet. Meshy is away for a minute or two. Messages wait on the radio meanwhile. Your messages and settings stay, and if the new version does not start, the old one comes back.`),
     ...(problem ? [make("p", { className: "warning", textContent: problem })] : []),
     doing(make("button", { type: "button", className: "primary", textContent: back ? "Go back to it" : "Update now" }), () => api("POST", back ? "/update/back" : "/update")),
   );
@@ -114,8 +114,8 @@ function drawUpdate() {
 /** Say only what is so: on battery, Windows does as it likes. */
 function awakeWords() {
   const { wanted, plugged_in: plugged, holding } = state.awake;
-  if (!plugged) return "It is on battery now, so Windows can put it to sleep, and then no alarm sounds. Plug it in";
-  if (!wanted) return "When it sleeps, no message comes in and no alarm sounds";
+  if (!plugged) return "It is on battery now, so Windows can put it to sleep, and then no message comes in. Plug it in";
+  if (!wanted) return "When it sleeps, no message comes in";
   return holding ? "It stays awake while it is plugged in and Meshy runs. The screen can still turn off" : "Windows did not agree. Turn off sleep in the settings of Windows";
 }
 
@@ -128,11 +128,11 @@ const showShareMeshy = () => showMe("meshy");
 
 function shareMeshyParts() {
   return [
-    make("p", { textContent: "Meshy is free. Each household needs its own computer with Windows and its own two-way radio. This page has the download, and the steps:" }),
+    make("p", { textContent: "Meshy is free. Each household needs its own computer, with Windows or Linux, and its own two-way radio. This page has the download, and the steps:" }),
     qrPicture(DOWNLOAD, "QR code of the download page"),
     ...linkRows(DOWNLOAD),
-    make("p", {}, make("b", { textContent: "Before extracting the ZIP: " }), "right-click it, choose Properties, tick Unblock and press OK. Otherwise Windows can refuse to start Meshy."),
-    quiet("Do it while there is internet. For later, keep the downloaded ZIP file on a USB stick: it works without internet."),
+    make("p", {}, make("b", { textContent: "On Windows: " }), "open Meshy-Setup.exe. Windows warns, because it doesn’t know Meshy. Press More info, then Run anyway."),
+    quiet("Do it while there is internet. For later, keep the downloaded file on a USB stick: it works without internet."),
     make("p", { className: "warning", textContent: "Don’t give anyone your own Meshy folder. It holds your messages and your access code." }),
   ];
 }

@@ -34,16 +34,18 @@ function inkOn(colour) {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.3 ? "#17130a" : "#ffffff";
 }
 
-const SIREN = "M6 18v-5a6 6 0 0 1 12 0v5M4 18h16v3H4zM12 2.5v1.5M4.5 5.5l1.2 1.2M19.5 5.5l-1.2 1.2M12 13v5";
-/** An alarm is rare and serious (the owner). It is an option for what goes to one's circle, whatever
- *  the label, and whoever starts one must see it before sending: one note and one red button, the
- *  same everywhere. Nobody else's alarm sounds, so elsewhere the note says that. */
+const SPEAKER = "M4 9.5v5h3.5L12 19V5L7.5 9.5zM15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11";
+/** A sound is a way to be noticed, and nothing to be afraid of (the owner): one small orange line, the
+ *  same everywhere, and its sign on the button. Nobody else's plays, so elsewhere the line says that. */
 function warnOfAlarm(note, button, loud, toCircle) {
   note.hidden = !loud;
-  note.classList.toggle("quieter", !toCircle);
-  if (loud) note.replaceChildren(lineIcon(SIREN), make("span", {}, bold(toCircle ? "This sounds an alarm" : "No alarm here"), toCircle ? "Loudly, for up to five minutes, in every home that gets it, has you in its circle, and has Meshy running." : "An alarm is only for your circle. If it cannot wait, write it there."));
-  button.classList.toggle("sounds-alarm", loud && toCircle);
+  if (loud) note.replaceChildren(make("span", { textContent: toCircle ? "Loud, in their homes. They may not hear it." : "A sound only plays in your circle." }), ...(toCircle ? [hearIt()] : []));
+  button.classList.toggle("with-sound", loud && toCircle);
 }
+/** What they would hear, for a few seconds and only here. Nothing is sent. */
+const hearIt = () => make("button", { type: "button", title: "Play it here for a few seconds. Nothing is sent", onclick: tryAlarm }, lineIcon(SPEAKER), "Hear it");
+/** Only the sign, in front of a message: words would take the place of what was said. */
+const soundMark = () => make("span", { className: "sound-mark", title: "With a sound", role: "img", ariaLabel: "With a sound" }, lineIcon(SPEAKER));
 /** The same reading as on the PC (signs.py), also of what is typed by hand. */
 const isLoud = (text) => labelOf(writerOf(text.trim()).words.replace(/^@\[[^\]\n]{1,40}\]\s*/, "")).loud;
 
@@ -56,8 +58,6 @@ function signChip(key) {
   return chip;
 }
 
-const alarmMark = (words) => make("span", { className: "alarm-mark" }, lineIcon(SIREN), words);
-
 /** The label at the start of a message, whether it is an alarm, and the words after it. */
 function labelOf(words) {
   const [all, word = "", loud = "", rest = ""] = /^\[([A-Z ]{2,10})?(!)?\](?:\s+([\s\S]*))?$/.exec(words) ?? [];
@@ -66,12 +66,16 @@ function labelOf(words) {
 }
 
 /** In front of the words of a message. */
-const labelParts = ({ label, loud }) => [...(label ? [signChip(label), " "] : []), ...(loud ? [alarmMark("Alarm"), " "] : [])];
+const labelParts = ({ label, loud }) => [...(loud ? [soundMark()] : []), ...(label ? [signChip(label), " "] : [])];
+
+/** The words that somebody typed beside a label, as from a typewriter: the label is drawn by Meshy, and
+ *  these are not (the owner's wish). Without a label they look as always. */
+const typedWords = ({ label, loud }, words) => (label || loud ? [make("span", { className: "typed" }, ...words)] : words);
 
 /** For a line in a list: "I'm OK: Home by six". */
 function labelInWords(words) {
   const { label, loud, rest } = labelOf(words);
-  const title = [loud ? "Alarm" : "", label ? SIGNS[label][0] : ""].filter(Boolean).join(", ");
+  const title = [label ? SIGNS[label][0] : "", loud ? (label ? "with a sound" : "With a sound") : ""].filter(Boolean).join(", ");
   return title ? `${title}${rest ? `: ${rest}` : ""}` : words;
 }
 
@@ -92,7 +96,6 @@ function drawSigns() {
   const focused = focusedIn(box);
   const save = (change) => saveSigns({ set: "own", labels, pins, ...change }).catch((error) => toast(error.message));
   const choose = (key) => {
-    if (key === "protest") return showProtest();
     if (key !== "own") saveSigns({ set: key, ...sets[key] }).catch((error) => toast(error.message));
   };
   const list = (title, about, options, chosen, name, fixed = []) => make("section", {}, make("h3", { textContent: `${title} (${chosen.length})` }), quiet(about),
@@ -105,27 +108,30 @@ function drawSigns() {
   box.replaceChildren(
     quiet("What everyone at home can choose from. You always see all of them, whoever sends them."),
     pickOne("Set", "sign-sets", Object.keys(SET_TITLES).filter((key) => key !== "own" || set === "own").map((key) => ({ key, words: SET_TITLES[key], content: SET_TITLES[key] })), set, choose),
+    // "Who is watching" is only in the protest set, so this stays when one changes that set.
+    ...(set === "protest" || (set === "own" && pins.includes("eye")) ? [protestCare()] : []),
     make("div", { className: "sign-lists" },
       list("On messages", "Few is best: one has to choose in a hurry.", Object.keys(words), labels, "labels", ["ok", "help"]),
       list("On bulletins", "The pins to choose from.", every, pins, "pins")));
   refocus(box, focused);
 }
 
-/** It is meant to be hard to end up here by accident. */
-function showProtest() {
-  const shares = state.radio.status === "connected" && state.radio.shares_position;
-  openSheet("Change to the protest set?",
-    quiet("It offers people, police, who is watching, ways out, medics and the air, to everyone at home. You still see every label and bulletin that others send."),
-    make("h3", { textContent: "Before you rely on it" }),
-    make("ul", { className: "steps" },
-      make("li", { textContent: "In an open channel, everyone can read what you write, police too. Use a private group, and only invite people you trust. Anyone in it can pass its key on." }),
-      make("li", { textContent: "While a radio sends, it can be located, whatever it says. Send little, and not from where you must not be found." }),
-      make("li", { textContent: "Your radio’s name goes with all you send. Give it one that does not point to you, and never write who somebody is." }),
-      make("li", { textContent: "Report what you see yourself, and give it a short time under More options: things change within the hour." })),
-    ...(shares ? [make("p", { className: "warning", textContent: "Your radio tells its position when it announces itself." }), other("Turn that off", () => changeRadio(activeRadio(), "position"))] : []),
-    doing(big("Change to Protest"), async () => {
-      await saveSigns({ set: "protest", ...state.signs.sets.protest });
-      showSigns();
-    }),
-    other("Keep it as it is", () => showSigns()));
+/** What matters at a protest, on the page itself as long as that set is chosen (the owner's wish: no
+ *  question in between). */
+function protestCare() {
+  const { radio } = state;
+  const point = (path, title, words) => make("li", {}, lineIcon(path), make("div", {}, bold(title), make("small", { textContent: words })));
+  const stop = async () => {
+    const [lat, lon] = radio.position;
+    await api("PUT", `/radios/${activeRadio().id}/position`, { lat, lon, share: false });
+    await reload();
+    drawSigns();
+  };
+  return make("section", { className: "care" }, make("h3", { textContent: "Stay safe at a protest" }),
+    make("ul", {},
+      point("M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3", "Use a private group", "Everyone can read an open channel, police too"),
+      point("M12 11v10M12 8.5v.01M8.5 12a5 5 0 1 1 7 0M5.5 15a9 9 0 1 1 13 0", "Send little", "A radio can be located while it sends"),
+      point("M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 20.5a7.5 7.5 0 0 1 15 0", "Name nobody", "Your radio’s name goes with all you send, so choose a neutral one"),
+      point("M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7.5V12l3 2", "Report what you see", "And give it a short time: things change within the hour")),
+    ...(radio.status === "connected" && radio.shares_position && radio.position ? [make("div", { className: "sound-note" }, make("span", { textContent: "Your radio shares its location when announcing." }), doing(make("button", { type: "button", textContent: "Turn off" }), stop))] : []));
 }

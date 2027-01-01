@@ -83,6 +83,7 @@ CREATE TABLE IF NOT EXISTS readings (
     channel INTEGER NOT NULL, type TEXT NOT NULL, value TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS hidden_reports (message_id INTEGER PRIMARY KEY);
+CREATE TABLE IF NOT EXISTS cleared_reports (message_id INTEGER PRIMARY KEY);
 CREATE TABLE IF NOT EXISTS automatic (
     id INTEGER PRIMARY KEY AUTOINCREMENT, public_key TEXT NOT NULL,
     conversation_id TEXT NOT NULL, place TEXT NOT NULL, every INTEGER NOT NULL,
@@ -565,7 +566,7 @@ class Database:
         """All that is known about a channel that was left."""
         inside = "(SELECT id FROM messages WHERE conversation_id = ?)"
         with self.sql:
-            for table in ("ack_codes", "hidden_reports", "passed_on"):
+            for table in ("ack_codes", "hidden_reports", "cleared_reports", "passed_on"):
                 self.sql.execute(f"DELETE FROM {table} WHERE message_id IN {inside}", (id,))
             for table in ("messages", "group_people", "group_names", "automatic"):
                 self.sql.execute(f"DELETE FROM {table} WHERE conversation_id = ?", (id,))
@@ -867,6 +868,17 @@ class Database:
     def hidden_reports(self) -> frozenset[int]:
         rows = self._all("SELECT message_id FROM hidden_reports")
         return frozenset(row["message_id"] for row in rows)
+
+    def cleared_reports(self) -> frozenset[int]:
+        rows = self._all("SELECT message_id FROM cleared_reports")
+        return frozenset(row["message_id"] for row in rows)
+
+    def clear_reports(self, ids: list[int], cleared: bool) -> None:
+        how = "INSERT OR IGNORE INTO cleared_reports VALUES (?)"
+        if not cleared:
+            how = "DELETE FROM cleared_reports WHERE message_id = ?"
+        with self.sql:
+            self.sql.executemany(how, [(id,) for id in ids])
 
     def unhide_report(self, message_id: int) -> None:
         self.sql.execute("DELETE FROM hidden_reports WHERE message_id = ?", (message_id,))

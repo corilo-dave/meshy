@@ -88,7 +88,7 @@ function drawPinned() {
     } }, reportIcon(s.kind, s.values), make("b", { textContent: pinTitle(s) }), make("small", { textContent: about }));
     tieToMap(head, () => (ADVANCED && s.position ? { report: s } : null));
     const item = make("section", { className: `pinned-one${s.kind === "alert" ? " alert" : ""}${on_ ? " open" : ""}` }, head);
-    if (on_) item.append(make("ul", { className: "services" }, reportRow(s, ADVANCED ? (before) => showBulletinForm({ ...before, fixed: true }) : null)));
+    if (on_) item.append(make("ul", { className: "services" }, reportRow(s, ADVANCED ? (before) => addBulletin({ ...before, fixed: true }) : null)));
     return item;
   }), ...(all.length > rows.length || (allPinned && all.length > FEW_PINNED + 1) ? [make("button", { type: "button", className: "plain", textContent: allPinned ? "Show fewer" : `Show all ${all.length} bulletins`, data: { focus: "all pins" }, onclick: () => {
     allPinned = !allPinned;

@@ -91,3 +91,18 @@ def test_help_works_offline():
         "http://192.168.",
         "http://10.",
     }
+
+
+def test_the_battery_of_a_linux_laptop(tmp_path):
+    def add(name, **about):
+        (tmp_path / name).mkdir()
+        for key, value in about.items():
+            (tmp_path / name / key).write_text(f"{value}\n")
+
+    add("AC", type="Mains", online=0)
+    add("hid-mouse", type="Battery", scope="Device", capacity=5, status="Discharging")
+    assert health.linux_power(tmp_path) is None
+    add("BAT0", type="Battery", capacity=71, status="Discharging")
+    assert health.linux_power(tmp_path) == {"plugged": False, "percent": 71}
+    (tmp_path / "AC" / "online").write_text("1")
+    assert health.linux_power(tmp_path) == {"plugged": True, "percent": 71}

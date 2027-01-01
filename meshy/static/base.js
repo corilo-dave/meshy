@@ -55,7 +55,9 @@ class Unreachable extends Error {
   }
 }
 
-async function api(method, path, body) {
+/** `really` also asks the PC while the page is offline. */
+async function api(method, path, body, really = false) {
+  if (offline && !really) return askCopy(method, path);
   let response;
   try {
     response = await fetch("/api" + path, {
@@ -299,12 +301,16 @@ let toastTimer = 0;
 function toast(text, label, action) {
   clearTimeout(toastTimer);
   const box = $("toast");
-  box.replaceChildren(make("span", { textContent: text }));
+  const saved = text.startsWith("Saved"); // with a tick, because nobody pressed a button for it
+  box.classList.toggle("saved", saved);
+  box.hidden = true; // so that a second one is seen to come
+  box.replaceChildren(...(saved ? [lineIcon("M5 12.5l4.5 4.5L19 7")] : []), make("span", { textContent: text }));
   if (label) {
     const button = make("button", { type: "button", className: "plain", textContent: label });
     button.onclick = () => action().catch((error) => toast(error.message));
     box.append(button);
   }
+  void box.offsetWidth;
   box.hidden = false;
   toastTimer = setTimeout(() => (box.hidden = true), label ? 10000 : 4000);
 }

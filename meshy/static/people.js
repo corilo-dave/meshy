@@ -74,7 +74,7 @@ function editChatName() {
   $("edit-name").hidden = true;
 }
 $("edit-name").onclick = editChatName;
-$("open-group").onclick = $("show-group").onclick = () => showGroup(conversation());
+$("show-group").onclick = () => showGroup(conversation());
 
 async function showNames(person, box) {
   const { changes } = await api("GET", `/contacts/${person.public_key}/names`).catch(() => ({ changes: [] }));
@@ -118,16 +118,16 @@ function personRow(p) {
     "button",
     { className: `conversation with-face${chat?.unread ? " unread" : ""}${chat && chat.id === current ? " current" : ""}`, data: { focus: `person ${p.public_key}` }, onclick: () => startDirect(p) },
     badgeFor("people", p.name || "?"),
-    make("span", { className: "name" }, ...withRadio(p.name || "No name", p.radio_name), ...circleTag(inMyCircle(p.public_key))),
+    make("span", { className: "name" }, ...withRadio(p.name || "No name", p.radio_name)),
     make("span", { className: "when" }, ...(p.hops === null || !ADVANCED ? [] : route(p.hops))),
     make("span", { className: `last${recent ? " recent" : ""}`, textContent: heardWords(p) }), ...unreadBadge(chat),
   );
   const about = aboutButton(p.name, () => showPerson(p));
   const edit = make("button", { type: "button", className: "icon edit", ariaLabel: `Change the name of ${p.name}`, title: "Change name" }, pencil());
-  const item = make("li", { className: "person" }, row, edit, about);
+  const item = make("li", { className: "person" }, row, edit, about, ...circleMark(inMyCircle(p.public_key)));
   edit.onclick = () => {
     const close = () => {
-      item.replaceChildren(row, edit, about);
+      item.replaceChildren(row, edit, about, ...circleMark(inMyCircle(p.public_key)));
       drawPeople();
     };
     item.replaceChildren(nameEditor(p, close));
@@ -158,8 +158,7 @@ function showPerson(p) {
   showNames(p, history);
   openSheet(
     "About this person",
-    ...pigeonCard(p.public_key.slice(0, 16), p.name, `${p.name}’s pigeon`, "Only for fun, and only on this device."),
-    name,
+    ...pigeonCard(p.public_key.slice(0, 16), p.name, name),
     make("h3", { textContent: "Why are they here?" }),
     quiet(why),
     make("h3", { textContent: "Are they there now?" }),

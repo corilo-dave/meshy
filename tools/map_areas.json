@@ -1,0 +1,14 @@
+[
+  {"id": "vancouver", "name": "Vancouver", "where": "British Columbia", "lat": 49.2, "lon": -122.9},
+  {"id": "victoria", "name": "Victoria and Nanaimo", "where": "British Columbia", "lat": 48.8, "lon": -123.8},
+  {"id": "kelowna", "name": "Kelowna and Kamloops", "where": "British Columbia", "lat": 50.2, "lon": -119.9},
+  {"id": "calgary", "name": "Calgary", "where": "Alberta", "lat": 51.05, "lon": -114.07},
+  {"id": "edmonton", "name": "Edmonton", "where": "Alberta", "lat": 53.55, "lon": -113.49},
+  {"id": "winnipeg", "name": "Winnipeg", "where": "Manitoba", "lat": 49.9, "lon": -97.14},
+  {"id": "toronto", "name": "Toronto", "where": "Ontario", "lat": 43.7, "lon": -79.4},
+  {"id": "ottawa", "name": "Ottawa", "where": "Ontario", "lat": 45.42, "lon": -75.7},
+  {"id": "montreal", "name": "Montreal", "where": "Quebec", "lat": 45.5, "lon": -73.6},
+  {"id": "halifax", "name": "Halifax", "where": "Nova Scotia", "lat": 44.65, "lon": -63.58},
+  {"id": "seattle", "name": "Seattle", "where": "Washington", "lat": 47.6, "lon": -122.3},
+  {"id": "portland", "name": "Portland", "where": "Oregon", "lat": 45.5, "lon": -122.7}
+]

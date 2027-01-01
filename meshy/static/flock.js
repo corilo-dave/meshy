@@ -1,7 +1,7 @@
 "use strict";
 
 // The two cards on top of the basic screen: practising is a flock of pigeons that one sends out,
-// and setting up is a nest with an egg for each part of the plan (the owner's idea). The words
+// and being ready is a nest with two eggs, and room for more (the owner's idea). The words
 // say the same without the pictures. Loaded before app.js, which provides the helpers used here.
 
 const FEATHERS = ["#9dbda4", "#b9a7c4", "#8fb3c4", "#d9b48f", "#a8b58a"];
@@ -19,8 +19,9 @@ function flockPicture(state_) {
   return sky(wire(), ...[0, 1, 2, 3, 4].map((n) => bird("sitting", 1 + n * 30.5, [34.6, 36.4, 37.2, 36.8, 35.2][n], 34, n, n === 3)));
 }
 
-// Where the eggs lie, and how they are turned: one for each part of the plan, as they fell.
-const EGGS = [[78, 30, -24], [101, 37, 18], [103, 59, 64], [84, 70, -40], [62, 64, 76], [56, 42, 32], [80, 50, -8]];
+// Where the eggs lie, how they are turned, and how large they are: first the two that it takes, and
+// then room for more.
+const EGGS = [[69, 49, -16, 1.3], [93, 51, 14, 1.3], [82, 27, 78, 0.95], [60, 72, 42, 0.95], [100, 75, -48, 0.95]];
 
 /** The twigs of the nest. Always the same ones, so that it does not change while one looks. */
 const twigs = (() => {
@@ -38,13 +39,17 @@ const twigs = (() => {
   });
 })();
 
-/** From above: an outline for each part of the plan, and an egg once it is done. */
-function nestPicture(done) {
-  const eggs = done.map((whole, i) => {
-    const [x, y, turned] = EGGS[i];
+/** From above: an outline for each of the two that are needed, and an egg once it is there. Only then
+ *  the nest shows that there is room for more. */
+function nestPicture() {
+  const ready = !eggsLeft().length;
+  const eggs = Object.keys(EGGS_OF).flatMap((part, i) => {
+    const whole = isDone[part]();
+    if (!whole && !ready && !(part in NEST)) return [];
+    const [x, y, turned, size] = EGGS[i];
     const shell = whole ? { fill: "#fff6df", stroke: "#c9a56a", "stroke-width": 1.3 } : { fill: "#fff6df", "fill-opacity": 0.1, stroke: "#fff6df", "stroke-opacity": 0.75, "stroke-width": 1.2, "stroke-dasharray": "2.6 2.6" };
     const speckles = whole ? [[-2.5, -3], [2.5, 1], [-1, 4.5]].map(([cx, cy]) => draw("circle", { cx, cy, r: 0.85, fill: "#c9a56a" })) : [];
-    return draw("g", { transform: `translate(${x} ${y}) rotate(${turned})` }, draw("ellipse", { rx: 8, ry: 10.5, ...shell }), ...speckles);
+    return [draw("g", { transform: `translate(${x} ${y}) rotate(${turned}) scale(${size})` }, draw("ellipse", { rx: 8, ry: 10.5, ...shell }), ...speckles)];
   });
   return picture(draw("ellipse", { cx: 80, cy: 50, rx: 50, ry: 45, fill: "#a5794f" }), draw("ellipse", { cx: 80, cy: 50, rx: 39, ry: 35, fill: "#6e4d31" }), ...twigs.map((one) => draw("path", one)), ...eggs);
 }
@@ -54,21 +59,21 @@ const homeCard = (className, image, title, words, onclick) => make("button", { t
 /** Never beside a call for help. While something is really going on, nothing asks for a practice. */
 function drawTwo() {
   const box = $("plain-two");
-  const { practice, active, people } = emergency;
+  const { practice, people } = emergency;
   box.hidden = noRadio() || people.some((p) => p.help);
   if (box.hidden) return;
   const last = practice.last_try;
   const out = last && !last.answer && now() - last.created_at < 2 * DAY;
   const { last_success: success, due } = practice;
-  const words = out ? `Sent ${since(last.created_at)}. Waiting for ${listed.format(last.parts.filter((one) => !one.answer).map((one) => one.to))}` : !success ? "Send a test message, to see that it finds your people" : due ? "It is time to try it again" : `It worked. Everyone answered ${since(success.at)}`;
+  const words = out ? `Sent ${since(last.created_at)}. Waiting for ${listed.format(last.parts.filter((one) => !one.answer).map((one) => one.to))}` : !success ? "Send a test message, to see that it finds your people" : due ? "It is time to try it again" : `It got through to every part of your circle ${since(success.at)}`;
   const focused = focusedIn(box);
   const cards = [];
-  if (myCircle().length) cards.push(homeCard(due && !out && !active ? "due" : "", flockPicture(out ? "out" : success && !due ? "home" : "wire"), "Practise", words, () => showGuide("practice", { from: showCircle })));
+  if (myCircle().length) cards.push(homeCard("", flockPicture(out ? "out" : success && !due ? "home" : "wire"), "Practise", words, () => showGuide("practice", { from: showCircle })));
   if (!state.looking_around) {
-    const left = planLeft();
-    const done = Object.keys(PLAN).map((part) => !left.includes(part));
-    const next = left.length && !state.plan.includes("rest") ? PLAN[left[0]][0].replace(/^(A|The|Your) /, (word) => word.toLowerCase()) : "";
-    cards.push(homeCard("", nestPicture(done), "Set up", left.length ? `${isReady() ? "You’re ready. " : ""}${7 - left.length} of 7 done${next ? `. Next: ${next}` : ""}` : "Your nest is ready. Bring others in", () => showGuide("plan", { from: showCircle })));
+    const [next] = eggsLeft();
+    const more = eggsLeft(MORE_EGGS).length;
+    const words_ = next ? `Next: ${NEST[next][0].replace(/^(A|Your) /, (word) => word.toLowerCase())}` : !more ? "You’re ready, and it is full" : state.plan.includes("rest") ? "You’re ready" : "You’re ready. There is room for more eggs";
+    cards.push(homeCard("", nestPicture(), "Your nest", words_, () => showGuide("plan", { from: showCircle })));
   }
   box.replaceChildren(...cards);
   refocus(box, focused);
