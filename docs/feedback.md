@@ -13,6 +13,27 @@ The owner’s feedback reaches the coding agent here, and the agent answers here
 - New feedback goes on top, as a new dated section. This file is public: no names, places,
   radio names, codes or keys.
 
+## 1 January 2027: writing to the circle, simple and clear
+
+The owner’s own words, from trying preview 138, summed up by the coding agent.
+
+1. The page for writing to the circle is “very busy, it needs to be simple and clear”.
+    - **Asked for:** the sound as an icon only, first in the message, then the label, then the words. Place and sound along the bottom of the message field, without extra text. No red: a sound “should not be severe”, so a small orange line, the icon on the button, and the button keeps its colour. Fewer colours. The line about 911 only says that this does not reach it.
+    - **Status:** done
+    - **Reply:** As asked. Whatever is chosen has one colour. What other apps show is folded away.
+2. In *Basic*, a place in a message opens as a map with a pin, inside the message.
+    - **Status:** done
+    - **Reply:** *Show on a map*, for coordinates in messages and bulletins. A neighbourhood in words has no point that Meshy knows, so it gets none.
+3. The name *My circle* at the top can be pressed, in place of *Change*.
+    - **Status:** done
+    - **Reply:** With a pencil beside it, like a name that one can edit.
+4. In the list, an icon instead of the words “My circle”, which leads to the circle.
+    - **Status:** done
+    - **Reply:** A small ring on the picture, at both levels.
+5. No orange highlight on the card *My circle*.
+    - **Status:** done
+    - **Reply:** Gone, also the border that only said which page is open. It still turns pink for something new. The card *Practise* is no longer orange either.
+
 ## 1 January 2027: “Mom” in the slideshows
 
 Written by Claude. The owner decided this while planning a film from the story slideshow. These files are yours to

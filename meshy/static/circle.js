@@ -315,11 +315,12 @@ function showCircleHelp() {
     ...part("What to agree on", "Ask the people in your group to add it to their circles too, and practise once in a while."),
     big("Choose who is in my circle", showTargets));
 }
-const circleTag = (on) => (on ? [make("span", { className: "circle-tag", textContent: "My circle" })] : []);
+/** On the picture of whoever is in one's circle. A button of its own, beside that of the row. */
+const circleMark = (on) => (on ? [make("button", { type: "button", className: "circle-mark", title: "In my circle. Press to open it", ariaLabel: "In my circle. Open it", onclick: showCircle }, lineIcon("M12 5a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM12 5v.01M5.9 15.5v.01M18.1 15.5v.01M12 12v.01"))] : []);
 
 /** `tell` is for one's own circle: its middle opens the form, and not a chat. A `still` one only shows
  *  who got it: in an open group, the message box and the list of people are beside it already. */
-function circlePicture(circle, tagged = false, tell = null, still = false) {
+function circlePicture(circle, tell = null, still = false) {
   const { id, title } = circle;
   const [state_, words] = middleWords(circle);
   const { points, waiting, complete } = pointsOf(circle);
@@ -338,7 +339,7 @@ function circlePicture(circle, tagged = false, tell = null, still = false) {
   });
   const press = still ? {} : { type: "button", ariaLabel: `${title}: ${words}. Write to everyone`, data: { focus: `circle ${id}` }, onclick: tell ?? (() => writeTo(id)) };
   box.append(make(still ? "div" : "button", { className: "middle", ...press },
-    ...circleTag(tagged), make("b", { textContent: id || offline ? title : "Tell all" }), make("span", { textContent: still && !circle.message ? "Shows who got your last message" : words }), ...(still && !complete ? [] : [lineIcon(complete ? "M5 12.5l4.5 4.5L19 7" : "M4 12 20 4l-5 16-3.5-6.5z")])));
+    make("b", { textContent: id || offline ? title : "Tell all" }), make("span", { textContent: still && !circle.message ? "Shows who got your last message" : words }), ...(still && !complete ? [] : [lineIcon(complete ? "M5 12.5l4.5 4.5L19 7" : "M4 12 20 4l-5 16-3.5-6.5z")])));
   return box;
 }
 
@@ -377,7 +378,7 @@ function drawChatCircle() {
     drawChatCircle();
   } });
   box.classList.toggle("folded", folded);
-  box.replaceChildren(...(folded ? [] : [circlePicture(calm, isMine(circle.id), null, true),
+  box.replaceChildren(...(folded ? [] : [circlePicture(calm, null, true),
     ...(message ? [make("p", { className: "last-told" }, `“${labelInWords(writerOf(message.text).words)}”`, make("small", { textContent: ago(message.at) }))] : [])]), fold);
   refocus(box, focused);
 }
@@ -409,7 +410,7 @@ function drawCircles() {
     const { message } = main;
     fill("main-circle", ...heading, ...askCards(), ...(offline ? [] : groupCards()),
       ...(message ? [make("p", { className: "last-told" }, `“${labelInWords(writerOf(message.text).words)}”`, make("small", { textContent: ago(message.at) }))] : ADVANCED ? [quiet("Nothing sent to them in the last three days.")] : []),
-      ...(ADVANCED ? [] : [make("div", { className: "circles one" }, circlePicture(main, false, () => startWriting()))]),
+      ...(ADVANCED ? [] : [make("div", { className: "circles one" }, circlePicture(main, () => startWriting()))]),
       make("div", { className: "write-tools" },
         make("button", { type: "button", className: "secondary write", textContent: "Write a message", data: { focus: "write" }, onclick: () => startWriting() })),
       ...(!ADVANCED && message?.status === "sent" && !pointsOf(main).complete ? [quiet("Dotted: somebody got it, but not everyone has answered. Solid: everyone Meshy knows of has.")] : []),

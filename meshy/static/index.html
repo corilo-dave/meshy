@@ -216,8 +216,7 @@
   <section id="plain-home" aria-labelledby="circle-title">
     <header>
       <button id="leave-circle" class="icon" aria-label="Back to the list"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
-      <h2 id="circle-title">My circle</h2>
-      <button id="change-circle" type="button" class="plain">Change</button>
+      <h2 id="circle-title"><button id="change-circle" type="button" class="edit-name" title="Choose who is in it" aria-label="My circle. Choose who is in it"><span>My circle</span><svg class="pencil" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4L16 5l3 3L8 19l-4 1zM13.5 7.5l3 3"/></svg></button></h2>
     </header>
     <div>
       <div id="my-circle">
@@ -233,15 +232,17 @@
               <div id="tell-quick" role="group" aria-label="Label for this message"></div>
               <div id="tell-labels" role="group" aria-label="More labels" hidden></div>
               <textarea id="tell-text" rows="4" aria-labelledby="tell-title" autocapitalize="sentences"></textarea>
+              <div id="tell-bar">
+                <label id="tell-place-row"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21c-4.5-5.5-7-8.7-7-11.5a7 7 0 1 1 14 0c0 2.8-2.5 6-7 11.5zM12 7a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z"/></svg><select id="tell-place" aria-label="My place"></select></label>
+                <button id="tell-loud" type="button" aria-pressed="false" title="In the homes that have you in their circle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 19V5L7.5 9.5zM15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/></svg>Play a sound</button>
+              </div>
             </div>
-            <label id="tell-place-row"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21c-4.5-5.5-7-8.7-7-11.5a7 7 0 1 1 14 0c0 2.8-2.5 6-7 11.5zM12 7a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z"/></svg><select id="tell-place" aria-label="My place"></select></label>
-            <label id="tell-loud" class="switch"><input type="checkbox"><span><b>Play a sound in their homes</b><small>It helps them notice your message. They may not hear it</small></span></label>
+            <p id="tell-alarm" class="sound-note" role="status" hidden></p>
             <div id="tell-preview" hidden>
-              <small>In Meshy, they see:</small><div id="tell-seen" class="sample-chat"></div>
-              <small>In other apps, they read:</small><p class="key"></p>
+              <small>They will see:</small><div id="tell-seen" class="sample-chat"></div>
+              <details><summary>In other apps</summary><p class="key"></p></details>
             </div>
-            <p id="tell-alarm" class="alarm-note" role="status" hidden></p>
-            <p id="tell-911" class="warning" hidden><b>This does not reach 911 or emergency responders.</b> If any phone works, call 911 first. Always make sure that your message was acknowledged.</p>
+            <p id="tell-911" class="quiet" hidden>This does not reach 911 or emergency responders.</p>
             <p id="tell-warning" class="quiet"></p>
             <p id="tell-left" class="quiet"></p>
             <p id="tell-error" class="error" role="alert"></p>
@@ -309,7 +310,7 @@
         <button id="clear-picked" type="button" class="icon" aria-label="Cancel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
       </div>
       <form id="composer">
-        <p id="send-alarm" class="alarm-note" role="status" hidden></p>
+        <p id="send-alarm" class="sound-note" role="status" hidden></p>
         <p id="send-error" class="error" role="alert"></p>
         <div class="row">
           <button id="add-bulletin" type="button" title="Send a bulletin: a name on a pin">
@@ -460,7 +461,7 @@
   <div class="primer">
     <p>A bulletin tells others what is happening, as a name on a pin: <i>Road closed</i>, <i>Free soup</i>, <i>Power is out</i>. In <i>Advanced</i>, tap the place, type the name, and send it. <i>Basic</i> lists them in words, with how far away they are. A colour, how far it reaches, how long it holds and more are there if you want them. <b>Bulletins are a feature of Meshy, not of MeshCore.</b> But each one travels as an ordinary message, so nobody is left out.</p>
     <h3>With Meshy</h3>
-    <p>They see it pinned at the top of the chat, on the map in <i>Advanced</i> and on the first screen in <i>Basic</i>, as it is now, until it ends or you remove it. When you update it, the chat says what changed, and <i>What changed</i> on the bulletin lists it all. If it goes to your circle, you can turn on <b>Play a sound in their homes</b>, which helps them notice it.</p>
+    <p>They see it pinned at the top of the chat, on the map in <i>Advanced</i> and on the first screen in <i>Basic</i>, as it is now, until it ends or you remove it. When you update it, the chat says what changed, and <i>What changed</i> on the bulletin lists it all. If it goes to your circle, you can turn on <b>Play a sound</b>, which helps them notice it.</p>
     <h3>With the MeshCore app, or anything else</h3>
     <p>They see a normal sentence in the chat:</p>
     <p class="key">NOTICE - Map pin: Road closed | 24h @49.281,-123.120</p>

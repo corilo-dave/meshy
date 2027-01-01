@@ -118,16 +118,16 @@ function personRow(p) {
     "button",
     { className: `conversation with-face${chat?.unread ? " unread" : ""}${chat && chat.id === current ? " current" : ""}`, data: { focus: `person ${p.public_key}` }, onclick: () => startDirect(p) },
     badgeFor("people", p.name || "?"),
-    make("span", { className: "name" }, ...withRadio(p.name || "No name", p.radio_name), ...circleTag(inMyCircle(p.public_key))),
+    make("span", { className: "name" }, ...withRadio(p.name || "No name", p.radio_name)),
     make("span", { className: "when" }, ...(p.hops === null || !ADVANCED ? [] : route(p.hops))),
     make("span", { className: `last${recent ? " recent" : ""}`, textContent: heardWords(p) }), ...unreadBadge(chat),
   );
   const about = aboutButton(p.name, () => showPerson(p));
   const edit = make("button", { type: "button", className: "icon edit", ariaLabel: `Change the name of ${p.name}`, title: "Change name" }, pencil());
-  const item = make("li", { className: "person" }, row, edit, about);
+  const item = make("li", { className: "person" }, row, edit, about, ...circleMark(inMyCircle(p.public_key)));
   edit.onclick = () => {
     const close = () => {
-      item.replaceChildren(row, edit, about);
+      item.replaceChildren(row, edit, about, ...circleMark(inMyCircle(p.public_key)));
       drawPeople();
     };
     item.replaceChildren(nameEditor(p, close));

@@ -186,7 +186,7 @@ function drawMessage(m, channel, room) {
   const said = plain ? labelOf(words) : { label: "", rest: words };
   row.classList.toggle("picked", confirming.has(m.id));
   row.classList.toggle("spotlit", Boolean(spotlight) && isFrom(m, spotlight));
-  row.append(...(m.invite ? inviteCard(m) : m.service && !asText.has(m.id) ? [chatReport(m)] : m.receipt ? [receiptNote(m)] : readHello(m.text) ? [helloCard(m)] : sharedContact(m.text) ? [contactCard(sharedContact(m.text), m.direction === "out")] : [make("div", { className: "bubble" }, ...quoteOf(m), ...labelParts(said), ...richText(asText.has(m.id) ? m.text : said.rest))]));
+  row.append(...(m.invite ? inviteCard(m) : m.service && !asText.has(m.id) ? [chatReport(m)] : m.receipt ? [receiptNote(m)] : readHello(m.text) ? [helloCard(m)] : sharedContact(m.text) ? [contactCard(sharedContact(m.text), m.direction === "out")] : [make("div", { className: "bubble" }, ...quoteOf(m), ...labelParts(said), ...richText(asText.has(m.id) ? m.text : said.rest), ...(plain ? spotMap(said.rest, m.id) : []))]));
   const time = make("time", { textContent: clock(m.created_at) });
   const meta = make("p", { className: "meta" }, time, ...(m.direction === "in" ? signalDetail(m) : []));
   if (m.direction === "out") {
@@ -317,7 +317,7 @@ function fitText() {
   $("counter").textContent = left < 0 ? `${-left} over the limit` : `${left} left`;
   $("counter").classList.toggle("over", left < 0);
   warnOfAlarm($("send-alarm"), $("send"), Boolean(state) && isLoud(box.value), isMine(current));
-  $("send").ariaLabel = $("send").title = $("send").classList.contains("sounds-alarm") ? "Send, and play a sound" : "Send";
+  $("send").ariaLabel = $("send").title = $("send").classList.contains("with-sound") ? "Send, and play a sound" : "Send";
   $("send").disabled = sending || left < 0 || !box.value.trim();
   if (follow) $("scroll").scrollTop = $("scroll").scrollHeight;
 }

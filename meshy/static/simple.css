@@ -96,10 +96,11 @@
 .ring .lit.some { stroke-width: 6; stroke-dasharray: .01 9; stroke-linecap: round; }
 .ring .faint { stroke-dasharray: 2 5; }
 .ring .face { width: 2.6rem; height: 2.6rem; margin: 0; font-size: 1.05rem; }
-.top-card.due { border-color: var(--due); }
 #app .top-card.new { border-color: var(--pink); background: var(--blush); }
 
 /* The page of my circle: a page of its own on a phone, and the main area on a wide screen */
+.offline #change-circle { pointer-events: none; }
+#change-circle { font: inherit; }
 #plain-home > header { position: sticky; top: 0; z-index: 2; }
 #plain-home h2 { flex: 1; }
 #my-circle { display: grid; gap: 1.3rem; }
@@ -114,7 +115,6 @@
 .home-card svg { width: 100%; max-width: 13rem; height: auto; margin: 0 auto .45rem; stroke: none; fill: none; overflow: visible; }
 .home-card b { font: 700 1.2rem/1.2 var(--label); }
 .home-card small { color: var(--quiet); font-size: .875rem; line-height: 1.35; }
-.home-card.due { background: var(--honey); }
 
 #my-circle h2 { margin: 0; font: 700 1.3rem/1.15 var(--label); }
 /* One large paper to write on, one button, and the rest in small */
@@ -125,12 +125,18 @@
 #tell-text { width: 100%; min-height: 6.5rem; padding: .9rem 1rem .3rem; border: 0; outline: 0; background: none; font-size: 1.125rem; line-height: 1.45; resize: vertical; }
 #tell-quick { display: flex; flex-wrap: wrap; gap: .4rem; padding: .6rem .7rem 0; }
 #tell-quick button { display: inline-flex; align-items: center; gap: .35rem; min-height: 2.75rem; padding: 0 .9rem 0 .7rem; border: 1.5px solid var(--edge); border-radius: var(--round-pill); color: var(--ink); font: 600 1rem/1.2 system-ui, sans-serif; }
+#tell-quick [aria-pressed=true] { border-color: var(--accent); background: var(--accent); color: var(--panel); }
 #tell-quick .more { padding: 0 .9rem; color: var(--accent); }
 #tell-quick svg { width: 1.2rem; height: 1.2rem; stroke-width: 2.2; }
-#tell-place-row { display: flex; align-items: center; gap: .3rem; justify-self: start; max-width: 100%; color: var(--accent); }
+#tell-bar { display: flex; align-items: center; justify-content: space-between; gap: .6rem; padding: 0 .7rem .3rem; }
+#tell-place-row { display: flex; align-items: center; gap: .2rem; min-width: 0; color: var(--quiet); }
+#tell-loud { flex: none; display: inline-flex; align-items: center; gap: .4rem; min-height: var(--tap); padding: 0 .6rem; border-radius: var(--round-pill); color: var(--quiet); font: 600 .9375rem/1.2 system-ui, sans-serif; }
+#tell-loud[aria-pressed=true] { color: var(--orange); }
+#tell-loud svg { width: 1.3rem; height: 1.3rem; }
 #tell-place-row svg { flex: none; width: 1.3rem; height: 1.3rem; }
-#tell-place { field-sizing: content; min-width: 0; max-width: 100%; min-height: var(--tap); padding: 0 .3rem; border: 0; border-radius: var(--round-pill); background-color: transparent; color: var(--accent); font-weight: 600; }
-#tell-seen { justify-items: start; margin: .2rem 0 .7rem; }
+#tell-place { field-sizing: content; min-width: 0; max-width: 100%; min-height: var(--tap); padding: 0 .3rem; border: 0; border-radius: var(--round-pill); background-color: transparent; color: inherit; font: 600 .9375rem/1.2 system-ui, sans-serif; text-overflow: ellipsis; }
+#tell-seen { justify-items: start; margin: .2rem 0 .4rem; }
+#tell-preview summary { color: var(--quiet); font-size: .875rem; cursor: pointer; }
 #tell-seen .sender { margin: 0 0 .15rem .3rem; color: var(--quiet); font-size: .875rem; }
 #tell-seen .bubble { width: fit-content; max-width: 100%; overflow-wrap: anywhere; }
 #tell-send { min-height: 3.2rem; font-size: 1.125rem; }
@@ -282,7 +288,7 @@
 
 /* Without the computer (offline.js): what needs it is gone */
 .kept-page { position: fixed; left: -2000px; top: 0; width: 800px; height: 600px; border: 0; visibility: hidden; }
-.offline :is(#plain-urgent, #plain-invites, #plain-news, #plain-rows, #plain-foot, #plain-two, #side-list, #side-equipment, #finder, #home-news, #home-body, #overview-state, #tell-box, #change-circle, #map, .write-tools, .ask-card, .me-row, .equipment-card, .sky-button, .last-told + .quiet) { display: none !important; }
+.offline :is(#plain-urgent, #plain-invites, #plain-news, #plain-rows, #plain-foot, #plain-two, #side-list, #side-equipment, #finder, #home-news, #home-body, #overview-state, #tell-box, #change-circle .pencil, #map, .write-tools, .ask-card, .me-row, .equipment-card, .sky-button, .last-told + .quiet) { display: none !important; }
 .offline #chat :is(#show-group, #open-filter, #chat-map, #open-channel, #chat-groups, #edit-name, #pinned, .got-it, .invite button, .act) { display: none !important; }
 .offline .pigeon-button { pointer-events: none; }
 .offline :is(#plain-cards, #cards) { grid-template-columns: minmax(0, 1fr); }
@@ -306,7 +312,7 @@
   #plain-home > header { padding-left: 1.25rem; }
   #leave-circle { display: none; }
   #app .top-card.me-row { box-shadow: none; }
-  :is(.on-me .top-card.me-row, #app:not(.chatting, .guiding, .setting, .homing, .reading, .on-page) .top-card.circle-card, .homing:not(.on-me) .top-card.equipment-card) { border-color: var(--accent); background: var(--raised); }
+  :is(.on-me .top-card.me-row, .homing:not(.on-me) .top-card.equipment-card) { border-color: var(--accent); background: var(--raised); }
   #guide-body { padding-top: 1.8rem; }
   #plain { border-right: 1px solid var(--line); }
 }
@@ -503,23 +509,18 @@ button:focus-visible > .face.bird::after { opacity: 1; }
 .my-pigeon .plain { min-height: 2.2rem; padding: 0; text-decoration: underline; text-underline-offset: .2em; }
 
 /* An alarm will sound: nothing else looks like this */
-.alarm-note:not([hidden]) { display: flex; align-items: center; gap: .8rem; padding: .7rem .9rem; border: 2px solid #c62f25; border-radius: var(--round); background: #fde7e4; color: #7d140e; font-size: .9375rem; line-height: 1.35; }
-.alarm-note svg { flex: none; width: 2rem; height: 2rem; stroke-width: 2; }
-.alarm-note b { display: block; font-size: 1.0625rem; }
-.alarm-note.quieter { border-color: var(--due); background: var(--honey); color: var(--warn); }
-[data-theme=dark] .alarm-note:not(.quieter) { background: #3d1512; color: #ffd5cf; }
-#composer .alarm-note { margin-bottom: .5rem; }
-#app .sounds-alarm:not(:disabled) { border-color: #a3231b; background: #c62f25; color: #fff; }
-.alarm-mark { display: inline-flex; align-items: center; gap: .25rem; margin-left: .4rem; color: var(--bad); font: 700 .8125rem/1.3 system-ui, sans-serif; }
-#tell-loud { display: flex; align-items: flex-start; }
-#tell-loud[hidden], .switch[hidden] { display: none !important; }
-.alarm-mark svg { flex: none; width: 1.05rem; height: 1.05rem; }
+.sound-note:not([hidden]) { display: flex; align-items: center; gap: .45rem; color: var(--orange); font-size: .9375rem; line-height: 1.35; }
+.sound-note svg, .sound-mark svg { flex: none; width: 1.15rem; height: 1.15rem; }
+#composer .sound-note { margin-bottom: .4rem; }
+.sound-mark { display: inline-flex; margin-right: .45rem; color: var(--orange); vertical-align: -.2em; }
+.primary .sound-mark { margin: 0 0 0 .55rem; color: inherit; }
+.switch[hidden] { display: none !important; }
 
-/* On the group that is one's circle, and on who belongs to it */
-.circle-tag { display: inline-block; margin-left: .45rem; padding: .05rem .45rem; border-radius: var(--round-pill); background: var(--sky); color: var(--ok); font: 700 .75rem/1.45 system-ui, sans-serif; vertical-align: .1em; }
-[data-theme=dark] .circle-tag { color: var(--good); }
-.middle .circle-tag { max-width: none; margin: 0; padding: 0 .4rem; background: var(--panel); color: var(--ok); font-size: clamp(.625rem, 4.6cqw, .8125rem); font-weight: 700; }
-[data-theme=dark] .middle .circle-tag { color: var(--good); }
+/* On the picture of whoever is in one's circle: it leads there */
+li:has(> .circle-mark) { position: relative; }
+.circle-mark { position: absolute; z-index: 1; left: 2.3rem; bottom: .25rem; display: grid; place-items: center; width: 1.9rem; height: 1.9rem; min-height: 0; padding: 0; border-radius: 50%; color: var(--good); }
+.circle-mark svg { box-sizing: content-box; width: 1.15rem; height: 1.15rem; padding: .12rem; border-radius: 50%; background: var(--panel); stroke-width: 2.2; }
+.circle-mark:hover svg { background: var(--sky); }
 
 /* Labels and pins (signs.js): a colour, a picture and a word */
 .sign { display: inline-flex; align-items: center; gap: .35rem; padding: .16rem .6rem .16rem .45rem; border-radius: var(--round-pill); font: 700 .875rem/1.3 system-ui, sans-serif; letter-spacing: 0; text-transform: none; white-space: nowrap; vertical-align: .05em; }
@@ -527,8 +528,7 @@ button:focus-visible > .face.bird::after { opacity: 1; }
 .sign.none { border: 1.5px solid var(--edge); padding: .1rem .7rem; }
 #tell-labels:not([hidden]) { display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: .5rem; padding: .7rem; border-bottom: 1px solid var(--line); }
 #tell-labels button { display: flex; align-items: center; gap: .6rem; min-width: 0; padding: .3rem .6rem .3rem .35rem; border: 1.5px solid var(--line); border-radius: .8rem; color: var(--ink); font: 600 1rem/1.2 system-ui, sans-serif; text-align: left; }
-#tell-labels i { flex: none; display: grid; place-items: center; width: 2.1rem; height: 2.1rem; border-radius: .55rem; background: var(--raised); }
-#tell-labels svg { width: 1.3rem; height: 1.3rem; stroke: currentColor; stroke-width: 2.2; }
+#tell-labels svg { flex: none; margin-left: .3rem; width: 1.3rem; height: 1.3rem; stroke: currentColor; stroke-width: 2.2; }
 .sign.on-dark { font-weight: 600; }
 .sign-page { display: grid; gap: 1rem; }
 .sign-sets { display: flex; gap: .5rem; }
@@ -561,3 +561,11 @@ button:focus-visible > .face.bird::after { opacity: 1; }
 .small-zoom { position: absolute; right: .5rem; top: .5rem; display: grid; gap: .4rem; }
 .small-zoom button { width: var(--tap); height: var(--tap); border: 1px solid var(--line); border-radius: .7rem; background: var(--panel); }
 .place-map > small { position: absolute; right: 0; bottom: 0; padding: .05rem .4rem; background: var(--veil); color: var(--quiet); font-size: .6875rem; pointer-events: none; }
+
+/* A place in a message, on a map inside its card (spotMap) */
+.spot { display: grid; gap: .4rem; }
+.spot > button { display: inline-flex; align-items: center; gap: .35rem; justify-self: start; min-height: var(--tap); padding: 0; color: var(--accent); font: 600 .9375rem/1.2 system-ui, sans-serif; }
+.spot > button svg { width: 1.2rem; height: 1.2rem; }
+.spot .place-map { width: min(22rem, 68vw); max-width: 100%; height: 12rem; }
+.spot small { color: var(--quiet); }
+.place-map > small { color: var(--quiet); }

@@ -6,6 +6,30 @@
 // With `free` it can be dragged from the start, and begins with the whole world (area.js).
 // Loaded before app.js, which provides the helpers used here.
 
+/** At the basic level, a place in a message opens as a map inside its card, with a pin (the owner's
+ *  wish). One at a time, and the same one while the messages are drawn again. `id` is the message. */
+let openSpot = null; // {key, map, close}
+function spotMap(text, id) {
+  const found = ADVANCED ? null : LINK_KINDS.place.exec(text);
+  const [lat, lon] = found?.[0].split(",").map(Number) ?? [];
+  if (!found || Math.abs(lat) > 85 || Math.abs(lon) > 180) return [];
+  const key = `${id} ${lat},${lon}`;
+  const box = make("div", { className: "spot" });
+  const draw_ = () => {
+    const open = openSpot?.key === key;
+    const button = make("button", { type: "button", ariaExpanded: String(open), data: { focus: `spot ${id}` }, onclick: () => {
+      const other_ = openSpot;
+      openSpot = open ? null : { key, map: placeMap([lat, lon], () => {}).box, close: draw_ };
+      if (other_ && other_.key !== key) other_.close();
+      draw_();
+    } }, lineIcon("M9 4 3.5 6.5v13L9 17l6 2.5 5.5-2.5V4L15 6.5zM9 4v13M15 6.5v13"), open ? "Hide the map" : "Show on a map");
+    if (open) openSpot.close = draw_;
+    box.replaceChildren(button, ...(open ? [openSpot.map, ...(me() ? [make("small", { textContent: capital(spotWords({ lat, lon })) })] : [])] : []));
+  };
+  draw_();
+  return [box];
+}
+
 let smallStreets = null; // one at a time: each holds a part of the graphics card
 
 /** {box, set(position), edit()}. `moved` is told the new place while one drags. */

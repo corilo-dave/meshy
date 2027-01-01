@@ -88,12 +88,12 @@ function plainRow(kind, item) {
     "button",
     { type: "button", className: `who${item.unread ? " unread" : ""}${item.id === current ? " current" : ""}`, data: { focus: item.id }, onclick: () => (item.person ? startDirect(item.person) : openChat(item.id)) },
     badgeFor(kind, item.name, kind === "groups" ? item.id : undefined),
-    make("b", {}, ...withRadio(kind === "channels" ? item.name.replace(/^#/, "") : item.name, item.radio), ...circleTag(kind === "people" ? inMyCircle(item.id.slice(3)) : isMine(item.id))),
+    make("b", {}, ...withRadio(kind === "channels" ? item.name.replace(/^#/, "") : item.name, item.radio)),
     make("small", { textContent: item.at ? (today ? clock(item.at) : dayName(item.at)) : "" }),
     make("span", { className: "news", textContent: item.text || "Say hello" }),
   );
   if (item.unread) button.append(make("i", { className: "new", ariaLabel: `${item.unread} new` }));
-  return make("li", {}, button);
+  return make("li", {}, button, ...circleMark(kind === "people" ? inMyCircle(item.id.slice(3)) : isMine(item.id)));
 }
 
 let asked = false; // for a radio, once each time the page is opened
@@ -159,7 +159,7 @@ function drawTopCards() {
   const focused = focusedIn($(ADVANCED ? "cards" : "plain-cards"));
   $(ADVANCED ? "cards" : "plain-cards").replaceChildren(
     card("me-row", badgeFor("people", myName() || "Me", "me"), "Me", myName() || "Add your name", meWords(), chooseMe),
-    card(`circle-card${helping || circle?.mentioned_at || circle?.unread ? " new" : practice?.due || asks.length ? " due" : ""}`, make("div", { className: "ring" }, ...(circle ? [ringOf(circle)] : []), mine), "My circle", chosen_.length ? circleNames() : "Not chosen yet", news, showCircle),
+    card(`circle-card${helping || circle?.mentioned_at || circle?.unread ? " new" : ""}`, make("div", { className: "ring" }, ...(circle ? [ringOf(circle)] : []), mine), "My circle", chosen_.length ? circleNames() : "Not chosen yet", news, showCircle),
     ...(ADVANCED ? [equipment()] : []));
   refocus($(ADVANCED ? "cards" : "plain-cards"), focused);
 }

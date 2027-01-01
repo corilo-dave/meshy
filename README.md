@@ -95,8 +95,7 @@ device, and never sent. *Me* gives you another one, and *Settings* has *Pigeons*
 
 **My circle.** Your circle is your own list of the groups and people to tell first, in any mix. A group is shared by everyone in it; a circle is yours, and nobody is told whom you chose. Choose it once, and practise with it now and then: that is all it takes
 to be ready. *My circle* opens its page: what you write there goes to every group and person in your circle, one after the other, and each is a point on the ring. A part of the ring is grey without any sign, dotted green once somebody got it, and solid green once everyone that Meshy knows of there pressed *Got it*. A person is dotted while only their radio confirmed the message. The middle counts the people: *5 of 13 have answered*. Press a point to see who is in it and who answered. With a single group, the ring shows its people. *How circles work* explains it all in the app. At its
-top, *Your nest* has two eggs: your circle, and a practice that worked. With both you are ready, and there is room for more. *Practise* is a flock that flies out with your practice and is home once somebody answered. *Change* adds or removes some, and so does
-*Add to my circle* on the page of a group or person. Open channels cannot be in a circle, because any stranger could then play a sound in your home. *Advanced* has the same page, with the one next thing to do
+top, *Your nest* has two eggs: your circle, and a practice that worked. With both you are ready, and there is room for more. *Practise* is a flock that flies out with your practice and is home once somebody answered. Press the name *My circle* at the top to add or remove some. *Add to my circle* on the page of a group or person does it, too. Open channels cannot be in a circle, because any stranger could then play a sound in your home. *Advanced* has the same page, with the one next thing to do
 on top, and who got your message as a list.
 
 **Who has you in theirs.** Every home makes its own circle, so yours and theirs can differ. A practice and a sound only go to one's own circle, and *Got it* in a chat of your circle adds
@@ -255,9 +254,9 @@ more in the app. Private groups have random keys, so they cannot be found.
 ## Alerts
 
 **You can play a sound with a message,** so that people notice it. It is no warning system: they may be out, asleep, or
-have their computer off, so look at who has answered. Turn on *Play a sound in their homes* for one message or bulletin to your circle.
+have their computer off, so look at who has answered. Press *Play a sound*, at the bottom of the box, for one message to your circle. Bulletins have the same.
 No label plays one by itself. *I need help* turns the switch on, where you see it, and you can
-turn it off again. Before you send, a red note says that it will play, and the button turns red. In the message it is an exclamation mark: `[HELP!]`, `[WARNING!]`
+turn it off again. Before you send, a short orange line says so, and the button has a small loudspeaker. So has the message. In other apps it is an exclamation mark: `[HELP!]`, `[WARNING!]`
 or just `[!]`.
 
 A home plays it for anyone in its circle: a person it added, or anybody in a group it added, through a group or in private. If the same message comes in two ways, it plays once. Anyone else's message is shown, and stays silent.
@@ -302,11 +301,11 @@ for it. Strangers can read it in an open channel.
 everyone at home. They go in a hello, and with a message if you choose them under *Place*, below the message box: `(Dave) [HELP!] Tree on the road (Kitsilano, Vancouver)`.
 That choice stays. A long message drops the city first, then the neighbourhood. *Exact, from my radio* adds the radio's position, for one message only.
 
-**Labels.** *I'm OK*, *I need help* and *More* are along the top edge of the box where you write to your circle. Pressing one says something about this message and sends nothing; press it again to take it off. A label can go without any words: two presses, the label and *Send*. Below the box are your place, if you like, and a preview of how the message looks in Meshy and in other apps. In the message it looks like this: `Oak Street: (Dave) [OK] Home by six`. Meshy shows it with its colour and picture. In *Advanced*, *Settings*, *Labels and bulletins*, you choose which labels and which pins for bulletins everyone at home
+**Labels.** *I'm OK*, *I need help* and *More* are along the top edge of the box where you write to your circle. Pressing one says something about this message and sends nothing; press it again to take it off. A label can go without any words: two presses, the label and *Send*. At the bottom of the box are your place, if you like, and the sound. Below it you see how the message will look, and *In other apps* shows the plain text. In the message it looks like this: `Oak Street: (Dave) [OK] Home by six`. Meshy shows it with its colour and picture. In *Advanced*, *Settings*, *Labels and bulletins*, you choose which labels and which pins for bulletins everyone at home
 is offered: the *Emergency* set, the *Protest* set, or your own. *OK* and *HELP* are always there, and you always see every label that others send.
 **A Meshy from before 2027 does not know this form:** it shows the message as plain text and plays no sound, so update everyone's.
 
-**Coordinates.** Pressing two numbers shows how far away that is and in which direction. On a phone, *Open in this phone's map app*
+**Coordinates.** In *Basic*, *Show on a map* below them opens a small map with a pin, inside the message. Pressing the numbers shows how far away that is and in which direction. On a phone, *Open in this phone's map app*
 opens it there. *Advanced* can also show it on Meshy's map.
 
 **Say hello.** At the end of setup Meshy recommends `#meshy`, an open channel for people who use Meshy. You can join and
@@ -386,12 +385,12 @@ switching it off. Do those with a cable. This has only been tried with the simul
 
 A bulletin is a name on a pin: *Road closed*, *Free soup*, *Power is out*. Press *Add a bulletin* on the
 map or under *Bulletins* (*Advanced*), tap the place, type the name, and send it. You can choose another
-pin. *Play a sound in their homes* is off until you turn it on. *More options* has a colour, how far it reaches, how
+pin. *Play a sound* is off until you turn it on. *More options* has a colour, how far it reaches, how
 long it holds (a day, unless you change it), details and the place in words.
 
 **In *Basic* they are to read**, in a short list on the first screen: *Road closed, 1.2 km north-east of you, until
-18:00*. Alerts are at the top. Press one for the details, *I got this* or its chat. There is no map there, and
-nothing to add one with: a message with the label *Heads up* tells your people. The distance is from your radio, if it has a position.
+18:00*. Alerts are at the top. Press one for the details, *I got this* or its chat. One with a place has *Show on a map*. *Basic* has
+no form to add one: a message with the label *Heads up* tells your people. The distance is from your radio, if it has a position.
 
 In the MeshCore app it is a normal sentence:
 

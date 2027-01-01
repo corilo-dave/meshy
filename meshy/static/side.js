@@ -24,13 +24,13 @@ function chatRow(c) {
   const circle = circles.find((one) => one.id === c.id && c.channel_kind === "private");
   const row = make("button", { className: "conversation with-face", data: { focus: `chat ${c.id}` }, onclick: () => openChat(c.id) },
     faceOf(c),
-    make("span", { className: "name" }, ...withRadio(c.title, c.kind === "dm" ? c.radio_name : null), ...circleTag(isMine(c.id) || (c.kind === "dm" && inMyCircle(c.public_key)))),
+    make("span", { className: "name" }, ...withRadio(c.title, c.kind === "dm" ? c.radio_name : null)),
     make("span", { className: "when", textContent: when }),
     make("span", { className: "last", textContent: preview(c) }), ...unreadBadge(c), ...(circle ? [lights(circle)] : []));
   row.classList.toggle("unread", c.unread > 0);
   row.classList.toggle("current", c.id === current);
   row.classList.toggle("left", !c.active);
-  return make("li", {}, row);
+  return make("li", {}, row, ...circleMark(isMine(c.id) || (c.kind === "dm" && inMyCircle(c.public_key))));
 }
 
 function unreadBadge(c) {

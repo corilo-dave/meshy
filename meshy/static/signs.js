@@ -34,16 +34,16 @@ function inkOn(colour) {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.3 ? "#17130a" : "#ffffff";
 }
 
-const SIREN = "M6 18v-5a6 6 0 0 1 12 0v5M4 18h16v3H4zM12 2.5v1.5M4.5 5.5l1.2 1.2M19.5 5.5l-1.2 1.2M12 13v5";
-/** An alarm is rare and serious (the owner). It is an option for what goes to one's circle, whatever
- *  the label, and whoever starts one must see it before sending: one note and one red button, the
- *  same everywhere. Nobody else's alarm sounds, so elsewhere the note says that. */
+const SPEAKER = "M4 9.5v5h3.5L12 19V5L7.5 9.5zM15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11";
+/** A sound is a way to be noticed, and nothing to be afraid of (the owner): one small orange line, the
+ *  same everywhere, and its sign on the button. Nobody else's plays, so elsewhere the line says that. */
 function warnOfAlarm(note, button, loud, toCircle) {
   note.hidden = !loud;
-  note.classList.toggle("quieter", !toCircle);
-  if (loud) note.replaceChildren(lineIcon(SIREN), make("span", {}, bold(toCircle ? "This plays a sound" : "No sound here"), toCircle ? "It is loud, and goes on for up to five minutes, in homes that have you in their circle and Meshy running. They may still not hear it." : "A sound only plays in your circle. If it cannot wait, write it there."));
-  button.classList.toggle("sounds-alarm", loud && toCircle);
+  if (loud) note.replaceChildren(lineIcon(SPEAKER), toCircle ? "Loud, in their homes. They may not hear it." : "A sound only plays in your circle.");
+  button.classList.toggle("with-sound", loud && toCircle);
 }
+/** Only the sign, in front of a message: words would take the place of what was said. */
+const soundMark = () => make("span", { className: "sound-mark", title: "With a sound", role: "img", ariaLabel: "With a sound" }, lineIcon(SPEAKER));
 /** The same reading as on the PC (signs.py), also of what is typed by hand. */
 const isLoud = (text) => labelOf(writerOf(text.trim()).words.replace(/^@\[[^\]\n]{1,40}\]\s*/, "")).loud;
 
@@ -56,8 +56,6 @@ function signChip(key) {
   return chip;
 }
 
-const alarmMark = (words) => make("span", { className: "alarm-mark" }, lineIcon(SIREN), words);
-
 /** The label at the start of a message, whether it is an alarm, and the words after it. */
 function labelOf(words) {
   const [all, word = "", loud = "", rest = ""] = /^\[([A-Z ]{2,10})?(!)?\](?:\s+([\s\S]*))?$/.exec(words) ?? [];
@@ -66,7 +64,7 @@ function labelOf(words) {
 }
 
 /** In front of the words of a message. */
-const labelParts = ({ label, loud }) => [...(label ? [signChip(label), " "] : []), ...(loud ? [alarmMark("With a sound"), " "] : [])];
+const labelParts = ({ label, loud }) => [...(loud ? [soundMark()] : []), ...(label ? [signChip(label), " "] : [])];
 
 /** For a line in a list: "I'm OK: Home by six". */
 function labelInWords(words) {

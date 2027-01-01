@@ -349,7 +349,7 @@ let reading = null; // {id, first}
 
 function showBulletin(s) {
   if (ADVANCED) return openPage(`bulletin-${s.id}`);
-  openSheet("Bulletin", make("ul", { className: "services one-bulletin", data: { id: String(s.id) } }));
+  openSheet("Bulletin", make("ul", { className: "services one-bulletin", data: { id: String(s.id) } }), ...(s.position ? spotMap(s.position.map((n) => n.toFixed(5)).join(","), `bulletin ${s.id}`) : []));
   drawOne();
 }
 

@@ -59,7 +59,7 @@ const homeCard = (className, image, title, words, onclick) => make("button", { t
 /** Never beside a call for help. While something is really going on, nothing asks for a practice. */
 function drawTwo() {
   const box = $("plain-two");
-  const { practice, active, people } = emergency;
+  const { practice, people } = emergency;
   box.hidden = noRadio() || people.some((p) => p.help);
   if (box.hidden) return;
   const last = practice.last_try;
@@ -68,7 +68,7 @@ function drawTwo() {
   const words = out ? `Sent ${since(last.created_at)}. Waiting for ${listed.format(last.parts.filter((one) => !one.answer).map((one) => one.to))}` : !success ? "Send a test message, to see that it finds your people" : due ? "It is time to try it again" : `It got through to every part of your circle ${since(success.at)}`;
   const focused = focusedIn(box);
   const cards = [];
-  if (myCircle().length) cards.push(homeCard(due && !out && !active ? "due" : "", flockPicture(out ? "out" : success && !due ? "home" : "wire"), "Practise", words, () => showGuide("practice", { from: showCircle })));
+  if (myCircle().length) cards.push(homeCard("", flockPicture(out ? "out" : success && !due ? "home" : "wire"), "Practise", words, () => showGuide("practice", { from: showCircle })));
   if (!state.looking_around) {
     const [next] = eggsLeft();
     const more = eggsLeft(MORE_EGGS).length;
