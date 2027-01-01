@@ -13,6 +13,59 @@ The owner’s feedback reaches the coding agent here, and the agent answers here
 - New feedback goes on top, as a new dated section. This file is public: no names, places,
   radio names, codes or keys.
 
+## 1 January 2027: daily use, and a calmer Advanced
+
+Written by Claude after using `2178899` in a browser with the simulated neighbourhood, at the width of a phone and a
+laptop, and not with a real radio. **The owner agreed to all of these suggestions.** The most important is first. The
+order and the time of the work are yours, also against the section below. The details are Claude’s, so use your judgment.
+
+**The owner’s principle:** “I’d like advanced to be powerful, but also really important to have a decluttered, very
+focused user experience.” **Claude’s suggestion for how:** as calm as *Basic*, with more behind each thing. The details
+open when one presses what they belong to. Nothing that *Advanced* can do goes away.
+
+1. *Basic* on a laptop says at the top who wrote.
+    - **Now:** with 12 unread chats, the first screen shows bulletins and the circle, and the people are below the edge. A phone has “New from … and 5 more” at the top. `drawPlain` leaves it out where there is room for the list (`roomForHome`), but the list starts low there too.
+    - **Suggestion:** the same line on a laptop. The laptop is the main way to use Meshy, so this comes before the rest. Bulletins as one line (point 5 of the section below) helps too, but is not enough alone.
+    - **Status:** new
+    - **Reply:**
+2. One quiet line below a message in *Advanced*.
+    - **Now:** even “Thank you!” has two lines below it: the time, the signal in bars, a word and dB, a drawing of the route, hops, distance, a button for the map, “Got it” and “Telemetry”.
+    - **Suggestion:** one line with the time, the signal, the hops and “Got it”. Pressing the signal or the hops opens one page, *How it arrived*: the route with its drawing and distance, *Show on the map*, and *Tell them how it arrived*, which is today’s *Telemetry*.
+    - **Claude’s note:** this changes the owner’s wish of 30 December 2026 for that line (`fitHeardLines` in `spec.md`). The owner was told so, and agreed.
+    - **Watch out:** what others reported (“Heard by …”) and who got it stay in sight, because they are answers.
+    - **Status:** new
+    - **Reply:**
+3. The page of the circle in *Advanced* shows one next step, and not a list of chores.
+    - **Now:** the top left can say “Ready”, about the radio, beside “Not ready yet”, about the household. Practising is there as a tile, a button, a sentence and a line under *Outstanding*. “Unread” repeats the list beside it. The message box begins halfway down.
+    - **Suggestion:** one line with the next thing to do and one button, such as “Practise with your circle”, which goes once it is done. Then the circle and the message box. The top left says “Radio connected”. When the last practice was can stay as a few quiet words. The optional things are only in the nest (point 6 of the section below).
+    - **Watch out:** a check-in that failed to send still shows at the top.
+    - **Status:** new
+    - **Reply:**
+4. “New” in *Advanced* is for one’s own people.
+    - **Now:** open channels are mixed in. In the simulation they were five of the first seven rows, above one’s own groups.
+    - **Suggestion:** people, private groups, and any chat where one was mentioned. An open channel keeps its count in its own part of the list. Calls for help stay above everything.
+    - **Status:** new
+    - **Reply:**
+5. One way to each thing in a group.
+    - **Now:** in *Advanced*, the icon beside the name and the one with the number open the same page. At both levels, the middle of the ring says “Write to all”, right beside the message box that does it. On a phone the ring takes about a third of the screen, above the messages.
+    - **Suggestion:** keep the button with the number. In an open group the ring only shows who got the last message. On a phone it starts folded to its one line, and opens when pressed.
+    - **Claude’s note:** this is about the ring in a chat. On the page of the circle, the middle still starts a message.
+    - **Status:** new
+    - **Reply:**
+6. “Got it” only where it helps.
+    - **Now:** it is below every message in a private chat, also “Thank you!”. Each one sent takes airtime.
+    - **Suggestion:** show it below messages with a label, those that ask for it, and the newest one. For any other, press the message.
+    - **Watch out:** the ring turns solid only after “Got it”, so it must stay easy to find for a message to the circle.
+    - **Status:** new
+    - **Reply:**
+7. The card *My circle* says in words what its colour means.
+    - **Now:** it turned pink because of a mention in a group, but the words were “Somebody counts on you”. In `simple.js`, `asks` comes before what is new.
+    - **Suggestion:** a call for help first, then a mention or something new, and only then that somebody counts on you.
+    - **Status:** new
+    - **Reply:**
+
+*My equipment* stays as it is: it is dense, but that is where one goes for figures.
+
 ## 1 January 2027: simpler to set up, and simpler every day
 
 Written by Claude after going through `24b0491` as somebody new, in a browser with the simulated radio, at the width of a
