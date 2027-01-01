@@ -13,7 +13,7 @@ The owner’s feedback reaches the coding agent here, and the agent answers here
 - New feedback goes on top, as a new dated section. This file is public: no names, places,
   radio names, codes or keys.
 
-## 1 January 2027: what LoRa is, in “How MeshCore works”
+## 1 January 2027: what LoRa is, and a section for geeks
 
 Written by Claude. What the owner asked for is marked so; the rest is Claude’s suggestion.
 
@@ -21,10 +21,24 @@ Written by Claude. What the owner asked for is marked so; the rest is Claude’s
     - **The owner’s ask:** have something about LoRaWAN, what the acronym is, and a few links to helpful places, MeshCore and Meshtastic being the two big ones.
     - **Now:** no text that a user reads mentions LoRa or Meshtastic. Only the diagram in `spec.md` does.
     - **Claude’s note, a correction:** MeshCore uses **LoRa**, and not **LoRaWAN**. LoRa is the way of sending by radio. LoRaWAN is one network system built on top of it, mostly for sensors: they send to gateways, which pass everything on to a server, usually over the internet. MeshCore needs neither. Name LoRaWAN once, because people will have heard of it, and say that it is something else.
-    - **Claude’s suggestion for the words:** a short part near the top, such as “What is LoRa?”: “MeshCore radios use LoRa, short for *long range*. It sends small messages a long way with very little power, but slowly: text, not calls or pictures. You may also have heard of LoRaWAN (*long range wide area network*). That is a different system, mostly for sensors, and it relies on gateways and a server. MeshCore uses LoRa without either: the radios pass messages on to each other.”
-    - **Meshtastic:** one or two sentences. It is another project for messages over LoRa, often on the same radios, but a radio runs one or the other at a time, and the two do not understand each other. So neighbours must choose the same one.
+    - **Claude’s suggestion for the words:** a short part near the top, such as “What is LoRa?”: “MeshCore radios use LoRa, short for *long range*. It sends small messages a long way with very little power, but slowly: text, not calls or pictures. You may also have heard of LoRaWAN (*long range wide area network*). That is a different system, mostly for sensors, and it relies on gateways and a server. MeshCore uses LoRa without either: repeaters pass the messages on.”
+    - **Meshtastic:** one or two sentences. It is another project for messages over LoRa, often on the same radios, but a radio runs one or the other at a time, and the two do not understand each other. So neighbours must choose the same one. The rest belongs in point 2.
     - **Links:** [MeshCore](https://meshcore.io), [its questions and answers](https://docs.meshcore.io/faq/), [Meshtastic](https://meshtastic.org/docs/introduction/), and [LoRa, by the company that makes its chips](https://blog.semtech.com/what-is-lora). Mark them as needing the internet, and make the text complete without them. They are only links: the page still loads nothing from another host.
     - **Checked on 1 January 2027:** LoRa and LoRaWAN with Semtech and the [LoRa Alliance](https://lora-alliance.org/wp-content/uploads/2020/11/what-is-lorawan.pdf). That MeshCore and Meshtastic do not work together comes from [two](https://circuitdigest.com/news/meshtastic-vs-meshcore-explained-why-one-floods-every-message-and-the-other-learns-a-path) [comparisons](https://simeononsecurity.com/articles/meshcore-vs-meshtastic-comparison-guide/); the projects’ own pages that were read do not say it.
+    - **Status:** new
+    - **Reply:**
+2. A section “for geeks” explains the difference between the protocols, and why one would choose one over the other.
+    - **The owner’s ask:** a help section with the details “for nerds” or “for geeks”. The final title is open.
+    - **Claude’s suggestion for the place:** closed at first, at the end of “How MeshCore works”, with a link from point 1. The plain help stays plain, and nobody needs this section to use Meshy.
+    - **Claude’s suggestion for the layers:** LoRa is how the radio sends. MeshCore, Meshtastic and LoRaWAN are three different sets of rules on top of it, and none understands another.
+    - **Who passes messages on:** in MeshCore only repeaters do, and the radios that people chat from do not. In Meshtastic ordinary radios do too, unless set otherwise, but one usually keeps quiet when it hears another do it first.
+    - **How a private message finds its way:** in MeshCore the first goes out through every repeater in reach. The answer brings back the route, and later messages take it. If that fails, it searches again. Meshtastic, since version 2.6, also learns which radio should pass a private message on, one hop at a time, and goes back to sending it everywhere if that fails. So do not write that Meshtastic “floods everything”.
+    - **Groups and channels:** in both, these go out in all directions, since there is no single destination. MeshCore’s learned routes do not help here; that only repeaters repeat does.
+    - **How many hops:** MeshCore allows up to 64, fewer with longer repeater IDs (32 or 21). Meshtastic has 3 unless changed, and at most 7. These are limits, and not what one can expect.
+    - **Why choose MeshCore:** a neighbourhood that stays in place, where somebody can put up a few well-placed repeaters. The air stays quieter. The price: without repeaters, one only reaches radios within one’s own range.
+    - **Why choose Meshtastic:** a group on the move, or a few friends with no repeaters, since each radio can help the others. The price: with many radios close together, the air can get crowded, and settings matter more.
+    - **For most people:** choose what the people nearby already use. Meshy works with MeshCore. Keep it fair: neither is “better”.
+    - **Checked on 1 January 2027** with [MeshCore’s questions and answers](https://github.com/meshcore-dev/MeshCore/blob/main/docs/faq.md) (2.5, 5.2, 5.4, 5.5 and the part on moving groups), and Meshtastic’s pages on [how its mesh works](https://meshtastic.org/docs/overview/mesh-algo/), [roles](https://meshtastic.org/blog/choosing-the-right-device-role/) and [hops](https://meshtastic.org/docs/configuration/radio/lora/). The “why choose” lines are Claude’s conclusions from these. Both projects change quickly: check again when writing, and put a date on the section.
     - **Status:** new
     - **Reply:**
 
