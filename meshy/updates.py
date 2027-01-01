@@ -10,6 +10,10 @@ on "Update now":
 3. Copy the message databases, in case the new version spoils them.
 4. Start swap.py with the Python of the new version, and stop. It replaces the files, starts the
    new version, and puts the old one back if that does not answer.
+
+Whoever wants previews gets whichever is newer, the preview or the release: both are numbered in
+one sequence. Without previews again, a home keeps the one it has until a newer release comes. It
+can also go back to the latest release at once, which is an older version.
 """
 
 import asyncio
@@ -36,19 +40,27 @@ from .version import read_version
 
 log = logging.getLogger("meshy")
 
-LATEST = "https://api.github.com/repos/corilo-dave/meshy/releases/latest"
+RELEASES = "https://api.github.com/repos/corilo-dave/meshy/releases"
+LATEST = f"{RELEASES}/latest"
+PREVIEW = f"{RELEASES}/tags/preview"
 FILE = "Meshy-Windows.zip"
+PREVIEW_FILE = "Meshy-Preview.zip"
 FIRST_LOOK = 15  # seconds after the start: the radio comes first, but someone may be waiting
 EVERY = 24 * 3600
 MOST_BYTES = 200_000_000
 ROOT = Path(__file__).parent.parent
-VERSION = re.compile(r"(\d{4})\.(\d\d)\.(\d\d)-(\d+)")
+VERSION = re.compile(r"(?:Preview )?(\d{4})\.(\d\d)\.(\d\d)-(\d+)")
 
 
 def number(name: str) -> tuple[int, ...] | None:
-    """The version of a release as numbers, or None for a preview or a copy of the repository."""
+    """The version as numbers, or None for a copy of the repository or a preview from before
+    1 January 2027, which had only its time."""
     found = VERSION.fullmatch(name.strip().removeprefix("v"))
     return tuple(map(int, found.groups())) if found else None
+
+
+def is_preview(name: str) -> bool:
+    return name.startswith("Preview")
 
 
 def can_update(root: Path = ROOT) -> bool:
@@ -82,15 +94,30 @@ def flasher_answers() -> bool:
 
 
 def latest(url: str = LATEST) -> dict | None:
-    """The newest release: its version, file and SHA-256. None if it cannot be used."""
+    """The newest release, or the preview: its version, file and SHA-256. None if it cannot be
+    used. The preview always has the same tag, so its version is in its title."""
+    preview = url == PREVIEW
     with _open(url) as answer:
         release = json.loads(answer.read(1_000_000))
-    version = release["tag_name"].removeprefix("v")
+    file = PREVIEW_FILE if preview else FILE
+    version = release["name"] if preview else release["tag_name"].removeprefix("v")
     for asset in release["assets"]:
         digest = (asset.get("digest") or "").removeprefix("sha256:")
-        if asset["name"] == FILE and re.fullmatch(r"[0-9a-f]{64}", digest) and number(version):
+        if asset["name"] == file and re.fullmatch(r"[0-9a-f]{64}", digest) and number(version):
             return {"version": version, "url": asset["browser_download_url"], "sha256": digest}
     return None
+
+
+def newest(previews: bool) -> tuple[dict | None, dict | None]:
+    """What to offer, and the latest release. Without a preview there is still the release."""
+    release, preview = latest(), None
+    if previews:
+        try:
+            preview = latest(PREVIEW)
+        except Exception as error:  # it is being replaced, for example
+            log.info("Could not look for a preview (%s)", type(error).__name__)
+    both = [one for one in (release, preview) if one]
+    return max(both, key=lambda one: number(one["version"]), default=None), release
 
 
 def download(release: dict, to: Path) -> None:
@@ -126,6 +153,7 @@ def try_it(folder: Path) -> None:
         words, cwd=folder, capture_output=True, timeout=120, creationflags=NO_WINDOW
     )
     if done.returncode:
+        log.warning("It said: %s", done.stderr.decode(errors="replace").strip()[-500:])
         raise ValueError("The new version does not start on this computer.")
 
 
@@ -165,6 +193,7 @@ class Updates:
         self.root = root if root and can_update(root) else None
         self._tell = publish
         self._found: dict | None = None
+        self._release: dict | None = None  # the latest, also if it is older than this one
         self._doing = ""  # "downloading", "checking" or "restarting"
         self._problem = ""
         self._looking = False
@@ -193,8 +222,35 @@ class Updates:
             self._found = None
         self._changed()
 
+    @property
+    def mine(self) -> str:
+        return read_version(self.root / "meshy") if self.root else ""
+
+    @property
+    def previews(self) -> bool:
+        """Until somebody chooses, whoever downloaded a preview gets the next one too."""
+        return (self.home.get("previews") or ("yes" if is_preview(self.mine) else "no")) == "yes"
+
+    async def set_previews(self, on: bool) -> None:
+        self.home.set("previews", "yes" if on else "no")
+        self._found = None
+        self._changed()
+        if self.root:
+            await self.look()
+
+    def _back(self) -> dict | None:
+        """The release that one can go back to from a preview."""
+        if self.previews or not self._release or not is_preview(self.mine):
+            return None
+        older = number(self._release["version"]) < number(self.mine)
+        return self._release if older else None
+
     def overview(self) -> dict:
+        back = self._back()
         return {
+            "previews": self.previews,
+            "on_preview": is_preview(self.mine),
+            "back": back["version"] if back else None,
             "can": self.root is not None,
             "wanted": self.wanted,
             "new": self._found["version"] if self._found else None,
@@ -213,7 +269,8 @@ class Updates:
     async def _keep_looking(self) -> None:
         await asyncio.sleep(FIRST_LOOK)
         # What the last update left. By now nobody needs to go back to it.
-        await asyncio.to_thread(shutil.rmtree, self.root / "update", True)
+        if not self._doing:  # or else an update that somebody started at once would lose its files
+            await asyncio.to_thread(shutil.rmtree, self.root / "update", True)
         while True:
             if self.wanted and not self._doing:
                 await self.look()
@@ -228,33 +285,38 @@ class Updates:
             return
         self._looking = True
         self._changed()
-        found, answered = None, False
+        found, answered, previews = None, False, self.previews
         try:
-            found = await asyncio.to_thread(latest)
+            found, self._release = await asyncio.to_thread(newest, previews)
             answered = True
         except Exception as error:  # no internet, or an answer that is not what it was
             log.info("Could not look for a new version (%s)", type(error).__name__)
         finally:
             self._looking = False
         self._looked = (int(time.time()), answered)
-        mine = number(read_version(self.root / "meshy"))
-        if found and mine and number(found["version"]) > mine:
-            self._found = found
+        if previews != self.previews:  # changed meanwhile, so this is the wrong answer
+            return await self.look()
+        mine = number(self.mine)
+        if answered:
+            self._found = found if found and mine and number(found["version"]) > mine else None
         self._changed()
 
-    def install(self) -> None:
-        if not self.root or not self._found:
+    def install(self, back: bool = False) -> None:
+        release = (self._back() if back else self._found) if self.root else None
+        if not release:
             raise Refused("no_update", "There is no new version to install.", 409)
         if self._doing:
             return
         self._changed(doing="downloading", problem="")
-        self._work = asyncio.create_task(self._install(self._found))
+        self._work = asyncio.create_task(self._install(release))
 
     async def _install(self, release: dict) -> None:
         place = self.root / "update"
         try:
             await asyncio.to_thread(shutil.rmtree, place, True)
             place.mkdir()
+            if is_preview(release["version"]):  # only the newest one is still there
+                release = await asyncio.to_thread(latest, PREVIEW) or release
             await asyncio.to_thread(download, release, place / FILE)
             self._changed(doing="checking")
             args = (place / FILE, place / "new", release["version"])

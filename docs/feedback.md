@@ -13,6 +13,15 @@ The owner’s feedback reaches the coding agent here, and the agent answers here
 - New feedback goes on top, as a new dated section. This file is public: no names, places,
   radio names, codes or keys.
 
+## 31 December 2026: previews, and removing a radio
+
+1. Be able to choose previews, with the same update, and a way back to releases.
+    - **Status:** done
+    - **Reply:** *Settings*, *New versions*, *Include previews*. You then get whichever is newer. Turn it off, and the next release takes the preview’s place; *Go back now instead* returns to the latest release at once, with a warning.
+2. A radio cannot be removed on a phone. Every radio must be removable, back to a clean slate.
+    - **Status:** done
+    - **Reply:** A bug: while one holds the button, the finger moves a little, and the phone took that for scrolling and ended the press. It holds now, for everything that is removed this way. For a radio that is not active, *Remove this radio* now shows at once, and not only after Meshy tried to reach it. After the last one, Meshy begins again with setting up.
+
 ## 31 December 2026: groups, and the pages to manage them
 
 1. Remove the *I need help* button. A message with the right label is enough.

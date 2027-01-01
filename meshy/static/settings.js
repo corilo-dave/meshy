@@ -45,7 +45,10 @@ function drawSettings() {
     ...(state.update.can ? [card("New versions",
       ...(state.update.new ? [choice("A new version is ready", `${state.update.new}. Press to install it`, showUpdate)] : []),
       checkRow(),
-      settingSwitch("Look by itself", "Asks GitHub once a day, when there is internet. Nothing is installed by itself", state.update.wanted, (on) => api("PUT", "/update", { marked: on }).catch((error) => toast(error.message))))] : []),
+      settingSwitch("Look by itself", "Asks GitHub once a day, when there is internet. Nothing is installed by itself", state.update.wanted, (on) => api("PUT", "/update", { marked: on }).catch((error) => toast(error.message))),
+      settingSwitch("Include previews", "New things sooner, to try them out. They can be half finished, so not for a home that counts on Meshy", state.update.previews, (on) => api("PUT", "/update/previews", { marked: on }).catch((error) => toast(error.message))),
+      ...(state.update.on_preview && !state.update.previews && !state.update.new ? [quiet("You still have a preview. The next release takes its place, and that is the best way back."),
+        ...(state.update.back ? [choice("Go back now instead", `To ${state.update.back}, the latest release`, () => showUpdate(true))] : [])] : []))] : []),
     make("p", { className: "version", textContent: /^\d/.test(state.version) ? `Meshy ${state.version}` : `Meshy · ${state.version}` }),
   ));
 }
@@ -69,7 +72,7 @@ function checkRow() {
   const words = busy ? "Asking GitHub…"
     : !at ? (wanted ? "Not checked yet. Meshy looks soon after it starts" : "Not checked yet")
     : !answered ? `Could not reach GitHub ${ago(at)}. Is there internet?`
-    : `${version ? "Found a new one" : "You have the latest"}. Checked ${ago(at)}`;
+    : `${version ? "Found a new one" : state.update.on_preview && !state.update.previews ? "No newer release yet" : "You have the latest"}. Checked ${ago(at)}`;
   const row = choice("Check now", words, () => api("POST", "/update/look").catch((error) => toast(error.message)));
   row.disabled = busy;
   row.querySelector("small").setAttribute("role", "status");
@@ -85,22 +88,26 @@ function updateNews() {
 
 const UPDATE_WORDS = { downloading: "Downloading it…", checking: "Checking it, and copying your messages…", restarting: "Meshy starts again. This page comes back by itself, in a minute or two…" };
 
-function showUpdate() {
-  openSheet("Update Meshy", make("div", { className: "update-now" }));
+function showUpdate(back = false) {
+  openSheet(back === true ? "Back to the latest release" : "Update Meshy", make("div", { className: "update-now", data: { back: back === true ? "yes" : "" } }));
   drawUpdate();
 }
 
 function drawUpdate() {
   const box = $("sheet").open && $("sheet-body").querySelector(".update-now");
   if (!box) return;
-  const { new: version, doing: now_, problem } = state.update;
+  const { new: newer, back: older, doing: now_, problem } = state.update;
+  const back = Boolean(box.dataset.back);
+  const version = back ? older : newer;
   if (now_) return box.replaceChildren(make("p", { className: "looking", role: "status", textContent: UPDATE_WORDS[now_] }), quiet("Leave the computer on."));
-  if (!version) return box.replaceChildren(quiet("This is the latest version."));
+  if (!version) return box.replaceChildren(quiet(back ? "There is nothing to go back to now." : "This is the latest version."));
   box.replaceChildren(
-    make("p", {}, "Version ", make("b", { textContent: version }), ` is ready. You have ${state.version}.`),
+    make("p", {}, "Version ", make("b", { textContent: version }), ` ${back ? "is older than yours" : "is ready"}. You have ${state.version}.`),
+    ...(back ? [make("p", { className: "warning", textContent: "It is better to wait for the next release, if nothing is wrong. An older version may not understand everything that the preview saved." }), quiet("Your messages are copied first, into the folder data, before-update.")]
+      : /^Preview/.test(version) ? [quiet("This is a preview: it can be half finished.")] : []),
     quiet("It downloads about 20 MB, so do it while there is internet. Meshy is away for a minute or two. Messages wait on the radio meanwhile. Your messages and settings stay, and if the new version does not start, the old one comes back."),
     ...(problem ? [make("p", { className: "warning", textContent: problem })] : []),
-    doing(make("button", { type: "button", className: "primary", textContent: "Update now" }), () => api("POST", "/update")),
+    doing(make("button", { type: "button", className: "primary", textContent: back ? "Go back to it" : "Update now" }), () => api("POST", back ? "/update/back" : "/update")),
   );
 }
 
