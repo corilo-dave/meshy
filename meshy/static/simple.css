@@ -2,7 +2,7 @@
 [data-level=simple] :is(#list, #home, #map, #home-news, #overview-state, #home-body, #chat-map, #open-filter, #bulletin) { display: none !important; }
 [data-level=advanced] #plain { display: none !important; }
 /* In a chat, only the way back and the words. The guide does the rest. */
-[data-level=simple] :is(#open-channel, #edit-name, #open-group) { display: none !important; }
+[data-level=simple] :is(#open-channel, #edit-name) { display: none !important; }
 /* Bulletins are only read here. */
 [data-level=simple] #add-bulletin { display: none !important; }
 [data-level=simple] #chat-title.only-heard { display: block; }

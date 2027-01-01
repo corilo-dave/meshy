@@ -20,8 +20,7 @@ function drawChatFrame() {
   const person = c.kind === "dm" && contactBy(c.public_key);
   $("chat-title").textContent = c.title;
   const group = c.active && c.channel_kind === "private";
-  $("chat-title").classList.toggle("only-heard", Boolean(person || group)); // a button shows it
-  $("open-group").hidden = !group;
+  $("chat-title").classList.toggle("only-heard", Boolean(person)); // a button shows it
   if ($("show-group").hidden && group) countGroup();
   if (chatGroupsOf !== c.id) {
     chatGroupsOf = c.id;
@@ -30,8 +29,6 @@ function drawChatFrame() {
     drawChatGroups();
   }
   $("show-group").hidden = !group;
-  $("open-group").firstElementChild.textContent = c.title;
-  $("open-group").ariaLabel = `${c.title}. People in this group`;
   $("edit-name").hidden = !person || !$("name-edit").hidden;
   $("edit-name").replaceChildren(...nameWithPencil(c.title));
   $("edit-name").ariaLabel = `${c.title}. Change name`;
@@ -191,7 +188,7 @@ function drawMessage(m, channel, room) {
   row.classList.toggle("spotlit", Boolean(spotlight) && isFrom(m, spotlight));
   row.append(...(m.invite ? inviteCard(m) : m.service && !asText.has(m.id) ? [chatReport(m)] : m.receipt ? [receiptNote(m)] : readHello(m.text) ? [helloCard(m)] : sharedContact(m.text) ? [contactCard(sharedContact(m.text), m.direction === "out")] : [make("div", { className: "bubble" }, ...quoteOf(m), ...labelParts(said), ...richText(asText.has(m.id) ? m.text : said.rest))]));
   const time = make("time", { textContent: clock(m.created_at) });
-  const meta = make("p", { className: "meta" }, m.direction === "in" ? make("span", { className: "heard-line" }, time, ...signalDetail(m)) : time);
+  const meta = make("p", { className: "meta" }, time, ...(m.direction === "in" ? signalDetail(m) : []));
   if (m.direction === "out") {
     // "Not confirmed" would be wrong for a channel, which never confirms.
     const label = m.status === "failed" && channel ? "Not sent" : room && m.status === "delivered" ? "Posted" : STATUS[m.status];
@@ -210,7 +207,9 @@ function drawMessage(m, channel, room) {
     }
   }
   if (canConfirm(m)) row.onclick = (event) => event.target.closest(".bubble") && pressMessage(m, event);
-  const receipts = [...(m.service ? [viewButton(m)] : []), ...receiptParts(m)];
+  const [got, below] = receiptParts(m);
+  meta.append(...got);
+  const receipts = [...(m.service ? [viewButton(m)] : []), ...below];
   row.append(meta, ...(receipts.length ? [make("div", { className: "receipts" }, ...receipts)] : []));
   return row;
 }

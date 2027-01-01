@@ -34,13 +34,8 @@ const MORE_EGGS = {
   paper: ["The printed sheet", "For whoever is at home when no screen works", () => "Print it again when something changes"],
 };
 const EGGS_OF = { ...NEST, ...MORE_EGGS };
-/** All that it takes (the owner's words): a circle, and a practice with it now and then. */
-const isReady = () => isDone.radio() && state.radio.status === "connected" && isDone.checkins() && isDone.practice() && !emergency.practice.due;
-const READY_WORDS = "To be ready for an emergency you need a circle, and to practise with it now and then. That is all.";
 const eggsLeft = (eggs = NEST) => Object.keys(eggs).filter((part) => !isDone[part]());
 const MORE_WORDS = "Want to be even better prepared? Put more eggs in your nest.";
-/** One part of it, from elsewhere than the plan itself. */
-const doPart = (part) => showGuide(part, { then: "plan" });
 const markPlan = (part) => {
   if (!state.plan.includes(part)) state.plan.push(part);
   api("PUT", `/plan/${part}`, { marked: true }).catch((error) => toast(error.message));

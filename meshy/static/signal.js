@@ -81,9 +81,8 @@ function route(hops) {
   return [make("span", { className: "detail", textContent: hopWords(hops) })];
 }
 
-/** Every stop, with the gaps between them drawn to scale. `id` is what the chat and the map
- *  both know the route by, so that it is never shown twice. */
-function showRoute(title, stops, id) {
+/** Every stop, with the gaps between them drawn to scale. */
+function routeList(stops) {
   const legs = legsOf(stops);
   const longest = Math.max(1, ...legs.map((km) => km ?? 0));
   const list = make("ol", { className: "route" });
@@ -105,67 +104,52 @@ function showRoute(title, stops, id) {
     leg.style.height = `${legs[i] === null ? 26 : 26 + (legs[i] / longest) * 70}px`;
     list.append(leg);
   });
-  const placed = stops.filter((stop) => stop.lat !== null);
-  const parts = [make("p", { textContent: [hopWords(stops.length - 2), lengthWords(stops)].filter(Boolean).join(" · ") })];
-  if (placed.length > 1 && !isSelected({ route: { id } })) {
-    parts.push(make("button", { type: "button", className: "primary", textContent: "Show on the map", onclick: () => {
-      $("sheet").close();
-      routeOnMap(title, stops, id);
-    } }));
-  }
-  parts.push(list, quiet("Repeaters are named by the start of their key, so a name here is a close match, not a certainty. Distances are straight lines between the positions they share."));
-  openSheet(title, ...parts);
+  return list;
 }
 
-function signalDetail(m) {
-  const parts = [];
-  if (!ADVANCED) return parts;
+/** Shown and hidden by the same button. `id` is what the chat and the map both know the route by. */
+function routeButton(title, stops, id) {
+  if (stops.filter((stop) => stop.lat !== null).length < 2) return [];
+  const item = { route: { title, stops, id } };
+  const on = isSelected(item);
+  return [make("button", { type: "button", className: on ? "secondary" : "primary", textContent: on ? "Take it off the map" : "Show on the map", onclick: () => {
+    $("sheet").close();
+    on ? selectOnMap(item) : routeOnMap(title, stops, id);
+  } })];
+}
+
+const routeNote = () => quiet("Repeaters are named by the start of their key, so a name here is a close match, not a certainty. Distances are straight lines between the positions they share.");
+
+function showRoute(title, stops, id) {
+  openSheet(title, make("p", { textContent: [hopWords(stops.length - 2), lengthWords(stops)].filter(Boolean).join(" · ") }), ...routeButton(title, stops, id), routeList(stops), routeNote());
+}
+
+/** Everything about the way of one message, behind the few words below it (the owner's feedback: a calm
+ *  line, and more behind each thing). */
+function showArrived(m) {
+  const stops = m.hops === null ? null : stopsOf(m);
+  const row = (name, ...content) => make("div", {}, make("span", { textContent: name }), make("b", {}, ...content));
+  const facts = [row("Time", clock(m.created_at))];
   if (m.snr !== null) {
     const [count, word] = strength(m.snr);
-    const detail = make("span", { className: `detail ${word.toLowerCase()}` }, bars(count), `${word} ${decibels(m.snr)}`);
-    detail.title = m.hops ? "Signal from the last repeater to your radio" : "Signal at your radio";
-    parts.push(detail);
+    facts.push(row(m.hops ? "Signal from the last repeater" : "Signal at your radio", bars(count), `${word} ${decibels(m.snr)}`));
   }
-  if (m.hops === 0) parts.push(...route(0));
-  if (m.hops > 0) {
-    const stops = stopsOf(m);
-    const length = lengthWords(stops);
-    const words = [hopWords(m.hops), length].filter(Boolean).join(" · ");
-    const button = make("button", { type: "button", className: "detail trail", ariaLabel: `Route: ${words}` }, trail(stops), make("span", {}, hopWords(m.hops), ...(length ? [make("span", { className: "way-length", textContent: ` · ${length}` })] : [])));
-    const item = () => (stops.filter((stop) => stop.lat !== null).length > 1 ? { route: { title: `Route from ${stops[0].name}`, stops, id: m.id } } : null);
-    tieToMap(button, item);
-    button.onclick = () => {
-      const title = `Route from ${stops[0].name}`;
-      const way = stopsOf(m);
-      if (!mapOpen() || !item()) return showRoute(title, way, m.id);
-      selectOnMap(item());
-    };
-    parts.push(button, ...(item() ? [mapButton(item, item().route.title)] : []));
-  }
-  return parts;
+  if (stops) facts.push(row("Route", hopWords(m.hops)), ...(lengthWords(stops) ? [row("Distance", capital(lengthWords(stops)))] : []));
+  const from = stops?.[0].name ?? (who(m.sender_name) || conversation()?.title);
+  openSheet("How it arrived", quiet(`The message from ${from}.`), make("div", { className: "at-a-glance" }, ...facts),
+    ...(stops ? [...routeButton(`Route from ${from}`, stops, m.id), ...(canTell(m) ? [other("Tell them how it arrived", () => showTelemetry(m))] : []), routeList(stops), ...(m.hops ? [routeNote()] : [])]
+      : [quiet("The way that it took is not known."), ...(canTell(m) ? [other("Tell them how it arrived", () => showTelemetry(m))] : [])]));
 }
 
-/** Time, signal and route stay on one line. If they don't fit, the drawing of the hops goes first,
- *  then the distance. Everything is measured before anything changes, because there can be many. */
-function fitHeardLines(lines) {
-  let left = [...lines];
-  for (const line of left) line.classList.remove("no-drawing", "no-length");
-  for (const less of ["no-drawing", "no-length"]) {
-    left = left.filter((line) => line.scrollWidth > line.clientWidth);
-    for (const line of left) line.classList.add(less);
-  }
+/** Below a message: how well it was heard and over how many hops, as one button. */
+function signalDetail(m) {
+  if (!ADVANCED || (m.snr === null && m.hops === null)) return [];
+  const [count, word] = m.snr === null ? [0, ""] : strength(m.snr);
+  const words = [word, m.hops === null ? "" : hopWords(m.hops)].filter(Boolean).join(" · ");
+  const button = make("button", { type: "button", className: "detail arrived", title: "How it arrived", ariaLabel: `${words}. How it arrived`, data: { focus: `arrived ${m.id}` } }, ...(count ? [bars(count)] : []), words);
+  button.onclick = () => showArrived(m);
+  return [tieToMap(button, () => ({ route: { id: m.id } }))]; // it is marked while its route is lit
 }
-
-const allHeardLines = () => $("messages").querySelectorAll(".heard-line");
-// Both run before the page is painted, so nothing is seen to jump.
-new MutationObserver((changes) => fitHeardLines(changes.flatMap(({ addedNodes }) => [...addedNodes].flatMap((one) => [...(one.querySelectorAll?.(".heard-line") ?? [])])))).observe($("messages"), { childList: true });
-let heardWidth = 0;
-new ResizeObserver(([{ contentRect }]) => {
-  if (contentRect.width === heardWidth) return;
-  heardWidth = contentRect.width;
-  fitHeardLines(allHeardLines());
-}).observe($("messages"));
-document.fonts?.ready.then(() => fitHeardLines(allHeardLines()));
 
 /** Shades each bar by how far it came: strong for the fewest hops in view, faint for the most.
  *  The scale follows what is heard, because one mesh has 0 to 4 hops and another 4 to 35. */

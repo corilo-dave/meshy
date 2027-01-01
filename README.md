@@ -96,14 +96,13 @@ device, and never sent. *Me* gives you another one, and *Settings* has *Pigeons*
 **My circle.** Your circle is your own list of the groups and people to tell first, in any mix. A group is shared by everyone in it; a circle is yours, and nobody is told whom you chose. Choose it once, and practise with it now and then: that is all it takes
 to be ready. *My circle* opens its page: what you write there goes to every group and person in your circle, one after the other, and each is a point on the ring. A part of the ring is grey without any sign, dotted green once somebody got it, and solid green once everyone that Meshy knows of there pressed *Got it*. A person is dotted while only their radio confirmed the message. The middle counts the people: *5 of 13 have answered*. Press a point to see who is in it and who answered. With a single group, the ring shows its people. *How circles work* explains it all in the app. At its
 top, *Your nest* has two eggs: your circle, and a practice that worked. With both you are ready, and there is room for more. *Practise* is a flock that flies out with your practice and is home once somebody answered. *Change* adds or removes some, and so does
-*Add to my circle* on the page of a group or person. Open channels cannot be in a circle, because any stranger could then play a sound in your home. *Advanced* has the same page, with figures
-instead of drawings: your last practice, what is still to be done, and a row with a light for each person, which goes on when they press *Got it*.
+*Add to my circle* on the page of a group or person. Open channels cannot be in a circle, because any stranger could then play a sound in your home. *Advanced* has the same page, with the one next thing to do
+on top, and who got your message as a list.
 
 **Who has you in theirs.** Every home makes its own circle, so yours and theirs can differ. A practice and a sound only go to one's own circle, and *Got it* in a chat of your circle adds
 `(you are in my circle)`. From that, Meshy shows *Has you in their circle* beside a name, and how long ago it was. If somebody has you in theirs and is not in yours, it says so, and you can add them or leave it. No sign does not mean no: they may have an older Meshy.
 
-**Your groups** are in the list, like people and channels. Open one to see it as a circle, above its messages or beside them (*Hide the picture* folds it away). Press the
-middle to write to everyone, or a face to write to that person. After you send something, the ring shows who pressed *Got it*. Someone
+**Your groups** are in the list, like people and channels. Open one to see it as a circle, beside its messages. On a phone that is folded to one line, such as *2 of 8 got it*, which opens when you press it. The button with the number lists the people. After you send something, the ring shows who pressed *Got it*. Someone
 whom you invited is faint until they were heard in the group, and nobody waits for them. People who use another MeshCore app have
 no *Got it* button, so their part stays grey.
 
@@ -335,7 +334,7 @@ It is for private messages and groups. In an open channel everyone shares the ai
 *I got this* and *Ask them to confirm* are not offered there, unless you turn them on under All
 settings; and then not after three answers. An alert can always be answered. Nothing is ever sent by itself.
 
-**Telemetry** (*Advanced*), below a message, tells its sender how it arrived at your radio: hops, signal,
+**How it arrived** (*Advanced*). One line below a message has its time, the signal and the hops. Press those for the whole way: signal, route, distance, and the map. *Tell them how it arrived* there sends its sender **telemetry**: hops, signal,
 repeaters, distance, and your place if you choose so. In Meshy it is a card, a sign on the map with
 the way drawn, and a line below the message that it is about. Others read:
 
@@ -373,7 +372,7 @@ Meshy does not show who is in: the room only tells that about its admins. This h
 
 ## A repeater you look after
 
-*Advanced* has the same list as *Basic*, in rows with more facts, with *New* first, and a third card on top: *Equipment*. It puts your radios,
+*Advanced* has the same list as *Basic*, in rows with more facts, with *New* first (people, your groups, and wherever you were mentioned; an open channel keeps its count in its own part), and a third card on top: *Equipment*. It puts your radios,
 repeaters, rooms and sensors in the side panel, and the figures and live traffic of the active radio beside it. There, press *Add or manage one*, *A repeater*, and log in
 with its admin password. Then you can check its battery, noise and traffic, see whom it hears,
 make it announce itself, set its clock, change its name, place and transmit power, stop or start
@@ -461,7 +460,7 @@ The map is a panel beside whatever is open: the button next to *Find a name* ope
 A phone shows it in full. It follows the open chat. You see a line to that person
 or room, and the chat's bulletins, and the rest is faint. Routes are only drawn when you ask for one. In
 a group, it shows the people you matched or marked. In an open channel it never guesses who
-is writing, because anyone can use any name. Click the hops of a message, or open
+is writing, because anyone can use any name. Press the signal or the hops below a message, and then *Show on the map*, or open
 a pinned bulletin, to light it up on the map. One thing is lit at a time. A second click lets it go, and so
 do *Clear* and Escape. The small map icon does the same, and opens the map if it is closed. The arrows make the map larger.
 

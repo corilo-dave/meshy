@@ -39,7 +39,8 @@ function unreadBadge(c) {
   return [make("span", { className: "badge", textContent: count, ariaLabel: `${count} unread` })];
 }
 
-/** What is new comes first, whatever it is. Everything is also in its own part. */
+/** What is new from one's own people comes first: in private, in a group, and wherever one was
+ *  mentioned (the owner's feedback). Everything is also in its own part, where an open channel has its count. */
 function drawSide() {
   const focused = focusedIn($("side-list"));
   const active = state.conversations.filter((c) => c.active);
@@ -47,7 +48,7 @@ function drawSide() {
     $(`${name}-list`).replaceChildren(...rows.map(chatRow));
     countFold(name, rows.length, always);
   };
-  const fresh = active.filter((c) => c.unread);
+  const fresh = active.filter((c) => c.unread && (c.mentioned || !(isOpenChannel(c) || c.device)));
   $("new-part").hidden = !fresh.length;
   $("new-list").replaceChildren(...fresh.map(chatRow));
   fill("groups", active.filter((c) => c.channel_kind === "private").sort((a, b) => isMine(b.id) - isMine(a.id)));

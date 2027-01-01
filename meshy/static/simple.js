@@ -269,7 +269,7 @@ function drawStatusPanels() {
     : ready && state.looking_around
       ? ["Simulation", "None of this is real"]
     : ready
-      ? ["Ready", low ? "The radio’s battery is low. Plug it in." : `Connected to ${name}${state.simulated ? ", which is simulated" : ""}`]
+      ? [ADVANCED ? "Radio connected" : "Ready", low ? "The radio’s battery is low. Plug it in." : `${ADVANCED ? name : `Connected to ${name}`}${state.simulated ? ", which is simulated" : ""}`]
       : [status === "connecting" ? "Looking for the radio…" : "Radio not connected", /different radio/.test(why) ? why : "Meshy keeps trying"];
   const key = [word, detail].join("|");
   for (const box of document.querySelectorAll(".status-panel")) {

@@ -49,25 +49,25 @@ open when one presses what they belong to. Nothing that *Advanced* can do goes a
     - **Suggestion:** one line with the time, the signal, the hops and “Got it”. Pressing the signal or the hops opens one page, *How it arrived*: the route with its drawing and distance, *Show on the map*, and *Tell them how it arrived*, which is today’s *Telemetry*.
     - **Claude’s note:** this changes the owner’s wish of 30 December 2026 for that line (`fitHeardLines` in `spec.md`). The owner was told so, and agreed.
     - **Watch out:** what others reported (“Heard by …”) and who got it stay in sight, because they are answers.
-    - **Status:** new
-    - **Reply:**
+    - **Status:** done
+    - **Reply:** As suggested. One button with the signal and the hops, such as “Good · 1 hop”, opens *How it arrived*. While its route is lit on the map, it is marked there.
 3. The page of the circle in *Advanced* shows one next step, and not a list of chores.
     - **Now:** the top left can say “Ready”, about the radio, beside “Not ready yet”, about the household. Practising is there as a tile, a button, a sentence and a line under *Outstanding*. “Unread” repeats the list beside it. The message box begins halfway down.
     - **Suggestion:** one line with the next thing to do and one button, such as “Practise with your circle”, which goes once it is done. Then the circle and the message box. The top left says “Radio connected”. When the last practice was can stay as a few quiet words. The optional things are only in the nest (point 6 of the section below).
     - **Watch out:** a check-in that failed to send still shows at the top.
-    - **Status:** new
-    - **Reply:**
+    - **Status:** done
+    - **Reply:** As suggested. Without anything to do there is one quiet line, such as “The last practice worked 3 days ago”, with *Practise* and *Your nest*. “Radio connected” is only in *Advanced*: the printed sheet and the slideshows say “Ready”, as *Basic* does. The sheet names both.
 4. “New” in *Advanced* is for one’s own people.
     - **Now:** open channels are mixed in. In the simulation they were five of the first seven rows, above one’s own groups.
     - **Suggestion:** people, private groups, and any chat where one was mentioned. An open channel keeps its count in its own part of the list. Calls for help stay above everything.
-    - **Status:** new
-    - **Reply:**
+    - **Status:** done
+    - **Reply:** As suggested. Rooms and sensors also keep their count in their own part, unless they mention this radio.
 5. One way to each thing in a group.
     - **Now:** in *Advanced*, the icon beside the name and the one with the number open the same page. At both levels, the middle of the ring says “Write to all”, right beside the message box that does it. On a phone the ring takes about a third of the screen, above the messages.
     - **Suggestion:** keep the button with the number. In an open group the ring only shows who got the last message. On a phone it starts folded to its one line, and opens when pressed.
     - **Claude’s note:** this is about the ring in a chat. On the page of the circle, the middle still starts a message.
-    - **Status:** new
-    - **Reply:**
+    - **Status:** done
+    - **Reply:** As suggested. In a chat, the faces on the ring can’t be pressed either: the button with the number lists the same people.
 6. “Got it” only where it helps.
     - **Now:** it is below every message in a private chat, also “Thank you!”. Each one sent takes airtime.
     - **Suggestion:** show it below messages with a label, those that ask for it, and the newest one. For any other, press the message.

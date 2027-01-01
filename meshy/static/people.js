@@ -74,7 +74,7 @@ function editChatName() {
   $("edit-name").hidden = true;
 }
 $("edit-name").onclick = editChatName;
-$("open-group").onclick = $("show-group").onclick = () => showGroup(conversation());
+$("show-group").onclick = () => showGroup(conversation());
 
 async function showNames(person, box) {
   const { changes } = await api("GET", `/contacts/${person.public_key}/names`).catch(() => ({ changes: [] }));

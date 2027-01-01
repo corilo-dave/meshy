@@ -40,23 +40,14 @@
 
 /* The overview (overview.js, circle.js) */
 #overview-state { display: grid; gap: .7rem; }
-#overview-state > header { position: static; display: flex; align-items: center; justify-content: space-between; min-height: 0; padding: 0; border: 0; background: none; }
-#overview-state .tile.good b { color: var(--good); }
-#overview-state .tile.late b { color: var(--warn); }
+#overview-state .next { display: flex; align-items: center; justify-content: space-between; gap: .5rem 1.2rem; padding: .7rem .9rem; border: 1px solid var(--due); background: var(--panel); }
+#overview-state .next small { display: block; color: var(--quiet); font-size: .875rem; }
+#overview-state .next .primary { flex: none; width: auto; }
+#overview-state .calm { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1.2rem; color: var(--quiet); font-size: .9375rem; }
+#overview-state .calm .plain { min-height: var(--tap); padding: 0; }
 #main-circle { display: grid; align-content: start; gap: .5rem; }
 :is(#main-circle, #overview-state)[hidden] { display: none; }
 #main-circle > button { justify-self: start; padding: 0 1.2rem; }
-.todo { border: 1px solid var(--line); background: var(--panel); }
-.todo h3 { padding: .6rem .8rem .3rem; font-size: .9375rem !important; }
-.todo ul { display: grid; }
-.todo li { border-top: 1px solid var(--line); }
-.todo button { display: grid; gap: 0 .8rem; width: 100%; min-height: var(--tap); align-content: center; padding: .35rem .8rem; text-align: left; }
-.todo b { font-weight: 600; }
-.todo small { color: var(--quiet); font-size: .8125rem; font-weight: 400; }
-@container (min-width: 40rem) {
-  #overview-state .tiles { grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); }
-  .todo button { grid-template-columns: minmax(12rem, 2fr) 3fr; align-items: center; }
-}
 @container (min-width: 46rem) {
   .tiles { grid-template-columns: repeat(5, minmax(0, 1fr)); }
   #signal-charts { grid-template-columns: 3fr 2fr; }

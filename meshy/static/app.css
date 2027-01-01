@@ -364,19 +364,18 @@ nav button:focus-visible { outline-offset: -3px; }
 .invite button { margin-top: .2rem; }
 .reason { margin: .25rem 0 0; font-size: .875rem; color: var(--bad); }
 .meta { display: flex; flex-wrap: wrap; align-items: center; gap: .1rem .8rem; font-size: .8125rem; color: var(--quiet); margin-top: .25rem; }
-.heard-line { display: flex; align-items: center; gap: .8rem; max-width: 100%; white-space: nowrap; }
-.heard-line > * { flex: none; }
-.heard-line.no-drawing .hops, .heard-line.no-length .way-length { display: none; }
 .out .meta { display: block; }
-.meta .trail { min-height: var(--tap); margin: -.8rem 0; padding: 0; font-weight: 400; color: inherit; text-decoration: none; max-width: 100%; text-align: left; }
 .trail svg { flex: none; }
 /* Signal and hops stay in the background until the message is pointed at. Their words are always readable. */
 /* Radio details, and the tools for them, stay in the background until the mouse is there. */
-.meta :is(.detail, .map-it), .aside { opacity: .5; transition: opacity .15s, filter .15s; }
+.meta .detail, .aside { opacity: .65; transition: opacity .15s, filter .15s; }
 .meta .detail { filter: grayscale(1); }
-.message:is(:hover, :focus-within) :is(.meta .detail, .meta .map-it, .aside), .aside:is(:hover, :focus-visible) { opacity: 1; filter: none; }
+.message:is(:hover, :focus-within) :is(.meta .detail, .aside), .aside:is(:hover, :focus-visible) { opacity: 1; filter: none; }
 .failed .meta { color: var(--bad); }
 .meta button { min-height: var(--tap); min-width: var(--tap); margin: -.8rem 0; padding: 0 .3rem; font-weight: 600; text-decoration: underline; color: var(--accent); }
+.meta :is(.arrived, .got-it) { display: inline-flex; align-items: center; gap: .35rem; min-width: 0; padding: 0; font-weight: 400; text-decoration: none; color: inherit; }
+.meta .got-it { font-weight: 600; white-space: nowrap; }
+.meta .got-it[aria-pressed=true] { color: var(--accent); }
 #new-below { box-shadow: 0 4px 14px var(--shadow);
   position: absolute; left: 50%; bottom: 5rem; transform: translateX(-50%); padding: 0 1.1rem;
   background: var(--ink); color: var(--page); font-weight: 600; font-size: .9375rem;
@@ -732,7 +731,6 @@ dd { margin: 0; overflow-wrap: anywhere; }
 }
 
 /* People in this group */
-#open-group { margin: -.5rem 0 -.7rem -.4rem; cursor: pointer; }
 #show-group { width: auto; display: inline-flex; align-items: center; gap: .3rem; padding: 0 .5rem; font-weight: 700; }
 .group-people { display: grid; gap: .8rem; }
 #invites:not(:empty) { padding: .8rem 1rem; border-bottom: 1px solid var(--line); }
@@ -804,17 +802,12 @@ dd { margin: 0; overflow-wrap: anywhere; }
 .map-it svg { width: 1.15rem; height: 1.15rem; }
 .report.old .map-it[data-on-map] { display: none; }
 
-.meta .map-it { min-width: 0; width: 2rem; margin-left: -.7rem; padding: 0; color: var(--quiet); }
-.map-it:hover, .map-it.on-map, .on-map .map-it[data-on-map], .meta .map-it:is(:hover, .on-map) { color: var(--accent); }
+.map-it:hover, .map-it.on-map, .on-map .map-it[data-on-map] { color: var(--accent); }
 /* On the map now: bright, in the colour that its route has there. Only colours change, and what is
    painted behind the words takes no room, so that nothing in the chat moves. */
-.message .bubble.on-map, .message:has(.trail.on-map) .bubble { border-color: var(--route); background: color-mix(in srgb, var(--route) 14%, var(--panel)); }
-.message .meta :is(.trail, .map-it).on-map { position: relative; isolation: isolate; opacity: 1; filter: none; color: var(--on-route); }
-.message .meta :is(.trail, .map-it).on-map::before { content: ""; position: absolute; z-index: -1; inset: calc(50% - .75rem) 0; background: var(--route); }
-.message .meta .trail.on-map::before { left: -.4rem; right: -.15rem; border-radius: .75rem 0 0 .75rem; }
-.message .meta .map-it.on-map::before { border-radius: 0 .75rem .75rem 0; }
-.trail.on-map .hops :is(.path, .path.unknown, .repeater, .end) { stroke: var(--on-route); }
-.trail.on-map .hops .end { fill: var(--route); }
+.message .bubble.on-map, .message:has(.arrived.on-map) .bubble { border-color: var(--route); background: color-mix(in srgb, var(--route) 14%, var(--panel)); }
+.message .meta .arrived.on-map { position: relative; isolation: isolate; opacity: 1; filter: none; color: var(--on-route); }
+.message .meta .arrived.on-map::before { content: ""; position: absolute; z-index: -1; inset: calc(50% - .75rem) -.3rem; border-radius: .75rem; background: var(--route); }
 @media (hover: hover) { .report.live:hover { box-shadow: 0 0 0 1.5px var(--accent); } }
 .report-main b.words { font-size: 1.3rem; }
 .sky.bad { color: var(--bad) !important; }

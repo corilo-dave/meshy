@@ -317,8 +317,9 @@ function showCircleHelp() {
 }
 const circleTag = (on) => (on ? [make("span", { className: "circle-tag", textContent: "My circle" })] : []);
 
-/** `tell` is for one's own circle: its middle opens the form, and not a chat. */
-function circlePicture(circle, tagged = false, tell = null) {
+/** `tell` is for one's own circle: its middle opens the form, and not a chat. A `still` one only shows
+ *  who got it: in an open group, the message box and the list of people are beside it already. */
+function circlePicture(circle, tagged = false, tell = null, still = false) {
   const { id, title } = circle;
   const [state_, words] = middleWords(circle);
   const { points, waiting, complete } = pointsOf(circle);
@@ -327,7 +328,7 @@ function circlePicture(circle, tagged = false, tell = null) {
   points.forEach((p, i) => {
     const what = p.node ? `${p.name}: ${nodeWords(p.node)}. Show more` : p.me ? "You" : !p.in ? `${p.name}, invited but not heard here yet` : waiting ? `${p.name}, ${p.got ? "got it" : "has not confirmed yet"}` : p.name;
     const face = p.more ? make("span", { className: "face", textContent: `+${p.more}` }) : badgeFor(p.node && !p.public_key ? "groups" : "people", p.name, p.me ? "me" : p.public_key?.slice(0, 16) ?? p.node?.id, p.node?.people);
-    const button = make("button", { type: "button", className: `point${p.in ? "" : " faint"}${waiting && !p.me ? (p.got && p.in ? (hasAll(p) ? " got" : " got some") : p.in ? " waits" : "") : ""}`, title: p.me || p.more || p.node ? what : `${what}. Write to them`, ariaLabel: p.me || p.more || p.node ? what : `${what}. Write to them`, data: { focus: `point ${id} ${p.public_key ?? p.name}` }, onclick: () => pressPoint(circle, p) }, face, make("small", {}, p.me ? "Me" : p.name, ...(p.node ? [make("em", { textContent: nodeWords(p.node) })] : [])));
+    const button = make(still ? "span" : "button", { ...(still ? {} : { type: "button" }), className: `point${p.in ? "" : " faint"}${waiting && !p.me ? (p.got && p.in ? (hasAll(p) ? " got" : " got some") : p.in ? " waits" : "") : ""}`, title: still || p.me || p.more || p.node ? what : `${what}. Write to them`, ariaLabel: still || p.me || p.more || p.node ? what : `${what}. Write to them`, data: { focus: `point ${id} ${p.public_key ?? p.name}` }, ...(still ? {} : { onclick: () => pressPoint(circle, p) }) }, face, make("small", {}, p.me ? "Me" : p.name, ...(p.node ? [make("em", { textContent: nodeWords(p.node) })] : [])));
     if (p.node) button.ariaExpanded = String(openNode === p.node.id);
     const [x, y] = spotOn(90 + i * step);
     button.style.left = `${x}%`;
@@ -335,8 +336,9 @@ function circlePicture(circle, tagged = false, tell = null) {
     button.classList.toggle("above", y < 40); // its name, so that it stays clear of the middle
     box.append(button);
   });
-  box.append(make("button", { type: "button", className: "middle", ariaLabel: `${title}: ${words}. Write to everyone`, data: { focus: `circle ${id}` }, onclick: tell ?? (() => writeTo(id)) },
-    ...circleTag(tagged), make("b", { textContent: id || offline ? title : "Tell all" }), make("span", { textContent: words }), lineIcon(complete ? "M5 12.5l4.5 4.5L19 7" : "M4 12 20 4l-5 16-3.5-6.5z")));
+  const press = still ? {} : { type: "button", ariaLabel: `${title}: ${words}. Write to everyone`, data: { focus: `circle ${id}` }, onclick: tell ?? (() => writeTo(id)) };
+  box.append(make(still ? "div" : "button", { className: "middle", ...press },
+    ...circleTag(tagged), make("b", { textContent: id || offline ? title : "Tell all" }), make("span", { textContent: still && !circle.message ? "Shows who got your last message" : words }), ...(still && !complete ? [] : [lineIcon(complete ? "M5 12.5l4.5 4.5L19 7" : "M4 12 20 4l-5 16-3.5-6.5z")])));
   return box;
 }
 
@@ -365,16 +367,17 @@ function drawChatCircle() {
   box.hidden = !circle || noRadio();
   if (box.hidden) return box.replaceChildren();
   const calm = { ...circle, unread: 0, mentioned_at: null }; // that is on the screen already
-  const folded = localStorage.getItem("group circle") === "folded";
+  // On a phone the messages come first.
+  const folded = (localStorage.getItem("group circle") ?? (roomForHome.matches ? "open" : "folded")) === "folded";
   const { message } = circle;
   const words = message ? middleWords(calm)[1] : "";
   const focused = focusedIn(box);
-  const fold = make("button", { type: "button", className: "plain", textContent: folded ? `Show the picture${words ? ` · ${words}` : ""}` : "Hide the picture", ariaExpanded: String(!folded), data: { focus: "fold circle" }, onclick: () => {
+  const fold = make("button", { type: "button", className: "plain", textContent: folded ? (words ? `${words} · Show who` : "Show who is here") : "Hide the picture", ariaExpanded: String(!folded), data: { focus: "fold circle" }, onclick: () => {
     localStorage.setItem("group circle", folded ? "open" : "folded");
     drawChatCircle();
   } });
   box.classList.toggle("folded", folded);
-  box.replaceChildren(...(folded ? [] : [circlePicture(calm, isMine(circle.id)),
+  box.replaceChildren(...(folded ? [] : [circlePicture(calm, isMine(circle.id), null, true),
     ...(message ? [make("p", { className: "last-told" }, `“${labelInWords(writerOf(message.text).words)}”`, make("small", { textContent: ago(message.at) }))] : [])]), fold);
   refocus(box, focused);
 }

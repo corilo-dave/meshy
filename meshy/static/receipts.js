@@ -49,7 +49,8 @@ function receiptNote(m) {
   return make("div", { className: "bubble bulletin-note", title: m.text }, tick(), make("span", { textContent: receiptWords(m) + (m.unknown ? ", of before Meshy kept them" : "") }));
 }
 
-/** Below a message: who got it, and the way to say that you did. */
+/** The way to say that one got it, for the line below a message, and what belongs under that: who did,
+ *  and how it arrived there. One that asks to be confirmed has its button there, where it stands out. */
 function receiptParts(m) {
   const parts = [];
   const names = (m.got ?? []).map((name) => who(name) || conversation()?.title || "someone");
@@ -66,10 +67,9 @@ function receiptParts(m) {
       else confirming.add(m.id);
       drawPicked();
     };
-    parts.push(button);
+    return [asked ? [] : [button], [...parts, ...(asked ? [button] : []), ...telemetryParts(m)]];
   }
-  parts.push(...telemetryParts(m));
-  return parts;
+  return [[], [...parts, ...telemetryParts(m)]];
 }
 
 /** The repeaters that we heard passing on a message of ours. */
