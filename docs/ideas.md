@@ -34,6 +34,12 @@ their network.
 
 - **An app for phones**, whose alarm works on a locked phone, and away from home. What is known is in
   spec.md, under “Later: an app for phones”.
+- **Meshy’s help on a phone, without the computer.** Install it as a web app, and read what Meshy is, how
+  it works and what to do, also when the computer is off.
+    - Agent: a phone only keeps a page for later if it came over HTTPS, and the computer at home cannot
+      offer that without a certificate on every phone. So it would be a small public page of its own (GitHub
+      Pages), with the two slideshows, the help and a button that opens Meshy at home. It would hold
+      nothing about a home. Not decided.
 
 ## Smaller things
 
