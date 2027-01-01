@@ -5,8 +5,11 @@
 // on its screen: without the internet, no web page can wake a locked phone.
 // Loaded before app.js, which provides the helpers used here.
 
-const alarmSound = new Audio("/alarm.wav");
-alarmSound.loop = true;
+// It holds silence until there is an alarm. So neither the first press nor the play button of a
+// phone or headset can sound one.
+const SILENCE = "/silence.wav";
+const alarmSound = new Audio(SILENCE);
+let sounding = false;
 let alarmShown = ""; // the calls that are on screen
 let buzzing = 0;
 let soundReady = false;
@@ -16,13 +19,12 @@ const soundHere = () => localStorage.getItem("alarm") !== "off";
 const pcSounds = () => state.on_pc && state.alert.can_sound && state.alert.sound;
 
 // Browsers only let a page make a sound after a press. So the first press, whatever it is for,
-// plays the silence at the start of the file.
+// plays the silence. If an alarm is waiting for that press, it sounds now.
 function readySound() {
   if (soundReady) return;
   alarmSound.play().then(() => {
     soundReady = true;
-    if (!$("alarm").open) alarmSound.pause();
-    alarmSound.currentTime = 0;
+    if (sounding) $("alarm-silent").hidden = true;
   }, () => {});
 }
 addEventListener("pointerup", readySound);
@@ -30,9 +32,11 @@ addEventListener("keydown", readySound);
 
 function soundAlarm(on) {
   clearInterval(buzzing);
+  sounding = on;
+  alarmSound.loop = on;
   if (!on) {
     alarmSound.pause();
-    alarmSound.currentTime = 0;
+    alarmSound.src = SILENCE;
     navigator.vibrate?.(0);
     return;
   }
@@ -40,7 +44,8 @@ function soundAlarm(on) {
   buzz();
   buzzing = setInterval(buzz, 3000);
   $("alarm-silent").hidden = true;
-  alarmSound.play().catch(() => ($("alarm-silent").hidden = false));
+  alarmSound.src = "/alarm.wav";
+  alarmSound.play().then(() => (soundReady = true), () => sounding && ($("alarm-silent").hidden = false));
 }
 
 /** Draws the alert from what the PC says. */

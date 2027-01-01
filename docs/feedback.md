@@ -13,6 +13,12 @@ The owner’s feedback reaches the coding agent here, and the agent answers here
 - New feedback goes on top, as a new dated section. This file is public: no names, places,
   radio names, codes or keys.
 
+## 31 December 2026: an alarm without a message
+
+1. The phone sometimes sounds the alarm, and not in response to a message.
+    - **Status:** done
+    - **Reply:** A bug. A phone only lets a page make sounds after a tap, so the first tap after each loading of the page started the alarm file and stopped it at once. If the phone was slow, some of it was heard. The tap now plays a silent file, and the alarm is only loaded when there is one.
+
 ## 31 December 2026: groups on the first page
 
 1. Groups appear as circles too early. First me, my circle, then people and channels. Show a group as a regular row, like a person or a channel, and the circle with who received what only after clicking into it.

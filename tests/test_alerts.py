@@ -234,3 +234,8 @@ async def test_the_same_alarm_by_two_ways_sounds_once(chat):
         await until(lambda: names(alarm) == ["Alice"])
         chat.radio.deliver(Incoming("channel", "Alice: [OK] all fine", now() + 7, slot=slot))
         await until(lambda: not names(alarm))  # wherever she says so
+
+
+def test_what_a_first_press_plays_is_silent():
+    with wave.open(str(alerts.SOUND.with_name("silence.wav"))) as sound:
+        assert not any(sound.readframes(sound.getnframes()))
