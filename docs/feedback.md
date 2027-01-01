@@ -17,7 +17,7 @@ The owner’s feedback reaches the coding agent here, and the agent answers here
 
 The owner likes *Update now* and wants to keep it when Meshy runs on Linux, first on a Raspberry Pi with no
 screen that is used from a phone. The owner also wants a ready-made image: put it on an SD card, start the Pi,
-and Meshy is there. Points 1 to 7 are the updates, and 8 to 11 the image, which needs 2 and 3 first. This section is a brief, written by Claude from the code at `8e2b455`. The goal
+and Meshy is there. Points 1 to 7 are the updates, and 8 to 12 the image, which needs 2 and 3 first. This section is a brief, written by Claude from the code at `8e2b455`. The goal
 is the owner’s; how to get there is Claude’s suggestion, so use your judgment. What was run: the app and its tests
 on 64-bit Linux on a PC, with a simulated radio. Nothing was tried on a Pi, and no update on Linux.
 
@@ -75,7 +75,7 @@ going back, and the buttons on the page. Windows must go on working exactly as n
     - **Reply:**
 10. The Pi makes its own Wi-Fi, so that phones reach it with no router and no internet.
     - **Claude’s suggestion:** NetworkManager, which Raspberry Pi OS already has, can make one (`nmcli device wifi hotspot`) and start it with the Pi. It needs the country for Wi-Fi to be set. Give the Pi a fixed name and address there, so that printed codes stay right.
-    - **Watch out, internet:** on its own Wi-Fi the Pi has no internet, so it finds no updates. Raspberry Pi’s own guide uses a second Wi-Fi adapter to do both at once. **For the owner to decide:** a network cable when updating, which is simplest and Claude’s suggestion to begin with; a switch on the page that joins the home’s Wi-Fi for a while, which cuts off the phone that pressed it; or a second adapter.
+    - **Watch out, internet:** on its own Wi-Fi the Pi has no internet. Point 12 is how it gets there.
     - **Watch out, clock:** without internet the Pi never learns the right time, and most models have no clock that runs while they are off. On this image that is so from the first start, and messages would carry a wrong time. Taking the time from the first phone that signs in may be enough. Meshy only takes it from the computer now.
     - **Watch out, phones:** a phone may leave a Wi-Fi without internet by itself. Try this on an iPhone, and say in the guide what to press.
     - **Status:** new
@@ -84,6 +84,17 @@ going back, and the buttons on the page. Windows must go on working exactly as n
     - **Never in the image, because it is public and the same for everybody:** a Wi-Fi password, an access code, a password for the system, SSH keys, a `config.toml` with a code, or a database. Meshy already makes its access code at the first start. The Wi-Fi password and the SSH keys must be made then too. Leave SSH off, and have no user with a known password.
     - **How to learn them, Claude’s suggestion:** the first start writes a small page to the part of the card that Windows can read, with the name and password of the Wi-Fi, the address and the access code, as text and as codes to scan. One starts the Pi once, switches it off, puts the card in the computer, and prints that page for the box. Whoever holds the card can read it, which is also true of the messages on it. Avoid an open Wi-Fi for setting up: a neighbour could be first.
     - **Also:** a way to begin again when the page is lost, such as an empty file with a certain name on that part of the card. The messages must survive that.
+    - **Status:** new
+    - **Reply:**
+
+12. The Pi can join the home’s Wi-Fi when it needs the internet: while setting up, and later to download what it needs.
+    - **Decided by the owner:** this is an option on the page. A network cable also works, as a fallback.
+    - **What it is for:** updates, the maps for use without internet, and the right time. The maps need work of their own: `tools/get_maps.py` is a command, about 500 MB, and by itself only fetches the `pmtiles` program for Windows. Here it must start from the page, and go on after it was interrupted.
+    - **Claude’s suggestion:** *Connect to the internet*, in setting up and in *Settings*. Choose the home’s Wi-Fi from a list and type its password. The Pi joins it, does what was asked, and goes back to its own Wi-Fi by itself. Setting up must also be complete without it: *Not now* is always there.
+    - **The trap:** with its one Wi-Fi adapter, assume that the Pi cannot do both at once. The phone that pressed the button then loses the Pi, and cannot be told how it goes. So say it before: what happens, about how long it takes, and which Wi-Fi to choose again afterwards. Look for networks before the switch too. Once the Pi is back, the page says what was done, or what went wrong.
+    - **It always comes back:** after a wrong password, a Wi-Fi that is out of reach, no internet, a download that hangs, an error in Meshy, or a power cut, with a limit on the time. The Pi starts on its own Wi-Fi, always. An alarm cannot reach phones on the Pi’s Wi-Fi meanwhile, so it never goes by itself, only when somebody asks.
+    - **Watch out:** forget the home’s password afterwards, unless somebody chooses to keep it. Never write it in a log, and never show it again. Meshy runs as an ordinary user (point 3), so give it the right to change just these Wi-Fi settings. While it is on the home’s Wi-Fi, everyone there can open the page, as with a PC today, and still needs the access code.
+    - **Try by hand, on a real Pi with an iPhone:** each way to fail in this list, and pulling the plug while it is on the home’s Wi-Fi.
     - **Status:** new
     - **Reply:**
 
