@@ -359,3 +359,13 @@ def test_no_two_files_of_the_page_use_the_same_name():
         for name in names:
             assert name not in seen, f"{name} is in {seen.get(name)} and in {file}"
             seen[name] = file
+
+
+def test_a_sound_plays_from_one_to_five_minutes(site):
+    with TestClient(site.app) as client:
+        site.login(client)
+        for wrong in (0, 6):
+            answer = client.put("/api/alert/minutes", json={"minutes": wrong})
+            assert answer.status_code == 422
+        assert client.put("/api/alert/minutes", json={"minutes": 2}).status_code == 204
+        assert client.get("/api/state").json()["alert"]["minutes"] == 2

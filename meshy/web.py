@@ -204,6 +204,10 @@ class Marked(BaseModel):
     marked: bool
 
 
+class Minutes(BaseModel):
+    minutes: int = Field(ge=1, le=5)
+
+
 class NameMatch(BaseModel):
     """An empty key removes the match."""
 
@@ -596,6 +600,10 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
     @api.put("/alert/sound", status_code=204)
     async def set_alert_sound(body: Marked) -> None:
         app.state.radios.alerts.set_sound(body.marked)
+
+    @api.put("/alert/minutes", status_code=204)
+    async def set_alert_minutes(body: Minutes) -> None:
+        app.state.radios.alerts.set_minutes(body.minutes)
 
     @api.put("/awake", status_code=204)
     async def set_awake(body: Marked) -> None:

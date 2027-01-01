@@ -34,6 +34,10 @@ The owner’s own words, from trying preview 138, summed up by the coding agent.
     - **Status:** done
     - **Reply:** Gone, also the border that only said which page is open. It still turns pink for something new. The card *Practise* is no longer orange either.
 
+6. How long a sound plays is a setting, from one to five minutes, and three unless one changes it. Somebody can always send another one.
+    - **Status:** done
+    - **Reply:** In *Settings*, *Alerts*, *Play it for*. It is the home that hears it which decides. An open page on a phone never stopped by itself before, and now does after the same time.
+
 ## 1 January 2027: “Mom” in the slideshows
 
 Written by Claude. The owner decided this while planning a film from the story slideshow. These files are yours to

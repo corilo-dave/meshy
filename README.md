@@ -262,7 +262,7 @@ or just `[!]`.
 A home plays it for anyone in its circle: a person it added, or anybody in a group it added, through a group or in private. If the same message comes in two ways, it plays once. Anyone else's message is shown, and stays silent.
 Yours plays in the homes that have you in their circle, so agree on that with your people.
 A home that has not chosen a circle yet hears its private groups and contacts. The computer that runs Meshy
-plays it for up to five minutes, and loudly, even with no page open, and every open page shows the message. It stops when
+plays it for three minutes, or from one to five as you choose in *Settings*, *Alerts*, and loudly, even with no page open, and every open page shows the message. It stops when
 someone at home presses *I've seen it* or *I got this*, or when its sender takes it back or sends *OK* or *All clear*. A bulletin with a sound is
 called an **alert**, and is orange unless you choose another colour.
 

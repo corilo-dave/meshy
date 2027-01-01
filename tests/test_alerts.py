@@ -239,3 +239,17 @@ async def test_the_same_alarm_by_two_ways_sounds_once(chat):
 def test_what_a_first_press_plays_is_silent():
     with wave.open(str(alerts.SOUND.with_name("silence.wav"))) as sound:
         assert not any(sound.readframes(sound.getnframes()))
+
+
+@scenario
+async def test_each_home_chooses_how_long_it_plays(chat):
+    async with chat.running():
+        alarm, played = listen(chat)
+        assert alarm.overview()["minutes"] == 3
+        alarm.set_minutes(5)
+        assert alarm.overview()["minutes"] == 5
+        long = []
+        alarm._start = long.append
+        chat.radio.deliver(dm("(Ann) [HELP!]", now()))
+        await until(lambda: names(alarm) == ["Ann"])
+        assert long == [300]

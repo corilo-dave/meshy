@@ -12,6 +12,7 @@ const alarmSound = new Audio(); // nothing yet: without the computer, a phone wo
 let sounding = false;
 let alarmShown = ""; // the calls that are on screen
 let buzzing = 0;
+let soundEnds = 0;
 let soundReady = false;
 
 const soundHere = () => localStorage.getItem("alarm") !== "off";
@@ -33,6 +34,7 @@ addEventListener("keydown", readySound);
 
 function soundAlarm(on) {
   clearInterval(buzzing);
+  clearTimeout(soundEnds);
   sounding = on;
   alarmSound.loop = on;
   if (!on) {
@@ -44,6 +46,7 @@ function soundAlarm(on) {
   const buzz = () => navigator.vibrate?.([400, 150, 400, 150, 800]);
   buzz();
   buzzing = setInterval(buzz, 3000);
+  soundEnds = setTimeout(soundAlarm, state.alert.minutes * 60000, false); // what it says stays on the screen
   $("alarm-silent").hidden = true;
   alarmSound.src = "/alarm.wav";
   alarmSound.play().then(() => (soundReady = true), () => sounding && ($("alarm-silent").hidden = false));
@@ -109,10 +112,17 @@ function settingSwitch(words, about, checked, change) {
 
 function alarmSettings() {
   const { alert, on_pc: here } = state;
+  const minutes = make("select", { ariaLabel: "Minutes that a sound plays" }, ...[1, 2, 3, 4, 5].map((n) => make("option", { value: n, textContent: countWords(n, "minute", "minutes") })));
+  minutes.value = alert.minutes;
+  minutes.onchange = () => api("PUT", "/alert/minutes", { minutes: Number(minutes.value) }).catch((error) => {
+    minutes.value = state.alert.minutes;
+    toast(error.message);
+  });
   return [
     ...(alert.can_sound ? [settingSwitch("Sound on the computer", "When somebody in your circle plays one with a message. It is loud, also when no page is open. Turn the volume up", alert.sound, (on) => api("PUT", "/alert/sound", { marked: on }).catch((error) => toast(error.message)))] : []),
     ...(here && alert.can_sound ? [] : [settingSwitch("Sound on this device", "When somebody in your circle plays one with a message. It is loud, and only while Meshy is open and the screen is on", soundHere(), (on) => localStorage.setItem("alarm", on ? "on" : "off"))]),
     ...(here && window.isSecureContext && window.Notification && Notification.permission === "default" ? [choice("Show a Windows notification too", "When Meshy is behind other windows", () => Notification.requestPermission().then(drawSettings))] : []),
+    make("label", { className: "period" }, "Play it for ", minutes),
     choice("Try the sound", here && alert.can_sound ? "A few seconds, on this computer" : "A few seconds, on this device", tryAlarm),
   ];
 }
