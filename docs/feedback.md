@@ -13,6 +13,83 @@ The owner’s feedback reaches the coding agent here, and the agent answers here
 - New feedback goes on top, as a new dated section. This file is public: no names, places,
   radio names, codes or keys.
 
+## 1 January 2027: Meshy on a Raspberry Pi: updates, and a ready-made card
+
+The owner likes *Update now* and wants to keep it when Meshy runs on Linux, first on a Raspberry Pi with no
+screen that is used from a phone. The owner also wants a ready-made image: put it on an SD card, start the Pi,
+and Meshy is there. Points 1 to 7 are the updates, and 8 to 11 the image, which needs 2 and 3 first. This section is a brief, written by Claude from the code at `8e2b455`. The goal
+is the owner’s; how to get there is Claude’s suggestion, so use your judgment. What was run: the app and its tests
+on 64-bit Linux on a PC, with a simulated radio. Nothing was tried on a Pi, and no update on Linux.
+
+**What can stay:** looking for a version, the numbering, the SHA-256 check, the copy of the messages, previews and
+going back, and the buttons on the page. Windows must go on working exactly as now.
+
+1. *Update now* works on a Raspberry Pi as it does on Windows: pressed on a phone, with no screen or keyboard on the Pi, and the old version comes back if the new one does not start.
+    - **Done when:** a real update, a broken one, and going back from a preview to a release all work on a real Pi, each started from a phone. `config.toml` and `data` are untouched. See point 7.
+    - **Status:** new
+    - **Reply:**
+2. A download for the Pi, built by GitHub beside the Windows one.
+    - **Now:** `tools/package.py` stops unless it runs on Windows, and fetches the `win_amd64` packages and Python’s embeddable ZIP, which python.org makes for Windows only. `package.yml` builds and publishes one file.
+    - **Claude’s suggestion:** a second build job on GitHub’s own ARM64 Linux machine (`ubuntu-24.04-arm`, free for public repositories), never a self-hosted one. For Python, a relocatable build with a fixed version and SHA-256, such as `python-build-standalone`. Then an update never depends on the Python of the system, and installs nothing from the internet by itself. Build for 64-bit Raspberry Pi OS, and say plainly that 32-bit is not supported.
+    - **Watch out:** make it a `.tar.gz`, not a ZIP: Python’s `zipfile` drops the permission to execute, and the links that such a Python contains. Start the unpacked copy in the build, as the Windows job does. Publish both files together, or neither. Keep the names `Meshy-Windows.zip` and `Meshy-Preview.zip`, because every copy out there looks for exactly those, and do not rename `package.yml`.
+    - **Status:** new
+    - **Reply:**
+3. Meshy starts with the Pi, and again after a crash or a power cut.
+    - **Now:** only `start.bat` exists.
+    - **Claude’s suggestion:** a systemd service, running as an ordinary user and not as root, and a small script that sets it up once. `Restart=always`, because Meshy stops itself normally when it updates.
+    - **Status:** new
+    - **Reply:**
+4. `updates.py` knows which system it runs on.
+    - **Now:** `can_update()` asks for `win32`. `FILE` and `PREVIEW_FILE` name only the Windows files. `unpack()` reads only a ZIP. `try_it()` and `_install()` call `python/python.exe`.
+    - **Claude’s suggestion:** choose the file name, the way to unpack and the path of Python in one place for each system. A Pi with another processor or a 32-bit system is never offered an update that cannot run. The check that nothing lands outside the folder must also hold for the new format, links included (`tarfile` has `filter="data"`).
+    - **Status:** new
+    - **Reply:**
+5. The swap works on Linux, and goes back if it fails.
+    - **Now, in `swap.py`:** `ended()` uses `ctypes.windll`, `start()` uses `cmd`, `start.bat` and `CREATE_NEW_CONSOLE`, and going back uses `taskkill`.
+    - **The trap:** as a service, the swap cannot simply be a process that Meshy starts. When Meshy stops, systemd by default ends everything that the service started, the swap too. With `Restart=always` it also starts the old Meshy again, perhaps while files are being moved.
+    - **Claude’s suggestion:** let the service start a small launcher instead of Meshy. Meshy downloads and checks the new version as now, leaves a note that it is ready, and stops. The launcher sees the note, swaps the files, starts Meshy, waits for its page to answer, and puts the old version back if it does not. That needs no root, and no process that outlives the service. The launcher must survive being replaced itself.
+    - **Status:** new
+    - **Reply:**
+6. A power cut in the middle of an update must not leave a Pi that does not start.
+    - **Why:** on a box without a screen, nobody can repair it from a phone. Today a swap that is cut off leaves some files in `update/old` and some in place, and nothing finishes it at the next start.
+    - **Claude’s suggestion:** the launcher notes each stage on disk, and at every start first finishes or undoes what was left. Keep the old version until the new one has answered. Note that `_keep_looking()` deletes `update` soon after a start.
+    - **Status:** new
+    - **Reply:**
+7. Tests, and the texts.
+    - **Automatic:** the choice of file for each system, a file with a path or link that leads outside, a version that does not start, and a swap cut off at each stage.
+    - **By hand, with the owner, on a real Pi:** the three updates of point 1, and pulling the plug during one. Use previews for this.
+    - **Texts:** the README, `docs/download.md` (also shown on the release page), `help.txt` and `spec.md` describe the download and its updates for Windows only. How somebody with a clone from `git` moves to the download, with their `config.toml` and `data`, belongs there too: a clone does not update from the page, and that stays so.
+    - **Status:** new
+    - **Reply:**
+
+8. A ready-made Meshy image: flash it to a card with Raspberry Pi Imager, put it in the Pi, and it runs. Nothing to install or type.
+    - **Done when:** somebody who never used a terminal gets from the file to Meshy on their phone, on a real Pi, with no screen and no internet at the Pi.
+    - **Claude’s suggestion:** Raspberry Pi OS Lite, 64-bit, with the very same Meshy folder, user and service as in points 2 and 3, so that *Update now* also works on it. Test that too: flash an older image, then update from a phone.
+    - **The tool:** `pi-gen`, which makes Raspberry Pi OS itself. Its `arm64` branch builds 64-bit images, and `build-docker.sh` runs it in a container. Raspberry Pi’s newer `rpi-image-gen` only supports 64-bit Debian as its host, and not containers, which GitHub’s Ubuntu machines do not fit. Neither was tried for this brief: first see that a plain image builds on `ubuntu-24.04-arm`, and how long it takes.
+    - **Status:** new
+    - **Reply:**
+9. GitHub builds the image with each release, with the same version number as the other downloads.
+    - **Claude’s suggestion:** only for releases and by hand, not for each push to `staging`, because it is large and slow. Publish it compressed, with its SHA-256. Each file in a release must be under 2 GiB. A failed image must not hold back the Windows release.
+    - **Watch out:** *Update now* renews Meshy and its Python, not the system below. So decide how that gets its security updates, for example by itself whenever there is internet, and say it in the README.
+    - **Status:** new
+    - **Reply:**
+10. The Pi makes its own Wi-Fi, so that phones reach it with no router and no internet.
+    - **Claude’s suggestion:** NetworkManager, which Raspberry Pi OS already has, can make one (`nmcli device wifi hotspot`) and start it with the Pi. It needs the country for Wi-Fi to be set. Give the Pi a fixed name and address there, so that printed codes stay right.
+    - **Watch out, internet:** on its own Wi-Fi the Pi has no internet, so it finds no updates. Raspberry Pi’s own guide uses a second Wi-Fi adapter to do both at once. **For the owner to decide:** a network cable when updating, which is simplest and Claude’s suggestion to begin with; a switch on the page that joins the home’s Wi-Fi for a while, which cuts off the phone that pressed it; or a second adapter.
+    - **Watch out, clock:** without internet the Pi never learns the right time, and most models have no clock that runs while they are off. On this image that is so from the first start, and messages would carry a wrong time. Taking the time from the first phone that signs in may be enough. Meshy only takes it from the computer now.
+    - **Watch out, phones:** a phone may leave a Wi-Fi without internet by itself. Try this on an iPhone, and say in the guide what to press.
+    - **Status:** new
+    - **Reply:**
+11. Each Pi makes its own secrets at its first start, and its owner can read them without a screen.
+    - **Never in the image, because it is public and the same for everybody:** a Wi-Fi password, an access code, a password for the system, SSH keys, a `config.toml` with a code, or a database. Meshy already makes its access code at the first start. The Wi-Fi password and the SSH keys must be made then too. Leave SSH off, and have no user with a known password.
+    - **How to learn them, Claude’s suggestion:** the first start writes a small page to the part of the card that Windows can read, with the name and password of the Wi-Fi, the address and the access code, as text and as codes to scan. One starts the Pi once, switches it off, puts the card in the computer, and prints that page for the box. Whoever holds the card can read it, which is also true of the messages on it. Avoid an open Wi-Fi for setting up: a neighbour could be first.
+    - **Also:** a way to begin again when the page is lost, such as an empty file with a certain name on that part of the card. The messages must survive that.
+    - **Status:** new
+    - **Reply:**
+
+**Not part of this:** the alarm sound from the Pi, its battery, and pairing over Bluetooth on Linux. The image therefore
+starts with a radio on USB, with MeshCore’s *Companion USB* firmware.
+
 ## 31 December 2026: the Help page
 
 1. Approachable, not a wall of text: covers for the two slideshows, then what MeshCore and Meshy are, then what makes Meshy different, with pictures or parts of the screen.
