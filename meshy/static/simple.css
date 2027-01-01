@@ -91,7 +91,7 @@
 .top-card span:not(.face) { color: var(--ink); font-size: 1rem; font-weight: 600; white-space: nowrap; }
 .top-card .face, .top-card .ring { width: 4rem; height: 4rem; margin-bottom: .35rem; font-size: 1.5rem; }
 .ring { position: relative; display: grid; place-items: center; }
-.ring svg { position: absolute; inset: -.55rem; width: calc(100% + 1.1rem); height: calc(100% + 1.1rem); fill: none; stroke: var(--edge); stroke-width: 4; }
+.ring > svg { position: absolute; inset: -.55rem; width: calc(100% + 1.1rem); height: calc(100% + 1.1rem); fill: none; stroke: var(--edge); stroke-width: 4; }
 .ring .lit { stroke: var(--good); stroke-width: 7; }
 .ring .lit.some { stroke-width: 6; stroke-dasharray: .01 9; stroke-linecap: round; }
 .ring .faint { stroke-dasharray: 2 5; }
@@ -509,7 +509,8 @@ button:focus-visible > .face.bird::after { opacity: 1; }
 .my-pigeon .plain { min-height: 2.2rem; padding: 0; text-decoration: underline; text-underline-offset: .2em; }
 
 /* An alarm will sound: nothing else looks like this */
-.sound-note:not([hidden]) { display: flex; align-items: center; gap: .45rem; color: var(--orange); font-size: .9375rem; line-height: 1.35; }
+.sound-note:not([hidden]) { display: flex; align-items: center; justify-content: space-between; gap: .8rem; color: var(--orange); font-size: .9375rem; line-height: 1.35; }
+.sound-note button { flex: none; display: inline-flex; align-items: center; gap: .35rem; min-height: var(--tap); padding: 0 .8rem; border: 1.5px solid currentColor; border-radius: var(--round-pill); color: inherit; font: 600 .9375rem/1.2 system-ui, sans-serif; }
 .sound-note svg, .sound-mark svg { flex: none; width: 1.15rem; height: 1.15rem; }
 #composer .sound-note { margin-bottom: .4rem; }
 .sound-mark { display: inline-flex; margin-right: .45rem; color: var(--orange); vertical-align: -.2em; }

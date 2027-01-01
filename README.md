@@ -256,7 +256,7 @@ more in the app. Private groups have random keys, so they cannot be found.
 **You can play a sound with a message,** so that people notice it. It is no warning system: they may be out, asleep, or
 have their computer off, so look at who has answered. Press *Play a sound*, at the bottom of the box, for one message to your circle. Bulletins have the same.
 No label plays one by itself. *I need help* turns the switch on, where you see it, and you can
-turn it off again. Before you send, a short orange line says so, and the button has a small loudspeaker. So has the message. In other apps it is an exclamation mark: `[HELP!]`, `[WARNING!]`
+turn it off again. Before you send, a short orange line says so, with *Hear it* to play it here for a few seconds. The button has a small loudspeaker. So has the message. In other apps it is an exclamation mark: `[HELP!]`, `[WARNING!]`
 or just `[!]`.
 
 A home plays it for anyone in its circle: a person it added, or anybody in a group it added, through a group or in private. If the same message comes in two ways, it plays once. Anyone else's message is shown, and stays silent.

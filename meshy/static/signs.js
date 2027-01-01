@@ -39,9 +39,11 @@ const SPEAKER = "M4 9.5v5h3.5L12 19V5L7.5 9.5zM15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a8
  *  same everywhere, and its sign on the button. Nobody else's plays, so elsewhere the line says that. */
 function warnOfAlarm(note, button, loud, toCircle) {
   note.hidden = !loud;
-  if (loud) note.replaceChildren(lineIcon(SPEAKER), toCircle ? "Loud, in their homes. They may not hear it." : "A sound only plays in your circle.");
+  if (loud) note.replaceChildren(make("span", { textContent: toCircle ? "Loud, in their homes. They may not hear it." : "A sound only plays in your circle." }), ...(toCircle ? [hearIt()] : []));
   button.classList.toggle("with-sound", loud && toCircle);
 }
+/** What they would hear, for a few seconds and only here. Nothing is sent. */
+const hearIt = () => make("button", { type: "button", title: "Play it here for a few seconds. Nothing is sent", onclick: tryAlarm }, lineIcon(SPEAKER), "Hear it");
 /** Only the sign, in front of a message: words would take the place of what was said. */
 const soundMark = () => make("span", { className: "sound-mark", title: "With a sound", role: "img", ariaLabel: "With a sound" }, lineIcon(SPEAKER));
 /** The same reading as on the PC (signs.py), also of what is typed by hand. */

@@ -38,6 +38,10 @@ The owner’s own words, from trying preview 138, summed up by the coding agent.
     - **Status:** done
     - **Reply:** In *Settings*, *Alerts*, *Play it for*. It is the home that hears it which decides. An open page on a phone never stopped by itself before, and now does after the same time.
 
+7. A way to test the sound when sending a message.
+    - **Status:** done
+    - **Reply:** *Hear it*, in the orange line that comes with *Play a sound*. It plays for about four seconds, only here, and sends nothing. Bulletins have it, too.
+
 ## 1 January 2027: “Mom” in the slideshows
 
 Written by Claude. The owner decided this while planning a film from the story slideshow. These files are yours to
