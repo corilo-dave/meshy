@@ -64,9 +64,21 @@ const initialsOf = (name) => (name.match(/[\p{L}\p{N}]+/gu) ?? []).map((word) =>
 
 function badgeFor(kind, name, id) {
   if (kind === "people" && pigeonsOn()) return pigeonFace(name, id);
+  if (kind === "groups") return groupFace(id);
   if (kind === "channels") return make("span", { className: "face hash", textContent: "#", ariaHidden: "true" });
   const tint = [...name].reduce((sum, letter) => sum + letter.codePointAt(0), 0) % 4;
-  return make("span", { className: `face tint${tint}${kind === "groups" ? " many" : ""}`, textContent: initialsOf(name), ariaHidden: "true" });
+  return make("span", { className: `face tint${tint}`, textContent: initialsOf(name), ariaHidden: "true" });
+}
+
+/** A group is three small circles, so that nobody takes it for a person (the owner's wish). They
+ *  are people who were heard in it, and empty as long as there are fewer. */
+function groupFace(id) {
+  const people = (circles.find((c) => c.id === id) ?? myNodes.find((node) => node.id === id))?.people ?? [];
+  const small = (p, i) => {
+    if (!p) return make("i", { className: `tint${i + 1}` });
+    return pigeonsOn() ? make("i", {}, pigeonHead(p.public_key?.slice(0, 16) ?? pigeonId(p.name))) : make("i", { className: `tint${i + 1}`, textContent: initialsOf(p.name).slice(0, 1) });
+  };
+  return make("span", { className: "face many", ariaHidden: "true" }, ...[0, 1, 2].map((i) => small(people.filter((p) => p.in)[i], i)));
 }
 
 function plainRow(kind, item) {
@@ -74,7 +86,7 @@ function plainRow(kind, item) {
   const button = make(
     "button",
     { type: "button", className: `who${item.unread ? " unread" : ""}${item.id === current ? " current" : ""}`, data: { focus: item.id }, onclick: () => (item.person ? startDirect(item.person) : openChat(item.id)) },
-    badgeFor(kind, item.name),
+    badgeFor(kind, item.name, kind === "groups" ? item.id : undefined),
     make("b", {}, ...withRadio(kind === "channels" ? item.name.replace(/^#/, "") : item.name, item.radio), ...circleTag(kind === "people" ? inMyCircle(item.id.slice(3)) : isMine(item.id))),
     make("small", { textContent: item.at ? (today ? clock(item.at) : dayName(item.at)) : "" }),
     make("span", { className: "news", textContent: item.text || "Say hello" }),
@@ -137,7 +149,7 @@ function drawTopCards() {
   const helping = people?.some((p) => p.help);
   const news = helping ? "Somebody needs help" : !chosen_.length ? "Choose who is in it" : asks.length ? "Somebody counts on you" : circle?.message || circle?.unread ? words : practice.due ? "Time to practise" : "Ready when you need it";
   const card = (className, picture_, title, name, detail, onclick) => make("button", { type: "button", className: `top-card ${className}`, data: { focus: `card ${title}` }, onclick }, picture_, make("b", { textContent: title }), make("span", { textContent: name }), make("small", { textContent: detail }));
-  const mine = chosen_.length > 1 ? make("span", { className: "face tint1", textContent: chosen_.length, ariaHidden: "true" }) : badgeFor("groups", chosen_[0]?.title ?? "?");
+  const mine = chosen_.length > 1 ? make("span", { className: "face tint1", textContent: chosen_.length, ariaHidden: "true" }) : !chosen_.length ? make("span", { className: "face", textContent: "?", ariaHidden: "true" }) : chosen_[0].id.startsWith("dm-") ? badgeFor("people", chosen_[0].title, chosen_[0].id.slice(3, 19)) : groupFace(chosen_[0].id);
   const { stats, status } = state.radio;
   const low = stats?.battery_mv < 3500;
   const lost = state.people.devices.some((d) => d.problem);

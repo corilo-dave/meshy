@@ -313,11 +313,11 @@ function preview(conversation) {
   return last.sender_name ? `${who(last.sender_name)}${beside}: ${plainMentions(said)}` : writer ? `${writer}: ${plainMentions(said)}` : plainMentions(said);
 }
 
-/** A circle for a person, a square for a group, and # for a channel. */
+/** A circle for a person, several for a group, and # for a channel. */
 function faceOf(c) {
   if (c.device) return deviceFace(c.device);
   const kind = c.kind === "dm" ? "people" : c.channel_kind === "private" ? "groups" : "channels";
-  const face = badgeFor(kind, c.title);
+  const face = badgeFor(kind, c.title, kind === "groups" ? c.id : undefined);
   face.title = { people: "Person", groups: "Private group", channels: "Open channel" }[kind];
   return face;
 }

@@ -343,7 +343,7 @@ function groupsOfPerson(person) {
         : [quiet(groups.length ? "None of yours, as far as Meshy knows." : "You have no private groups yet.")]),
       ...(others.length ? [make("button", { type: "button", className: "secondary", textContent: theirs.length ? "Invite to another group" : "Invite to a group", onclick: () => (others.length === 1 ? showInviteWays(chat(others[0].id), person)
         : openSheet(`Invite ${person.name}`, quiet("To which group?"), make("div", {}, ...others.map((g) => choice(g.title, "", () => showInviteWays(chat(g.id), person)))))) })] : []),
-      make("button", { type: "button", className: "plain", textContent: "Make a new group", onclick: () => showPrivate(false) }));
+      make("button", { type: "button", className: "plain", textContent: "Make a new group", onclick: () => showPrivate() }));
   }, (error) => box.replaceChildren(quiet(error.message)));
   return box;
 }
