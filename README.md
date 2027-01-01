@@ -40,6 +40,11 @@ version does not start, the old one comes back. A copy of the repository uses `g
 the new ZIP over the old folder.
 The bottom of *Settings* says which version you have.
 
+**Previews.** *Include previews*, in the same place, also offers what is still being tried out. You then get whichever is newer, the preview or the
+release. Turn it off, and you keep the preview until the next release takes its place, which is the best way back. *Go back now instead* returns to the
+latest release at once. That is an older version, so it may not understand everything that the preview saved; your messages are copied first.
+A preview from before 1 January 2027 cannot update itself: download once more by hand.
+
 ## Run it from the repository
 
 **On Windows, the short way:** install [Python](https://www.python.org/downloads/) 3.11 or

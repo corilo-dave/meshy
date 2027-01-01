@@ -567,6 +567,10 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
     async def look_for_updates(body: Marked) -> None:
         app.state.updates.set_wanted(body.marked)
 
+    @api.put("/update/previews", status_code=204)
+    async def want_previews(body: Marked) -> None:
+        await app.state.updates.set_previews(body.marked)
+
     @api.post("/update/look")
     async def look_for_update() -> dict:
         await app.state.updates.look()
@@ -575,6 +579,11 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
     @api.post("/update", status_code=202)
     async def install_update() -> dict:
         app.state.updates.install()
+        return app.state.updates.overview()
+
+    @api.post("/update/back", status_code=202)
+    async def back_to_release() -> dict:
+        app.state.updates.install(back=True)
         return app.state.updates.overview()
 
     @api.get("/health")

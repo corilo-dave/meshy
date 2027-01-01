@@ -51,6 +51,8 @@ def github(monkeypatch):
 def test_versions_are_compared_as_numbers():
     assert updates.number("v2026.12.31-46") < updates.number("2026.12.31-100")
     assert updates.number("2026.12.31-46") < updates.number("2027.01.02-3")
+    assert updates.number("2027.01.02-3") < updates.number("Preview 2027.01.02-4")
+    assert updates.number("Preview 2027.01.02-4") < updates.number("2027.01.02-5")
     assert updates.number("Preview, 2026-12-30 10:00 UTC") is None
     assert updates.number("Project folder: staging, 2026-12-30, abc1234") is None
 
@@ -171,6 +173,92 @@ def test_a_new_version_that_does_not_run_changes_nothing(meshy, github, monkeypa
     assert not started and not stopped
     assert "Nothing was changed" in meshy.overview()["problem"]
     assert not meshy.overview()["doing"] and not (meshy.root / "update").exists()
+
+
+def preview(github, version):
+    """Puts a preview on GitHub. Its tag never changes, so the title says which one it is."""
+    file = zipped({**GOOD, "Meshy/meshy/VERSION.txt": version})
+    asset = {
+        "name": updates.PREVIEW_FILE,
+        "digest": "sha256:" + hashlib.sha256(file).hexdigest(),
+        "browser_download_url": "https://github.example/preview/file",
+    }
+    github[updates.PREVIEW] = {"tag_name": "preview", "name": version, "assets": [asset]}
+    github[asset["browser_download_url"]] = file
+
+
+def have(meshy, version):
+    (meshy.root / "meshy" / "VERSION.txt").write_text(version)
+
+
+def test_previews_only_for_whoever_wants_them(meshy, github):
+    preview(github, "Preview 2027.01.05-61")
+    asyncio.run(meshy.look())
+    assert meshy.overview()["new"] == NEW and not meshy.overview()["previews"]
+    asyncio.run(meshy.set_previews(True))  # looks at once
+    assert meshy.overview()["new"] == "Preview 2027.01.05-61"
+    asyncio.run(meshy.set_previews(False))
+    assert meshy.overview()["new"] == NEW
+
+
+def test_with_previews_a_newer_release_comes_first(meshy, github):
+    have(meshy, "Preview 2027.01.05-58")
+    preview(github, "Preview 2027.01.05-59")
+    assert meshy.overview()["previews"]  # whoever downloaded one gets the next, too
+    asyncio.run(meshy.look())
+    assert meshy.overview()["new"] == NEW
+
+
+def test_without_a_preview_there_is_still_the_release(meshy, github):
+    asyncio.run(meshy.set_previews(True))
+    assert meshy.overview()["new"] == NEW and meshy.overview()["answered"]
+
+
+def test_from_a_preview_one_waits_or_goes_back(meshy, github, monkeypatch):
+    have(meshy, "Preview 2027.01.05-61")
+    asyncio.run(meshy.look())
+    assert meshy.overview()["back"] is None  # not while one wants previews
+    asyncio.run(meshy.set_previews(False))
+    now = meshy.overview()
+    assert now["new"] is None and now["back"] == NEW and now["on_preview"]
+    with pytest.raises(Refused):
+        meshy.install()  # an older one is never an update
+    monkeypatch.setattr(updates, "try_it", lambda folder: None)
+    started = []
+    monkeypatch.setattr(updates.subprocess, "Popen", lambda words, **_: started.append(words))
+    monkeypatch.setattr(updates, "stop_meshy", lambda: None)
+
+    async def script():
+        meshy.install(back=True)
+        await meshy._work
+
+    asyncio.run(script())
+    assert started and (meshy.root / "data" / "before-update" / "meshy.db").exists()
+
+
+def test_nobody_goes_back_from_a_release(meshy, github):
+    have(meshy, "2027.01.05-70")
+    asyncio.run(meshy.look())
+    assert meshy.overview()["back"] is None
+    with pytest.raises(Refused):
+        meshy.install(back=True)
+
+
+def test_a_preview_that_was_replaced_meanwhile_still_installs(meshy, github, monkeypatch):
+    preview(github, "Preview 2027.01.05-61")
+    asyncio.run(meshy.set_previews(True))
+    preview(github, "Preview 2027.01.05-62")
+    started = []
+    monkeypatch.setattr(updates, "try_it", lambda folder: None)
+    monkeypatch.setattr(updates.subprocess, "Popen", lambda words, **_: started.append(words))
+    monkeypatch.setattr(updates, "stop_meshy", lambda: None)
+
+    async def script():
+        meshy.install()
+        await meshy._work
+
+    asyncio.run(script())
+    assert started and not meshy.overview()["problem"]
 
 
 def test_nothing_to_install(meshy):
