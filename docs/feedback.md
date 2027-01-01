@@ -136,6 +136,12 @@ The owner’s own words, from trying preview 138, summed up by the coding agent.
 26. *They will see*, while writing, changes between how Meshy draws it and the plain words in the same way as a chat.
     - **Status:** done
     - **Reply:** The same small pigeon below it. *In other apps*, which unfolded the same words, is gone.
+27. No pencil in the title of *My circle*. Changing who is in it belongs to *Who gets it*.
+    - **Status:** done
+    - **Reply:** *Change who is in it* is at the end of that list.
+28. All controls for bulletins in *Advanced* behind three dots, with a page of their own.
+    - **Status:** done
+    - **Reply:** The page *Bulletins* has the help icon at the top right, *Add a bulletin*, and *Labels and pins to choose from*, which unfolds. This takes the place of the three icons of point 21.
 
 ## 1 January 2027: “Mom” in the slideshows
 

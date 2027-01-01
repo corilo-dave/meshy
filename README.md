@@ -386,8 +386,8 @@ switching it off. Do those with a cable. This has only been tried with the simul
 ## Bulletins
 
 A bulletin is a name on a pin: *Road closed*, *Free soup*, *Power is out*. Press *Add a bulletin* on the
-map, or the plus beside *Bulletins* (*Advanced*), type the name, and send it. *Where is it?* opens a small map
-to tap the place on. You can choose another pin; the cog beside *Bulletins* says which there are. *Play a sound* is off until you turn it on. *More options* has a colour, how far it reaches, how
+map, or under the three dots beside *Bulletins* (*Advanced*), type the name, and send it. *Where is it?* opens a small map
+to tap the place on. You can choose another pin; the page behind those three dots also says which there are. *Play a sound* is off until you turn it on. *More options* has a colour, how far it reaches, how
 long it holds (a day, unless you change it), details and the place in words.
 
 **In *Basic* they are to read**, in a short list on the first screen: *Road closed, 1.2 km north-east of you, until

@@ -172,7 +172,6 @@ function showCircle() {
   openPage("circle");
 }
 $("leave-circle").onclick = leaveHome;
-$("change-circle").onclick = showTargets;
 $("circle-help").onclick = showCircleHelp;
 
 const plainLine = (title, detail, className, onclick) => make("button", { type: "button", className: `line ${className}`, data: { focus: `line ${title}` }, onclick }, make("b", { textContent: title }), make("span", { textContent: detail }));

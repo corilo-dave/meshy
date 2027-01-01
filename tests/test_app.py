@@ -209,3 +209,13 @@ def test_the_regions_that_a_town_suggests_exist():
     part = re.sub(r'=== "[^"]+"|\["South Australia", "Western Australia"\]', "", part)
     named = set(re.findall(r'"([^"]+)"', part))
     assert len(named) > 15 and named <= {region.title for region in REGIONS}
+
+
+def test_every_part_that_a_script_names_is_there():
+    """A button that was taken out must not leave a line that stops the whole page."""
+    index = (STATIC / "index.html").read_text("utf-8")
+    files = re.findall(r'<script src="/static/(\w+\.js)"', index)
+    scripts = "".join((STATIC / file).read_text("utf-8") for file in files)
+    there = set(re.findall(r'\bid="([\w-]+)"', index))
+    there |= set(re.findall(r'\bid: "([\w-]+)"', scripts))
+    assert not set(re.findall(r'\$\("([\w-]+)"\)', scripts)) - there

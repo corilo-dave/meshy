@@ -152,6 +152,7 @@ function sheetBack() {
 
 function sheetButtons() {
   $("sheet-back").hidden = !guide && !sheetsBelow.length;
+  $("sheet-help").hidden = !$("sheet-body").querySelector(".bulletins-page");
   $("close-sheet").hidden = Boolean(guide); // the way out is back to the guide
   markMe();
 }

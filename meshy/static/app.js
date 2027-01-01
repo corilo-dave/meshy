@@ -531,15 +531,11 @@ $("alarm").oncancel = (event) => {
   event.preventDefault(); // Escape stops it like the button
   stopAlarm();
 };
-$("report-something").setAttribute("aria-haspopup", "true");
 for (const button of document.querySelectorAll("[data-manage]")) button.onclick = (event) => {
   event.preventDefault(); // it is in the heading that folds
   showManage(button.dataset.manage);
 };
-for (const [id, action] of [["bulletins-help", showAboutBulletins], ["choose-signs", showSigns], ["report-something", () => addBulletin()]]) $(id).onclick = (event) => {
-  event.preventDefault(); // so are these
-  action();
-};
+$("sheet-help").onclick = showAboutBulletins;
 $("leave-bulletin").onclick = () => $("back").onclick();
 for (const name of PANELS) {
   $(`open-${name}`).onclick = () => (isOpen(name) ? closePanel(name) : showPanel(name));
