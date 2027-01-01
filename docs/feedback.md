@@ -13,6 +13,22 @@ The owner’s feedback reaches the coding agent here, and the agent answers here
 - New feedback goes on top, as a new dated section. This file is public: no names, places,
   radio names, codes or keys.
 
+## 1 January 2027: “Mom” in the slideshows
+
+Written by Claude. The owner decided this while planning a film from the story slideshow. These files are yours to
+change; Claude leaves them alone.
+
+1. “Grandma June” becomes “Mom”.
+    - **Now:** the story is about Ana, who worries about her mother. The slides call the mother “Grandma June”, so one has to work out who she is.
+    - **The owner’s words:** “Mom or Dad or something a little more casual is probably simpler.” The owner then agreed to “Mom”.
+    - **Claude’s suggestion:** “Mom” on the pictures and in titles, and “Ana’s mom” where somebody tells the story. In `meshy.html`, which speaks to “you”, it is simply “Mom”.
+    - **Where, in `story.html`:** `slide-phones` (the label under the house, “Is Grandma June all right?”, and “Her mother, June, lives alone across town”), `slide-message` (the words), `slide-flight` (the label under the house, and “June’s two-way radio”), `slide-got` (the circle, the title “Grandma June got it”, and the words).
+    - **Where, in `meshy.html`:** `slide-questions` (“Is Grandma all right?”), `slide-circle` (the circle, “Grandma, across town”, and the same in the words), `slide-got` (the circle, and “June’s two-way radio” under *If someone asks*), `slide-complete` (the circle).
+    - **Elsewhere:** `slides.html`, `card.html`, `help.txt` and the README don’t name her. In Help, “June” is only one of four in the family of the sample circle (`sampleCircle` in `help.js`), and the simulation has a neighbour called “Grandma June” (`fake_town.py`). Neither is part of this story, so they can stay.
+    - **Watch out:** check whether `python3 -m tools.help_pictures` changes any picture in Help afterwards. Look at the slides at the width of a phone too.
+    - **Status:** new
+    - **Reply:**
+
 ## 1 January 2027: daily use, and a calmer Advanced
 
 Written by Claude after using `2178899` in a browser with the simulated neighbourhood, at the width of a phone and a
