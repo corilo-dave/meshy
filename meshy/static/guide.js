@@ -255,18 +255,6 @@ const STEPS = {
       choice("People nearby I don’t know", "Find an open channel in use near you", () => guideTo("channel")),
     )],
   },
-  change: {
-    title: "What would you like to change?",
-    draw: () => [make("div", {},
-      ...(state.people.contacts.length ? [choice("What I call someone", "Only you see it", () => guideTo("rename")), choice("Remove someone", "", () => guideTo("remove"))] : []),
-      ...(ADVANCED ? [choice("Labels and bulletins", "Which ones everyone at home can choose from", showSigns)] : []),
-      choice("Leave a group or channel", "", () => guideTo("leave")),
-      choice("Add a radio, or use another", "This one is " + (state.radio.name || "not connected yet"), () => guideTo("radio")),
-      choice("The photo of my radio", "So that anyone at home can recognize it", showRadios),
-      choice("My own name", myName() || "Not set: your messages only carry the radio’s name", () => guideTo("name")),
-      choice("How Meshy looks", "Dark colours, or more detail", () => guideTo("look")),
-    )],
-  },
   trouble: {
     title: "What isn’t working?",
     draw: () => [big("Check everything for me", () => guideTo("checkup")), quiet("Or choose what you see:"), make("div", {},
@@ -312,17 +300,6 @@ const STEPS = {
   hello: HELLO_STEP, // hello.js
 
   // Setting up, part by part
-
-  name: {
-    title: "What’s your name?",
-    draw() {
-      const name = field("Your first name (optional)", { value: myName(), maxLength: 30, autocapitalize: "words" });
-      return [
-        say("Everyone at home can write through the same radio. With your name, Meshy adds it to what you write, so that others know which of you it is. Without one, they only see the radio’s name."),
-        sheetForm("Save", [name.row], async () => localStorage.setItem("my name", name.input.value.trim()), guideOn),
-      ];
-    },
-  },
 
   people: {
     title: "Find your people",
@@ -639,65 +616,6 @@ const STEPS = {
       ];
     },
   },
-  rename: {
-    title: "Whose name?",
-    draw: () => contactPicker((p) => guideTo("newName", { person: p })),
-  },
-  newName: {
-    title: "What do you call them?",
-    draw: ({ person }) => [nameForm(person.public_key, person.name, person.radio_name, "Save", async () => {
-      await reload();
-      closeGuide();
-    })],
-  },
-  remove: {
-    title: "Who would you like to remove?",
-    draw: () => contactPicker((p) => guideTo("reallyRemove", { person: p })),
-  },
-  reallyRemove: {
-    title: "Are you sure?",
-    draw: ({ person }) => [
-      say(`${person.name} can no longer write to you, and you can’t write to them, until you add them again.`),
-      doing(big(`Remove ${person.name}`), async () => {
-        await api("DELETE", `/contacts/${person.public_key}`);
-        await reload();
-        closeGuide();
-      }),
-    ],
-  },
-  leave: {
-    title: "Which one would you like to leave?",
-    draw() {
-      const all = state.conversations.filter((c) => c.kind === "channel" && c.active);
-      return [make("div", {}, ...all.map((c) => choice(c.title, c.channel_kind === "private" ? "Private group" : "Open channel", () => guideTo("reallyLeave", { c })))), ...(all.length ? [] : [quiet("You aren’t in any.")])];
-    },
-  },
-  reallyLeave: {
-    title: "Are you sure?",
-    draw: ({ c }) => [
-      say(c.channel_kind === "private" ? `You need a new invitation to come back to ${c.title}.` : `You can join ${c.title} again at any time.`),
-      doing(big(`Leave ${c.title}`), async () => {
-        await api("DELETE", `/channels/${c.id}`);
-        await reload();
-        closeGuide();
-      }),
-    ],
-  },
-  look: {
-    title: "How should it look?",
-    draw() {
-      const set = (key, value) => () => {
-        changeView(key, value);
-      };
-      return [
-        make("div", {},
-          THEME === "light" ? choice("Darker, for the night", "The same screen in dark colours", set("theme", "dark")) : choice("Lighter, for the day", "The same screen in pink and sage", set("theme", "light")),
-          choice("Show me everything", "The advanced screen, with a map and radio figures. The pigeon with the headset brings you back.", set("level", "advanced"))),
-        quiet("Only this device changes."),
-      ];
-    },
-  },
-
   // Fixing the radio: one question at a time. If it connects, that is said at once.
 
   fix: {

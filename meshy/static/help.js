@@ -89,5 +89,13 @@ function helpPage() {
     feature(make("div", { className: "sample flock" }, flockPicture("home")), "Ready, because you practised",
       "Meshy reminds you now and then. One press sends a test to your circle, and you see who answers."),
 
-    ...(offline ? [] : [quiet("Setting up, and changing or removing something, is in Settings.")]))];
+    ...(offline ? [] : [reveal("Where do I change this?", make("dl", { className: "where" }, ...[
+      ["My name, and what others see of me", "Press Me."],
+      ["What I call someone", "The plus beside People. Press their name there, and then the pencil."],
+      ["Add or remove people", "The plus beside People."],
+      ["Join or leave a group or channel", "The three dots beside Groups or Channels."],
+      ["Who is in my circle", "My circle, and then Change."],
+      ["The radio: its name, region, photo, or another one", ADVANCED ? "Equipment." : "Settings, under Your radio."],
+      ["Light or dark, Basic or Advanced", "The sun or moon, and the pigeon, at the top."],
+    ].flatMap(([what, where]) => [make("dt", { textContent: what }), make("dd", { textContent: where })])))]))];
 }

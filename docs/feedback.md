@@ -26,8 +26,8 @@ change; Claude leaves them alone.
     - **Where, in `meshy.html`:** `slide-questions` (“Is Grandma all right?”), `slide-circle` (the circle, “Grandma, across town”, and the same in the words), `slide-got` (the circle, and “June’s two-way radio” under *If someone asks*), `slide-complete` (the circle).
     - **Elsewhere:** `slides.html`, `card.html`, `help.txt` and the README don’t name her. In Help, “June” is only one of four in the family of the sample circle (`sampleCircle` in `help.js`), and the simulation has a neighbour called “Grandma June” (`fake_town.py`). Neither is part of this story, so they can stay.
     - **Watch out:** check whether `python3 -m tools.help_pictures` changes any picture in Help afterwards. Look at the slides at the width of a phone too.
-    - **Status:** new
-    - **Reply:**
+    - **Status:** done
+    - **Reply:** In both slideshows, as suggested. The pictures in Help did not change. The sample circle in Help and the simulation keep their June.
 
 ## 1 January 2027: daily use, and a calmer Advanced
 
@@ -42,8 +42,8 @@ open when one presses what they belong to. Nothing that *Advanced* can do goes a
 1. *Basic* on a laptop says at the top who wrote.
     - **Now:** with 12 unread chats, the first screen shows bulletins and the circle, and the people are below the edge. A phone has “New from … and 5 more” at the top. `drawPlain` leaves it out where there is room for the list (`roomForHome`), but the list starts low there too.
     - **Suggestion:** the same line on a laptop. The laptop is the main way to use Meshy, so this comes before the rest. Bulletins as one line (point 5 of the section below) helps too, but is not enough alone.
-    - **Status:** new
-    - **Reply:**
+    - **Status:** done
+    - **Reply:** The same line, at the top of the list on a laptop.
 2. One quiet line below a message in *Advanced*.
     - **Now:** even “Thank you!” has two lines below it: the time, the signal in bars, a word and dB, a drawing of the route, hops, distance, a button for the map, “Got it” and “Telemetry”.
     - **Suggestion:** one line with the time, the signal, the hops and “Got it”. Pressing the signal or the hops opens one page, *How it arrived*: the route with its drawing and distance, *Show on the map*, and *Tell them how it arrived*, which is today’s *Telemetry*.
@@ -72,13 +72,13 @@ open when one presses what they belong to. Nothing that *Advanced* can do goes a
     - **Now:** it is below every message in a private chat, also “Thank you!”. Each one sent takes airtime.
     - **Suggestion:** show it below messages with a label, those that ask for it, and the newest one. For any other, press the message.
     - **Watch out:** the ring turns solid only after “Got it”, so it must stay easy to find for a message to the circle.
-    - **Status:** new
-    - **Reply:**
+    - **Status:** done
+    - **Reply:** As suggested. Once one is chosen, all of them show it, and *Add all new* is there as before. A keyboard and a screen reader always find it.
 7. The card *My circle* says in words what its colour means.
     - **Now:** it turned pink because of a mention in a group, but the words were “Somebody counts on you”. In `simple.js`, `asks` comes before what is new.
     - **Suggestion:** a call for help first, then a mention or something new, and only then that somebody counts on you.
-    - **Status:** new
-    - **Reply:**
+    - **Status:** done
+    - **Reply:** As suggested, and the colour goes by the same order. It also says “3 new” for what is new in the circle.
 
 *My equipment* stays as it is: it is dense, but that is where one goes for figures.
 
@@ -121,8 +121,8 @@ is behind *Tell me more* on the same page.
 5. Bulletins are one line on the first page of *Basic*.
     - **Now:** up to three from open channels are above People and Groups. On a phone they push one’s own people off the first screen.
     - **Agreed with the owner:** one line is enough, such as “3 bulletins nearby”, which opens when pressed. Calls for help and alerts stay at the very top.
-    - **Status:** new
-    - **Reply:**
+    - **Status:** done
+    - **Reply:** One line, such as “3 bulletins nearby”, which opens the list. If one of our own needs attention, the line says so. Calls for help and alerts stay above.
 6. One list for getting ready: the nest, with two eggs that count.
     - **Now:** five steps in a bar, then seven eggs, while the text says that a circle and a practice are all it takes.
     - **Agreed with the owner:** only the nest stays, and the bar with the steps goes. Two eggs are necessary, the circle and a practice that worked, and with them it is complete. The others are optional, in the same nest.
@@ -134,14 +134,14 @@ is behind *Tell me more* on the same page.
     - **Now:** it repeats what one can change where one sees it: under *Me*, *Your radio*, and the buttons beside People, Groups and Channels.
     - **Agreed with the owner,** who doesn’t use it.
     - **Claude’s suggestion:** first see that everything in it has another way in, such as leaving a group. Help can have a short “Where do I change this?”.
-    - **Status:** new
-    - **Reply:**
+    - **Status:** done
+    - **Reply:** Gone, after checking that everything in it has another way in. Help has *Where do I change this?*, with one line for each.
 8. Writing to the circle: the label is a part of the message box.
     - **The owner’s wish:** it is for communication, and not an SOS system, so no big *I’m OK* or *I need help* that sends at once. The label is at the top, built into the box or very tight to it, so that it clearly sets something for this message. The place is below, and optional. A label shows in the message as text. While one writes, a preview shows both: the text, and how Meshy shows it.
     - **Two taps:** a label, then *Send*. Words are not required, also not with *I need help*, and nothing asks for them.
     - **Claude’s suggestion:** today it takes three, because the list must be opened first. So put *I’m OK*, *I need help* and *More* as small labels along the top edge of the box. Below it *Add my place*, then the switch of point 9, “In Meshy, they see:”, “In other apps, they read:”, and *Send*.
-    - **Status:** new
-    - **Reply:**
+    - **Status:** done
+    - **Reply:** As suggested. The button also names what goes out: *Send “I need help”, with a sound*. Before, the last label was kept for the next message. Now each message starts without one.
 9. The alarm is called *Play a sound*, and promises less.
     - **The owner’s words:** it is useful, but “I also want to downplay its utility. I don’t want anyone to think that this is a warning system”. It is for communicating in an outage. Be careful with what people will expect.
     - **The owner’s choice for the name:** *Play a sound*.

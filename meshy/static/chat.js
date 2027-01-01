@@ -112,11 +112,20 @@ function addMessages(messages) {
   countGroup(); // it may be from a new name
   if (atEnd) {
     $("messages").append(...messageRows(messages));
+    hushOlder();
     messagesDrawn();
   } else drawMessages();
   if (follow) toBottom();
   else $("new-below").hidden = false;
   markRead();
+}
+
+/** "Got it" is below the newest: where it was before, it steps back. */
+function hushOlder() {
+  for (const row of $("messages").querySelectorAll(".message.in")) {
+    const m = shown.get(Number(row.dataset.id));
+    if (m) row.querySelector(".got-it:not(.aside, .heard-by)")?.classList.toggle("hushed", !isGotInSight(m));
+  }
 }
 
 let drawnTo = { day: "", lined: false }; // where the rows end: the last day, and whether "New" is above
@@ -200,6 +209,7 @@ function drawMessage(m, channel, room) {
       meta.append(" · ", act("Cancel", () => api("DELETE", `/messages/${m.id}`)));
     }
   }
+  if (canConfirm(m)) row.onclick = (event) => event.target.closest(".bubble") && pressMessage(m, event);
   const receipts = [...(m.service ? [viewButton(m)] : []), ...receiptParts(m)];
   row.append(meta, ...(receipts.length ? [make("div", { className: "receipts" }, ...receipts)] : []));
   return row;

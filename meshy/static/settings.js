@@ -28,8 +28,7 @@ function drawSettings() {
   const back = { from: () => openPage("settings") };
   $("settings-body").replaceChildren(make("div", {},
     card("Set up",
-      choice("Set up and share", "Your emergency plan, and bringing others in", () => showGuide("plan", back)),
-      choice("Change or remove something", "Names, people, groups, radios, and how Meshy looks", () => showGuide("change", back))),
+      choice("Set up and share", "Your nest, and bringing others in", () => showGuide("plan", back))),
     // What is done once is under "Set up and share" (the plan, in guide.js), and only there.
     ...(ADVANCED ? [] : [card("Your radio", none
       ? choice("Connect your radio", radioWords, () => showGuide("radio"))

@@ -878,6 +878,9 @@ dd { margin: 0; overflow-wrap: anywhere; }
 .got.late { color: var(--warn); }
 .got-it { display: inline-flex; align-items: center; gap: .25rem; padding: 0 .3rem; margin: -.5rem 0; color: var(--quiet); font-size: .8125rem; font-weight: 600; }
 .got-it:hover { color: var(--accent); }
+/* Out of sight until one presses the message, and always there for a keyboard and a screen reader */
+.got-it.hushed:not(:focus-visible) { position: absolute; width: 1px; height: 1px; min-height: 0; margin: 0; padding: 0; overflow: hidden; clip-path: inset(50%); }
+.receipts:has(> .hushed:only-child:not(:focus-visible)) { margin: 0; min-height: 0; }
 .got-it.asked { margin: .2rem 0; padding: 0 .9rem; border: 1.5px solid var(--accent); border-radius: var(--round); background: var(--panel); color: var(--accent); }
 .got-it[aria-pressed=true] { color: var(--accent); }
 .message.picked .bubble { outline: 2px solid var(--accent); outline-offset: 1px; }

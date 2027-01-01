@@ -10,7 +10,7 @@ internet.
   *I need help* or *On my way*.
 - **Circles:** each group is a circle with everybody's face on it, and *My circle* holds your groups and people. Each part lights up as people press *Got it*: dotted while not everyone there has answered, and solid once everyone Meshy knows of there has.
 - **Practise:** Meshy checks that it works, and reminds you to try again.
-- **Bulletins:** put a name on a pin, for everyone to see on the map (*Advanced*). *Basic* lists them in words, with how far away they are.
+- **Bulletins:** put a name on a pin, for everyone to see on the map (*Advanced*). *Basic* has them in one line, which opens a list in words, with how far away they are.
 - **A slideshow for newcomers:** *How MeshCore works*, *When the pigeons fly* explains it all with carrier pigeons, to watch alone or show to neighbours in full screen. Somebody who starts without a radio is offered it first. A second one, *Meshy completes the circle*, shows what Meshy adds for families and neighbours.
 - **Two screens:** *Basic*, with a guide for everything, and *Advanced*, with radio figures.
 
@@ -303,7 +303,7 @@ for it. Strangers can read it in an open channel.
 everyone at home. They go in a hello, and with a message if you choose them under *Place*, below the message box: `(Dave) [HELP!] Tree on the road (Kitsilano, Vancouver)`.
 That choice stays. A long message drops the city first, then the neighbourhood. *Exact, from my radio* adds the radio's position, for one message only.
 
-**Labels.** A message can have a label: `Oak Street: (Dave) [OK] Home by six`. Meshy shows it with its colour and picture. In *Advanced*, *Settings*, *Labels and bulletins*, you choose which labels and which pins for bulletins everyone at home
+**Labels.** *I'm OK*, *I need help* and *More* are along the top edge of the box where you write to your circle. Pressing one says something about this message and sends nothing; press it again to take it off. A label can go without any words: two presses, the label and *Send*. Below the box are your place, if you like, and a preview of how the message looks in Meshy and in other apps. In the message it looks like this: `Oak Street: (Dave) [OK] Home by six`. Meshy shows it with its colour and picture. In *Advanced*, *Settings*, *Labels and bulletins*, you choose which labels and which pins for bulletins everyone at home
 is offered: the *Emergency* set, the *Protest* set, or your own. *OK* and *HELP* are always there, and you always see every label that others send.
 **A Meshy from before 2027 does not know this form:** it shows the message as plain text and plays no sound, so update everyone's.
 
@@ -328,7 +328,7 @@ message of that name before the reply above it; press it to go there. That is a 
 have missed the one that was meant. Press any *@name* for their latest messages in the chat, and to
 highlight them all.
 
-**Got it** below a message chooses it. Choose several, or *Add all new*, and send one short answer
+**Got it** is below messages with a label, those that ask for it, and the newest one. For any other, press the message. It chooses that message. Choose several, or *Add all new*, and send one short answer
 for all of them. You see the exact message first, and nothing goes out until you press *Send*. Its sender sees *Got by Bob*. Others read `GOT IT - 3 messages from Alice [k3f9a2bq07xw]`,
 where every four characters stand for one message. Tick *Ask them to confirm* when it matters.
 It is for private messages and groups. In an open channel everyone shares the airtime, so *Got it*,

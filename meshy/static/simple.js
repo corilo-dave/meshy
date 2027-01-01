@@ -111,8 +111,8 @@ function drawPlain() {
   // Calls for help stay above the list, where they are seen from any chat.
   const news = plainNews();
   const urgent = news.filter((line) => line.classList.contains("needs-help"));
-  // On a phone the list starts low, so say at the top who wrote. Channels can wait.
-  const wrote = roomForHome.matches ? [] : [...people, ...groups].filter((item) => item.unread);
+  // The list starts low, on a laptop too, so say at the top who wrote. Channels can wait.
+  const wrote = [...people, ...groups].filter((item) => item.unread);
   if (wrote.length) urgent.push(plainLine(`New from ${listed.format(wrote.length > 3 ? [...wrote.slice(0, 2).map((item) => item.name), `${wrote.length - 2} more`] : wrote.map((item) => item.name))}`, wrote[0].text, "", () => openChat(wrote[0].id)));
   urgent.push(...updateNews()); // at the top: below the form, nobody found it
   $("plain-urgent").replaceChildren(...urgent);
@@ -146,9 +146,10 @@ function drawTopCards() {
   const { practice, people } = emergency ?? {};
   const chosen_ = myCircle();
   const circle = wholeCircle();
-  const [tone, words] = circle ? middleWords(circle) : ["", ""];
+  const words = circle ? middleWords(circle)[1] : "";
   const helping = people?.some((p) => p.help);
-  const news = helping ? "Somebody needs help" : !chosen_.length ? "Choose who is in it" : asks.length ? "Somebody counts on you" : circle?.message || circle?.unread ? words : practice.due ? "Time to practise" : "Ready when you need it";
+  // The words say what the colour means: what is new comes first, and then who counts on us.
+  const news = helping ? "Somebody needs help" : !chosen_.length ? "Choose who is in it" : circle?.mentioned_at ? "You were mentioned" : circle?.unread ? `${circle.unread} new` : asks.length ? "Somebody counts on you" : circle?.message ? words : practice.due ? "Time to practise" : "Ready when you need it";
   const card = (className, picture_, title, name, detail, onclick) => make("button", { type: "button", className: `top-card ${className}`, data: { focus: `card ${title}` }, onclick }, picture_, make("b", { textContent: title }), make("span", { textContent: name }), make("small", { textContent: detail }));
   const mine = chosen_.length > 1 ? make("span", { className: "face tint1", textContent: chosen_.length, ariaHidden: "true" }) : !chosen_.length ? make("span", { className: "face", textContent: "?", ariaHidden: "true" }) : chosen_[0].id.startsWith("dm-") ? badgeFor("people", chosen_[0].title, chosen_[0].id.slice(3, 19)) : groupFace(chosen_[0].id);
   const { stats, status } = state.radio;
@@ -158,7 +159,7 @@ function drawTopCards() {
   const focused = focusedIn($(ADVANCED ? "cards" : "plain-cards"));
   $(ADVANCED ? "cards" : "plain-cards").replaceChildren(
     card("me-row", badgeFor("people", myName() || "Me", "me"), "Me", myName() || "Add your name", meWords(), chooseMe),
-    card(`circle-card${helping || ["new", "called"].includes(tone) ? " new" : practice?.due || asks.length ? " due" : ""}`, make("div", { className: "ring" }, ...(circle ? [ringOf(circle)] : []), mine), "My circle", chosen_.length ? circleNames() : "Not chosen yet", news, showCircle),
+    card(`circle-card${helping || circle?.mentioned_at || circle?.unread ? " new" : practice?.due || asks.length ? " due" : ""}`, make("div", { className: "ring" }, ...(circle ? [ringOf(circle)] : []), mine), "My circle", chosen_.length ? circleNames() : "Not chosen yet", news, showCircle),
     ...(ADVANCED ? [equipment()] : []));
   refocus($(ADVANCED ? "cards" : "plain-cards"), focused);
 }
@@ -174,8 +175,6 @@ $("change-circle").onclick = showTargets;
 
 const plainLine = (title, detail, className, onclick) => make("button", { type: "button", className: `line ${className}`, data: { focus: `line ${title}` }, onclick }, make("b", { textContent: title }), make("span", { textContent: detail }));
 
-const FEW_BULLETINS = 3; // more than this wait behind a button
-
 /** One bulletin in words: what, where from here, until when and from whom. */
 function bulletinLine(s) {
   const [news, tone] = reportNews(s);
@@ -190,16 +189,16 @@ function bulletinLine(s) {
 
 const openBulletin = (s) => !isBlip(s) && (!s.ended || unsent(s));
 
-/** What is happening around here, to read. There is no map here, and adding one is for the advanced
- *  level. Alerts are above, with the calls for help. Nothing is shown when nothing is reported. */
+/** What is happening around here, in one line: one's own people come first on this page (the owner's
+ *  feedback). Alerts are above, with the calls for help. Nothing is shown when nothing is reported. */
 function bulletinsNow() {
   const all = services.filter((s) => openBulletin(s) && s.kind !== "alert");
   // Without this, hiding the only one could not be undone.
   const hidden = removed.some((s) => s.removed === "here" && !isBlip(s));
-  if (!all.length && !hidden) return [];
-  const more = all.length > FEW_BULLETINS || hidden;
-  return [make("section", {}, make("h2", { textContent: "Bulletins" }), ...all.slice(0, FEW_BULLETINS).map(bulletinLine),
-    ...(more ? [make("button", { type: "button", className: "plain", textContent: all.length > FEW_BULLETINS ? `Show all ${all.length} bulletins` : "Show hidden bulletins", data: { focus: "all bulletins" }, onclick: () => showGuide("reports") })] : []))];
+  if (!all.length) return hidden ? [plainLine("Bulletins", "Some are hidden", "", () => showGuide("reports"))] : [];
+  const mine = all.find((s) => s.mine && (askAgain(s) || reportNews(s)[1] === "late"));
+  const words = mine ? `${askAgain(mine) ? "Is yours still true?" : "Yours may not have arrived:"} ${reportWords(mine)}` : listed.format(all.length > 2 ? [reportWords(all[0]), `${all.length - 1} more`] : all.map(reportWords));
+  return [plainLine(`${countWords(all.length, "bulletin", "bulletins")} nearby`, words, mine ? "due" : "", () => showGuide("reports"))];
 }
 
 /** What matters now, above everything else: calls for help, alerts, and your check-in. */
