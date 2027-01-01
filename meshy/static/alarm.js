@@ -8,7 +8,7 @@
 // It holds silence until there is an alarm. So neither the first press nor the play button of a
 // phone or headset can sound one.
 const SILENCE = "/silence.wav";
-const alarmSound = new Audio(SILENCE);
+const alarmSound = new Audio(); // nothing yet: without the computer, a phone would wait for it
 let sounding = false;
 let alarmShown = ""; // the calls that are on screen
 let buzzing = 0;
@@ -21,7 +21,8 @@ const pcSounds = () => state.on_pc && state.alert.can_sound && state.alert.sound
 // Browsers only let a page make a sound after a press. So the first press, whatever it is for,
 // plays the silence. If an alarm is waiting for that press, it sounds now.
 function readySound() {
-  if (soundReady) return;
+  if (soundReady || offline || !state) return;
+  if (!alarmSound.src) alarmSound.src = SILENCE;
   alarmSound.play().then(() => {
     soundReady = true;
     if (sounding) $("alarm-silent").hidden = true;

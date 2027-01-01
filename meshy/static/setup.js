@@ -65,7 +65,7 @@ const countWords = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 /** The slideshow is a page of its own (slides.html). Afterwards the guide opens at this step. */
 function watchSlides(step) {
   sessionStorage.setItem("open guide", step);
-  location.href = "/slides";
+  openSlides("/slides");
 }
 // If the browser kept this page as it was, it is still at the right place.
 addEventListener("pageshow", (event) => event.persisted && sessionStorage.removeItem("open guide"));

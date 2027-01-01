@@ -213,6 +213,7 @@
 .count { font-weight: 600; }
 
 /* Without the computer (offline.js): what needs it is gone */
+.kept-page { position: fixed; left: -2000px; top: 0; width: 800px; height: 600px; border: 0; visibility: hidden; }
 .offline :is(#plain-urgent, #plain-invites, #plain-news, #plain-rows, #plain-foot, #plain-two, #side-list, #side-equipment, #finder, #home-news, #home-body, #overview-state, #tell-box, #change-circle, #map, .write-tools, .ask-card, .me-row, .equipment-card, .sky-button, .last-told + .quiet) { display: none !important; }
 .offline #chat :is(#show-group, #open-filter, #chat-map, #open-channel, #chat-groups, #edit-name, #pinned, .got-it, .invite button, .act) { display: none !important; }
 .offline .pigeon-button { pointer-events: none; }

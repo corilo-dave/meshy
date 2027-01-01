@@ -18,6 +18,7 @@ The owner’s feedback reaches the coding agent here, and the agent answers here
 1. Meshy as an app on the phone that still shows the help, the circle, its history and the practices when the computer is off, with *Go offline* in the bar that says so. No sending.
     - **Status:** done
     - **Reply:** Built without the certificate that phones ask for: the browser keeps the page itself. Tried in a browser on the PC, also closed and opened again with Meshy switched off. Please try it on the phone: use Meshy once, close it, switch the computer’s Meshy off, and open it again.
+    - **Tried on an iPhone:** it opens from its icon without the computer. But the help reacted slowly, and no slideshow opened. Each tap asked the computer for a silent sound file and waited for it, and the slideshows were not fully kept. Both are changed; to be tried again.
 2. Could the map for the radio’s place be Meshy’s own?
     - **Status:** done
     - **Reply:** It is: the same Protomaps files on the computer. Their streets come from OpenStreetMap, which must be named. It now says “From this computer · © OpenStreetMap”.

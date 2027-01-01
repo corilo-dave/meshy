@@ -449,9 +449,11 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
         # Older Safari does not count WebSockets as 'self', so name them.
         host = request.headers.get("host", "")
         sockets = f" ws://{host}" if re.fullmatch(r"[\w.:\[\]-]+", host) else ""
+        # Meshy itself opens the slideshows out of sight, so that the browser keeps them.
+        framed = "'self'" if request.url.path in ("/slides", "/meshy") else "'none'"
         response.headers["Content-Security-Policy"] = (
             f"default-src 'self'; connect-src 'self'{sockets}; img-src 'self' data:;"
-            " frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
+            f" frame-ancestors {framed}; base-uri 'none'; form-action 'self'"
         )
         response.headers["X-Content-Type-Options"] = "nosniff"
         api = request.url.path.startswith("/api/")

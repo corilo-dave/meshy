@@ -28,4 +28,4 @@ function newerPage(version) {
   location.reload();
   return true;
 }
-fetch("/page", { cache: "no-store" }).then(async (answer) => answer.ok && newerPage(await answer.text())).catch(() => {});
+fetch("/page", { cache: "no-store", signal: AbortSignal.timeout ? AbortSignal.timeout(5000) : undefined }).then(async (answer) => answer.ok && newerPage(await answer.text())).catch(() => {});

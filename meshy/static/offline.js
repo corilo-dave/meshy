@@ -51,14 +51,50 @@ async function keepCopy() {
   }
 }
 
-/** The pages beside this one, so that they also open without the computer. */
+/** The slideshows, so that they also open without the computer. Each is fetched, which is enough for
+ *  Chrome and Edge, and then really opened once, out of sight: an iPhone did not show what was only
+ *  fetched, and Chrome keeps what is opened inside another page apart. */
 async function keepPages() {
-  if (localStorage.getItem("kept pages") === PAGE_VERSION) return;
+  if (keeping || localStorage.getItem("kept pages") === PAGE_VERSION) return;
+  keeping = true;
   for (const page of ["/slides", "/meshy"]) {
-    const text = await (await fetch(page, { cache: "reload" })).text();
-    for (const [, file] of text.matchAll(/(?:href|src)="(\/static\/[^"]+)"/g)) await fetch(file);
+    const frame = make("iframe", { src: page, tabIndex: -1, className: "kept-page" });
+    frame.ariaHidden = "true";
+    const opened = () => new Promise((done, failed) => {
+      frame.onload = done;
+      setTimeout(failed, 20000);
+    });
+    try {
+      const text = await (await fetch(page, { cache: "reload" })).text();
+      for (const [, file] of text.matchAll(/(?:href|src)="(\/static\/[^"]+)"/g)) await (await fetch(file)).arrayBuffer(); // all of it, or it is not kept
+      const first = opened();
+      document.body.append(frame);
+      await first;
+      const second = opened(); // what was kept before can be older
+      frame.contentWindow.location.reload();
+      await second;
+    } catch {
+      keeping = false;
+      return;
+    } finally {
+      frame.remove();
+    }
   }
   localStorage.setItem("kept pages", PAGE_VERSION);
+}
+let keeping = false;
+
+/** Opens a slideshow. Without the computer it may not be on this device, and then a phone would wait
+ *  for a long time and do nothing else. */
+function openSlides(page) {
+  if (offline) {
+    toast("Opening it…");
+    setTimeout(() => {
+      window.stop();
+      toast("This slideshow is not saved on this device yet. Open Meshy once while the computer is on.");
+    }, 5000);
+  }
+  location.href = page;
 }
 
 let offlineCopy = null;
@@ -115,8 +151,8 @@ const offlineHelp = () => [
     choice("How circles work", "Who hears you, whose alarm sounds, and who got it", showCircleHelp)),
   make("h3", { textContent: "To watch, in a few minutes" }),
   make("div", {},
-    choice("When the pigeons fly", "How messages travel by two-way radio", () => (location.href = "/slides")),
-    choice("Meshy completes the circle", "What Meshy does for families and neighbours", () => (location.href = "/meshy")))];
+    choice("When the pigeons fly", "How messages travel by two-way radio", () => openSlides("/slides")),
+    choice("Meshy completes the circle", "What Meshy does for families and neighbours", () => openSlides("/meshy")))];
 
 function drawOffline() {
   const box = $("offline-box");

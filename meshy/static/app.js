@@ -681,9 +681,9 @@ function begin() {
     }
     $("app").hidden = false;
     goOffline();
-    retryTimer = setTimeout(begin, 5000);
+    retryTimer = setTimeout(begin, offline ? 15000 : 5000);
   });
 }
 if (sessionStorage.getItem("offline")) goOffline(); // the slideshow leads back here
-else if (savedCopy()) setTimeout(() => state || !$("login").hidden || goOffline(), 4000); // a PC that is off does not even refuse
+else if (savedCopy()) setTimeout(() => state || !$("login").hidden || goOffline(), 2500); // a PC that is off does not even refuse
 begin();
