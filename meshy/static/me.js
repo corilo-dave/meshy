@@ -69,42 +69,96 @@ function showMe(tab = "me") {
 
 const noCodeYet = () => quiet("Once a radio is connected, you can share here how to reach you.");
 
-/** What others read, for a page where names are being changed. */
-const readBy = (radioName, person) => make("p", { className: "key", textContent: asRead(radioName, signed("[OK] Home by six", 160, person)) });
+/** What others read, beside the fields for the names. No label: it only shows the names. */
+const readBy = (radioName, person) => make("p", { className: "key", textContent: asRead(radioName, signed("Home by six", 160, person)) });
 
-/** What Meshy keeps and what is written to the radio are apart: other apps see the second too. */
+/** A form with its fields on the page. It can be saved once something in it has changed. */
+function changeForm(label, fields, inputs, action, done) {
+  const values = () => JSON.stringify(inputs.map((one) => (one.type === "checkbox" ? one.checked : one.value.trim())));
+  const form = sheetForm(label, fields, action, done);
+  const button = form.querySelector(".primary");
+  const before = values();
+  const check = () => (button.disabled = values() === before);
+  form.addEventListener("input", check);
+  check();
+  return { form, check };
+}
+
+/** What Meshy keeps and what is written to the radio are two parts: other apps see the second too. */
 function aboutMe() {
   const { radio } = state;
-  const name = field("My name (optional)", { value: myName(), maxLength: 30, autocapitalize: "words", placeholder: "Your first name is enough" });
+  const name = field("My name (optional)", { value: myName(), maxLength: 30, autocapitalize: "words" });
+  const { hood, city, save } = placeFields();
+  const radioNamed = field("Name of the radio", { value: radio.name, required: true, maxLength: 31 });
   const seen = make("div", { className: "read-by" });
-  const about = quiet("");
-  const example = () => {
-    const person = name.input.value.trim();
-    seen.replaceChildren(readBy(radio.name, person));
-    about.textContent = person ? "Meshy adds your name beside the radio’s, on what you write on this device." : "Without a name, the radio is all that others see. That is fine if you are the only one who uses it.";
-  };
-  name.input.oninput = example;
+  const example = () => seen.replaceChildren(readBy(radioNamed.input.value.trim() || radio.name, name.input.value.trim()));
   example();
-  const online = radio.status === "connected";
-  const change = (what) => () => (online ? changeRadio(activeRadio(), what) : toast("The radio has to be connected first."));
+  const mine = changeForm("Save", [name.row, ...(radio.public_key ? [make("div", {}, quiet("In a group, others read:"), seen)] : []), hood.row, city.row,
+    quiet("Your name is for this device. The neighbourhood and city are the same for everyone at home, and only go along when you choose so.")],
+  [name.input, hood.input, city.input], async () => {
+    await save();
+    localStorage.setItem("my name", name.input.value.trim());
+  }, () => {
+    toast("Saved.");
+    drawMe();
+    fitTell();
+    fitText();
+    showMe();
+  });
+  mine.form.addEventListener("input", example);
   return [
     ...myPigeon(name.input),
-    ...(radio.public_key ? [make("div", {}, quiet("In a group, others read:"), seen)] : [noCodeYet()]),
-    make("h3", { textContent: "Kept in Meshy" }),
-    sheetForm("Save my name", [name.row, about], async () => localStorage.setItem("my name", name.input.value.trim()), () => {
-      toast("Saved.");
-      drawMe();
-      fitTell();
-      fitText();
-      showMe();
-    }),
-    make("div", {}, choice("My neighbourhood", `${placeInWords() || "Not set"}. The same for everyone at home`, () => showPlace(() => showMe()))),
-    ...(radio.public_key ? [make("h3", { textContent: "Written to the radio" }),
-      quiet("The radio keeps these itself, so they are the same for everyone who uses it, and in every app."),
-      make("div", {},
-        choice("The radio’s name", `${radio.name}. In front of all that is sent from it`, change("name")),
-        choice("The exact place of the radio", radio.position ? (radio.shares_position ? "Shared when the radio announces itself" : "Only you see it") : "Not set", change("position")))] : []),
+    make("section", { className: "me-part" }, make("h3", { textContent: "In Meshy" }), quiet("Kept in Meshy at home, and never written to the radio."), mine.form),
+    ...(radio.public_key ? [onMyRadio(radioNamed, example)] : [noCodeYet()]),
   ];
+}
+
+function onMyRadio(name, example) {
+  const { radio } = state;
+  const online = radio.status === "connected";
+  const [lat, lon] = [["Latitude", 90, 0], ["Longitude", 180, 1]].map(([label, most, i]) => field(label, { type: "number", step: "any", min: -most, max: most, value: radio.position ? radio.position[i] : "" }));
+  const share = make("input", { type: "checkbox", checked: radio.shares_position });
+  const theMap = placeMap(radio.position, (place) => {
+    [lat.input.value, lon.input.value] = place.map((n) => n.toFixed(5));
+    theirs.check();
+  });
+  const placeTyped = () => {
+    if (lat.input.value && lon.input.value && lat.input.checkValidity() && lon.input.checkValidity()) theMap.set([Number(lat.input.value), Number(lon.input.value)]);
+  };
+  lat.input.addEventListener("input", placeTyped);
+  lon.input.addEventListener("input", placeTyped);
+  const how = quiet(radio.position ? "This is where your radio is, for distances and the map." : "No place is set yet. With one, Meshy can tell you how far away others are.");
+  const move = other(radio.position ? "Change the place" : "Set the place", () => {
+    theMap.edit();
+    move.hidden = true;
+    how.textContent = "Drag the map until the pin is on the right place. Then press Save to the radio.";
+  });
+  const theirs = changeForm("Save to the radio", [name.row, quiet("You can change it. It stands in front of all that is sent from this radio. Announce it afterwards, so that others see the new one."),
+    make("h4", { textContent: "Its place" }), theMap.box, how, move, make("div", { className: "two" }, lat.row, lon.row),
+    make("label", { className: "tick" }, share, "Tell others when it announces itself"), quiet("Anyone who hears that can see where you live. Leave it off to keep it to yourself.")],
+  [name.input, lat.input, lon.input, share], async () => {
+    const id = activeRadio().id;
+    const named = name.input.value.trim();
+    if (named !== radio.name) await api("PUT", `/radios/${id}/name`, { name: named });
+    const place = [lat.input.value, lon.input.value];
+    if (!place[0] !== !place[1]) throw new Error("Fill in both the latitude and the longitude.");
+    if (place[0] && (share.checked !== radio.shares_position || place.some((n, i) => Number(n) !== radio.position?.[i]))) await api("PUT", `/radios/${id}/position`, { lat: Number(place[0]), lon: Number(place[1]), share: share.checked });
+    else if (!place[0] && share.checked) throw new Error("Set the place first. Without one there is nothing to tell.");
+  }, async () => {
+    toast("Saved to the radio.");
+    await reload().catch(() => {});
+    showMe();
+  });
+  theirs.form.addEventListener("input", example);
+  if (!online) for (const one of theirs.form.querySelectorAll("input, button")) one.disabled = true;
+  const list = make("dl");
+  for (const [title, value] of [["Key", `${radio.public_key.slice(0, 8)}…${radio.public_key.slice(-4)}`], ["Region", radio.frequency ? `${radio.frequency} MHz, ${radio.bandwidth} kHz, SF${radio.spreading}` : "–"]]) list.append(make("dt", { textContent: title }), make("dd", { textContent: value }));
+  return make("section", { className: "me-part" }, make("h3", { textContent: "On the radio" }),
+    quiet("Written to the radio itself. It is the same for everyone who uses this radio, and in every app."),
+    ...(online ? [] : [make("p", { className: "warning", textContent: "The radio is not connected, so you can only look at these now." })]),
+    theirs.form,
+    make("h4", { textContent: "Not changed here" }), list,
+    quiet(`The key can never be changed: it is how other radios know yours, whatever its name. The region is ${ADVANCED ? "in My equipment, under Set up" : "in Settings, under your radio"}, and has to be the same as your neighbours’.`));
 }
 
 function myCode() {

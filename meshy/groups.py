@@ -6,12 +6,16 @@ matches), and what was heard (names, which anyone can make up). None of them may
 change a contact, or who a message is shown as coming from.
 """
 
+import json
 import time
+from types import EllipsisType
 
-from . import receipts
+from . import circle, receipts, signs
 from .service import ChatService, Refused
 
 ASKED_FOR = 3 * 24 * 3600  # seconds in which one still waits for people to say that they got it
+
+LATELY = 60 * 24 * 3600  # seconds after which a sign that somebody counts on us is history
 
 
 class Groups:
@@ -62,50 +66,128 @@ class Groups:
             "heard": [self._heard(row, contacts, matches) for row in self.db.names_heard(id)],
         }
 
-    def circles(self) -> list[dict]:
+    def circles(self) -> dict:
         """Every private group as a circle: who is in it, who got our latest message there, and
-        what is new. The owner's own circle can also be one person. "in" means that they were
-        heard there, or that the owner said so. Somebody who was only invited may never have
-        come, so nobody has to wait for them."""
-        groups = [
-            self._circle(self.chat.describe(group))
+        what is new. "in" means that they were heard there, or that the owner said so. Somebody
+        who was only invited may never have come, so nobody has to wait for them. "mine" has the
+        groups and people of the owner's own circle, with the last message to all of it."""
+        found = {
+            group["id"]: self._circle(self.chat.describe(group))
             for group in self.db.conversations()
             if group["channel_kind"] == "private" and group["active"]
-        ]
-        target = self.db.get("emergency_target") or ""
-        person = target.startswith("dm-") and self.db.contact(target.removeprefix("dm-"))
-        return [self._circle_of_one(target, person), *groups] if person else groups
+        }
+        nodes = circle.members(self.chat)
+        sent = self._sent_to_circle(nodes)
+        mine = []
+        for node in nodes:
+            message = sent.get(node["id"]) if len(nodes) > 1 else self._asked(node["id"])
+            if node["kind"] == "dm":
+                mine.append(self._one_person(node, message))
+            else:
+                mine.append(self._circle(self.chat.conversation(node["id"]), message))
+        return {"groups": list(found.values()), "mine": mine, "asks": self._asks(nodes, found)}
 
-    def in_my_circle(self, conversation: dict) -> bool:
-        """Whether an alarm that comes in there is for this home: from the chat that is its
-        circle, or in private from somebody who belongs to that group. A home that has not
-        chosen a circle yet hears its private groups and contacts, and never strangers."""
-        target = self.db.get("emergency_target") or ""
-        if conversation["id"] == target:
-            return True
-        chosen = self.db.conversation(target)
-        if not (chosen and chosen["active"]) and not target.startswith("dm-"):
-            return conversation["kind"] == "dm" or conversation["channel_kind"] == "private"
-        if conversation["kind"] != "dm" or not chosen or chosen["channel_kind"] != "private":
+    def _sent_to_circle(self, nodes: list[dict]) -> dict[str, dict]:
+        sent = json.loads(self.db.get("circle_sent") or "{}")
+        found = {}
+        for node in nodes:
+            message = self.db.message(sent.get(node["id"]))
+            if message and time.time() - message["created_at"] < ASKED_FOR:
+                found[node["id"]] = receipts.annotate(self.db, node["id"], [message], False)[0]
+        return found
+
+    # Who counts on this home
+
+    def _counting(self, id: str) -> dict[str, int]:
+        """Who showed that this chat is in their circle, by the name of their radio, and when. A
+        practice and an alarm only go to one's circle, and "Got it" can say so. It is a hint: it
+        may have changed since, and whoever never showed it may still have us in theirs."""
+        found: dict[str, int] = {}
+        for message in self.db.maybe_counting(id):
+            label = signs.parse(message["text"])
+            if receipts.counts(message["text"]) or (label and (label[0] == "test" or label[2])):
+                found.setdefault(message["sender_name"] or "", message["created_at"])
+        return found
+
+    def _asks(self, nodes: list[dict], groups: dict[str, dict]) -> list[dict]:
+        """Groups and people that have us in their circle and are not in ours, so that their
+        alarm would stay silent here. Meshy only says so, and never adds anybody by itself."""
+        if not nodes:
+            return []  # then everybody's alarm sounds
+        ours = {node["id"] for node in nodes} | set((self.db.get("circle_declined") or "").split())
+        since = time.time() - LATELY
+        keys, _ = self._belonging()
+        asks = []
+        for group in groups.values():
+            if group["id"] in ours:
+                continue
+            who = {n: at for n, at in self._counting(group["id"]).items() if at > since}
+            who.pop(self.chat.name, None)
+            if who:
+                facts = {"id": group["id"], "title": group["title"], "kind": "channel"}
+                asks.append({**facts, "who": list(who), "at": max(who.values())})
+        for chat in self.db.conversations():
+            key = chat["public_key"]
+            if chat["kind"] != "dm" or chat["id"] in ours or key in keys:
+                continue
+            at = max(self._counting(chat["id"]).values(), default=0)
+            if at > since and circle.find(self.chat, chat["id"]):
+                facts = {"id": chat["id"], "title": chat["title"], "kind": "dm"}
+                asks.append({**facts, "who": [chat["title"]], "at": at})
+        return asks
+
+    def _belonging(self) -> tuple[set[str], set[str]]:
+        """Everybody in our circle, in person or by a group: their keys and radio names."""
+        keys, names = set(), set()
+        for node in circle.members(self.chat):
+            if node["kind"] == "dm":
+                key = node["id"].removeprefix("dm-")
+                keys.add(key)
+                names.add(self.db.contact(key)["name"])
+                continue
+            for person in self._members(node["id"]):
+                if person["in"]:
+                    names |= person["names"]
+                    keys |= {person["public_key"]} - {None}
+        return keys, names
+
+    def in_my_circle(self, conversation: dict, message: dict) -> bool:
+        """Whether an alarm is for this home: it comes from somebody in our circle, in person or
+        by a group, through a group or in private. That it reached us shows that we are in
+        theirs. A home that has not chosen a circle yet hears its private groups and contacts,
+        and nobody ever hears an open channel."""
+        private = conversation["channel_kind"] == "private"
+        if conversation["kind"] != "dm" and not private:
             return False
-        key = conversation["id"].removeprefix("dm-")
-        people = self._circle(self.chat.describe(chosen))["people"]
-        return any(p["in"] and p["public_key"] == key for p in people)
+        nodes = circle.members(self.chat)
+        if not nodes or conversation["id"] in [node["id"] for node in nodes]:
+            return True
+        keys, names = self._belonging()
+        if private:
+            return message["sender_name"] in names
+        return conversation["public_key"] in keys
 
-    def _circle_of_one(self, id: str, person: dict) -> dict:
-        """Their radio confirms a message by itself, so nobody has to press "Got it"."""
-        chat = self.db.conversation(id)  # none before the first message
-        message = self._asked(id) if chat else None
-        got = bool(message) and (message["status"] == "delivered" or bool(message["got"]))
-        one = {"public_key": person["public_key"], "name": person["name"], "in": True, "got": got}
+    def radio_of(self, conversation: dict, message: dict) -> str:
+        """The name of the sender's radio, the same in private and in a group."""
+        contact = self.db.contact(conversation["public_key"] or "")
+        return contact["name"] if contact else message["sender_name"] or ""
+
+    def _one_person(self, node: dict, message: dict | None) -> dict:
+        """Their radio confirms a message by itself. "seen" is when they pressed "Got it", too."""
+        chat = self.db.conversation(node["id"])  # none before the first message
+        seen = bool(message) and bool(message["got"])
+        got = seen or (bool(message) and message["status"] == "delivered")
+        key = node["id"].removeprefix("dm-")
+        at = max(self._counting(node["id"]).values(), default=None)
+        one = {"public_key": key, "name": node["title"], "in": True, "got": got, "seen": seen}
         return {
-            "id": id,
-            "title": person["name"],
+            "id": node["id"],
+            "title": node["title"],
             "can_send": True,
             "unread": chat["unread"] if chat else 0,
             "mentioned_at": None,
             "message": self._short(message),
-            "people": [one],
+            "people": [{**one, "counts_at": at}],
         }
 
     @staticmethod
@@ -116,8 +198,8 @@ class Groups:
             "status": message["status"],
         }
 
-    def _circle(self, group: dict) -> dict:
-        found = self.people(group["id"])
+    def _members(self, id: str) -> list[dict]:
+        found = self.people(id)
         people: dict[str, dict] = {}
         for one in found["invited"]:
             names = {one["radio_name"], *one["matched"]} if one["seen"] else set()
@@ -133,7 +215,13 @@ class Groups:
             person = people.setdefault(id, {**start, "name": known["name"] if known else id})
             person["in"] = True
             person["names"].add(one["name"])
-        message = self._asked(group["id"])
+        # Everybody keeps their place, whoever wrote last.
+        return sorted(people.values(), key=lambda p: p["name"].casefold())
+
+    def _circle(self, group: dict, message: dict | None | EllipsisType = ...) -> dict:
+        if message is ...:
+            message = self._asked(group["id"])
+        counting = self._counting(group["id"])
         got = set(message["got"]) if message else set()
         new = self.db.latest_incoming(group["id"], group["unread"]) if group["unread"] else []
         called = [m["created_at"] for m in new if f"@[{self.chat.name}]" in m["text"]]
@@ -146,9 +234,12 @@ class Groups:
             "message": self._short(message),
             "people": [
                 {key: person[key] for key in ("public_key", "name", "in")}
-                | {"got": bool(got & person["names"])}
-                # Everybody keeps their place, whoever wrote last.
-                for person in sorted(people.values(), key=lambda p: p["name"].casefold())
+                | {
+                    "got": bool(got & person["names"]),
+                    "counts_at": max((counting.get(n, 0) for n in person["names"]), default=0)
+                    or None,
+                }
+                for person in self._members(group["id"])
             ],
         }
 

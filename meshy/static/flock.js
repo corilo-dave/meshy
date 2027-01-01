@@ -60,10 +60,10 @@ function drawTwo() {
   const last = practice.last_try;
   const out = last && !last.answer && now() - last.created_at < 2 * DAY;
   const { last_success: success, due } = practice;
-  const words = out ? `The flock is out, since ${clock(last.created_at)}` : !success ? "Send the flock out, to see that it finds your people" : due ? "Time to let the flock out again" : `All home again. The last flight was ${ago(success.at)}`;
+  const words = out ? `Sent ${since(last.created_at)}. Waiting for ${listed.format(last.parts.filter((one) => !one.answer).map((one) => one.to))}` : !success ? "Send a test message, to see that it finds your people" : due ? "It is time to try it again" : `It worked. Everyone answered ${since(success.at)}`;
   const focused = focusedIn(box);
   const cards = [];
-  if (emergency.target) cards.push(homeCard(due && !out && !active ? "due" : "", flockPicture(out ? "out" : success && !due ? "home" : "wire"), "Practise", words, () => showGuide("practice", { from: showCircle })));
+  if (myCircle().length) cards.push(homeCard(due && !out && !active ? "due" : "", flockPicture(out ? "out" : success && !due ? "home" : "wire"), "Practise", words, () => showGuide("practice", { from: showCircle })));
   if (!state.looking_around) {
     const left = planLeft();
     const done = Object.keys(PLAN).map((part) => !left.includes(part));

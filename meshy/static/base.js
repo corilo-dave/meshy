@@ -79,7 +79,7 @@ async function api(method, path, body) {
 // Times
 
 // Making one of these is slow, and a long chat needs hundreds of times.
-const TIME = new Intl.DateTimeFormat([], { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+const TIME = new Intl.DateTimeFormat([], { hour: "numeric", minute: "2-digit" });
 const DATE = new Intl.DateTimeFormat([], { day: "numeric", month: "short" });
 const DATE_AND_YEAR = new Intl.DateTimeFormat([], { day: "numeric", month: "short", year: "numeric" });
 const DAY = 86400;
@@ -87,11 +87,15 @@ const DAY = 86400;
 let clockGap = 0; // how far this device's clock is behind the PC's
 const now = () => Date.now() / 1000 + clockGap;
 
-const clock = (seconds) => TIME.format(seconds * 1000);
+// Everything is kept in UTC and shown in the time of this device. Some browsers hide their time zone
+// and say that they are in UTC. Then it is the time of the PC, which is in the same home.
+let zoneGap = 0; // seconds
+const setZone = (offset) => (zoneGap = new Date().getTimezoneOffset() === 0 ? offset * 60 : 0);
+const clock = (seconds) => TIME.format((seconds + zoneGap) * 1000);
 
 function dayName(seconds) {
-  const date = new Date(seconds * 1000);
-  const today = new Date();
+  const date = new Date((seconds + zoneGap) * 1000);
+  const today = new Date(Date.now() + zoneGap * 1000);
   const days = Math.round((new Date(today).setHours(0, 0, 0, 0) - new Date(date).setHours(0, 0, 0, 0)) / 864e5);
   if (days === 0) return "Today";
   if (days === 1) return "Yesterday";
@@ -104,6 +108,14 @@ function ago(seconds) {
   if (passed < 60) return `${passed} s ago`;
   if (passed < 3600) return `${Math.floor(passed / 60)} min ago`;
   return `${dayName(seconds)} at ${clock(seconds)}`;
+}
+
+/** For something that one waits for: "at 3:27 pm, 2 hours ago", with the day if it was not today. */
+function since(seconds) {
+  const hours = Math.floor((now() - seconds) / 3600);
+  const day = dayName(seconds);
+  const passed = hours < 1 ? ago(seconds) : hours < 48 ? `${hours} ${hours === 1 ? "hour" : "hours"} ago` : `${Math.floor(hours / 24)} days ago`;
+  return `${day === "Today" ? "" : `${day === "Yesterday" ? "yesterday" : `on ${day}`} `}at ${clock(seconds)}, ${passed}`;
 }
 
 // Sheets: pages in the place of a chat, for one thing at a time. They are no boxes on top of the

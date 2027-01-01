@@ -46,6 +46,8 @@ GROUPS = {  # who has written there. Our name is not in it.
     "Book club": ("Zoe", "Walter", "Fatima"),
     "School parents": ("Ann", "Priya", "Noah", "Liam", "Ines"),
 }
+CIRCLE = (FAMILY, "Oak Street", "Hiro")  # ours. And those who have us in theirs:
+COUNT_ON_US = {"Ann", "Ben", "Chloe", "Oak Street 9", "Marco", "Priya"}
 SLOW = {"Grandma June", "Walter", "Tomas"}  # they do not press "Got it"
 OPEN = ("#weather", "#meshy", "#northshore", "#hiking")
 TALK = (  # where, who, what. {me} is our radio.
@@ -80,6 +82,7 @@ TALK = (  # where, who, what. {me} is our radio.
     ("School parents", "Priya", "Thank you!"),
     ("School parents", "Liam", "Can someone take Mia on Friday?"),
     ("School parents", "Ann", "I can take her"),
+    ("School parents", "Priya", "[TEST] Practice, please answer"),
     ("School parents", "Ines", "[UPDATE] School closes at 14:00 on Friday"),
     ("Public", "Zoe", "Good morning, mesh 👋"),
     ("Public", "Walter", "POWER - Kitsilano: out, within 2 km, since noon | 12h @49.268,-123.160"),
@@ -161,15 +164,17 @@ class TownRadio(DemoRadio):
             return super()._answer_channel(slot, text, timestamp)
         report = bulletins.read(text)
         if bulletins.is_report(report):
-            got = bulletins.write_got(report, self.info.name)
+            got = sure = bulletins.write_got(report, self.info.name)
         else:
             ours = {"text": text, "sender_ts": timestamp, "sender_name": self.info.name}
             got = receipts.write([ours])
+            sure = receipts.write([ours], circle=True)
         wait = 1.5
         for who in members:
             if who in SLOW and name != FAMILY:
                 continue
             wait += self.random.uniform(0.8, 2.5)
-            self._later(wait, [self._said(name, who, got, timestamp + int(wait))])
+            words = sure if who in COUNT_ON_US else got
+            self._later(wait, [self._said(name, who, words, timestamp + int(wait))])
         words = self.random.choice(ANSWERS)
         self._later(wait + 1.5, [self._said(name, members[0], words, timestamp + int(wait) + 2)])

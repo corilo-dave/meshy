@@ -123,7 +123,8 @@ input, textarea {
   width: 100%; min-height: var(--tap); padding: .6rem .8rem; font-size: 1rem;
   background: var(--panel); border: 1px solid var(--edge); border-radius: var(--round);
 }
-::placeholder { color: var(--tip); opacity: 1; font-style: italic; font-weight: 400; }
+/* A hint must never look like something that is filled in (the owner's wish). */
+::placeholder { color: var(--tip); opacity: .8; font-style: italic; font-weight: 400; font-size: .9em; }
 svg { display: block; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .icon svg, #send svg { width: 1.5rem; height: 1.5rem; }
 #open-channel svg { stroke-width: 3.4; }

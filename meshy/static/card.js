@@ -59,7 +59,7 @@ async function fill() {
     await showPhoto(state.radio.public_key, state.photos[state.radio.public_key]);
     await showRepeaters(card.repeaters, state);
     names = state.people.contacts.map((p) => p.name);
-    $("group").value = emergency.target?.title ?? "";
+    $("group").value = emergency.circle.map((one) => one.title).join(", ");
     const tested = emergency.practice.last_success;
     if (tested) $("tested").value = new Date(tested.at * 1000).toLocaleDateString([], { day: "numeric", month: "short", year: "numeric" });
   } catch (error) {

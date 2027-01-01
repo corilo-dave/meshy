@@ -1,12 +1,14 @@
 """Who is in a private group: what the owner did, said and heard are kept apart."""
 
 import asyncio
+import time
 
 import pytest
 from helpers import ALICE, BOB, DM, PUBLIC, Chat, dm, group, scenario, until
 
-from meshy import receipts
+from meshy import circle, receipts
 from meshy.cards import channel_link
+from meshy.emergency import Emergency
 from meshy.groups import Groups
 from meshy.radio import Contact, Incoming
 from meshy.service import Refused
@@ -210,7 +212,7 @@ def test_a_group_as_a_circle(tmp_path):
             groups.invite(home, ALICE, "qr")
 
             def circle():
-                (found,) = groups.circles()
+                (found,) = groups.circles()["groups"]
                 return found, {p["name"]: (p["in"], p["got"]) for p in found["people"]}
 
             def hear(text, second):
@@ -237,7 +239,7 @@ def test_a_group_as_a_circle(tmp_path):
             await until(lambda: chat.status(again) == "sent")
             assert not any(got for _, got in circle()[1].values())
             await chat.service.leave_channel(home)
-            assert groups.circles() == []
+            assert groups.circles()["groups"] == []
 
     asyncio.run(script())
 
@@ -247,9 +249,57 @@ async def test_a_circle_can_be_one_person(chat):
     async with chat.running():
         groups = Groups(chat.service)
         chat.db.set("emergency_target", f"dm-{ALICE}")
-        (one,) = groups.circles()  # before the first message
+        (one,) = groups.circles()["mine"]  # before the first message
         assert (one["title"], one["message"], one["people"][0]["got"]) == ("Alice", None, False)
         chat.service.send(f"dm-{ALICE}", "client-1", "Home soon")
         # Nobody has to press anything: the radio confirms it.
-        await until(lambda: groups.circles()[0]["people"][0]["got"])
-        assert groups.circles()[0]["message"]["status"] == "delivered"
+        await until(lambda: groups.circles()["mine"][0]["people"][0]["got"])
+        assert groups.circles()["mine"][0]["message"]["status"] == "delivered"
+
+
+@scenario
+async def test_who_counts_on_us(chat):
+    async with chat.running():
+        family, _ = await group(chat)
+        street, _ = await group(chat, "Street")
+        slots = {id: chat.db.conversation(id)["channel_slot"] for id in (family, street)}
+        groups = Groups(chat.service)
+        circle.save(chat.service, [family, DM])
+        assert groups.circles()["asks"] == []
+        # A practice only goes to one's circle, so the street is in Zoe's.
+        chat.radio.deliver(
+            Incoming("channel", "Zoe: [TEST] please answer", int(time.time()), slot=slots[street])
+        )
+        await until(lambda: groups.circles()["asks"])
+        (ask,) = groups.circles()["asks"]
+        assert (ask["title"], ask["who"], ask["kind"]) == ("Street", ["Zoe"], "channel")
+        # Our answer says whether the chat is in our circle, and only when it is.
+        (theirs,) = chat.db.latest_incoming(street, 1)
+        assert "circle" not in chat.service.confirm(street, [theirs["id"]], None)["text"]
+        chat.radio.deliver(Incoming("channel", "Zoe: Hi", int(time.time()), slot=slots[family]))
+        await until(lambda: chat.db.latest_incoming(family, 1))
+        (theirs,) = chat.db.latest_incoming(family, 1)
+        text = chat.service.confirm(family, [theirs["id"]], None)["text"]
+        assert receipts.counts(text) and receipts.read(text)
+        assert not receipts.counts('GOT IT - "(you are in my circle)" [k3f9]')
+        chat.radio.deliver(
+            Incoming("channel", f"Zoe: {text}", int(time.time()), slot=slots[family])
+        )
+        await until(lambda: groups.circles()["mine"][0]["people"][0]["counts_at"])
+        Emergency(chat.service).configure(None, None, street)
+        assert groups.circles()["asks"] == []
+
+
+@scenario
+async def test_the_rings_show_the_last_message_to_all_of_the_circle(chat):
+    async with chat.running():
+        family, _ = await group(chat)
+        groups = Groups(chat.service)
+        circle.save(chat.service, [family, DM])
+        Emergency(chat.service).send("client-1", "Home by six")
+        await until(lambda: groups.circles()["mine"][1]["people"][0]["got"])
+        chat.service.send(family, "client-2", "Bring bread")  # only for them
+        mine = groups.circles()["mine"]
+        assert [node["message"]["text"] for node in mine] == ["Home by six"] * 2
+        assert not mine[1]["people"][0]["seen"]  # it arrived, and that is all that is known
+        assert groups.circles()["groups"][0]["message"]["text"] == "Bring bread"

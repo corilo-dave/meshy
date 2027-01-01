@@ -42,14 +42,14 @@ function bulletinForm(before, done) {
     if (to.input.value !== before.conversation_id) return [quiet("You can’t write there now.")];
   }
   let { symbol = state.signs.pins[0], colour = "", position = null } = before;
-  const title = field("What is it?", { value: before.title ?? "", placeholder: state.signs.set === "protest" ? "Way out blocked" : "Road closed", required: true, maxLength: 24, autocapitalize: "sentences", autocomplete: "off" });
+  const title = field("What is it?", { value: before.title ?? "", placeholder: state.signs.set === "protest" ? "Such as: Way out blocked" : "Such as: Road closed", required: true, maxLength: 24, autocapitalize: "sentences", autocomplete: "off" });
   const offeredPins = [...new Set([...state.signs.pins, symbol])];
   const pins = pickOne("Pin", "pins", offeredPins.map((key) => ({ key, words: SYMBOLS[key][0], content: reportIcon("notice", { symbol: key }) })), symbol, (key) => {
     symbol = key;
     preview();
   });
   const alarm = make("input", { type: "checkbox", checked: Boolean(before.alert) });
-  const alarmRow = make("label", { className: "switch" }, alarm, make("span", {}, make("b", { textContent: "Sound an alarm" }), make("small", { textContent: "In the homes of your circle. Only for what cannot wait" })));
+  const alarmRow = make("label", { className: "switch" }, alarm, make("span", {}, make("b", { textContent: "Sound an alarm" }), make("small", { textContent: "In the homes there that have you in their circle. Only for what cannot wait" })));
   const loud = () => alarm.checked && isMine(to.input.value); // only for one's circle
   const colours = pickOne("Colour", "pin-colours", [["", "Usual"], ...Object.keys(PIN_COLOURS).map((key) => [key, capital(key)])].map(([key, words]) => {
     const dot = make("i");
@@ -63,8 +63,8 @@ function bulletinForm(before, done) {
   const within = select("How far does it reach?", [["", "Just this spot"], ...sizes.map((km) => [km, `About ${kilometres(km)} around`])], before.within ?? "");
   const hours = before.valid && !HOURS.some(([n]) => n === before.valid) ? [...HOURS, [before.valid, `${before.valid} hours`]].sort((a, b) => a[0] - b[0]) : HOURS;
   const valid = select("How long does it hold?", [...hours, ["", "Until I remove it"]], before.replaces ? before.valid ?? "" : before.valid ?? USUAL_HOURS);
-  const note = field("Details", { value: before.note ?? "", placeholder: "Use the side street", maxLength: 80, autocapitalize: "sentences" });
-  const place = field("The place in words", { value: before.place ?? "", placeholder: "Main St and 4th", maxLength: 30, autocapitalize: "words" });
+  const note = field("Details", { value: before.note ?? "", placeholder: "Such as: Use the side street", maxLength: 80, autocapitalize: "sentences" });
+  const place = field("The place in words", { value: before.place ?? "", placeholder: "Such as: Main St and 4th", maxLength: 30, autocapitalize: "words" });
   const spot = make("div", { className: "spot" });
   const text = make("p", { className: "key" });
   const room = make("p", { className: "quiet" });

@@ -7,9 +7,10 @@
 const MANAGE = { people: "People", groups: "Groups", channels: "Channels" };
 let managing = null; // {kind, list, find}: what is on the page now
 
-/** The heading of a part of the list. Its tool shows under the mouse, and always on a phone. */
+const MANAGE_WORDS = { people: "Add or manage people", groups: "Manage groups", channels: "Manage channels" };
+/** The heading of a part of the list, with a quiet tool that is always there. */
 const headingWithTool = (kind, title = MANAGE[kind]) => make("div", { className: "with-tool" }, make("h2", { textContent: title }),
-  make("button", { type: "button", className: "plain tool", textContent: kind === "people" ? "Add people" : `Manage ${kind}`, data: { focus: `manage ${kind}` }, onclick: () => showManage(kind) }));
+  make("button", { type: "button", className: "icon tool", title: MANAGE_WORDS[kind], ariaLabel: MANAGE_WORDS[kind], data: { focus: `manage ${kind}` }, onclick: () => showManage(kind) }, lineIcon(kind === "people" ? "M12 5v14M5 12h14" : "M5 12v.01M12 12v.01M19 12v.01")));
 
 function showManage(kind) {
   managing = { kind, list: make("ul", { className: "managed" }) };
@@ -49,15 +50,14 @@ function managedRow({ face, name, about, card }, verb, consequence, action, ...t
   return row;
 }
 
-const isMine = (id) => id === emergency?.target?.id;
-const personToManage = (p) => managedRow({ face: badgeFor("people", p.name || "?"), name: p.name || "No name", about: isMine(`dm-${p.public_key}`) ? "Your circle" : heardWords(p), card: () => showPerson(p) }, "Remove",
-  `${isMine(`dm-${p.public_key}`) ? "This is your circle. " : ""}Your messages stay. You can’t write to each other until you add them again.`, () => api("DELETE", `/contacts/${p.public_key}`));
+const personToManage = (p) => managedRow({ face: badgeFor("people", p.name || "?"), name: p.name || "No name", about: isMine(`dm-${p.public_key}`) ? "In your circle" : heardWords(p), card: () => showPerson(p) }, "Remove",
+  `${isMine(`dm-${p.public_key}`) ? "They are in your circle, and would no longer hear your check-ins. " : ""}Your messages stay. You can’t write to each other until you add them again.`, () => api("DELETE", `/contacts/${p.public_key}`));
 
 function chatToManage(c) {
   const group = c.channel_kind === "private";
   const invite = make("button", { type: "button", className: "plain", textContent: "Invite", ariaLabel: `Invite someone to ${c.title}`, onclick: () => showInvite(c) });
-  return managedRow({ face: badgeFor(group ? "groups" : "channels", c.title), name: c.title, about: isMine(c.id) ? "Your circle" : group ? "Only people you invite" : "Anyone can read it" }, "Leave",
-    `${isMine(c.id) ? "This is your circle. " : ""}${group ? "You need a new invitation to come back." : "You can join again at any time."}`, () => api("DELETE", `/channels/${c.id}`), ...(group ? [invite] : []));
+  return managedRow({ face: badgeFor(group ? "groups" : "channels", c.title), name: c.title, about: isMine(c.id) ? "In your circle" : group ? "Only people you invite" : "Anyone can read it" }, "Leave",
+    `${isMine(c.id) ? "It is in your circle, and would no longer hear your check-ins. " : ""}${group ? "You need a new invitation to come back." : "You can join again at any time."}`, () => api("DELETE", `/channels/${c.id}`), ...(group ? [invite] : []));
 }
 
 /** One box for a name, a radio or a link. It keeps listening for a name that it does not know. */
@@ -86,7 +86,7 @@ function drawFound() {
 }
 
 function addGroups() {
-  const name = field("Name of a new group", { required: true, autocapitalize: "sentences", placeholder: "Family" });
+  const name = field("Name of a new group", { required: true, autocapitalize: "sentences", placeholder: "Such as: Family" });
   return [sheetForm("Make the group", [name.row], () => api("POST", "/channels", { kind: "private", name: name.input.value }), async (made) => {
     name.input.value = "";
     await reload().catch(() => {});
@@ -96,7 +96,7 @@ function addGroups() {
 }
 
 function addChannels() {
-  const name = field("Name of a channel", { required: true, placeholder: "#hiking" });
+  const name = field("Name of a channel", { required: true, placeholder: "Such as: #hiking" });
   return [sheetForm("Join it", [name.row, quiet("Strangers can read it, and anyone who knows the name can join.")], () => api("POST", "/channels", { kind: "hashtag", name: name.input.value }), async (made) => {
     name.input.value = "";
     await reload().catch(() => {});

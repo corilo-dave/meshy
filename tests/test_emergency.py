@@ -4,7 +4,7 @@ import asyncio
 import time
 
 import pytest
-from helpers import ALICE, BOB, DM, group, scenario, until
+from helpers import BOB, DM, PUBLIC, dm, group, scenario, until
 
 from meshy.emergency import DAY, Emergency, read_check_in
 from meshy.radio import Incoming
@@ -57,13 +57,13 @@ def said(name, text, second=1):
 async def ready(chat):
     id, _ = await group(chat)
     emergency = Emergency(chat.service)
-    emergency.configure(id, None)
+    emergency.configure([id])
     return id, emergency
 
 
 async def check(chat, emergency, kind="test", name="Sam", note=""):
     chat.ids += 1
-    id = emergency.check_in(kind, name, note, f"check-in-{chat.ids}")["id"]
+    id = emergency.check_in(kind, name, note, f"check-in-{chat.ids}")[0]["id"]
     await until(lambda: chat.status(id) in ("sent", "delivered", "failed"))
     return id
 
@@ -72,15 +72,15 @@ async def check(chat, emergency, kind="test", name="Sam", note=""):
 async def test_choosing_who_to_tell(chat):
     async with chat.running():
         emergency = Emergency(chat.service)
-        assert emergency.overview()["target"] is None
+        assert emergency.overview()["circle"] == []
         with pytest.raises(Refused, match="choose who"):
             emergency.check_in("ok", "Sam", "", "client-1")
-        emergency.configure(DM, None)  # someone never written to before
-        assert emergency.overview()["target"]["title"] == "Alice"
-        for bad in (f"dm-{BOB}", "ch-none", ""):
+        emergency.configure([DM])  # someone never written to before
+        assert emergency.overview()["circle"][0]["title"] == "Alice"
+        for bad in (f"dm-{BOB}", "ch-none", "", PUBLIC):
             with pytest.raises(Refused):
-                emergency.configure(bad, None)
-        assert emergency.overview()["target"]["id"] == DM
+                emergency.configure([bad])
+        assert emergency.overview()["circle"][0]["id"] == DM
 
 
 @scenario
@@ -129,7 +129,7 @@ async def test_what_came_before_it_was_sent_is_no_answer(chat):
         chat.radio.reachable = False
         chat.radio.drop()
         await until(lambda: not chat.service.connected)
-        sent = emergency.check_in("test", "Sam", "", "client-1")["id"]
+        sent = emergency.check_in("test", "Sam", "", "client-1")[0]["id"]
         chat.db.sql.execute("UPDATE messages SET created_at = created_at - 60")
         assert emergency.overview()["practice"]["last_try"]["status"] == "queued"
         chat.radio.inbox.append(said("Bob", "earlier news"))
@@ -143,7 +143,7 @@ async def test_what_came_before_it_was_sent_is_no_answer(chat):
 async def test_a_practice_with_one_person_needs_their_radio(chat):
     async with chat.running():
         emergency = Emergency(chat.service)
-        emergency.configure(DM, None)
+        emergency.configure([DM])
         chat.radio.acks.extend([None, None, None])
         sent = await check(chat, emergency)
         await until(lambda: chat.status(sent) == "failed")
@@ -158,7 +158,7 @@ async def test_a_practice_with_one_person_needs_their_radio(chat):
 async def test_reminder_after_the_chosen_time(chat):
     async with chat.running():
         emergency = Emergency(chat.service)
-        emergency.configure(DM, None)
+        emergency.configure([DM])
         sent = await check(chat, emergency)
         await until(lambda: chat.status(sent) == "delivered")
         age(chat, sent, 29 * DAY)
@@ -173,7 +173,7 @@ async def test_reminder_after_the_chosen_time(chat):
         failed = await check(chat, emergency)
         await until(lambda: chat.status(failed) == "failed")
         assert emergency.overview()["practice"]["last_success"]["by"] == "Alice"
-        assert emergency.overview()["target"]["id"] == DM  # kept
+        assert emergency.overview()["circle"][0]["id"] == DM  # kept
 
 
 @scenario
@@ -215,7 +215,7 @@ async def test_calls_for_help_stay_until_that_person_is_ok(chat):
 def test_nobody_else_is_told_who_was_chosen(chat):
     async def run():
         async with chat.running():
-            Emergency(chat.service).configure(f"dm-{ALICE}", 7)
+            Emergency(chat.service).configure([DM], 7)
             assert chat.radio.calls("send_direct") == []
 
     asyncio.run(run())
@@ -225,7 +225,7 @@ def test_nobody_else_is_told_who_was_chosen(chat):
 async def test_a_heads_up_is_a_warning_and_not_a_call_for_help(chat):
     async with chat.running():
         id, emergency = await ready(chat)
-        sent = emergency.check_in("heads", "Sam", "smoke", "client-1")
+        (sent,) = emergency.check_in("heads", "Sam", "smoke", "client-1")
         assert sent["text"] == "(Sam) [HEADS UP] smoke"
         assert emergency.overview()["mine"]["text"].startswith("(Sam) [HEADS UP]")
         await hear(chat, said("Bob", "NEED HELP - Bob", 1), said("Bob", "HEADS UP - Bob: fire", 2))
@@ -235,11 +235,59 @@ async def test_a_heads_up_is_a_warning_and_not_a_call_for_help(chat):
 
 
 @scenario
-async def test_telling_somebody_else_just_once(chat):
+async def test_telling_only_a_part_of_the_circle(chat):
     async with chat.running():
         id, emergency = await ready(chat)
+        emergency.configure([DM, id])
         emergency.check_in("ok", "Sam", "", "client-1", DM)
         assert chat.texts(DM) == ["(Sam) [OK]"] and chat.texts(id) == []
-        assert emergency.overview()["target"]["id"] == id
+        assert emergency.overview()["circle"][0]["id"] == id
         with pytest.raises(Refused):
             emergency.check_in("ok", "Sam", "", "client-2", "ch-none")
+
+
+@scenario
+async def test_a_circle_of_a_group_and_a_person(chat):
+    async with chat.running():
+        id, _ = await group(chat)
+        emergency = Emergency(chat.service)
+        emergency.configure([DM, id, DM])
+        assert [one["id"] for one in emergency.overview()["circle"]] == [id, DM]  # groups first
+        with pytest.raises(Refused, match="too long"):
+            emergency.send("client-1", "x" * 155)  # fits in private only, so nobody gets it
+        assert not chat.texts(id) and not chat.texts(DM)
+        sent = emergency.check_in("test", "Sam", "", "client-2")
+        assert len(sent) == 2 and emergency.check_in("test", "Sam", "", "client-2") == [
+            chat.db.message(one["id"]) for one in sent
+        ]  # pressed twice, sent once
+        await until(lambda: {chat.status(m["id"]) for m in sent} == {"sent", "delivered"})
+        practice = emergency.overview()["practice"]
+        assert [bool(part["last_success"]) for part in practice["parts"]] == [False, True]
+        assert practice["last_success"] is None and practice["due"]
+        assert practice["last_try"]["status"] == "waiting"
+        for message in sent:
+            age(chat, message["id"], 60)
+        await hear(chat, said("Bob", "Got it"))  # one of the group is enough
+        practice = emergency.overview()["practice"]
+        assert practice["last_success"] and not practice["due"]
+        assert practice["last_try"]["status"] == "answered"
+
+
+@scenario
+async def test_who_is_in_the_circle_twice_is_one_person(chat):
+    async with chat.running():
+        id, emergency = await ready(chat)
+        emergency.configure([id, DM])
+        await hear(chat, said("Alice", "[HELP] flood"))
+        assert emergency.overview()["people"][0]["help"]["conversation_id"] == id
+        await hear(chat, dm("[OK] never mind", 2))
+        (alice,) = emergency.overview()["people"]
+        assert alice["help"] is None and alice["conversation_id"] == DM
+
+
+@scenario
+async def test_a_group_that_one_left_is_no_longer_in_the_circle(chat):
+    async with chat.running():
+        id, emergency = await ready(chat)
+        await chat.service.leave_channel(id)
+        assert emergency.overview()["circle"] == []

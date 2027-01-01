@@ -1,6 +1,6 @@
 "use strict";
 
-// Turns the slides of slides.html. The number in the address is the slide, so a reload or a
+// Turns the slides of slides.html and meshy.html. The number in the address is the slide, so a reload or a
 // link opens the same one. Nothing here needs the radio, the access code or the internet.
 
 const $ = (id) => document.getElementById(id);
@@ -8,6 +8,8 @@ const slides = [...document.querySelectorAll("#canvas section")];
 let at = 0;
 // Meshy goes on where one left it: watchSlides in setup.js.
 const settingUp = sessionStorage.getItem("open guide") === "radio";
+if (settingUp) document.querySelector("header a").textContent = "Skip to setting up";
+const { onward, onwardWords } = document.body.dataset; // the first slideshow leads to the second
 
 if (localStorage.getItem("theme") === "dark") document.documentElement.dataset.theme = "dark";
 
@@ -24,7 +26,7 @@ function show(number) {
   $("words").replaceChildren(...slides[at].querySelector(".words").cloneNode(true).children);
   $("count").textContent = `${at + 1} of ${slides.length}`;
   $("back").disabled = at === 0;
-  $("next").textContent = at < slides.length - 1 ? "Next" : settingUp ? "Set up my radio" : "Back to Meshy";
+  $("next").textContent = at < slides.length - 1 ? "Next" : onwardWords ? onwardWords : settingUp ? "Set up my two-way radio" : "Back to Meshy";
   history.replaceState(null, "", `#${at + 1}`);
 }
 
@@ -38,7 +40,7 @@ function fit() {
 }
 
 $("back").onclick = () => show(at - 1);
-$("next").onclick = () => (at < slides.length - 1 ? show(at + 1) : (location.href = "/"));
+$("next").onclick = () => (at < slides.length - 1 ? show(at + 1) : (location.href = onward ?? "/"));
 $("full").hidden = !document.fullscreenEnabled; // an iPhone has none
 $("full").onclick = () => $("stage").requestFullscreen().catch(() => {});
 

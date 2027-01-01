@@ -15,18 +15,21 @@ function changeView(key, value) {
 function drawSettings() {
   if (!$("app").classList.contains("setting") || !state || !emergency) return;
   if ($("settings-body").contains(document.activeElement) && document.activeElement.tagName === "SELECT") return;
-  const { target } = emergency; // the circle: whoever hears the check-ins
   const { radio } = state;
   const none = noRadio();
   const card = (title, ...rows) => make("section", {}, make("h3", { textContent: title }), make("div", { className: "settings-card" }, ...rows));
-  const gets = choice("Your circle", target ? target.title : "Nobody chosen yet", showTargets);
-  gets.classList.toggle("undone", !target);
+  const gets = choice("Your circle", myCircle().length ? circleNames() : "Nobody chosen yet", showTargets);
+  gets.classList.toggle("undone", !myCircle().length);
   const radioWords = none ? "None yet" : `${radio.name || "Not reached yet"} · ${RADIO[radio.status].toLowerCase()}`;
   const gotIt = settingSwitch("“Got it” in open channels too", "Every answer there takes airtime from everyone nearby", localStorage.getItem("got in channels") === "on", (on) => {
     localStorage.setItem("got in channels", on ? "on" : "off");
     refreshServices(0);
   });
+  const back = { from: () => openPage("settings") };
   $("settings-body").replaceChildren(make("div", {},
+    card("Set up",
+      choice("Set up and share", "Your emergency plan, and bringing others in", () => showGuide("plan", back)),
+      choice("Change or remove something", "Names, people, groups, radios, and how Meshy looks", () => showGuide("change", back))),
     // What is done once is under "Set up and share" (the plan, in guide.js), and only there.
     ...(ADVANCED ? [] : [card("Your radio", none
       ? choice("Connect your radio", radioWords, () => showGuide("radio"))

@@ -33,9 +33,9 @@ function drawStart() {
   const box = $("plain-start");
   box.hidden = !noRadio();
   if (box.hidden || box.children.length) return;
-  box.append(make("h2", { textContent: "Start with your radio" }),
-    say("Meshy sends your messages from radio to radio, without phone network or internet. So first it needs a two-way radio (a transceiver)."),
-    big("Set up my radio", beginSetup),
+  box.append(make("h2", { textContent: "Start with your two-way radio" }),
+    say("Meshy sends your messages from radio to radio, without phone network or internet. So first it needs a two-way radio (a transceiver): one that sends as well as it listens."),
+    big("Set up my two-way radio", beginSetup),
     make("div", {}, lookChoice()));
 }
 
@@ -75,7 +75,7 @@ function plainRow(kind, item) {
     "button",
     { type: "button", className: `who${item.unread ? " unread" : ""}${item.id === current ? " current" : ""}`, data: { focus: item.id }, onclick: () => (item.person ? startDirect(item.person) : openChat(item.id)) },
     badgeFor(kind, item.name),
-    make("b", {}, ...withRadio(kind === "channels" ? item.name.replace(/^#/, "") : item.name, item.radio), ...circleTag(kind === "people" && inMyCircle(item.id.slice(3)))),
+    make("b", {}, ...withRadio(kind === "channels" ? item.name.replace(/^#/, "") : item.name, item.radio), ...circleTag(kind === "people" ? inMyCircle(item.id.slice(3)) : isMine(item.id))),
     make("small", { textContent: item.at ? (today ? clock(item.at) : dayName(item.at)) : "" }),
     make("span", { className: "news", textContent: item.text || "Say hello" }),
   );
@@ -115,6 +115,7 @@ function drawPlain() {
     drawPlain();
   };
   section("people", few, ...(few.length < people.length ? [more] : []));
+  section("groups", groups);
   section("channels", channels);
   $("plain-rows").replaceChildren(...parts);
   drawTopCards();
@@ -129,13 +130,14 @@ function drawPlain() {
 /** Me and my circle: whom one thinks of first. The advanced level also has the equipment. Each
  *  opens its own page. */
 function drawTopCards() {
-  const { target, practice, people } = emergency ?? {};
-  const circle = circles.find((c) => c.id === target?.id);
+  const { practice, people } = emergency ?? {};
+  const chosen_ = myCircle();
+  const circle = wholeCircle();
   const [tone, words] = circle ? middleWords(circle) : ["", ""];
   const helping = people?.some((p) => p.help);
-  const news = helping ? "Somebody needs help" : !target ? "Choose who is in it" : circle?.message || circle?.unread ? words : practice.due ? "Time to practise" : "Ready when you need it";
+  const news = helping ? "Somebody needs help" : !chosen_.length ? "Choose who is in it" : asks.length ? "Somebody counts on you" : circle?.message || circle?.unread ? words : practice.due ? "Time to practise" : "Ready when you need it";
   const card = (className, picture_, title, name, detail, onclick) => make("button", { type: "button", className: `top-card ${className}`, data: { focus: `card ${title}` }, onclick }, picture_, make("b", { textContent: title }), make("span", { textContent: name }), make("small", { textContent: detail }));
-  const mine = badgeFor("groups", target?.title ?? "?");
+  const mine = chosen_.length > 1 ? make("span", { className: "face tint1", textContent: chosen_.length, ariaHidden: "true" }) : badgeFor("groups", chosen_[0]?.title ?? "?");
   const { stats, status } = state.radio;
   const low = stats?.battery_mv < 3500;
   const lost = state.people.devices.some((d) => d.problem);
@@ -143,7 +145,7 @@ function drawTopCards() {
   const focused = focusedIn($(ADVANCED ? "cards" : "plain-cards"));
   $(ADVANCED ? "cards" : "plain-cards").replaceChildren(
     card("me-row", badgeFor("people", myName() || "Me", "me"), "Me", myName() || "Add your name", meWords(), chooseMe),
-    card(`circle-card${helping || ["new", "called"].includes(tone) ? " new" : practice?.due ? " due" : ""}`, make("div", { className: "ring" }, ...(circle ? [ringOf(circle)] : []), mine), "My circle", target?.title ?? "Not chosen yet", news, showCircle),
+    card(`circle-card${helping || ["new", "called"].includes(tone) ? " new" : practice?.due || asks.length ? " due" : ""}`, make("div", { className: "ring" }, ...(circle ? [ringOf(circle)] : []), mine), "My circle", chosen_.length ? circleNames() : "Not chosen yet", news, showCircle),
     ...(ADVANCED ? [equipment()] : []));
   refocus($(ADVANCED ? "cards" : "plain-cards"), focused);
 }
@@ -190,12 +192,12 @@ function bulletinsNow() {
 /** What matters now, above everything else: calls for help, alerts, and your check-in. */
 function plainNews() {
   const reports = services.filter((s) => openBulletin(s) && s.kind === "alert").map(bulletinLine);
-  if (!emergency?.target) return reports;
-  const { target, mine, people } = emergency;
+  if (!myCircle().length) return reports;
+  const { mine, people } = emergency;
   const line = plainLine;
   const helping = people.filter((p) => p.help);
-  const news = helping.map((p) => line(`${p.name} needs help`, `${p.help.text} · ${ago(p.help.at)}`, "needs-help", () => openTarget(target)));
-  if (mine && !told && now() - mine.created_at < 2 * DAY) news.push(line("Your check-in", outcomeWords(mine), "", () => openTarget(target)));
+  const news = helping.map((p) => line(`${p.name} needs help`, `${p.help.text} · ${ago(p.help.at)}`, "needs-help", () => openTarget(p.help.conversation_id)));
+  if (mine && !told && now() - mine.created_at < 2 * DAY) news.push(line("Your check-in", outcomeWords(mine), "", showCircle));
   return [...news, ...reports];
 }
 

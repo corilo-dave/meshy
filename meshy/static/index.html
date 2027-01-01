@@ -17,6 +17,7 @@
 <script src="/static/base.js" defer></script>
 <script src="/static/qr.js" defer></script>
 <script src="/static/map.js" defer></script>
+<script src="/static/placemap.js" defer></script>
 <script src="/static/groups.js" defer></script>
 <script src="/static/home.js" defer></script>
 <script src="/static/devices.js" defer></script>
@@ -164,25 +165,22 @@
         <div class="fold-foot"><button id="report-something" type="button" class="plain">Add a bulletin</button><button id="choose-signs" type="button" class="plain">Pins to choose from</button><button id="bulletins-help" type="button" class="plain">How they work</button></div>
               </details>
       <details id="groups-fold" class="fold">
-        <summary><h2>Groups</h2> <span class="count"></span></summary>
+        <summary><h2>Groups</h2> <span class="count"></span> <button type="button" class="icon tool" data-manage="groups" title="Manage groups" aria-label="Manage groups"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12v.01M12 12v.01M19 12v.01"/></svg></button></summary>
         <ul id="groups-list"></ul>
-        <div class="fold-foot"><button type="button" class="plain" data-manage="groups">Manage groups</button></div>
       </details>
       <details id="people-fold" class="fold">
-        <summary><h2>People</h2> <span class="count"></span></summary>
+        <summary><h2>People</h2> <span class="count"></span> <button type="button" class="icon tool" data-manage="people" title="Add or manage people" aria-label="Add or manage people"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></summary>
         <ul id="people-list"></ul>
         <details id="silent-fold">
           <summary>Not heard for over a month <span class="count"></span></summary>
           <ul id="silent-list"></ul>
         </details>
         <p id="people-note" class="note"></p>
-        <div class="fold-foot"><button id="manage-people" type="button" class="plain" data-manage="people">Manage people</button></div>
       </details>
       <details id="channels-fold" class="fold">
-        <summary><h2>Channels and rooms</h2> <span class="count"></span></summary>
+        <summary><h2>Channels and rooms</h2> <span class="count"></span> <button type="button" class="icon tool" data-manage="channels" title="Manage channels" aria-label="Manage channels"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12v.01M12 12v.01M19 12v.01"/></svg></button></summary>
         <p id="listening" class="note" hidden></p>
         <ul id="channels-list"></ul>
-        <div class="fold-foot"><button type="button" class="plain" data-manage="channels">Manage channels</button></div>
       </details>
       <details id="left-fold" class="fold">
         <summary><h2>Left</h2> <span class="count"></span></summary>
@@ -200,11 +198,11 @@
       <section id="plain-start" hidden></section>
       <div id="plain-cards"></div>
       <div id="plain-news"></div>
-      <section id="plain-circles" hidden></section>
       <div id="plain-rows"></div>
     </div>
     <div id="plain-foot">
-      <button id="open-guide" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8zM10.3 3h3.4l.5 2.6 1.7.9 2.5-.9 1.7 2.9-2 1.8v1.9l2 1.8-1.7 2.9-2.5-.9-1.7.9-.5 2.6h-3.4l-.5-2.6-1.7-.9-2.5.9-1.7-2.9 2-1.8v-1.9l-2-1.8 1.7-2.9 2.5.9 1.7-.9z"/></svg><span><b>Everything else</b><small>Set up, settings and help</small></span><svg class="on" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+      <button id="open-settings" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8zM10.3 3h3.4l.5 2.6 1.7.9 2.5-.9 1.7 2.9-2 1.8v1.9l2 1.8-1.7 2.9-2.5-.9-1.7.9-.5 2.6h-3.4l-.5-2.6-1.7-.9-2.5.9-1.7-2.9 2-1.8v-1.9l-2-1.8 1.7-2.9 2.5.9 1.7-.9z"/></svg><b>Settings</b></button>
+      <button id="open-guide" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM9.2 9.5a2.9 2.9 0 1 1 4.4 2.5c-1 .6-1.6 1.1-1.6 2.3M12 17.2v.01"/></svg><b>Help</b></button>
     </div>
   </section>
 
@@ -219,8 +217,10 @@
         <div id="home-news"></div>
         <section id="overview-state" aria-labelledby="overview-title" hidden></section>
         <div id="plain-two"></div>
+        <section id="main-circle" hidden></section>
         <section id="tell-box" aria-labelledby="tell-title">
-          <h2 id="tell-title">Let your circle know</h2>
+          <div class="tell-head"><h2 id="tell-title">Let your circle know</h2><button id="tell-cancel" type="button" class="plain">Cancel</button></div>
+          <p id="tell-who" class="quiet"></p>
           <form id="tell">
             <div id="tell-paper">
               <textarea id="tell-text" rows="4" aria-labelledby="tell-title" autocapitalize="sentences"></textarea>
@@ -230,7 +230,7 @@
               </div>
               <div id="tell-labels" role="group" aria-label="Label" hidden></div>
             </div>
-            <label id="tell-loud" class="switch"><input type="checkbox"><span><b>Sound an alarm</b><small>In the homes of your circle. Only for what cannot wait</small></span></label>
+            <label id="tell-loud" class="switch"><input type="checkbox"><span><b>Sound an alarm</b><small>In the homes that have you in their circle. Only for what cannot wait</small></span></label>
             <div id="tell-preview" hidden><small></small><p class="key"></p></div>
             <p id="tell-alarm" class="alarm-note" role="status" hidden></p>
             <p id="tell-911" class="warning" hidden><b>This does not reach 911 or emergency responders.</b> If any phone works, call 911 first. Always make sure that your message was acknowledged.</p>
@@ -241,7 +241,6 @@
             <p id="tell-sent" role="status" hidden></p>
           </form>
         </section>
-        <section id="main-circle" hidden></section>
         <div id="home-body"></div>
       </div>
     </div>
@@ -289,10 +288,13 @@
       </form>
       <div id="pinned" aria-label="Bulletins in this chat" role="region" hidden></div>
       <div id="spotlight" role="status" hidden><span id="spotlight-name"></span><button id="clear-spotlight" type="button" class="plain">Clear</button></div>
+      <div id="chat-body">
+      <section id="chat-circle" aria-label="Who got it" hidden></section>
       <div id="scroll">
         <button id="older" class="plain" hidden>Show earlier messages</button>
         <p id="no-messages" class="empty" hidden></p>
         <ol id="messages"></ol>
+      </div>
       </div>
       <button id="new-below" hidden>New messages</button>
       <div id="picked" role="group" aria-label="Got it" hidden>
@@ -363,8 +365,8 @@
     </header>
     <div id="home-page">
       <div id="radio-list"></div>
-      <section id="active-radio" aria-labelledby="active-title">
-        <header><div><h3 id="active-title"></h3><p id="facts" class="quiet"></p></div><div class="active-do"><button id="announce" type="button" class="secondary" title="Tells radios in reach that yours is here, so that others can add you. Once in a while is enough.">Announce my radio</button><button id="check-everything" type="button" class="secondary">Check everything</button></div></header>
+      <section id="active-radio" aria-label="How the radio is doing">
+        <header><div><h3 id="active-title" hidden></h3><p id="facts" class="quiet"></p></div><div class="active-do"><button id="announce" type="button" class="secondary" title="Tells radios in reach that yours is here, so that others can add you. Once in a while is enough.">Announce my radio</button><button id="check-everything" type="button" class="secondary">Check everything</button></div></header>
         <div id="tiles" class="tiles"></div>
         <div id="signal-charts">
       <figure id="signal-figure">
@@ -387,7 +389,7 @@
         </div>
       </figure>
         </div>
-        <details id="more-figures"><summary>More figures</summary><div id="more-tiles" class="tiles"></div></details>
+        <div id="more-tiles" class="tiles"></div>
       </section>
       <details id="device-fold" class="fold">
         <summary><h2>Repeaters, rooms and sensors</h2> <span class="count"></span></summary>
@@ -453,7 +455,7 @@
   <div class="primer">
     <p>A bulletin tells others what is happening, as a name on a pin: <i>Road closed</i>, <i>Free soup</i>, <i>Power is out</i>. In <i>Advanced</i>, tap the place, type the name, and send it. <i>Basic</i> lists them in words, with how far away they are. A colour, how far it reaches, how long it holds and more are there if you want them. <b>Bulletins are a feature of Meshy, not of MeshCore.</b> But each one travels as an ordinary message, so nobody is left out.</p>
     <h3>With Meshy</h3>
-    <p>They see it pinned at the top of the chat, on the map in <i>Advanced</i> and on the first screen in <i>Basic</i>, as it is now, until it ends or you remove it. When you update it, the chat says what changed, and <i>What changed</i> on the bulletin lists it all. If it goes to your circle, you can turn on <b>Sound an alarm</b>: then it is heard in the homes of your circle.</p>
+    <p>They see it pinned at the top of the chat, on the map in <i>Advanced</i> and on the first screen in <i>Basic</i>, as it is now, until it ends or you remove it. When you update it, the chat says what changed, and <i>What changed</i> on the bulletin lists it all. If it goes to your circle, you can turn on <b>Sound an alarm</b>: then it is heard in the homes that have you in their circle.</p>
     <h3>With the MeshCore app, or anything else</h3>
     <p>They see a normal sentence in the chat:</p>
     <p class="key">NOTICE - Map pin: Road closed | 24h @49.281,-123.120</p>
@@ -477,25 +479,26 @@
 
 <template id="primer">
   <div class="primer">
-    <a class="watch" href="/slides"><svg viewBox="0 0 132 100" aria-hidden="true"><use href="#pigeon"/></svg><span><b>When the pigeons fly</b>A slideshow for anyone new to this, in a few minutes</span></a>
+    <a class="watch" href="/slides"><svg viewBox="0 0 132 100" aria-hidden="true"><use href="#pigeon"/></svg><span><b>When the pigeons fly</b>A slideshow for anyone new to this: how messages travel by two-way radio</span></a>
+    <a class="watch" href="/meshy"><svg viewBox="0 0 132 100" aria-hidden="true"><use href="#pigeon"/></svg><span><b>Meshy completes the circle</b>The second one: what Meshy adds, for families and neighbours</span></a>
     <p>Your <b>two-way radio</b>, or transceiver, sends and receives short text messages. It isn’t for listening to stations, and it needs no phone network or internet. MeshCore is the software inside it, and Meshy is this app.</p>
-    <p>MeshCore doesn’t really know about people or groups. It only knows <b>radios</b> and <b>keys</b>, and everything else is built from those. “Ann” on the mesh is really Ann’s radio.</p>
+    <p>MeshCore doesn’t really know about people or groups. It only knows <b>radios</b> and <b>keys</b>, and everything else is built from those. “Ann” on the mesh is really Ann’s two-way radio.</p>
 
     <h3>One message, start to finish</h3>
     <ol class="route">
-      <li class="stop end">Your radio</li>
+      <li class="stop end">Your two-way radio</li>
       <li class="leg"><b>sends</b>&nbsp;a message to a contact</li>
       <li class="stop">A repeater</li>
       <li class="leg"><b>repeats</b>&nbsp;it</li>
       <li class="stop">Another repeater</li>
       <li class="leg"><b>repeats</b>&nbsp;it</li>
-      <li class="stop end">Ann’s radio</li>
+      <li class="stop end">Ann’s two-way radio</li>
     </ol>
     <p>Ann’s radio then <b>acknowledges</b> it, and you see <i>Delivered</i>. That means it reached the radio, not that Ann has read it.</p>
 
     <h3>The things</h3>
     <dl>
-      <dt>Radio</dt><dd>A small two-way radio with a name and its own key. MeshCore also calls it a node. The name can be anything, so only the key proves which radio it is.</dd>
+      <dt>Two-way radio</dt><dd>A small transceiver, which sends as well as it listens, with a name and its own key. MeshCore also calls it a node. The name can be anything, so only the key proves which radio it is.</dd>
       <dt>Companion</dt><dd>The kind of radio you chat from, like yours.</dd>
       <dt>Repeater</dt><dd>A radio that passes messages along, so they reach further. Companions normally don’t. If the repeaters near you lose power, you only reach radios within your own range.</dd>
       <dt>Contact</dt><dd>A radio whose key is saved on yours.</dd>

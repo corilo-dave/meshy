@@ -41,7 +41,7 @@ const SIREN = "M6 18v-5a6 6 0 0 1 12 0v5M4 18h16v3H4zM12 2.5v1.5M4.5 5.5l1.2 1.2
 function warnOfAlarm(note, button, loud, toCircle) {
   note.hidden = !loud;
   note.classList.toggle("quieter", !toCircle);
-  if (loud) note.replaceChildren(lineIcon(SIREN), make("span", {}, bold(toCircle ? "This sounds an alarm" : "No alarm here"), toCircle ? "Loudly, for up to five minutes, in every home of your circle that gets it and has Meshy running." : "An alarm is only for your circle. If it cannot wait, write it there."));
+  if (loud) note.replaceChildren(lineIcon(SIREN), make("span", {}, bold(toCircle ? "This sounds an alarm" : "No alarm here"), toCircle ? "Loudly, for up to five minutes, in every home that gets it, has you in its circle, and has Meshy running." : "An alarm is only for your circle. If it cannot wait, write it there."));
   button.classList.toggle("sounds-alarm", loud && toCircle);
 }
 /** The same reading as on the PC (signs.py), also of what is typed by hand. */
@@ -52,6 +52,7 @@ function signChip(key) {
   const chip = make("span", { className: "sign" }, signIcon(key), title);
   chip.style.background = colour;
   chip.style.color = inkOn(colour);
+  chip.classList.toggle("on-dark", inkOn(colour) === "#ffffff"); // white words look bolder than black ones
   return chip;
 }
 

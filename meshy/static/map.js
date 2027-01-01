@@ -290,7 +290,8 @@ function streetStyle() {
 const loadScript = (src) =>
   new Promise((resolve, reject) => document.head.append(make("script", { src, onload: resolve, onerror: reject })));
 
-async function loadStreets() {
+let streetLibrary = null;
+async function loadLibrary() {
   const [library] = await Promise.all([
     import("/static/vendor/maplibre-gl.mjs"),
     loadScript("/static/vendor/pmtiles.js"),
@@ -298,19 +299,44 @@ async function loadStreets() {
   ]);
   library.setWorkerUrl("/static/vendor/maplibre-gl-worker.mjs");
   library.addProtocol("pmtiles", new pmtiles.Protocol().tile);
+  return library;
+}
+
+/** A street map behind a canvas, once it can be seen: of the large map, or of a small one. */
+async function newStreets(container) {
+  const library = await (streetLibrary ??= loadLibrary());
   const map = new library.Map({
-    container: "map-streets",
+    container,
     style: streetStyle(),
     interactive: false, // the canvas above it handles every touch
     attributionControl: false,
     fadeDuration: 0,
     maxZoom: 20,
   });
-  map.once("load", () => {
-    streets = map;
-    $("map-credit").hidden = false;
-    redraw();
-  });
+  await new Promise((resolve) => map.once("load", resolve));
+  return map;
+}
+
+async function loadStreets() {
+  streets = await newStreets($("map-streets"));
+  $("map-credit").hidden = false;
+  redraw();
+}
+
+/** The shoreline, for a world of this many pixels. x and y are where its middle goes. */
+function paintLand(c, x, y, size) {
+  c.save();
+  c.translate(x, y);
+  c.scale(size / LAND_SIZE, size / LAND_SIZE);
+  c.fillStyle = COLOR.land;
+  c.fill(land.fill);
+  c.fillStyle = COLOR.water;
+  c.fill(land.water);
+  c.strokeStyle = COLOR.shore;
+  c.lineWidth = (1.2 * LAND_SIZE) / size;
+  c.lineJoin = "round";
+  c.stroke(land.shore);
+  c.restore();
 }
 
 // Drawing
@@ -345,21 +371,7 @@ function paint(now) {
     c.fillStyle = COLOR.water;
     c.fillRect(0, 0, width, height);
   }
-  if (land && !streets) {
-    const [x, y] = toScreen(origin);
-    c.save();
-    c.translate(x, y);
-    c.scale(view.size / LAND_SIZE, view.size / LAND_SIZE);
-    c.fillStyle = COLOR.land;
-    c.fill(land.fill);
-    c.fillStyle = COLOR.water;
-    c.fill(land.water);
-    c.strokeStyle = COLOR.shore;
-    c.lineWidth = (1.2 * LAND_SIZE) / view.size;
-    c.lineJoin = "round";
-    c.stroke(land.shore);
-    c.restore();
-  }
+  if (land && !streets) paintLand(c, ...toScreen(origin), view.size);
   drawGrid(c, width, height, font);
 
   const home = me();

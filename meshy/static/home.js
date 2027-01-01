@@ -31,7 +31,7 @@ setInterval(() => {
 function drawHome() {
   if (!ADVANCED) return drawPlain();
   if (!state || !emergency) return;
-  const { target, mine, people } = emergency;
+  const { mine, people } = emergency;
   const helping = people.some((p) => p.help);
   // On the overview, first what cannot wait: an alert, or a bulletin that did not get out.
   $("home-news").replaceChildren(...updateNews(), ...(services.some((s) => (s.kind === "alert" && !s.ended) || unsent(s)) ? [servicesBlock()] : []));
@@ -41,7 +41,7 @@ function drawHome() {
   const recent = mine && Date.now() / 1000 + clockGap - mine.created_at < 7 * DAY;
   drawTell();
   const latest = recent ? [myLast(mine)] : [];
-  const everyone = target ? [peopleBlock(target, people)] : [];
+  const everyone = myCircle().length ? [peopleBlock(people)] : [];
   const parts = helping ? [...everyone, ...latest] : [...latest, ...everyone];
   if (parts.length === 1 || people.length > 2) for (const part of parts) part.classList.add("across");
   $("home-body").replaceChildren(...parts);
@@ -51,7 +51,13 @@ function drawHome() {
 const block = (title, ...content) => make("section", {}, ...(title ? [make("h3", { textContent: title })] : []), ...content);
 
 /** What became of a check-in, in words that do not promise too much. */
-function outcomeWords({ status, answer, to }) {
+function outcomeWords({ parts }) {
+  if (parts.length > 1) {
+    const names = (list) => listed.format(list.map((one) => one.to));
+    const [heard, open] = [parts.filter((one) => one.answer), parts.filter((one) => !one.answer)];
+    return [heard.length ? `Reached ${names(heard)}.` : "", open.length ? `No sign yet from ${names(open)}.` : ""].filter(Boolean).join(" ");
+  }
+  const [{ status, answer, to }] = parts;
   if (answer) return answer.how === "delivered" ? `Delivered to ${answer.by}’s radio ${ago(answer.at)}.` : `${who(answer.by)} has written since, ${ago(answer.at)}. Open the chat to read it.`;
   return {
     queued: "Not sent yet. It goes out by itself as soon as the radio is connected.",
@@ -62,8 +68,8 @@ function outcomeWords({ status, answer, to }) {
   }[status];
 }
 
-function retryButton(message) {
-  const button = make("button", { type: "button", className: "secondary", textContent: "Send it again", data: { focus: `retry ${message.id}` } });
+function retryButton(message, several = false) {
+  const button = make("button", { type: "button", className: "secondary", textContent: several ? `Send it to ${message.to} again` : "Send it again", data: { focus: `retry ${message.id}` } });
   button.onclick = async () => {
     button.disabled = true;
     await api("POST", `/messages/${message.id}/retry`).catch((error) => toast(error.message));
@@ -77,13 +83,12 @@ function myLast(mine) {
     "Your last check-in",
     make("p", { className: "said", textContent: mine.text }),
     make("p", { className: mine.answer ? "good" : "", textContent: `${ago(mine.created_at)}. ${outcomeWords(mine)}` }),
-    ...(mine.status === "failed" ? [retryButton(mine)] : []),
+    ...mine.parts.filter((one) => one.status === "failed").map((one) => retryButton(one, mine.parts.length > 1)),
   );
 }
 
-function peopleBlock(target, people) {
-  const open = make("button", { type: "button", className: "secondary", textContent: "Open the chat", data: { focus: "chat" }, onclick: () => openTarget(target) });
-  if (!people.length) return block("Your people", quiet(`Nobody has written in ${target.title} yet.`), open);
+function peopleBlock(people) {
+  if (!people.length) return block("Your people", quiet("Nobody in your circle has written yet."));
   const rows = people.map((p) => {
     const row = make("li", { className: p.help ? "needs-help" : "" }, make("b", {}, ...whoParts(p.name)), make("small", { textContent: ago(p.at) }));
     const said = (text) => {
@@ -93,18 +98,18 @@ function peopleBlock(target, people) {
     };
     if (p.help) row.append(make("p", { className: "said" }, make("b", { textContent: "Needs help" }), ` · ${ago(p.help.at)}`, make("br"), ...said(p.help.text)));
     if (!p.help || p.text !== p.help.text) row.append(make("p", { className: "said" }, ...(/^GOT IT - /.test(p.text) ? ["Got it"] : said(p.text))));
-    if (p.kind === "test") row.append(make("button", { type: "button", className: "secondary", textContent: "Answer their practice", data: { focus: `answer ${p.name}` }, onclick: () => openTarget(target, "Got your practice message. All good here.") }));
+    if (p.kind === "test") row.append(make("button", { type: "button", className: "secondary", textContent: "Answer their practice", data: { focus: `answer ${p.name}` }, onclick: () => openTarget(p.conversation_id, "Got your practice message. All good here.") }));
     return row;
   });
-  return block("Your people", make("ul", { className: "heard-from" }, ...rows), ...(target.kind === "dm" ? [] : [quiet("The latest from each radio. Radios choose their own names, so they are not proof of who it is.")]), open);
+  return block("Your people", make("ul", { className: "heard-from" }, ...rows), quiet("The latest from each radio. Radios choose their own names, so they are not proof of who it is."));
 }
 
-function openTarget(target, draft) {
+function openTarget(id, draft) {
   if ($("sheet").open) $("sheet").close();
   // Never throw away something that was already being written.
-  if (draft && !localStorage.getItem(draftKey(target.id))) saveDraft(target.id, draft);
-  if (state.conversations.some((c) => c.id === target.id)) return openChat(target.id);
-  startDirect(contactIn(target.id));
+  if (draft && !localStorage.getItem(draftKey(id))) saveDraft(id, draft);
+  if (state.conversations.some((c) => c.id === id)) return openChat(id);
+  startDirect(contactIn(id));
 }
 
 /** After how long to be reminded to practise. */
@@ -132,37 +137,11 @@ function daysAgo(seconds) {
   return `${days === 1 ? "1 day" : `${days} days`} ago, on ${date}`;
 }
 
-async function makeCircle(id) {
-  emergency = await api("PUT", "/emergency", { target: id });
-  drawHome();
-  drawCircles();
-  drawSettings();
-  toast(`${emergency.target.title} is your circle now.`);
-}
-
 function showTargets() {
-  const pick = (id) => async () => {
-    try {
-      await makeCircle(id);
-      $("sheet").close();
-    } catch (problem) {
-      error.textContent = problem.message;
-    }
-  };
-  const error = make("p", { className: "error", role: "alert" });
-  const channels = state.conversations.filter((c) => c.kind === "channel" && c.active);
-  const groups = channels.filter((c) => c.channel_kind === "private");
-  const open = channels.filter(isOpenChannel);
-  const rows = (title, list) => (list.length ? [make("h3", { textContent: title }), make("div", {}, ...list)] : []);
-  openSheet(
-    "Who is in your circle?",
-    quiet("The people you check in with first. Any group can be your circle, and so can one person. Choose once, and practise now and then."),
-    error,
-    ...rows("Private groups", groups.map((c) => choice(c.title, "Everyone in the group", pick(c.id)))),
-    ...(groups.length ? [] : [make("button", { type: "button", className: "secondary", textContent: "Create a private group", onclick: () => showPrivate(false) })]),
-    ...rows("One person", state.people.contacts.map((p) => choice(p.name, heardWords(p), pick(`dm-${p.public_key}`)))),
-    ...rows("Open channels: anyone can read these", open.map((c) => choice(c.title, "Strangers can read and answer", pick(c.id)))),
-  );
+  const help = make("button", { type: "button", className: "plain", textContent: "How circles work", onclick: showCircleHelp });
+  openSheet("Who is in your circle?",
+    quiet("The people you check in with first: groups, single people, or some of each. Your check-ins go to all of them, and their alarms sound at your home."),
+    help, circlePicker(), big("Done", () => $("sheet").close()));
 }
 
 // An icon on the phone. Browsers only install by themselves from HTTPS sites, so this shows

@@ -2,9 +2,16 @@
 
 - `docs/spec.md` is the plan and the record of decisions. Most of it is built; it says
   what is not. Keep it, the README, the primer and the guide in the app, and the printed
-  sheet (`card.html`) and the slideshow (`slides.html`) true when something changes.
+  sheet (`card.html`) and the slideshows (`slides.html`, `meshy.html`) true when something changes.
+- `docs/feedback.md` holds the owner’s feedback and your replies. After pulling, look there for
+  points marked `new`, and set the status and write a reply as you work on them.
+- `docs/ideas.md` holds ideas for later. Add the owner’s there when they come up, and take one out
+  once it is built.
+- The laptop on its battery comes first. Never make anything that matters in an emergency depend on
+  Wi-Fi or a phone.
 - Say “two-way radio” where someone new first meets it, and “(a transceiver)” once. After
-  that, “the radio”.
+  that, “the radio”. In the two slideshows and the first steps of setting up, always say
+  “two-way radio”: for many people a radio only plays music.
 - Commit and push to `staging` freely. Merge to `main` only when the owner asks,
   through a pull request with a merge commit. GitHub runs checks and builds the
   download (`tools/package.py`). Once all checks pass, a push to `main` publishes it as the
