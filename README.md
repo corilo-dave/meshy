@@ -86,7 +86,7 @@ instead of drawings: your last practice, what is still to be done, and a row wit
 **Who has you in theirs.** Every home makes its own circle, so yours and theirs can differ. A practice and an alarm only go to one's own circle, and *Got it* in a chat of your circle adds
 `(you are in my circle)`. From that, Meshy shows *Has you in their circle* beside a name, and how long ago it was. If somebody has you in theirs and is not in yours, it says so, and you can add them or leave it. No sign does not mean no: they may have an older Meshy.
 
-**Your other groups** are drawn as circles too. Press the
+**Your groups** are in the list, like people and channels. Open one to see it as a circle, above its messages or beside them (*Hide the picture* folds it away). Press the
 middle to write to everyone, or a face to write to that person. After you send something, the ring shows who pressed *Got it*. Someone
 whom you invited is faint until they were heard in the group, and nobody waits for them. People who use another MeshCore app have
 no *Got it* button, so their part stays unlit.

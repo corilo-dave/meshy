@@ -246,7 +246,7 @@
 #more-figures[open] summary { margin-bottom: .7rem; }
 
 /* Without a radio there is only one thing to do */
-.no-radio :is(#plain-cards, #my-circle, #plain-news, #plain-circles, #plain-home > header, #plain-rows, #plain-urgent, #plain-invites, #side-list, #finder) { display: none !important; }
+.no-radio :is(#plain-cards, #my-circle, #plain-news, #plain-home > header, #plain-rows, #plain-urgent, #plain-invites, #side-list, #finder) { display: none !important; }
 #plain-start:not([hidden]) { display: grid; gap: .9rem; }
 #plain-start h2 { font: 700 1.5rem/1.15 var(--label); }
 .who-part { display: grid; gap: .5rem; }
@@ -263,7 +263,6 @@
 @media (min-width: 48rem) { #simulation button { margin-left: 14px; } }
 
 /* Groups as circles (circle.js) */
-#plain-circles { display: grid; gap: .7rem; }
 .circles { display: grid; grid-template-columns: repeat(auto-fill, minmax(10.4rem, 1fr)); gap: .8rem .6rem; }
 .circles.one { grid-template-columns: minmax(0, 19rem); justify-content: center; }
 .circle.large { grid-column: 1 / -1; max-width: 21rem; margin: 0 auto; }
@@ -294,10 +293,24 @@
 .circle:is(.new, .called) .middle span { color: var(--ink); font-weight: 600; }
 .circle.lost .middle span { color: var(--bad); }
 .circle.whole .middle svg { stroke: var(--good); stroke-width: 3; }
-#sheet-body .circle { max-width: 20rem; margin: 0 auto; }
-/* The other groups are small, in as many columns as fit: two on a phone (the owner's wish). */
-#plain-circles .circles { grid-template-columns: repeat(auto-fill, minmax(min(50% - .5rem, 10rem), 1fr)); justify-content: start; gap: 1.1rem .6rem; }
-#plain-circles .circle { grid-column: auto; max-width: 14rem; margin: 0 auto; }
+/* An open group (drawChatCircle): above its messages, or beside them where there is room */
+#chat { container: chat / inline-size; }
+#chat-body { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+#chat-circle { flex: none; display: grid; justify-items: center; gap: .2rem; padding: .6rem 1rem .1rem; border-bottom: 1px solid var(--line); background: var(--panel); }
+#chat-circle[hidden] { display: none; }
+#chat-circle .circle { max-width: min(14.5rem, 32vh); margin: .5rem 0 .6rem; }
+#chat-circle .last-told { display: none; }
+#chat-circle .plain { min-height: 2.2rem; font-size: .9375rem; }
+#chat-circle.folded { padding-top: 0; padding-bottom: 0; }
+@container chat (max-width: 43.99rem) { #open-chat:has(#text:focus) #chat-circle { display: none; } } /* the keyboard needs the room */
+@container chat (min-width: 44rem) {
+  #chat-body { flex-direction: row-reverse; }
+  #chat-body #scroll { min-width: 0; }
+  #chat-circle:not([hidden]) { align-content: start; width: 18rem; padding: 1.2rem 1rem; border-bottom: 0; border-left: 1px solid var(--line); overflow-y: auto; }
+  #chat-circle .circle { max-width: none; }
+  #chat-circle .last-told { display: block; justify-self: stretch; margin: .6rem 0; }
+  #chat-circle.folded { width: 9.5rem; }
+}
 /* No room for that many names: the faces have them for a mouse and a screen reader, and the page of the group lists them. */
 @container (max-width: 14rem) { .crowd .point small { display: none; } }
 

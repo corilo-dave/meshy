@@ -75,7 +75,7 @@ function plainRow(kind, item) {
     "button",
     { type: "button", className: `who${item.unread ? " unread" : ""}${item.id === current ? " current" : ""}`, data: { focus: item.id }, onclick: () => (item.person ? startDirect(item.person) : openChat(item.id)) },
     badgeFor(kind, item.name),
-    make("b", {}, ...withRadio(kind === "channels" ? item.name.replace(/^#/, "") : item.name, item.radio), ...circleTag(kind === "people" && inMyCircle(item.id.slice(3)))),
+    make("b", {}, ...withRadio(kind === "channels" ? item.name.replace(/^#/, "") : item.name, item.radio), ...circleTag(kind === "people" ? inMyCircle(item.id.slice(3)) : isMine(item.id))),
     make("small", { textContent: item.at ? (today ? clock(item.at) : dayName(item.at)) : "" }),
     make("span", { className: "news", textContent: item.text || "Say hello" }),
   );
@@ -115,6 +115,7 @@ function drawPlain() {
     drawPlain();
   };
   section("people", few, ...(few.length < people.length ? [more] : []));
+  section("groups", groups);
   section("channels", channels);
   $("plain-rows").replaceChildren(...parts);
   drawTopCards();

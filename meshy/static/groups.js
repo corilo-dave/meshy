@@ -75,7 +75,7 @@ let groupFocus = null; // what was just pressed: it is replaced when the list is
 
 function showGroup(c) {
   const box = make("div", { className: "group-people", data: { id: c.id } }, quiet("Loading…"));
-  openSheet("People in this group", ...circleOf(c.id), circleChoice(c.id, c.title, () => showGroup(c)), box);
+  openSheet("People in this group", circleChoice(c.id, c.title, () => showGroup(c)), box);
   loadGroup(box);
 }
 

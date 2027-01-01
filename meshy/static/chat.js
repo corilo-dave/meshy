@@ -14,6 +14,7 @@ function drawChatFrame() {
   const c = conversation();
   $("open-chat").hidden = !c;
   drawPinned();
+  drawChatCircle();
   $("no-chat").hidden = Boolean(c);
   if (!c) return;
   const person = c.kind === "dm" && contactBy(c.public_key);

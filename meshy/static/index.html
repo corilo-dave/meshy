@@ -198,7 +198,6 @@
       <section id="plain-start" hidden></section>
       <div id="plain-cards"></div>
       <div id="plain-news"></div>
-      <section id="plain-circles" hidden></section>
       <div id="plain-rows"></div>
     </div>
     <div id="plain-foot">
@@ -289,10 +288,13 @@
       </form>
       <div id="pinned" aria-label="Bulletins in this chat" role="region" hidden></div>
       <div id="spotlight" role="status" hidden><span id="spotlight-name"></span><button id="clear-spotlight" type="button" class="plain">Clear</button></div>
+      <div id="chat-body">
+      <section id="chat-circle" aria-label="Who got it" hidden></section>
       <div id="scroll">
         <button id="older" class="plain" hidden>Show earlier messages</button>
         <p id="no-messages" class="empty" hidden></p>
         <ol id="messages"></ol>
+      </div>
       </div>
       <button id="new-below" hidden>New messages</button>
       <div id="picked" role="group" aria-label="Got it" hidden>

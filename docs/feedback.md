@@ -13,6 +13,12 @@ The owner’s feedback reaches the coding agent here, and the agent answers here
 - New feedback goes on top, as a new dated section. This file is public: no names, places,
   radio names, codes or keys.
 
+## 31 December 2026: groups on the first page
+
+1. Groups appear as circles too early. First me, my circle, then people and channels. Show a group as a regular row, like a person or a channel, and the circle with who received what only after clicking into it.
+    - **Status:** done
+    - **Reply:** The first page draws only your own circle. Groups are rows between people and channels, marked *My circle* if they are in it. Open a group and its circle is above the messages on a phone, and beside them on a wide screen, in both levels. It makes way while you type, and *Hide the picture* folds it to one line.
+
 ## 31 December 2026: review on a phone
 
 ### Me page

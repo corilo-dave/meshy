@@ -25,8 +25,6 @@ function refreshCircles(wait = 400) {
       drawOverview();
       drawSide();
     } else drawPlain(); // who belongs to it is in the list, too
-    const shown_ = $("sheet").open && $("sheet-body").querySelector(".circle");
-    if (shown_) shown_.replaceWith(...circleOf(shown_.dataset.id));
   }, wait);
 }
 
@@ -288,18 +286,37 @@ function pressPoint(circle, p) {
   toast(`Your radio does not have ${p.name} as a contact. Write to the group instead.`);
 }
 
-/** One of them, for the page of a group. */
-const circleOf = (id) => circles.filter((c) => c.id === id).map((c) => circlePicture(c, isMine(id)));
+/** The open group as a circle, beside its messages or above them: who got the last one of ours.
+ *  In the lists a group is a row like any other, and only one's own circle is drawn (the owner's wish). */
+function drawChatCircle() {
+  const box = $("chat-circle");
+  const circle = circles.find((c) => c.id === current);
+  box.hidden = !circle || noRadio();
+  if (box.hidden) return box.replaceChildren();
+  const calm = { ...circle, unread: 0, mentioned_at: null }; // that is on the screen already
+  const folded = localStorage.getItem("group circle") === "folded";
+  const { message } = circle;
+  const words = message ? middleWords(calm)[1] : "";
+  const focused = focusedIn(box);
+  const fold = make("button", { type: "button", className: "plain", textContent: folded ? `Show the picture${words ? ` · ${words}` : ""}` : "Hide the picture", ariaExpanded: String(!folded), data: { focus: "fold circle" }, onclick: () => {
+    localStorage.setItem("group circle", folded ? "open" : "folded");
+    drawChatCircle();
+  } });
+  box.classList.toggle("folded", folded);
+  box.replaceChildren(...(folded ? [] : [circlePicture(calm, isMine(circle.id)),
+    ...(message ? [make("p", { className: "last-told" }, `“${labelInWords(writerOf(message.text).words)}”`, make("small", { textContent: ago(message.at) }))] : [])]), fold);
+  refocus(box, focused);
+}
 
-/** One's circle, and all groups in the same way: those of the circle first, then whoever calls,
- *  then what is new. On the first page of both levels. */
+/** While the room for the messages changes, the latest stays in view. */
+let atEnd = true;
+$("scroll").addEventListener("scroll", () => (atEnd = atBottom()));
+new ResizeObserver(() => atEnd && ($("scroll").scrollTop = $("scroll").scrollHeight)).observe($("scroll"));
+
+/** One's own circle, on the first page of both levels. */
 function drawCircles() {
   if (!state) return;
   const main = wholeCircle();
-  // A group of the circle is also a group like the others, with a tag.
-  const groups_ = [...circles]
-    .sort((a, b) => isMine(b.id) - isMine(a.id) || (b.mentioned_at ?? 0) - (a.mentioned_at ?? 0) || Boolean(b.unread) - Boolean(a.unread) || a.title.localeCompare(b.title));
-  const part = (title, list) => (list.length ? [headingWithTool("groups", title), make("div", { className: `circles${list.length === 1 ? " one" : ""}` }, ...list.map((c) => circlePicture(c, title !== "" && isMine(c.id))))] : []);
   const fill = (id, ...content) => {
     const box = $(id);
     box.hidden = noRadio() || !content.length;
@@ -308,7 +325,6 @@ function drawCircles() {
     box.replaceChildren(...content);
     refocus(box, focused);
   };
-  const groups = groups_.length ? part("Your groups", groups_) : [headingWithTool("groups", "Your groups"), quiet("None yet.")];
   if (openNode && !myNodes.some((node) => node.id === openNode)) openNode = null;
   const several = myNodes.length > 1;
   const shown_ = myNodes.filter((node) => ADVANCED || !several || node.id === openNode);
@@ -326,6 +342,6 @@ function drawCircles() {
       ...(several && !ADVANCED && !openNode ? [quiet("Press a group or a person to see who got it.")] : []),
       ...shown_.map((node) => nodePanel(node, several && !ADVANCED)), help);
   } else fill("main-circle", ...heading, quiet("The people you check in with first: groups, single people, or some of each. Choose once, and practise now and then. That is all it takes to be ready."), other("Choose your circle", showTargets), help);
-  if (!ADVANCED) fill("plain-circles", ...groups);
+  drawChatCircle();
   drawTopCards();
 }
