@@ -22,26 +22,21 @@ function deviceWords(d) {
   return `${d.kind === "room" ? ROLES[d.role] : d.kind === "repeater" ? (d.role === ADMIN ? "You are its admin" : "You can look, but not change it") : "Logged in"} · ${ago(d.logged_in_at)}`;
 }
 
-function deviceRow(d) {
+/** Like the card of a radio: what it looks like, its name with all the room there is, how it is, and a
+ *  gear. Below it how it does, for those that one looks after. */
+function deviceCard(d) {
   const looksAfter = d.kind === "repeater" || (d.kind === "room" && d.role === ADMIN);
-  const open = () => (d.kind === "room" && d.logged_in_at ? openChat(`dm-${d.public_key}`) : showDevice(d.public_key));
   const status = d.facts?.status;
   const quietNow = looksAfter && !d.doing && !d.problem && !d.news;
-  const main = quietNow ? (status ? `Checked ${ago(status.at)}` : "Not checked yet") : d.latest.length ? d.latest.slice(0, 3).map(readingWords).join(" · ") : deviceWords(d);
-  if (looksAfter) return lookedAfter(d, main);
-  const row = make("button", { className: "conversation with-face", onclick: open }, deviceFace(d.kind), make("span", { className: "name", textContent: d.name }), make("span", { className: "when" }, ...(d.hops === null ? [] : route(d.hops))), make("span", { className: "last", textContent: main }));
-  return make("li", { className: "person" }, row, aboutButton(d.name, () => showDevice(d.public_key)));
-}
-
-/** A card like that of a radio: what it looks like, its name, how it is, and one button. */
-function lookedAfter(d, words) {
-  const check = make("button", { type: "button", className: "plain check-on", textContent: d.doing ? "Asking…" : "Check on it", disabled: Boolean(d.doing), data: { focus: `check ${d.public_key}` } });
-  check.onclick = () => manage(d, "status").catch((error) => toast(error.message));
+  const words = quietNow ? (status ? `Checked ${daysAgo(status.at).split(",")[0]}` : "Not checked yet") : d.latest.length ? d.latest.slice(0, 3).map(readingWords).join(" · ") : deviceWords(d);
+  const check = make("button", { type: "button", className: "icon check-on", title: "Check on it", ariaLabel: `Check on ${d.name}`, disabled: Boolean(d.doing), data: { focus: `check ${d.public_key}` }, onclick: () => manage(d, "status").catch((error) => toast(error.message)) }, lineIcon(AGAIN));
+  const readable = d.kind === "room" && d.logged_in_at;
   return make("li", { className: "device-card" },
-    d.kind === "repeater" ? avatar(d.public_key, d.name) : make("span", { className: "avatar", title: "Room" }, lineIcon(DEVICE_FACES.room[1])),
-    make("div", { className: "radio-words" }, make("b", { textContent: d.name }), make("small", { textContent: [words, d.hops === null ? "" : hopWords(d.hops).toLowerCase()].filter(Boolean).join(" · ") }), check, ...(d.kind === "repeater" ? photoWanted(d.public_key, d.name) : [])),
-    make("button", { type: "button", className: "secondary", textContent: "Manage", ariaLabel: `Manage ${d.name}`, onclick: () => showDevice(d.public_key) }),
-    ...glance(d));
+    d.kind === "repeater" ? avatar(d.public_key, d.name) : make("span", { className: "avatar", title: DEVICE_FACES[d.kind][0] }, lineIcon(DEVICE_FACES[d.kind][1])),
+    make("div", { className: "radio-words" },
+      readable ? make("button", { type: "button", className: "link", title: "Read it", textContent: d.name, data: { focus: `open ${d.public_key}` }, onclick: () => openChat(`dm-${d.public_key}`) }) : bold(d.name),
+      make("small", {}, [words, d.hops === null ? "" : hopWords(d.hops).toLowerCase()].filter(Boolean).join(" · "), ...(looksAfter ? [check] : []))),
+    gearButton(d.name, () => showDevice(d.public_key)), ...(looksAfter ? glance(d) : []));
 }
 
 /** A house for a room, a pulse for a sensor, and a mast for a repeater. */
@@ -54,12 +49,16 @@ function deviceFace(kind) {
 function drawDevices() {
   if (!ADVANCED || !state) return;
   const { devices } = state.people;
-  const order = ["repeater", "room", "sensor"];
-  const rows = [...devices].sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind));
-  countFold("device", rows.length, true);
-  const focused = focusedIn($("device-list"));
-  $("device-list").replaceChildren(...rows.map(deviceRow));
-  refocus($("device-list"), focused);
+  const panel = (kind, title, add, choose) => {
+    const rows = devices.filter((d) => d.kind === kind);
+    return make("section", { className: "device-panel" }, plusHeading(title, add, choose), rows.length ? make("ul", {}, ...rows.map(deviceCard)) : quiet("None yet."));
+  };
+  const focused = focusedIn($("device-panels"));
+  $("device-panels").replaceChildren(
+    panel("repeater", "Repeaters", "Add a repeater", chooseRepeater),
+    panel("room", "Rooms", "Add a room", () => chooseDevice("room")),
+    panel("sensor", "Sensors", "Add a sensor", () => chooseDevice("sensor")));
+  refocus($("device-panels"), focused);
   const box = $("sheet").open && $("sheet-body").querySelector(".device-now");
   if (box) {
     const d = deviceBy(box.dataset.key);
@@ -101,11 +100,6 @@ function glance(d) {
 /** Since it started: it keeps the latest 32, and older firmware does not say. */
 const postCount = (status) => (status.posts === undefined ? "–" : status.posts.toLocaleString());
 
-const chooseKind = () => openSheet("Which kind?", make("div", {},
-  choice("A repeater", "Passes on everyone’s messages. For one that you look after", chooseRepeater),
-  choice("A room", "Keeps the latest messages for everyone who logs in", () => chooseDevice("room")),
-  choice("A sensor", "Measures something, such as the temperature", () => chooseDevice("sensor"))));
-
 /** Every room or sensor that is known, and every way to another one. */
 function chooseDevice(kind) {
   const room = kind === "room";
@@ -139,7 +133,7 @@ function chooseRepeater() {
   };
   find.input.oninput = draw;
   draw();
-  openSheet("Manage a repeater", quiet("For a repeater that you look after. You need its admin password."), find.row, list, choice("Put up a repeater of my own", "On a second radio, which then does only that", () => {
+  openSheet("Add a repeater", quiet("For a repeater that you look after. You need its admin password."), find.row, list, choice("Put up a repeater of my own", "On a second radio, which then does only that", () => {
     $("sheet").close();
     showGuide("ownRepeater", { from: chooseRepeater });
   }));

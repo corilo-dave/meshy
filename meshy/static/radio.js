@@ -47,7 +47,7 @@ async function showRadioSettings(radio = activeRadio()) {
     ...removeChoice(state.radios.find((r) => r.id === radio.id)));
 }
 
-async function changeRadio(radio, what, before = {}) {
+async function changeRadio(radio, what) {
   await loadRegions();
   const fromMe = sheetsBelow.some((page) => page.title === ME_TABS.me) || $("sheet-title").textContent === ME_TABS.me;
   const done = (words) => () => {
@@ -83,15 +83,11 @@ async function changeRadio(radio, what, before = {}) {
       form);
     return draw();
   }
-  const at = before.at ?? radio.position ?? ["", ""];
-  const lat = field("Latitude", { type: "number", step: "any", min: -90, max: 90, required: true, value: at[0] });
-  const lon = field("Longitude", { type: "number", step: "any", min: -180, max: 180, required: true, value: at[1] });
-  const share = make("input", { type: "checkbox", checked: before.share ?? radio.shares_position });
-  const again = (p) => changeRadio(radio, "position", { at: p ? [p.lat.toFixed(5), p.lon.toFixed(5)] : at, share: share.checked });
-  openSheet(`Place of ${radio.name}`,
-    quiet("Meshy uses it for distances and the map."),
-    ...(ADVANCED ? [other("Choose on the map", () => pickOnMap(again, () => again()))] : []),
-    sheetForm("Change the place", [make("div", { className: "two" }, lat.row, lon.row), make("label", { className: "tick" }, share, "Tell others when it announces itself"), quiet("Anyone who hears that can see where you live. Leave it off to keep it to yourself.")], save("position", () => ({ lat: Number(lat.input.value), lon: Number(lon.input.value), share: share.checked })), done("Changed.")));
+  const place = placePart(radio);
+  openSheet(`Place of ${radio.name}`, sheetForm("Save to the radio", place.parts, async () => {
+    const where = place.body();
+    if (where) await save("position", () => where)();
+  }, done("Saved.")));
 }
 
 // Several radios. One is active at a time, and each keeps its own messages, people and groups.
@@ -180,6 +176,12 @@ function swatches(r) {
   return make("div", { className: "swatches", role: "group", ariaLabel: `Colour of ${radioName(r)}` }, ...Object.entries(RADIO_COLOURS).map(([colour, words]) => make("button", { type: "button", title: words, ariaLabel: words, ariaPressed: String(colour === r.colour), data: { colour }, onclick: pick(colour) })));
 }
 
+const GEAR = "M12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8zM10.3 3h3.4l.5 2.6 1.7.9 2.5-.9 1.7 2.9-2 1.8v1.9l2 1.8-1.7 2.9-2.5-.9-1.7.9-.5 2.6h-3.4l-.5-2.6-1.7-.9-2.5.9-1.7-2.9 2-1.8v-1.9l-2-1.8 1.7-2.9 2.5.9 1.7-.9z";
+const AGAIN = "M19.5 12a7.5 7.5 0 1 1-2.3-5.4M19.5 3.5v4.5h-4.5";
+const gearButton = (name, onclick) => make("button", { type: "button", className: "icon gear", title: "Set up", ariaLabel: `Set up ${name}`, data: { focus: `gear ${name}` }, onclick }, lineIcon(GEAR));
+/** A heading with a plus beside it, as above the people (manage.js). */
+const plusHeading = (title, words, onclick) => make("div", { className: "with-tool" }, make("h3", { textContent: title }), ...(state.looking_around ? [] : [make("button", { type: "button", className: "icon tool", title: words, ariaLabel: words, data: { focus: words }, onclick }, lineIcon("M12 5v14M5 12h14"))]));
+
 /** One card for each radio: what it looks like, its name, whether it is active, and one button. */
 function radioCard(r) {
   const status = r.now ? (state.radio.status === "connected" ? "Active" : `Active · ${RADIO[state.radio.status].toLowerCase()}`) : "Not active";
@@ -187,8 +189,8 @@ function radioCard(r) {
   return make("section", { className: `radio-card${r.now ? " active" : ""}${several ? "" : " single"}`, data: { colour: several ? r.colour : "" } },
     ...(several ? [colourEdge(r)] : []),
     avatar(r.key, radioName(r)),
-    make("div", { className: "radio-words" }, make("b", { textContent: radioName(r) }), make("small", { textContent: status }), ...photoWanted(r.key, radioName(r))),
-    make("button", { type: "button", className: "secondary", textContent: "Set up", ariaLabel: `Set up ${radioName(r)}`, onclick: () => (r.now ? showRadioSettings() : visitRadio(r)) }),
+    make("div", { className: "radio-words" }, make("b", { textContent: radioName(r) }), make("small", { textContent: status })),
+    gearButton(radioName(r), () => (r.now ? showRadioSettings() : visitRadio(r))),
     ...(r.now ? [] : [make("div", { className: "radio-more" }, activateButton(r))]),
     ...(several && picking === r.id ? [swatches(r)] : []));
 }
@@ -205,8 +207,8 @@ function drawRadios() {
   const cards = radioCards();
   const focused = focusedIn($("radio-list"));
   $("radio-list").replaceChildren(
-    make("h3", { textContent: state.radios.length > 1 ? `Your radios (${state.radios.length})` : "Your radio" }),
-    make("div", { className: "radio-cards" }, ...(noRadio() ? [] : cards), make("button", { type: "button", className: "secondary add-radio", hidden: state.looking_around, textContent: noRadio() ? "Connect your radio" : "Add a radio", onclick: () => showGuide("radio") })),
+    plusHeading(state.radios.length > 1 ? "Your radios" : "Your radio", "Add a radio", () => showGuide("radio")),
+    make("div", { className: "radio-cards" }, ...(noRadio() ? [make("button", { type: "button", className: "secondary add-radio", textContent: "Connect your radio", onclick: () => showGuide("radio") })] : cards)),
     ...(state.radios.length > 1 ? [quiet("You see the messages, people and groups of the active one. For the others, new messages wait on the radio itself.")] : []));
   refocus($("radio-list"), focused);
 }

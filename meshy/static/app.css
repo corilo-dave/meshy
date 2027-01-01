@@ -522,11 +522,19 @@ nav button:focus-visible { outline-offset: -3px; }
 .swatches button { width: 2.4rem; height: 2.4rem; min-height: 0; padding: 0; border: 2px solid var(--panel); border-radius: 50%; background: var(--radio); box-shadow: 0 0 0 1.5px var(--edge); }
 .swatches button[aria-pressed=true] { box-shadow: 0 0 0 3px var(--ink); }
 .swatches [data-colour=""] { background: linear-gradient(45deg, transparent 46%, var(--bad) 46% 54%, transparent 54%); }
-.device-card { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: .6rem .9rem; padding: .9rem 1rem; border-bottom: 1px solid var(--line); }
-.device-card > .at-a-glance { grid-column: 1 / -1; }
-.device-card small { display: block; color: var(--quiet); font-size: .875rem; }
-.check-on { min-height: 2rem; padding: 0; color: var(--accent); font-size: .9375rem; font-weight: 600; }
-.active-do { display: flex; flex-wrap: wrap; gap: .5rem; }
+.device-card { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: .7rem .8rem; padding: .8rem; border: 1px solid var(--line); border-radius: var(--round); background: var(--panel); }
+.device-card > .at-a-glance { grid-column: 1 / -1; padding-top: .7rem; border-top: 1px solid var(--line); }
+.device-card small { color: var(--quiet); font-size: .875rem; line-height: 1.4; }
+.device-card .link { display: block; min-height: 0; padding: 0; text-align: left; font: 700 1.05rem/1.25 var(--label); overflow-wrap: anywhere; }
+.device-card .avatar { width: 3.4rem; height: 3.4rem; color: var(--quiet); background: var(--raised); }
+.device-card .avatar.wanted { background: none; }
+.device-card .avatar span { display: none; } /* the camera says it, and its title */
+.gear { align-self: start; margin: -.3rem -.4rem 0 0; color: var(--accent); }
+.check-on { display: inline-grid; place-items: center; width: 2rem; height: 2rem; min-height: 0; margin: -.5rem 0 -.5rem .1rem; vertical-align: middle; color: var(--accent); }
+.check-on svg { width: 1.05rem; height: 1.05rem; stroke-width: 2.2; }
+.check-on:disabled svg { animation: turning 1s linear infinite; }
+@keyframes turning { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .check-on:disabled svg { animation: none; opacity: .5; } }
 .radio-card.active { border: 2px solid var(--good); background: var(--sky); }
 .radio-words b { display: block; font: 700 1.1rem/1.25 var(--label); overflow-wrap: anywhere; }
 .radio-card small { display: inline-flex; align-items: center; gap: .4rem; color: var(--quiet); font-size: .875rem; }

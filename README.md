@@ -134,7 +134,7 @@ radios, in *Settings*, your radio (*Basic*). Move and zoom the photo until it fi
 hides in them, such as the place. They stay in `data` on your PC, and are never sent over the mesh. A new radio that takes
 the place of a broken one keeps its own photo. The one photo from before now belongs to your first radio.
 
-**More than one radio.** Press *Add a radio* in *My equipment* (*Advanced*), or in *Settings*, your radio (*Basic*). One is in
+**More than one radio.** Press the plus beside *Your radio* in *My equipment* (*Advanced*), or *Add a radio* in *Settings*, your radio (*Basic*). One is in
 active at a time, and is marked so: with two radios or more, a bar on top of every page has its name and its colour. Press it
 to see your radios. Press the coloured edge of its card to change the colour. *Activate* changes over, and every open page follows. Each
 radio keeps its own messages, people and groups, in a file of its own in `data`. For a radio that is
@@ -357,11 +357,11 @@ menu can delete its history.
 
 ## Rooms and sensors
 
-At the *Advanced* level, *My equipment* lists the repeaters, rooms and sensors that you use, all in one
-list. A room that you are logged in to is also among your chats.
+At the *Advanced* level, *My equipment* lists the repeaters, rooms and sensors that you use, each in a
+part of their own. A room that you are logged in to is also among your chats.
 Open one and log in with the password from its owner. A room then sends the posts you
 missed; press *Log in* again later to catch up. A sensor answers when you press *Get
-readings*. *Add or manage one*, on *My equipment*, lists those that your radio heard, takes a link, and
+readings*. The plus beside *Rooms* or *Sensors*, on *My equipment*, lists those that your radio heard, takes a link, and
 explains how to make one of your own on a second radio. *Remove this room* is at the bottom of its page: hold it for 3 seconds, until it is full of colour. The password is kept in the database on your PC. No answer can mean a wrong
 password or too great a distance: the radio cannot tell which. A room keeps its latest 32
 posts.
@@ -374,7 +374,7 @@ Meshy does not show who is in: the room only tells that about its admins. This h
 ## A repeater you look after
 
 *Advanced* has the same list as *Basic*, in rows with more facts, with *New* first (people, your groups, and wherever you were mentioned; an open channel keeps its count in its own part), and a third card on top: *Equipment*. It puts your radios,
-repeaters, rooms and sensors in the side panel, and the figures and live traffic of the active radio beside it. There, press *Add or manage one*, *A repeater*, and log in
+repeaters, rooms and sensors in the side panel, and the figures and live traffic of the active radio beside it. There, press the plus beside *Repeaters*, and log in
 with its admin password. Then you can check its battery, noise and traffic, see whom it hears,
 make it announce itself, set its clock, change its name, place and transmit power, stop or start
 repeating, and restart it. It all goes over the air, so your radio must be able to reach it, and

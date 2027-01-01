@@ -12,7 +12,7 @@ const roomForHome = matchMedia("(min-width: 48rem)"); // as in simple.css
 function placeButtons() {
   if (ADVANCED) {
     // The list of the equipment is beside its page, and on a phone at the top of it.
-    const parts = [$("radio-list"), $("device-fold")];
+    const parts = [$("radio-list"), $("device-panels")];
     if (roomForHome.matches) $("side-equipment").append(...parts);
     else {
       $("home-page").prepend(parts[0]);

@@ -125,7 +125,7 @@ function pigeonCard(id, name, ...beside) {
       const all = [...new Set([...(tried.length ? tried : [now_]), nests[id]])];
       if (all.length > MOST_TRIED) all.splice(1, all.length - MOST_TRIED); // the first one always stays
       sessionStorage.setItem(`tried pigeons ${id}`, JSON.stringify(all));
-    }) }, pigeonFace(name, id), make("i", { ariaHidden: "true" }, lineIcon("M19.5 12a7.5 7.5 0 1 1-2.3-5.4M19.5 3.5v4.5h-4.5")));
+    }) }, pigeonFace(name, id), make("i", { ariaHidden: "true" }, lineIcon(AGAIN)));
     const before = tried.map((turn, i) => make("button", { type: "button", ariaPressed: String(turn === now_), ariaLabel: `Pigeon ${i + 1} of ${tried.length}`, title: turn === now_ ? "This one" : "Take this one again", data: { focus: `pigeon ${turn}` }, onclick: change(() => wear(turn)) }, make("span", { className: "face bird" }, pigeonHead(id, turn))));
     const focused = focusedIn(box);
     head.replaceWith((head = another));

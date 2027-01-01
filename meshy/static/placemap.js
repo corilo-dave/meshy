@@ -119,3 +119,51 @@ function placeMap(position, moved, { size = 0, free = false } = {}) {
     },
   };
 }
+
+/** Where a radio is, for its page and for "Me": a small map, the numbers as a quiet label below it that
+ *  one can press to type them, and whether it tells others (the owner's wish). `changed` is called when
+ *  the map moves, because that is no event of a form. */
+function placePart(radio, changed = () => {}) {
+  const [lat, lon] = [["Latitude", 90, 0], ["Longitude", 180, 1]].map(([label, most, i]) => field(label, { type: "number", step: "any", min: -most, max: most, value: radio.position ? radio.position[i] : "" }));
+  const share = make("input", { type: "checkbox", checked: radio.shares_position });
+  const typing = make("div", { className: "two", hidden: true }, lat.row, lon.row);
+  const numbers = make("button", { type: "button", className: "plain numbers", title: "Type the coordinates" });
+  const drawNumbers = () => numbers.replaceChildren(lat.input.value && lon.input.value ? `${Number(lat.input.value).toFixed(5)}, ${Number(lon.input.value).toFixed(5)}` : "Type coordinates", pencil());
+  numbers.onclick = () => {
+    [numbers.hidden, typing.hidden] = [true, false];
+    lat.input.focus();
+  };
+  const map = placeMap(radio.position, (place) => {
+    [lat.input.value, lon.input.value] = place.map((n) => n.toFixed(5));
+    drawNumbers();
+    changed();
+  });
+  const typed = () => {
+    if (lat.input.value && lon.input.value && lat.input.checkValidity() && lon.input.checkValidity()) map.set([Number(lat.input.value), Number(lon.input.value)]);
+  };
+  for (const { input } of [lat, lon]) input.addEventListener("input", typed);
+  const how = quiet("Drag the map until the pin is on the right place.");
+  how.hidden = true;
+  const move = other(radio.position ? "Change the place" : "Set the place", () => {
+    map.edit();
+    [move.hidden, how.hidden] = [true, false];
+  });
+  const warning = make("p", { className: "sound-note", role: "status", hidden: true, textContent: "Anyone who hears it can see where you live." });
+  share.onchange = () => (warning.hidden = !share.checked); // only for whoever just turned it on
+  drawNumbers();
+  return {
+    parts: [map.box, numbers, typing, how, move, make("label", { className: "switch" }, share, make("span", {}, bold("Share location when announcing"))), warning],
+    inputs: [lat.input, lon.input, share],
+    /** What to send, or null if nothing about it changed. */
+    body() {
+      const place = [lat.input.value, lon.input.value];
+      if (!place[0] !== !place[1]) throw new Error("Fill in both the latitude and the longitude.");
+      if (!place[0]) {
+        if (share.checked) throw new Error("Set the place first. Without one there is nothing to share.");
+        return null;
+      }
+      const same = share.checked === Boolean(radio.shares_position) && place.every((n, i) => Number(n) === radio.position?.[i]);
+      return same ? null : { lat: Number(place[0]), lon: Number(place[1]), share: share.checked };
+    },
+  };
+}

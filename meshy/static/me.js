@@ -118,37 +118,17 @@ function aboutMe() {
 function onMyRadio(name, seen, example) {
   const { radio } = state;
   const online = radio.status === "connected";
-  const [lat, lon] = [["Latitude", 90, 0], ["Longitude", 180, 1]].map(([label, most, i]) => field(label, { type: "number", step: "any", min: -most, max: most, value: radio.position ? radio.position[i] : "" }));
-  const share = make("input", { type: "checkbox", checked: radio.shares_position });
-  const theMap = placeMap(radio.position, (place) => {
-    [lat.input.value, lon.input.value] = place.map((n) => n.toFixed(5));
-    theirs.check();
-  });
-  const placeTyped = () => {
-    if (lat.input.value && lon.input.value && lat.input.checkValidity() && lon.input.checkValidity()) theMap.set([Number(lat.input.value), Number(lon.input.value)]);
-  };
-  lat.input.addEventListener("input", placeTyped);
-  lon.input.addEventListener("input", placeTyped);
-  const how = quiet("Drag the map until the pin is on the right place.");
-  how.hidden = true;
-  const move = other(radio.position ? "Change its place" : "Set its place", () => {
-    theMap.edit();
-    move.hidden = true;
-    how.hidden = false;
-  });
+  const place = placePart(radio, () => theirs.check());
   const list = make("dl");
   for (const [title, value] of [["Key", `${radio.public_key.slice(0, 8)}…${radio.public_key.slice(-4)}`], ["Region", radio.frequency ? `${radio.frequency} MHz, ${radio.bandwidth} kHz, SF${radio.spreading}` : "–"]]) list.append(make("dt", { textContent: title }), make("dd", { textContent: value }));
-  const theirs = changeForm("Save to the radio", [name.row, seen, theMap.box, how, move,
-    make("label", { className: "switch" }, share, make("span", {}, bold("Share its place"), make("small", { textContent: "Anyone who hears it can see where you live" }))),
-    reveal("More", make("div", { className: "two" }, lat.row, lon.row), list, quiet(`The key never changes: it is how other radios know yours. The region is ${ADVANCED ? "in My equipment, under Set up" : "in Settings, under your radio"}. After a new name, announce your radio, so that others see it.`))],
-  [name.input, lat.input, lon.input, share], async () => {
+  const theirs = changeForm("Save to the radio", [name.row, seen, ...place.parts,
+    reveal("More", list, quiet(`The key never changes: it is how other radios know yours. The region is ${ADVANCED ? "in My equipment, under Set up" : "in Settings, under your radio"}. After a new name, announce your radio, so that others see it.`))],
+  [name.input, ...place.inputs], async () => {
     const id = activeRadio().id;
     const named = name.input.value.trim();
     if (named !== radio.name) await api("PUT", `/radios/${id}/name`, { name: named });
-    const place = [lat.input.value, lon.input.value];
-    if (!place[0] !== !place[1]) throw new Error("Fill in both the latitude and the longitude.");
-    if (place[0] && (share.checked !== radio.shares_position || place.some((n, i) => Number(n) !== radio.position?.[i]))) await api("PUT", `/radios/${id}/position`, { lat: Number(place[0]), lon: Number(place[1]), share: share.checked });
-    else if (!place[0] && share.checked) throw new Error("Set the place first. Without one there is nothing to tell.");
+    const where = place.body();
+    if (where) await api("PUT", `/radios/${id}/position`, where);
   }, async () => {
     toast("Saved to the radio.");
     await reload().catch(() => {});

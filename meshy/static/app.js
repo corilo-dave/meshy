@@ -520,7 +520,6 @@ $("close-guide").onclick = closeGuide;
 $("guide-back").onclick = guideBack;
 $("close-settings").onclick = goHome;
 placeButtons();
-$("add-device").onclick = chooseKind;
 $("send-picked").onclick = sendPicked;
 $("radio-bar").onclick = showRadios;
 $("leave-simulation").onclick = () => lookAround(false).catch((error) => toast(error.message));

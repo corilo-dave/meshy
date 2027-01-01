@@ -90,6 +90,13 @@ The owner’s own words, from trying preview 138, summed up by the coding agent.
     - **Status:** done
     - **Reply:** A small pigeon at the end of the line below a message: it says that Meshy drew it, and pressing it shows what was sent. Hellos, contact cards and invitations have an icon each.
 
+13. The side panel of the equipment in *Advanced* is “not great”: repeaters, rooms and sensors each in their own panel with a button to add one, icons for managing, a plus beside the radio, and text that fits the room it has.
+    - **Status:** done
+    - **Reply:** Four short parts, each with a plus beside its heading. The name has the full width, a gear manages, and a small icon checks on it. The explanations are gone, also the one about photos: the camera says it.
+14. The place of the radio: “Share location when announcing”, a warning only when one turns it on, in a warning colour, and the coordinates as a small label that one can press to edit.
+    - **Status:** done
+    - **Reply:** As asked, under *Me* and on the radio’s own page, which now has the same small map.
+
 ## 1 January 2027: “Mom” in the slideshows
 
 Written by Claude. The owner decided this while planning a film from the story slideshow. These files are yours to
