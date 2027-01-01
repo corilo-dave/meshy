@@ -91,6 +91,11 @@ is behind *Tell me more* on the same page.
     - **Watch out:** the first press already prepares sound on a phone (`readySound`), and a phone is silent while Meshy is not on its screen. Say that beside the switch. The sound must be in Meshy itself, with a licence that allows it, and work offline.
     - **Status:** new
     - **Reply:**
+12. The slideshows show the new circle too. This follows from point 1, and is small.
+    - **Now:** two slides still draw the old rule, seen at `2178899`. In `meshy.html`, “The circle lights up”: *Family, 3 of 4 got it* and *Grandma June, Arrived* are both solid green. In `story.html`, “Grandma June got it”: *Family, 3 of 4 got it* is solid green. The words under “If someone asks” on the first one say “One “Got it” is enough to light up a group”.
+    - **Claude’s suggestion:** draw these three parts dotted, with June solid in `story.html`, where she did press “Got it”. Say under “If someone asks” what dotted and solid mean, and perhaps show “4 of 9 have answered” in the middle if there is room. The last slide can stay solid, because there everybody has answered.
+    - **Status:** new
+    - **Reply:**
 
 ## 1 January 2027: what LoRa is, and a section for geeks
 
