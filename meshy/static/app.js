@@ -608,20 +608,41 @@ addEventListener("keydown", (event) => {
   else if (!wide.matches && cover) closePanel(cover);
 });
 
-// Keep the text box above the phone's keyboard, which does not resize the page on iOS.
+// Keep the page above the phone's keyboard. iOS does not resize it: it shows a smaller part, and
+// moves that part down to where one types. So the page takes the height and the place of it.
 function fitScreen() {
   const view = window.visualViewport;
   if (!view || view.scale > 1.01) return;
   const follow = atBottom();
   const root = document.documentElement.style;
   root.setProperty("--height", `${view.height}px`);
+  root.setProperty("--shift", `${view.offsetTop}px`);
   const keyboard = window.innerHeight - view.height > 120;
   if (keyboard) root.setProperty("--bottom", "0px");
   else root.removeProperty("--bottom");
-  window.scrollTo(0, 0);
   if (follow) $("scroll").scrollTop = $("scroll").scrollHeight;
+  if (keyboard) showField();
 }
-window.visualViewport?.addEventListener("resize", fitScreen);
+
+/** What one types in stays in sight, in the smaller page. Only the part that scrolls is moved:
+ *  scrollIntoView would move the whole screen again. */
+function showField() {
+  const field = document.activeElement;
+  if (!field?.matches("input, textarea, select")) return;
+  let box = field.parentElement;
+  while (box && !(box.scrollHeight > box.clientHeight && /auto|scroll/.test(getComputedStyle(box).overflowY))) box = box.parentElement;
+  if (!box || box === document.documentElement || box === document.body) return;
+  const [inside, around] = [field.getBoundingClientRect(), box.getBoundingClientRect()];
+  const room = 16;
+  const top = around.top + ([...box.children].find((one) => one.matches("header"))?.offsetHeight ?? 0);
+  if (inside.bottom > around.bottom - room) box.scrollTop += inside.bottom - around.bottom + room;
+  else if (inside.top < top) box.scrollTop -= top - inside.top + room;
+}
+window.visualViewport?.addEventListener("resize", () => {
+  window.scrollTo(0, 0);
+  fitScreen();
+});
+window.visualViewport?.addEventListener("scroll", fitScreen);
 fitScreen();
 
 // Safari drops the connection in the background. Start afresh when the page is seen again.

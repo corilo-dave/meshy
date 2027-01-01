@@ -13,6 +13,12 @@ The owner’s feedback reaches the coding agent here, and the agent answers here
 - New feedback goes on top, as a new dated section. This file is public: no names, places,
   radio names, codes or keys.
 
+## 31 December 2026: the keyboard on a phone
+
+1. With the keyboard open, half of the page is gone and there is an empty space above the keyboard.
+    - **Status:** done
+    - **Reply:** A bug in Meshy. An iPhone shows a smaller part of the page then, and also moves that part down to the field. Meshy followed the first and not the second. Now the page fills exactly what can be seen, with the field in it. Tried with the same sizes in a browser on the PC, not on an iPhone.
+
 ## 31 December 2026: previews, and removing a radio
 
 1. Be able to choose previews, with the same update, and a way back to releases.

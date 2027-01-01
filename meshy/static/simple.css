@@ -260,7 +260,7 @@
 .who-part h3 { margin-top: .6rem; }
 
 /* The simulation: nobody may take it for the real thing. Stripes are used for nothing else. */
-#simulation { position: fixed; z-index: 3; inset: 0 0 auto; display: flex; align-items: center; justify-content: center; gap: 10px; height: var(--bar); padding: env(safe-area-inset-top) 8px 0 16px; background: repeating-linear-gradient(-45deg, #f2c230 0 14px, #e3ae12 14px 28px); color: #17130a; font: 600 14px/1.1 system-ui, sans-serif; }
+#simulation { position: fixed; z-index: 3; inset: var(--shift, 0px) 0 auto; display: flex; align-items: center; justify-content: center; gap: 10px; height: var(--bar); padding: env(safe-area-inset-top) 8px 0 16px; background: repeating-linear-gradient(-45deg, #f2c230 0 14px, #e3ae12 14px 28px); color: #17130a; font: 600 14px/1.1 system-ui, sans-serif; }
 #simulation[hidden] { display: none; }
 #simulation b { font-size: 15px; text-transform: uppercase; letter-spacing: .04em; }
 #simulation span { min-width: 0; }

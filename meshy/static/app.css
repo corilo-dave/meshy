@@ -150,9 +150,9 @@ svg { display: block; fill: none; stroke: currentColor; stroke-width: 2; stroke-
 #login label { font-size: .875rem; margin-bottom: -.5rem; color: var(--quiet); }
 #code { font-size: 1.5rem; letter-spacing: .2em; font-family: var(--label); }
 
-/* Frame. The script sets --height so the text box stays above the phone's keyboard. */
+/* Frame. The script sets --height and --shift, so that it stays above the phone's keyboard. */
 #app {
-  position: fixed; inset: var(--bar, 0px) 0 auto; height: calc(var(--height, 100dvh) - var(--bar, 0px));
+  position: fixed; inset: calc(var(--shift, 0px) + var(--bar, 0px)) 0 auto; height: calc(var(--height, 100dvh) - var(--bar, 0px));
   display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
 }
 /* Which radio is active: a bar above everything, and an edge on its card */
@@ -175,7 +175,7 @@ svg { display: block; fill: none; stroke: currentColor; stroke-width: 2; stroke-
 [data-colour=""] { --radio: transparent; }
 :root:not([data-radio=""])[data-radio] { --bar: calc(32px + env(safe-area-inset-top)); }
 :root:not([data-radio=""])[data-radio] #app { --top: 0px; }
-#radio-bar { position: fixed; z-index: 2; inset: 0 0 auto; display: flex; align-items: center; justify-content: center; gap: 8px; height: var(--bar); min-height: 0; padding: env(safe-area-inset-top) 16px 0; border-radius: 0; background: var(--radio); color: var(--on-radio); font: 600 15px/1 system-ui, -apple-system, "Segoe UI", sans-serif; } /* pixels: the same at both levels */
+#radio-bar { position: fixed; z-index: 2; inset: var(--shift, 0px) 0 auto; display: flex; align-items: center; justify-content: center; gap: 8px; height: var(--bar); min-height: 0; padding: env(safe-area-inset-top) 16px 0; border-radius: 0; background: var(--radio); color: var(--on-radio); font: 600 15px/1 system-ui, -apple-system, "Segoe UI", sans-serif; } /* pixels: the same at both levels */
 #radio-bar b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #radio-bar i { flex: none; width: 10px; height: 10px; border: 2px solid currentcolor; border-radius: 50%; background: currentcolor; }
 #radio-bar:has(span:not(:empty)) i { background: none; }
