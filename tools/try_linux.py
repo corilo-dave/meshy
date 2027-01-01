@@ -205,13 +205,10 @@ def main() -> None:
         began = time.monotonic()
         subprocess.run([home / "python" / "bin" / "python3", *words], check=True, cwd=home)
         print(f"  {words[1]}: {time.monotonic() - began:.1f} s", flush=True)
-    probe = "import faulthandler, runpy, sys; faulthandler.dump_traceback_later(3, exit=True);"
-    probe += "sys.argv = ['meshy']; runpy.run_module('meshy', run_name='__main__')"
-    python = home / "python" / "bin" / "python3"
-    print(subprocess.run([python, "-c", probe], cwd=home, capture_output=True, text=True).stderr)
-    second = subprocess.run([home / "start.sh"], capture_output=True, text=True, timeout=60)
+    os.sync()  # all those copies, or the next start waits for the disk
+    second = subprocess.run([home / "start.sh"], capture_output=True, text=True, timeout=8)
     assert second.returncode == 3 and "already running" in second.stdout, second
-    print("  ok: a second start says that it runs already", flush=True)
+    print("  ok: a second start says at once that it runs already", flush=True)
     subprocess.run([home / "install.sh", "--remove"], check=True, env={**os.environ})
     assert "meshy" not in run("systemctl", "list-unit-files", "meshy.service", check=False)
     assert (home / "data" / "meshy.db").exists()
