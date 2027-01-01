@@ -413,8 +413,6 @@ function drawCircles() {
       ...(ADVANCED ? [] : [make("div", { className: "circles one" }, circlePicture(main, () => startWriting()))]),
       make("div", { className: "write-tools" },
         make("button", { type: "button", className: "secondary write", textContent: "Write a message", data: { focus: "write" }, onclick: () => startWriting() })),
-      ...(!ADVANCED && message?.status === "sent" && !pointsOf(main).complete ? [quiet("Dotted: somebody got it, but not everyone has answered. Solid: everyone Meshy knows of has.")] : []),
-      ...(several && !ADVANCED && !openNode ? [quiet("Press a group or a person to see who got it.")] : []),
       ...shown_.map((node) => nodePanel(node, several && !ADVANCED)), ...(offline ? practiceHistory() : []), help);
   } else fill("main-circle", ...heading, quiet("The people you check in with first: groups, single people, or some of each. Choose once, and practise now and then. That is all it takes to be ready."), other("Choose your circle", showTargets), help);
   drawChatCircle();

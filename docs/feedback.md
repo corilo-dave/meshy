@@ -97,6 +97,10 @@ The owner’s own words, from trying preview 138, summed up by the coding agent.
     - **Status:** done
     - **Reply:** As asked, under *Me* and on the radio’s own page, which now has the same small map.
 
+15. No legend for dotted and solid below the circle. Less text is better.
+    - **Status:** done
+    - **Reply:** Gone. Each part of the ring already says it, such as “3 of 8 got it” or “Arrived”. The line about pressing a part is gone, too.
+
 ## 1 January 2027: “Mom” in the slideshows
 
 Written by Claude. The owner decided this while planning a film from the story slideshow. These files are yours to
