@@ -112,6 +112,13 @@ The owner’s own words, from trying preview 138, summed up by the coding agent.
     - **Status:** done
     - **Reply:** Green, larger and with a tick, in the middle of the title bar, where it covers nothing. All other short messages are right below that now.
 
+19. A way to clear the removed bulletins completely.
+    - **Status:** done
+    - **Reply:** *Clear*, beside *Show removed*, with *Undo* for ten seconds. A removal that did not get through yet stays, because others may still see that bulletin.
+20. No warning that pops up when one changes to the protest set, but a clean message on the page while it is chosen.
+    - **Status:** done
+    - **Reply:** A card with four short points and icons. If the radio shares its location, one press turns that off.
+
 ## 1 January 2027: “Mom” in the slideshows
 
 Written by Claude. The owner decided this while planning a film from the story slideshow. These files are yours to

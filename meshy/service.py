@@ -846,6 +846,11 @@ class ChatService:
         self.db.hide_report(id)
         self.publish("services", {})
 
+    def clear_removed(self, ids: list[int], cleared: bool) -> None:
+        """Off the list of the removed ones, or back on it. In the chat, the words stay."""
+        self.db.clear_reports(ids, cleared)
+        self.publish("services", {})
+
     def unhide_report(self, id: int) -> None:
         self.db.unhide_report(id)
         self.publish("services", {})

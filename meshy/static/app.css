@@ -918,6 +918,7 @@ dd { margin: 0; overflow-wrap: anywhere; }
 #ask-confirm[hidden] { display: none; }
 #ask-confirm input { width: 1.1rem; height: 1.1rem; margin: 0; accent-color: var(--accent); }
 .bulletin.ended { opacity: .6; }
+.show-removed { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
 .show-removed label { display: flex; align-items: center; gap: .6rem; min-height: var(--tap); font-size: .9375rem; cursor: pointer; }
 .show-removed .late { color: var(--warn); font-weight: 600; }
 .show-removed input { width: 1.15rem; height: 1.15rem; margin: 0; accent-color: var(--accent); }

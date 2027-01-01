@@ -410,7 +410,7 @@ Anyone can also type one by hand. The shape is described in `meshy/bulletins.py`
 proves who sent a report, so Meshy always shows the name.
 
 **The pins** come from the same list as the labels of messages. *Labels and bulletins* (*Advanced*, *Settings*) says which are offered: the *Emergency*
-set, the *Protest* set, which first says what to look out for, or your own. It holds for everyone at home.
+set, the *Protest* set, which also says how to stay safe, or your own. It holds for everyone at home.
 
 In any chat, *Bulletin* (*Advanced*) beside the message box sends one there. **It is pinned at the top of that chat**, so it
 does not scroll away, and always shows how things are now. Press it for the details, *I got this* or *Update*,
@@ -427,7 +427,7 @@ an open-ended report is still true.
 and drawn as a see-through circle if the report has a place on the map.
 
 *Remove it*, on your own report, tells everyone that it no longer applies. You can *Hide*
-someone else's on your own screens, but only they can remove it for everyone. *Show removed*
+someone else's on your own screens, but only they can remove it for everyone. *Clear*, beside *Show removed*, takes them off the list for good, with *Undo*. What others may not have heard of yet stays. *Show removed*
 lists both kinds for a day or so, and brings back what you hid.
 
 Before 31 December 2026 there were kinds, such as `POWER - Lynn Valley: out | 12h`. Meshy still draws those

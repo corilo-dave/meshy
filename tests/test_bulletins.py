@@ -449,3 +449,33 @@ def test_a_new_name_says_what_it_was():
     values = {"title": "Road open", "was": "Road closed", "note": "one lane"}
     text = bulletins.write("notice", "", values, 6, None, None)
     assert text == "NOTICE - Somewhere: Road open, formerly Road closed, one lane | 6h"
+
+
+@scenario
+async def test_the_removed_ones_can_be_cleared(chat):
+    def gone():
+        return [s["id"] for s in bulletins.everything(chat.db) if s["removed"]]
+
+    async with chat.running():
+        chat.radio.deliver(said("ROAD - Hope: closed | for now", 1))
+        chat.radio.deliver(said("WATER - Yale: unsafe | for now", 2))
+        await until(lambda: len(bulletins.overview(chat.db)) == 2)
+        ids = [s["id"] for s in bulletins.overview(chat.db)]
+        for id in ids:
+            chat.service.hide_report(id)
+        chat.service.clear_removed(ids, True)
+        assert not gone() and not bulletins.overview(chat.db)
+        chat.service.clear_removed(ids, False)  # Undo
+        assert sorted(gone()) == sorted(ids)
+        chat.service.clear_removed(ids, True)
+        # Something new about the same road shows again.
+        chat.radio.deliver(said("ROAD - Hope: open | for now", 3))
+        await until(lambda: len(bulletins.overview(chat.db)) == 1)
+        # Ours, which others have not heard is over, stays in sight.
+        mine = chat.service.report(DM, "client-mine", "POWER - Hope: out | for now")["id"]
+        await until(lambda: chat.status(mine) == "delivered")
+        chat.radio.acks.extend([None, None, None])
+        ended = chat.service.end_report(mine, "client-end")["id"]
+        await until(lambda: chat.status(ended) == "failed")
+        chat.service.clear_removed([mine], True)
+        assert gone() == [mine]

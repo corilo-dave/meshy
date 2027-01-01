@@ -564,6 +564,13 @@ li:has(> .circle-mark) { position: relative; }
 .sign-sets { display: flex; gap: .5rem; }
 .sign-sets button { flex: 1; border: 1.5px solid var(--edge); border-radius: var(--round-pill); font-weight: 600; }
 .sign-sets [aria-pressed=true] { border-color: var(--accent); background: var(--raised); color: var(--accent); }
+.care { display: grid; gap: .9rem; padding: 1.1rem 1.2rem; border-radius: var(--round-large); background: var(--raised); }
+.care h3 { margin: 0 !important; }
+.care ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: .9rem 1.4rem; margin: 0; padding: 0; list-style: none; }
+.care li { display: flex; gap: .8rem; }
+.care li > svg { flex: none; width: 1.6rem; height: 1.6rem; color: var(--accent); }
+.care b { display: block; }
+.care small { color: var(--quiet); font-size: .875rem; line-height: 1.4; }
 .sign-lists { display: grid; grid-template-columns: repeat(auto-fit, minmax(15.5rem, 1fr)); gap: 1.2rem; align-items: start; }
 .sign-lists ul { border-top: 1px solid var(--line); }
 .sign-row { display: flex; align-items: center; gap: .6rem; width: 100%; padding: .2rem .1rem; border-bottom: 1px solid var(--line); border-radius: 0; text-align: left; }

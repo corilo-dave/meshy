@@ -326,7 +326,11 @@ function removedPart(row) {
   };
   const rows = on ? removed_.map(row) : [];
   for (const one of rows) one.classList.add("ended");
-  return [make("li", { className: "show-removed" }, make("label", {}, box, `Show removed (${removed_.length})`, ...(open ? [make("small", { className: "late", textContent: `${open} not confirmed` })] : []))), ...rows];
+  // One that others may not have heard of yet stays: it is still on their screens.
+  const ids = removed_.filter((s) => !s.removal).map((s) => s.id);
+  const put = (cleared) => api("PUT", "/services/cleared", { ids, cleared }).then(() => refreshServices(0));
+  const clear = make("button", { type: "button", className: "plain", textContent: "Clear", title: "Take them off this list for good", data: { focus: "clear removed" }, onclick: () => put(true).then(() => toast(`${countWords(ids.length, "bulletin", "bulletins")} cleared.`, "Undo", () => put(false)), (error) => toast(error.message)) });
+  return [make("li", { className: "show-removed" }, make("label", {}, box, `Show removed (${removed_.length})`, ...(open ? [make("small", { className: "late", textContent: `${open} not confirmed` })] : [])), ...(ids.length ? [clear] : [])), ...rows];
 }
 
 // One bulletin, in the place of a chat. It stays open when its sender updates it.

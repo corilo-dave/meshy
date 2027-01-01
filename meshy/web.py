@@ -208,6 +208,11 @@ class Marked(BaseModel):
 PlanPart = Literal["phones", "paper", "backup", "unsaved", "rest", "hello"]
 
 
+class Cleared(BaseModel):
+    ids: list[int] = Field(max_length=1000)
+    cleared: bool
+
+
 class Minutes(BaseModel):
     minutes: int = Field(ge=1, le=5)
 
@@ -898,6 +903,10 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
     @api.post("/services/{id}/got")
     async def confirm_report(id: int, body: GotReport) -> dict:
         return {"message": chat().confirm_report(id, body.client_id)}
+
+    @api.put("/services/cleared", status_code=204)
+    async def clear_removed(body: Cleared) -> None:
+        chat().clear_removed(body.ids, body.cleared)
 
     @api.post("/services/{id}/hide", status_code=204)
     async def hide_report(id: int) -> None:
