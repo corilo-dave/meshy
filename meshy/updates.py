@@ -8,8 +8,9 @@ on "Update now":
 1. Download the ZIP and compare its SHA-256 with the one that GitHub states.
 2. Unpack it beside the old one, into the folder "update", and see whether it can start.
 3. Copy the message databases, in case the new version spoils them.
-4. Start swap.py with the Python of the new version, and stop. It replaces the files, starts the
-   new version, and puts the old one back if that does not answer.
+4. On Windows, start swap.py with the Python of the new version, and stop. It replaces the files,
+   starts the new version, and puts the old one back if that does not answer. On Linux, leave a
+   note and stop: launcher.py, which started Meshy, then does the same.
 
 Whoever wants previews gets whichever is newer, the preview or the release: both are numbered in
 one sequence. Without previews again, a home keeps the one it has until a newer release comes. It
@@ -22,12 +23,14 @@ import hashlib
 import json
 import logging
 import os
+import platform
 import re
 import shutil
 import signal
 import sqlite3
 import subprocess
 import sys
+import tarfile
 import time
 import urllib.request
 import zipfile
@@ -43,8 +46,15 @@ log = logging.getLogger("meshy")
 RELEASES = "https://api.github.com/repos/corilo-dave/meshy/releases"
 LATEST = f"{RELEASES}/latest"
 PREVIEW = f"{RELEASES}/tags/preview"
-FILE = "Meshy-Windows.zip"
-PREVIEW_FILE = "Meshy-Preview.zip"
+WINDOWS = sys.platform == "win32"
+# Every copy out there looks for exactly these names, so they can never change.
+if WINDOWS:
+    FILE, PREVIEW_FILE = "Meshy-Windows.zip", "Meshy-Preview.zip"
+    PYTHON = Path("python", "python.exe")
+else:
+    KIND = {"aarch64": "arm64"}.get(platform.machine(), platform.machine())
+    FILE, PREVIEW_FILE = f"Meshy-Linux-{KIND}.tar.gz", f"Meshy-Preview-Linux-{KIND}.tar.gz"
+    PYTHON = Path("python", "bin", "python3")
 FIRST_LOOK = 15  # seconds after the start: the radio comes first, but someone may be waiting
 EVERY = 24 * 3600
 MOST_BYTES = 200_000_000
@@ -64,9 +74,9 @@ def is_preview(name: str) -> bool:
 
 
 def can_update(root: Path = ROOT) -> bool:
-    """Whether this is a download that start.bat started, as it came from GitHub."""
+    """Whether this is a download that start.bat or launcher.py started, as it came from GitHub."""
     return (
-        sys.platform == "win32"
+        (WINDOWS or (sys.platform == "linux" and "MESHY_LAUNCHER" in os.environ))
         and number(read_version(root / "meshy")) is not None
         and Path(sys.executable).resolve().is_relative_to((root / "python").resolve())
         and Path.cwd().resolve() == root.resolve()
@@ -104,7 +114,9 @@ def latest(url: str = LATEST) -> dict | None:
     for asset in release["assets"]:
         digest = (asset.get("digest") or "").removeprefix("sha256:")
         if asset["name"] == file and re.fullmatch(r"[0-9a-f]{64}", digest) and number(version):
-            return {"version": version, "url": asset["browser_download_url"], "sha256": digest}
+            return {"version": version, "url": asset["browser_download_url"], "sha256": digest} | {
+                "bytes": asset.get("size", 0)
+            }
     return None
 
 
@@ -134,12 +146,27 @@ def download(release: dict, to: Path) -> None:
 
 
 def unpack(file: Path, to: Path, version: str) -> Path:
-    """The new folder "Meshy". Nothing in the ZIP may land anywhere else."""
-    with zipfile.ZipFile(file) as archive:
-        for name in archive.namelist():
-            if not (to / name).resolve().is_relative_to((to / "Meshy").resolve()):
-                raise ValueError("The download has a file in a wrong place.")
-        archive.extractall(to)
+    """The new folder "Meshy". Nothing in the file may land anywhere else, and no link in it may
+    lead anywhere else."""
+    inside = (to / "Meshy").resolve()
+
+    def check(*names: str) -> None:
+        if not all((to / name).resolve().is_relative_to(inside) for name in names):
+            raise ValueError("The download has a file in a wrong place.")
+
+    if zipfile.is_zipfile(file):
+        with zipfile.ZipFile(file) as archive:
+            check(*archive.namelist())
+            archive.extractall(to)
+    else:
+        with tarfile.open(file, "r:gz") as archive:
+            for one in archive:
+                check(one.name)
+                if one.issym():  # from where it is, and a hard link from the top
+                    check(str(Path(one.name).parent / one.linkname))
+                elif one.islnk():
+                    check(one.linkname)
+            archive.extractall(to, filter="data")
     folder = to / "Meshy"
     if read_version(folder / "meshy") != version:
         raise ValueError("The download is another version than it says.")
@@ -148,7 +175,7 @@ def unpack(file: Path, to: Path, version: str) -> Path:
 
 def try_it(folder: Path) -> None:
     """Whether the new Python can load the new Meshy on this PC."""
-    words = [str(folder / "python" / "python.exe"), "-c", "import meshy.web, meshy.swap"]
+    words = [str(folder / PYTHON), "-c", "import meshy.__main__, meshy.swap"]
     done = subprocess.run(
         words, cwd=folder, capture_output=True, timeout=120, creationflags=NO_WINDOW
     )
@@ -170,6 +197,14 @@ def save_messages(database: Path, to: Path) -> None:
             contextlib.closing(sqlite3.connect(to / path.name)) as copy,
         ):
             source.backup(copy)
+
+
+def leave_note(place: Path, port: int) -> None:
+    """For launcher.py: the new version is complete, and really on the disk. The note is last."""
+    (place / "port").write_text(json.dumps({"port": port}), "utf-8")
+    os.sync()
+    (place / "ready").touch()
+    os.sync()
 
 
 def stop_meshy() -> None:
@@ -256,6 +291,7 @@ class Updates:
             "new": self._found["version"] if self._found else None,
             "doing": self._doing,
             "problem": self._problem,
+            "bytes": (self._found or back or {}).get("bytes", 0),
             "looking": self._looking,
             "looked_at": self._looked[0] if self._looked else None,
             "answered": self._looked[1] if self._looked else None,
@@ -268,8 +304,11 @@ class Updates:
 
     async def _keep_looking(self) -> None:
         await asyncio.sleep(FIRST_LOOK)
-        # What the last update left. By now nobody needs to go back to it.
-        if not self._doing:  # or else an update that somebody started at once would lose its files
+        # What the last update left. By now nobody needs to go back to it, unless launcher.py has
+        # not seen the page of this version yet.
+        if (
+            not self._doing and not (self.root / "update" / "stage").exists()
+        ):  # or else an update that somebody started at once would lose its files
             await asyncio.to_thread(shutil.rmtree, self.root / "update", True)
         while True:
             if self.wanted and not self._doing:
@@ -332,7 +371,15 @@ class Updates:
             return
         self._changed(doing="restarting")
         await asyncio.sleep(1)  # so that the pages hear of it
-        words = [str(folder / "python" / "python.exe"), "-m", "meshy.swap", str(self.root)]
-        words += [str(self.port), str(os.getpid())]
-        subprocess.Popen(words, cwd=folder, creationflags=NEW_WINDOW)
+        try:
+            if WINDOWS:
+                words = [str(folder / PYTHON), "-m", "meshy.swap", str(self.root)]
+                words += [str(self.port), str(os.getpid())]
+                subprocess.Popen(words, cwd=folder, creationflags=NEW_WINDOW)
+            else:
+                await asyncio.to_thread(leave_note, place, self.port)
+        except OSError as error:
+            log.warning("The update did not work: %s", error)
+            self._changed(doing="", problem="The new version could not be put in place.")
+            return
         stop_meshy()

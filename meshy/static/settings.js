@@ -106,7 +106,7 @@ function drawUpdate() {
     make("p", {}, "Version ", make("b", { textContent: version }), ` ${back ? "is older than yours" : "is ready"}. You have ${state.version}.`),
     ...(back ? [make("p", { className: "warning", textContent: "It is better to wait for the next release, if nothing is wrong. An older version may not understand everything that the preview saved." }), quiet("Your messages are copied first, into the folder data, before-update.")]
       : /^Preview/.test(version) ? [quiet("This is a preview: it can be half finished.")] : []),
-    quiet("It downloads about 20 MB, so do it while there is internet. Meshy is away for a minute or two. Messages wait on the radio meanwhile. Your messages and settings stay, and if the new version does not start, the old one comes back."),
+    quiet(`It downloads ${state.update.bytes ? megabytes(state.update.bytes) : "some 20 to 50 MB"}, so do it while there is internet. Meshy is away for a minute or two. Messages wait on the radio meanwhile. Your messages and settings stay, and if the new version does not start, the old one comes back.`),
     ...(problem ? [make("p", { className: "warning", textContent: problem })] : []),
     doing(make("button", { type: "button", className: "primary", textContent: back ? "Go back to it" : "Update now" }), () => api("POST", back ? "/update/back" : "/update")),
   );

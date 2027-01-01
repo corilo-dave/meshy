@@ -1,6 +1,6 @@
 name: Download
 
-# Builds the ZIP that people download, and publishes it on GitHub once all checks pass:
+# Builds what people download, for Windows and for Linux, and publishes it on GitHub once all checks pass:
 # a push to main as the latest release, which the app links to, and a push to staging as
 # the one preview, which is replaced each time. It never reaches anyone's PC by itself.
 
@@ -19,6 +19,31 @@ concurrency:
 jobs:
   checks:
     uses: ./.github/workflows/check.yml
+
+  # The name comes from one place, so that all downloads of a version have the same.
+  linux:
+    name: Build and try it on Linux (${{ matrix.kind }})
+    needs: build
+    strategy:
+      matrix:
+        include:
+          - { kind: x86_64, machine: ubuntu-24.04 }
+          - { kind: arm64, machine: ubuntu-24.04-arm }
+    runs-on: ${{ matrix.machine }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: python -m tools.package
+        env:
+          MESHY_VERSION: ${{ needs.build.outputs.version }}
+      - name: Set it up, update it, break it, and cut it off
+        run: python tools/try_linux.py dist/Meshy-Linux-${{ matrix.kind }}.tar.gz
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Meshy-Linux-${{ matrix.kind }}
+          path: dist/Meshy-Linux-${{ matrix.kind }}.tar.gz
 
   build:
     name: Build and try it
@@ -71,7 +96,7 @@ jobs:
   release:
     name: Publish the release
     if: github.ref == 'refs/heads/main'
-    needs: [checks, build]
+    needs: [checks, build, linux]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -79,18 +104,19 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with:
-          name: Meshy-Windows
+          pattern: Meshy-*
+          merge-multiple: true
       - env:
           GH_TOKEN: ${{ github.token }}
           version: ${{ needs.build.outputs.version }}
         run: |
-          gh release create "v$version" Meshy-Windows.zip --target "$GITHUB_SHA" --latest \
+          gh release create "v$version" Meshy-Windows.zip Meshy-Linux-*.tar.gz --target "$GITHUB_SHA" --latest \
             --title "Meshy $version" --notes-file docs/download.md
 
   preview:
     name: Publish the preview
     if: github.ref == 'refs/heads/staging'
-    needs: [checks, build]
+    needs: [checks, build, linux]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -98,25 +124,29 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with:
-          name: Meshy-Windows
+          pattern: Meshy-*
+          merge-multiple: true
       - env:
           GH_TOKEN: ${{ github.token }}
           title: ${{ needs.build.outputs.version }}
         run: |
           mv Meshy-Windows.zip Meshy-Preview.zip
+          for kind in x86_64 arm64; do
+            mv "Meshy-Linux-$kind.tar.gz" "Meshy-Preview-Linux-$kind.tar.gz"
+          done
           {
             echo "**For testing. It may be half finished.** For everyday use, take the"
             echo "[latest release](https://github.com/$GITHUB_REPOSITORY/releases/latest)."
-            echo "This page is replaced with every change. The file here is Meshy-Preview.zip."
+            echo "This page is replaced with every change. The names of the files here begin with Meshy-Preview."
             echo
             cat docs/download.md
           } > notes.md
           if gh release view preview > /dev/null 2>&1; then
             gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/preview" \
               -f sha="$GITHUB_SHA" -F force=true > /dev/null
-            gh release upload preview Meshy-Preview.zip --clobber
+            gh release upload preview Meshy-Preview* --clobber
             gh release edit preview --title "$title" --notes-file notes.md --prerelease
           else
-            gh release create preview Meshy-Preview.zip --target "$GITHUB_SHA" --prerelease \
+            gh release create preview Meshy-Preview* --target "$GITHUB_SHA" --prerelease \
               --title "$title" --notes-file notes.md
           fi

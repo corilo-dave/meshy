@@ -17,3 +17,10 @@ def test_only_public_files_go_in():
         text=True,
     )
     assert len(ignored.stdout.split()) == 3
+
+
+def test_each_system_gets_its_own_files():
+    linux = package.tracked(package.LINUX_FILES)
+    assert {"start.sh", "install.sh", "launcher.py"} <= set(linux)
+    assert not [n for n in linux if n.endswith(".bat")]
+    assert not [n for n in package.tracked() if n.endswith(".sh") or n == "launcher.py"]

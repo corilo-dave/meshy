@@ -5,6 +5,7 @@ import hashlib
 import io
 import json
 import sqlite3
+import tarfile
 import zipfile
 
 import pytest
@@ -25,6 +26,12 @@ def zipped(names: dict[str, str]) -> bytes:
 
 
 GOOD = {"Meshy/meshy/VERSION.txt": NEW, "Meshy/meshy/app.py": "new", "Meshy/start.bat": "new"}
+
+
+@pytest.fixture(autouse=True)
+def on_windows(monkeypatch):
+    """These run on Linux, too. What is different there has tests of its own."""
+    monkeypatch.setattr(updates, "WINDOWS", True)
 
 
 @pytest.fixture
@@ -330,3 +337,48 @@ def test_a_swap_that_fails_halfway_is_undone(tmp_path, monkeypatch):
     with pytest.raises(OSError):
         swap.swap(new, old, old / "update" / "old")
     assert everything(old) == before
+
+
+def tarred(path, *more):
+    with tarfile.open(path, "w:gz") as archive:
+        for name, text in GOOD.items():
+            one = tarfile.TarInfo(name)
+            one.size = len(text)
+            archive.addfile(one, io.BytesIO(text.encode()))
+        for name, kind, target in more:
+            one = tarfile.TarInfo(name)
+            one.type, one.linkname = kind, target
+            archive.addfile(one)
+
+
+def test_the_linux_file_is_unpacked_as_well(tmp_path):
+    tarred(tmp_path / "a.tar.gz")
+    folder = updates.unpack(tmp_path / "a.tar.gz", tmp_path / "new", NEW)
+    assert (folder / "meshy" / "app.py").read_text() == "new"
+
+
+@pytest.mark.parametrize(
+    "wrong",
+    [
+        ("Meshy/../../out", tarfile.REGTYPE, ""),
+        ("other/file", tarfile.REGTYPE, ""),
+        ("Meshy/link", tarfile.SYMTYPE, "../../out"),
+        ("Meshy/link", tarfile.SYMTYPE, "/etc/passwd"),
+        ("Meshy/link", tarfile.LNKTYPE, "other/file"),
+    ],
+)
+def test_no_file_or_link_of_the_linux_one_leads_elsewhere(tmp_path, wrong):
+    tarred(tmp_path / "a.tar.gz", wrong)
+    with pytest.raises(ValueError, match="wrong place"):
+        updates.unpack(tmp_path / "a.tar.gz", tmp_path / "new", NEW)
+    assert not (tmp_path / "new").exists()
+
+
+def test_on_linux_it_leaves_a_note_for_the_launcher(meshy, github, monkeypatch):
+    monkeypatch.setattr(updates, "WINDOWS", False)
+    monkeypatch.setattr(updates.os, "sync", lambda: None, raising=False)
+    started, stopped = installed(meshy, monkeypatch)
+    place = meshy.root / "update"
+    assert not started and stopped and (place / "ready").exists()
+    assert json.loads((place / "port").read_text()) == {"port": 8080}
+    assert (place / "new" / "Meshy" / "meshy" / "app.py").exists()
