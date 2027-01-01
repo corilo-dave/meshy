@@ -705,11 +705,18 @@ dd { margin: 0; overflow-wrap: anywhere; }
   #edit-name:hover span, .edit-name:hover span { border-bottom-color: var(--accent); }
   #edit-name:hover .pencil, .edit-name:hover .pencil, .person .edit:hover .pencil { color: var(--accent); }
 }
+/* Near the top, where one looks, and always in the same place (the owner's wish) */
 #toast {
-  position: fixed; z-index: 2; left: 50%; bottom: calc(5.5rem + env(safe-area-inset-bottom)); transform: translateX(-50%); width: max-content; max-width: calc(100% - 2rem);
-  display: flex; align-items: center; gap: .5rem; min-height: var(--tap); padding: .2rem .4rem .2rem 1rem; font-size: .9375rem;
-  background: var(--toast); color: var(--toast-ink); border-radius: var(--round-large); box-shadow: 0 4px 16px var(--shadow);
+  position: fixed; z-index: 3; left: 50%; top: calc(4.6rem + env(safe-area-inset-top)); transform: translateX(-50%); width: max-content; max-width: min(32rem, calc(100% - 2rem));
+  display: flex; align-items: center; gap: .6rem; min-height: 3rem; padding: .4rem 1.3rem; font-size: 1.0625rem; font-weight: 600;
+  background: var(--toast); color: var(--toast-ink); border-radius: var(--round-large); box-shadow: 0 6px 24px var(--shadow);
 }
+#toast[hidden] { display: none; }
+/* In the title bar, where the middle is free, so that it covers nothing */
+#toast.saved { top: calc(.5rem + env(safe-area-inset-top)); min-height: 2.75rem; background: var(--good); color: var(--page); pointer-events: none; }
+#toast svg { flex: none; width: 1.4rem; height: 1.4rem; stroke-width: 3; }
+@media (prefers-reduced-motion: no-preference) { #toast:not([hidden]) { animation: drop-in .2s ease-out; } }
+@keyframes drop-in { from { opacity: 0; transform: translate(-50%, -.8rem); } }
 #toast span { overflow-wrap: anywhere; }
 #toast button { font-weight: 700; color: var(--toast-link); }
 .history summary { color: var(--accent); min-height: var(--tap); line-height: var(--tap); cursor: pointer; }

@@ -101,6 +101,17 @@ The owner’s own words, from trying preview 138, summed up by the coding agent.
     - **Status:** done
     - **Reply:** Gone. Each part of the ring already says it, such as “3 of 8 got it” or “Arrived”. The line about pressing a part is gone, too.
 
+16. All recipients in one list below the circle, in a panel that opens and closes, with smaller cards. No need to press people or groups on the ring.
+    - **Status:** done
+    - **Reply:** *Who gets it*. One line for each person, with an icon for the chat and one for more. Each device remembers whether it is open. The long explanations that stood on the cards are only in the help now.
+17. “How circles work” is an icon at the top right, with its words under the mouse.
+    - **Status:** done
+    - **Reply:** As asked.
+
+18. “Saved” on the page *Me* is more prominent, in one place near the top.
+    - **Status:** done
+    - **Reply:** Green, larger and with a tick, in the middle of the title bar, where it covers nothing. All other short messages are right below that now.
+
 ## 1 January 2027: “Mom” in the slideshows
 
 Written by Claude. The owner decided this while planning a film from the story slideshow. These files are yours to

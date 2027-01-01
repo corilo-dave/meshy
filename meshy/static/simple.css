@@ -101,6 +101,8 @@
 /* The page of my circle: a page of its own on a phone, and the main area on a wide screen */
 .offline #change-circle { pointer-events: none; }
 #change-circle { font: inherit; }
+#circle-title { flex: 1; min-width: 0; }
+#circle-help { color: var(--quiet); }
 #plain-home > header { position: sticky; top: 0; z-index: 2; }
 #plain-home h2 { flex: 1; }
 #my-circle { display: grid; gap: 1.3rem; }
@@ -430,22 +432,29 @@
 .point.some .face.many { outline: 0; }
 .point.some .face.many i { box-shadow: 0 0 0 1.5px var(--edge); }
 .point.some::after { content: "…"; background: var(--panel); color: var(--good); box-shadow: 0 0 0 1.5px var(--good); }
-.point[aria-expanded=true] small { background: var(--sky); }
 .last-told { padding: .1rem 0 .1rem .8rem; border-left: 3px solid var(--edge); overflow-wrap: anywhere; }
 .last-told small { margin-left: .5rem; color: var(--quiet); }
-#my-circle .node, .ask-card { display: grid; gap: .5rem; padding: .8rem .9rem .3rem; border: 1px solid var(--line); border-radius: var(--round, 1rem); background: var(--panel); }
-#my-circle .node > header { display: flex; align-items: center; gap: .7rem; min-width: 0; margin: 0; padding: 0; border: 0; background: none; }
-.node > header div { flex: 1; display: grid; min-width: 0; overflow-wrap: anywhere; }
-.node > header .face { flex: none; width: 2.4rem; height: 2.4rem; font-size: 1rem; }
-.node > header .icon { flex: none; }
-.node :is(small, .quiet), .ask-card .quiet { color: var(--quiet); font-size: .875rem; }
-.node ul { display: grid; margin: 0; padding: 0; list-style: none; }
-.node li { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 0 .7rem; padding: .4rem 0; border-top: 1px solid var(--line); }
-.node li > :is(b, .link) { min-height: 0; justify-self: start; text-align: left; overflow-wrap: anywhere; }
-.node li small { grid-column: 2; }
-.node li i { grid-row: span 2; width: .8rem; height: .8rem; border: 1.5px solid var(--edge); border-radius: 50%; }
-.node li .faint { opacity: .45; border-style: dotted; }
-.node li .lit { border-color: var(--good); background: var(--good); }
+.ask-card { display: grid; gap: .5rem; padding: .8rem .9rem .3rem; border: 1px solid var(--line); border-radius: var(--round, 1rem); background: var(--panel); }
+.ask-card .quiet { color: var(--quiet); font-size: .875rem; }
+/* Who gets it: one line for each (recipients) */
+.recipients > div { display: grid; gap: .2rem; }
+.recipients section + section { padding-top: .2rem; border-top: 1px solid var(--line); }
+#my-circle .recipients header { position: static; display: flex; align-items: center; gap: .6rem; min-height: 2.75rem; margin: 0; padding: 0; border: 0; background: none; }
+.recipients header div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.recipients header small { margin-left: .5rem; }
+.recipients small { color: var(--quiet); font-size: .8125rem; font-weight: 400; }
+.recipients header .face { flex: none; width: 1.9rem; height: 1.9rem; font-size: .75rem; }
+.recipients header .icon { flex: none; width: 2.4rem; height: 2.4rem; min-height: 0; color: var(--quiet); }
+.recipients header .icon svg { width: 1.15rem; height: 1.15rem; }
+.recipients ul { display: grid; margin: 0 0 .4rem 2.5rem; padding: 0; list-style: none; }
+.recipients li { display: flex; align-items: center; gap: .5rem; min-height: 1.8rem; font-size: .9375rem; }
+.recipients li small { margin-left: auto; text-align: right; }
+.recipients li .link { min-height: 0; padding: 0; text-align: left; overflow-wrap: anywhere; }
+.recipients li i { flex: none; width: .6rem; height: .6rem; border: 1.5px solid var(--edge); border-radius: 50%; }
+.recipients li .faint { opacity: .45; border-style: dotted; }
+.recipients li .lit { border-color: var(--good); background: var(--good); }
+.counts { display: inline-flex; color: var(--good); }
+.counts svg { width: 1rem; height: 1rem; }
 .node-tools { display: flex; flex-wrap: wrap; gap: 0 1.2rem; }
 .ask-card { border-color: var(--accent); }
 .ask-card .node-tools { align-items: center; padding-bottom: .5rem; }
