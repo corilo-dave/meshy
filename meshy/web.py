@@ -204,6 +204,10 @@ class Marked(BaseModel):
     marked: bool
 
 
+# What somebody says about the nest. "unsaved" takes back a backup that Meshy knows of.
+PlanPart = Literal["phones", "paper", "backup", "unsaved", "rest", "hello"]
+
+
 class Minutes(BaseModel):
     minutes: int = Field(ge=1, le=5)
 
@@ -610,7 +614,7 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
         app.state.radios.awake.set_wanted(body.marked)
 
     @api.put("/plan/{part}", status_code=204)
-    async def mark_plan(part: Literal["phones", "paper", "rest", "hello"], body: Marked) -> None:
+    async def mark_plan(part: PlanPart, body: Marked) -> None:
         app.state.radios.mark_plan(part, body.marked)
 
     @api.put("/update", status_code=204)

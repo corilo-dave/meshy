@@ -369,3 +369,13 @@ def test_a_sound_plays_from_one_to_five_minutes(site):
             assert answer.status_code == 422
         assert client.put("/api/alert/minutes", json={"minutes": 2}).status_code == 204
         assert client.get("/api/state").json()["alert"]["minutes"] == 2
+
+
+def test_an_egg_can_be_marked_and_taken_back(site):
+    with TestClient(site.app) as client:
+        site.login(client)
+        for marked, plan in ((True, ["backup"]), (True, ["backup"]), (False, [])):
+            answer = client.put("/api/plan/backup", json={"marked": marked})
+            assert answer.status_code == 204
+            assert client.get("/api/state").json()["plan"] == plan
+        assert client.put("/api/plan/other", json={"marked": True}).status_code == 422

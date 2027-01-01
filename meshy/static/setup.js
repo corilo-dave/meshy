@@ -466,6 +466,7 @@ const RADIO_STEPS = {
           const file = await api("POST", `/radios/${which.input.value}/backup`);
           const day = new Date().toLocaleDateString("sv"); // as 2026-12-31
           saveFile(`meshy-radio-${file.name.replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "") || "backup"}-${day}.json`, JSON.stringify(file, null, 2));
+          markPlan("unsaved", false); // this one counts
           result.replaceChildren(...(file.private_key
             ? [good("Saved", `It has ${countWords(file.channels.length, "group or channel", "groups and channels")}, ${countWords(file.contacts.length, "contact", "contacts")} and ${countWords(Object.keys(file.meshy.photos).length, "photo", "photos")}. It’s in the Downloads folder of this device.`)]
             : [make("p", { className: "warning", textContent: "Saved, but without who the radio is: it did not give that away. From this file, another radio gets your groups and people, but can’t take its place. Try once more." })]),

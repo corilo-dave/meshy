@@ -18,7 +18,7 @@ const isDone = {
   people: () => state.people.contacts.length > 0,
   checkins: () => myCircle().length > 0,
   practice: () => Boolean(emergency?.practice.last_success),
-  backup: () => state.radio.backed_up,
+  backup: () => state.plan.includes("backup") || (state.radio.backed_up && !state.plan.includes("unsaved")),
   phones: () => state.plan.includes("phones"),
   paper: () => state.plan.includes("paper"),
 };
@@ -36,10 +36,21 @@ const MORE_EGGS = {
 const EGGS_OF = { ...NEST, ...MORE_EGGS };
 const eggsLeft = (eggs = NEST) => Object.keys(eggs).filter((part) => !isDone[part]());
 const MORE_WORDS = "Want to be even better prepared? Put more eggs in your nest.";
-const markPlan = (part) => {
-  if (!state.plan.includes(part)) state.plan.push(part);
-  api("PUT", `/plan/${part}`, { marked: true }).catch((error) => toast(error.message));
+const markPlan = (part, marked = true) => {
+  if (state.plan.includes(part) === marked) return;
+  state.plan = marked ? [...state.plan, part] : state.plan.filter((one) => one !== part);
+  api("PUT", `/plan/${part}`, { marked }).catch((error) => toast(error.message));
 };
+/** By hand, in both directions (the owner's wish): Meshy can't know whether a sheet hangs on the wall.
+ *  Of a backup it does know, so taking that back is a mark of its own, until the next one is saved. */
+function markEgg(part, whole) {
+  markPlan(part, whole);
+  if (part === "backup") markPlan("unsaved", !whole);
+  const live = $("guide-body").querySelector(".live");
+  live.replaceChildren(...STEPS.plan.live()); // also while the box that was pressed has the focus
+  refocus(live, `egg ${part}`);
+  drawHome();
+}
 
 function showGuide(step = "start", data = {}, walk = false) {
   guide = { step, data, walk, trail: [] };
@@ -215,7 +226,12 @@ const STEPS = {
         button.className += ` part${whole ? " is-done" : ""}${part === eggsLeft()[0] ? " is-next" : ""}`;
         button.prepend(make("i", { ariaHidden: "true" }));
         if (whole) button.ariaLabel = `${title}, done`;
-        return button;
+        if (part in NEST) return button; // these two show by themselves
+        button.firstChild.remove();
+        const tick_ = make("button", { type: "button", className: "egg-tick", ariaLabel: `${title}: done`, title: whole ? "Mark as not done" : "Mark as done", data: { focus: `egg ${part}` }, onclick: () => markEgg(part, !whole) });
+        tick_.setAttribute("role", "checkbox");
+        tick_.setAttribute("aria-checked", String(whole));
+        return make("div", { className: "egg" }, tick_, button);
       };
       const complete = !eggsLeft().length;
       const next = !complete && SETUP.find((part) => !isDone[part]());

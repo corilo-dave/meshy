@@ -109,7 +109,7 @@ no *Got it* button, so their part stays grey.
 radio, its name, yours and your town, from which Meshy suggests the radio's region; your people; and *Who would you check on first?* Whoever you tick
 is in your circle at once. With two or more, Meshy offers to make a private group for them. Once they have written there, it asks whether your
 circle should use the group, so that nobody gets everything twice. Then comes a practice. That makes **two eggs in your nest**, and you are ready. More eggs are for
-whoever wants to be better prepared: a backup, your phones and the printed sheet. Below them, **bring others in**: invite someone, give a neighbour Meshy, help them choose a radio, find people nearby, and in
+whoever wants to be better prepared: a backup, your phones and the printed sheet. Tick or untick each of these yourself, or press its name to be led through it. Below them, **bring others in**: invite someone, give a neighbour Meshy, help them choose a radio, find people nearby, and in
 *Advanced* put up a repeater or make a room. *Settings* only has how Meshy behaves.
 
 **Your radio.** You can start Meshy without one. *Try it with pretend people* leads you through three short steps and then lets you look around, with a simulated radio and pretend people, clearly marked, and sends nothing. With a radio of your own, it is under *Add a radio*, *A simulated radio*: five groups full of people who answer, open channels, repeaters, a room and a sensor. **Meanwhile your own radio is not connected**, for everyone at home, so it ends by itself after an hour, when you press *Leave*, or when Meshy restarts. Meshy leads you through all of it: what to look for, putting

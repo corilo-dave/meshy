@@ -42,6 +42,10 @@ The owner’s own words, from trying preview 138, summed up by the coding agent.
     - **Status:** done
     - **Reply:** *Hear it*, in the orange line that comes with *Play a sound*. It plays for about four seconds, only here, and sends nothing. Bulletins have it, too.
 
+8. In the nest, tick and untick an egg without going through it. Once it was marked as done, there was no way back.
+    - **Status:** done
+    - **Reply:** The backup, the phones and the printed sheet each have a box. The circle and the practice have none: they show by themselves whether a message really gets through. *Check everything* still says so if Meshy knows of no backup.
+
 ## 1 January 2027: “Mom” in the slideshows
 
 Written by Claude. The owner decided this while planning a film from the story slideshow. These files are yours to
