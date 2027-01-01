@@ -5,9 +5,7 @@ name: Web page
 
 on:
   push:
-    branches: [main, staging]
-    paths:
-      - .github/workflows/site.yml
+    branches: [main]
   workflow_dispatch:
 
 permissions:
