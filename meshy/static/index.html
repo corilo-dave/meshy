@@ -487,6 +487,10 @@
     <p>Your <b>two-way radio</b>, or transceiver, sends and receives short text messages. It isn’t for listening to stations, and it needs no phone network or internet. MeshCore is the software inside it, and Meshy is this app.</p>
     <p>MeshCore doesn’t really know about people or groups. It only knows <b>radios</b> and <b>keys</b>, and everything else is built from those. “Ann” on the mesh is really Ann’s two-way radio.</p>
 
+    <h3>What is LoRa?</h3>
+    <p>It is how your radio sends, and short for <b>long range</b>. LoRa carries small messages a long way with very little power, but slowly: text, and no calls or pictures.</p>
+    <p class="more">You may have heard of <b>LoRaWAN</b> too. That is something else: a network mostly for sensors, which relies on gateways and a server. MeshCore needs neither.</p>
+
     <h3>One message, start to finish</h3>
     <ol class="route">
       <li class="stop end">Your two-way radio</li>
@@ -551,6 +555,38 @@
       <summary>What it can’t do</summary>
       <div>
     <p>It doesn’t reach 911. Messages are short, and can get lost. Anyone listening can tell that radios are sending, though not what private messages say.</p>
+      </div>
+    </details>
+    <h3>Is it the same as Meshtastic?</h3>
+    <p>No. Meshtastic is another project for messages over LoRa, often on the very same radios. But a radio runs one or the other, and the two don’t understand each other. So <b>choose the one that the people near you use</b>. Meshy works with MeshCore.</p>
+    <details class="reveal" id="for-geeks">
+      <summary>For geeks: MeshCore or Meshtastic?</summary>
+      <div>
+    <p>LoRa is only the way of sending. MeshCore, Meshtastic and LoRaWAN are three sets of rules on top of it, and none understands another.</p>
+    <table class="versus">
+      <thead><tr><td></td><th scope="col">MeshCore</th><th scope="col">Meshtastic</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Who passes messages on</th><td>Only repeaters. The radios that people chat from don’t.</td><td>Ordinary radios too, unless set otherwise. Most keep quiet if they hear another do it first.</td></tr>
+        <tr><th scope="row">A message to one person</th><td>The first goes out through every repeater in reach. The answer brings back the route, and later messages take it.</td><td>Also goes everywhere at first. Since version 2.6, each radio on the way then learns which one should pass it on next.</td></tr>
+        <tr><th scope="row">If that way fails</th><td>It searches again.</td><td>It goes everywhere again.</td></tr>
+        <tr><th scope="row">Groups and channels</th><td>Go out in all directions.</td><td>Go out in all directions.</td></tr>
+        <tr><th scope="row">Most hops</th><td>64, or 32 or 21 with longer repeater IDs</td><td>3 unless changed, and never more than 7</td></tr>
+        <tr><th scope="row">Good for</th><td>A neighbourhood that stays in place, with a few repeaters in high spots. The air stays quieter.</td><td>A group on the move, or a few friends without repeaters, since every radio can help.</td></tr>
+        <tr><th scope="row">The price</th><td>Without a repeater, you only reach radios within your own range.</td><td>With many radios close together, the air gets crowded, and the settings matter more.</td></tr>
+      </tbody>
+    </table>
+    <p class="more">The most hops is a limit, and not what you can expect. Neither project is better than the other, and both change quickly: this is how it was on 1 January 2027.</p>
+      </div>
+    </details>
+    <details class="reveal">
+      <summary>Read more on the internet</summary>
+      <div>
+    <p class="more">These open outside Meshy, and need the internet.</p>
+    <ul class="outside">
+      <li><a href="https://meshcore.io" target="_blank" rel="noopener noreferrer">MeshCore</a>, and <a href="https://docs.meshcore.io/faq/" target="_blank" rel="noopener noreferrer">its questions and answers</a></li>
+      <li><a href="https://meshtastic.org/docs/introduction/" target="_blank" rel="noopener noreferrer">Meshtastic</a></li>
+      <li><a href="https://blog.semtech.com/what-is-lora" target="_blank" rel="noopener noreferrer">LoRa</a>, by the company that makes its chips</li>
+    </ul>
       </div>
     </details>
   </div>

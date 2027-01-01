@@ -123,6 +123,7 @@ def test_map_data_is_shipped():
 
 DOWNLOAD = "https://github.com/corilo-dave/meshy/releases/latest"
 FLASHER = "https://flasher.meshcore.io"
+OUTSIDE = r'<a href="https://[^"]+" target="_blank" rel="noopener noreferrer">'
 
 
 def test_pages_use_no_other_host():
@@ -134,6 +135,7 @@ def test_pages_use_no_other_host():
             # Links to press and codes to scan, never loaded
             text = text.replace(f'const DOWNLOAD = "{DOWNLOAD}";', "")
             text = text.replace(f'const FLASHER = "{FLASHER}";', "")
+            text = re.sub(OUTSIDE, "<a>", text)
             assert not re.search(r"(https?:)?//[a-z0-9-]+\.[a-z]", text), file.name
 
 

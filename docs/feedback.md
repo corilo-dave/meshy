@@ -25,8 +25,8 @@ Written by Claude. What the owner asked for is marked so; the rest is Claude’s
     - **Meshtastic:** one or two sentences. It is another project for messages over LoRa, often on the same radios, but a radio runs one or the other at a time, and the two do not understand each other. So neighbours must choose the same one. The rest belongs in point 2.
     - **Links:** [MeshCore](https://meshcore.io), [its questions and answers](https://docs.meshcore.io/faq/), [Meshtastic](https://meshtastic.org/docs/introduction/), and [LoRa, by the company that makes its chips](https://blog.semtech.com/what-is-lora). Mark them as needing the internet, and make the text complete without them. They are only links: the page still loads nothing from another host.
     - **Checked on 1 January 2027:** LoRa and LoRaWAN with Semtech and the [LoRa Alliance](https://lora-alliance.org/wp-content/uploads/2020/11/what-is-lorawan.pdf). That MeshCore and Meshtastic do not work together comes from [two](https://circuitdigest.com/news/meshtastic-vs-meshcore-explained-why-one-floods-every-message-and-the-other-learns-a-path) [comparisons](https://simeononsecurity.com/articles/meshcore-vs-meshtastic-comparison-guide/); the projects’ own pages that were read do not say it.
-    - **Status:** new
-    - **Reply:**
+    - **Status:** done
+    - **Reply:** In *How MeshCore works*: “What is LoRa?” near the top, with LoRaWAN set apart in one short paragraph, “Is it the same as Meshtastic?” at the end, and the four links behind *Read more on the internet*. The links are only followed when pressed.
 2. A section “for geeks” explains the difference between the protocols, and why one would choose one over the other.
     - **The owner’s ask:** a help section with the details “for nerds” or “for geeks”. The final title is open.
     - **Claude’s suggestion for the place:** closed at first, at the end of “How MeshCore works”, with a link from point 1. The plain help stays plain, and nobody needs this section to use Meshy.
@@ -39,8 +39,8 @@ Written by Claude. What the owner asked for is marked so; the rest is Claude’s
     - **Why choose Meshtastic:** a group on the move, or a few friends with no repeaters, since each radio can help the others. The price: with many radios close together, the air can get crowded, and settings matter more.
     - **For most people:** choose what the people nearby already use. Meshy works with MeshCore. Keep it fair: neither is “better”.
     - **Checked on 1 January 2027** with [MeshCore’s questions and answers](https://github.com/meshcore-dev/MeshCore/blob/main/docs/faq.md) (2.5, 5.2, 5.4, 5.5 and the part on moving groups), and Meshtastic’s pages on [how its mesh works](https://meshtastic.org/docs/overview/mesh-algo/), [roles](https://meshtastic.org/blog/choosing-the-right-device-role/) and [hops](https://meshtastic.org/docs/configuration/radio/lora/). The “why choose” lines are Claude’s conclusions from these. Both projects change quickly: check again when writing, and put a date on the section.
-    - **Status:** new
-    - **Reply:**
+    - **Status:** done
+    - **Reply:** “For geeks: MeshCore or Meshtastic?”, closed at first, right below the short answer. It is a table, so that the two stand side by side. The facts were read again in both projects’ own pages on 1 January 2027, and the section carries that date.
 
 ## 1 January 2027: choose your area, and maps to download
 

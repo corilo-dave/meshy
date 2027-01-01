@@ -716,6 +716,20 @@ dd { margin: 0; overflow-wrap: anywhere; }
 .primer dd { color: var(--quiet); margin-bottom: .6rem; }
 .primer .leg { min-height: 2rem; }
 .primer .leg b { color: var(--accent); }
+.primer .more { color: var(--quiet); }
+.primer .outside { display: grid; gap: .6rem; padding-left: 1.1rem; }
+.primer a { color: var(--accent); }
+.versus { width: 100%; border-collapse: collapse; font-size: .875rem; }
+.versus th, .versus td { padding: .55rem .5rem .55rem 0; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); }
+.versus tbody th { width: 24%; }
+/* On a phone, two columns with what they are about above them */
+@media (max-width: 560px) {
+  .versus tbody tr { display: grid; grid-template-columns: 1fr 1fr; column-gap: .8rem; padding: .55rem 0; border-bottom: 1px solid var(--line); }
+  .versus tbody th { grid-column: 1 / -1; width: auto; }
+  .versus tbody th, .versus tbody td { border: 0; padding: .1rem 0; }
+  .versus thead tr { display: grid; grid-template-columns: 1fr 1fr; column-gap: .8rem; }
+  .versus thead td { display: none; }
+}
 
 /* People in this group */
 #open-group { margin: -.5rem 0 -.7rem -.4rem; cursor: pointer; }
