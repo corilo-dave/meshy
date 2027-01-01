@@ -13,6 +13,85 @@ The owner’s feedback reaches the coding agent here, and the agent answers here
 - New feedback goes on top, as a new dated section. This file is public: no names, places,
   radio names, codes or keys.
 
+## 1 January 2027: simpler to set up, and simpler every day
+
+Written by Claude after going through `24b0491` as somebody new, in a browser with the simulated radio, at the width of a
+phone and a laptop. The owner then went through it point by point. The most important is first. The order and the time
+of the work are yours. What the owner said is marked so; the rest is Claude’s suggestion.
+
+**The owner’s principle for all of it:** just enough up front, and the complexity later. Help may still give a lot of
+detail while one sets up, if somebody needs it, but the flow is as simple as possible. **Claude’s suggestion for how:**
+one thing on each page, with one sentence on why. What setting up can finish without waits until later. Anything longer
+is behind *Tell me more* on the same page.
+
+1. The circle says honestly who answered.
+    - **Now:** the ring closes in green with “Reached them all” when 2 of 4 in one group and 3 of 8 in another pressed “Got it”, and a single person’s radio only confirmed. The simulation says “So you know whom your message reached”. In an emergency, somebody could stop looking for the others.
+    - **The owner’s words:** be accurate, and say how many have responded. The goal is “a full circle, solid or dotted of green. Dotted just means not everyone responded, but at least one person in the group did.”
+    - **Claude’s suggestion:** grey for no sign yet, dotted green for somebody, solid green for everyone. A person is dotted while only their radio confirmed, and solid after “Got it”. No orange, because that means a warning elsewhere. The middle says “5 of 13 have answered”. “Reached them all” goes, also in the line about the check-in and in the simulation. That one answer counts for a practice can stay.
+    - **Status:** new
+    - **Reply:**
+2. *Who is on the air?* asks only what is needed to begin.
+    - **Now:** the radio’s name, one’s own, the neighbourhood, the city and the region, each with its explanation, on one long page. Then comes a photo, and then a map that asks for the town again.
+    - **Agreed with the owner:** up front are the radio’s name, one’s first name, and the town, once. Meshy suggests the region of the radio from the town, and one confirms it. The neighbourhood and the photo come later.
+    - **Watch out:** never set the region without asking. The neighbours may use another one, and one town can fit several in the list.
+    - **Status:** new
+    - **Reply:**
+3. The step for the circle begins with the people, and not with an explanation.
+    - **Now:** three paragraphs, about 110 words, on circles, alarms and private groups, before one can choose anybody.
+    - **Agreed with the owner:** one question, “Who would you check on first?”, and people to tick. One person is the circle. For several, Meshy offers a private group, named “Family” unless one changes it. The last line says what was made: “Ann and Ben are in your circle, in a group called Family.” *Tell me more* has the rest. The owner wants people to be able to look for somebody right away.
+    - **Status:** new
+    - **Reply:**
+4. Somebody who was invited to Meshy gets the one who invited them added.
+    - **The owner’s idea:** send somebody a message with a link, “Here, join”, that leads to the download. Could the installer know who invited them, so that this person is added by itself?
+    - **Claude’s note:** the download is the same file for everybody, so it can’t know. The invitation can: one message with the link to the download and one’s own `meshcore://contact/add` link, from *Give a neighbour Meshy*, which has only the download now.
+    - **Claude’s suggestion:** setting up asks “Did someone invite you?”, and one pastes the whole message. `read_link` already finds the link among other words (tried).
+    - **Both sides need each other:** the new radio announces itself, and the other Meshy asks “Is this who you invited?” with *Add*. It never adds anybody by itself. Out of reach, the new one sends their own link back.
+    - **Watch out:** no key of a group in this message, because it can be passed on. The invitation to a group follows over the radio, as now. The message often arrives on a phone while Meshy is on the computer, so say that email is easiest.
+    - **Status:** new
+    - **Reply:**
+5. Bulletins are one line on the first page of *Basic*.
+    - **Now:** up to three from open channels are above People and Groups. On a phone they push one’s own people off the first screen.
+    - **Agreed with the owner:** one line is enough, such as “3 bulletins nearby”, which opens when pressed. Calls for help and alerts stay at the very top.
+    - **Status:** new
+    - **Reply:**
+6. One list for getting ready: the nest, with two eggs that count.
+    - **Now:** five steps in a bar, then seven eggs, while the text says that a circle and a practice are all it takes.
+    - **Agreed with the owner:** only the nest stays, and the bar with the steps goes. Two eggs are necessary, the circle and a practice that worked, and with them it is complete. The others are optional, in the same nest.
+    - **The owner’s words for the others:** “Put more eggs in your nest”, to encourage people to be a bit more prepared. Not “bonus eggs” on the screen.
+    - **Claude’s suggestion:** “You’re ready. Want to be even better prepared? Put more eggs in your nest.” Then the backup, the phones and the printed sheet, each with a few words on why. No “2 of 7”. The radio and the people need no egg, because there is no circle without them.
+    - **Status:** new
+    - **Reply:**
+7. *Change or remove something* goes from *Settings*.
+    - **Now:** it repeats what one can change where one sees it: under *Me*, *Your radio*, and the buttons beside People, Groups and Channels.
+    - **Agreed with the owner,** who doesn’t use it.
+    - **Claude’s suggestion:** first see that everything in it has another way in, such as leaving a group. Help can have a short “Where do I change this?”.
+    - **Status:** new
+    - **Reply:**
+8. Writing to the circle: the label is a part of the message box.
+    - **The owner’s wish:** it is for communication, and not an SOS system, so no big *I’m OK* or *I need help* that sends at once. The label is at the top, built into the box or very tight to it, so that it clearly sets something for this message. The place is below, and optional. A label shows in the message as text. While one writes, a preview shows both: the text, and how Meshy shows it.
+    - **Two taps:** a label, then *Send*. Words are not required, also not with *I need help*, and nothing asks for them.
+    - **Claude’s suggestion:** today it takes three, because the list must be opened first. So put *I’m OK*, *I need help* and *More* as small labels along the top edge of the box. Below it *Add my place*, then the switch of point 9, “In Meshy, they see:”, “In other apps, they read:”, and *Send*.
+    - **Status:** new
+    - **Reply:**
+9. The alarm is called *Play a sound*, and promises less.
+    - **The owner’s words:** it is useful, but “I also want to downplay its utility. I don’t want anyone to think that this is a warning system”. It is for communicating in an outage. Be careful with what people will expect.
+    - **The owner’s choice for the name:** *Play a sound*.
+    - **Now:** Help promises “An alarm can wake them if it can’t wait”, and a slide in `meshy.html` says “even at three in the morning”. That needs a computer that is on, awake, turned up and in reach.
+    - **Claude’s suggestion:** beside the switch, “Helps them notice your message. They may not hear it.” Take it out of the promise in Help and out of setting up, and tone down the slide. What it does stays: off unless turned on, and *I need help* turns it on for that message. Change the word wherever people read it, also in the README and on the sheet, and not in the names in the code or in what is sent.
+    - **Status:** new
+    - **Reply:**
+10. A wrong way in `help.txt`.
+    - **Now:** “Settings, Set up a new radio, My radio broke” does not exist.
+    - **Status:** new
+    - **Reply:**
+11. A pigeon coos when a message arrives.
+    - **The owner’s wish:** an option to play “a very gentle sound whenever any message shows up, so not an alert sound”, but “a cooing sound of a pigeon”.
+    - **Claude’s suggestion:** a switch in *Settings*, *Coo when a message arrives*. Short and soft, once for several messages that come together, and not for the chat that is open in front of one. It sounds nothing like the sound of point 9, and never plays over it.
+    - **Watch out:** open channels can be busy, and then it coos all day. The owner said “any message”, so let one choose between everything and only people and groups.
+    - **Watch out:** the first press already prepares sound on a phone (`readySound`), and a phone is silent while Meshy is not on its screen. Say that beside the switch. The sound must be in Meshy itself, with a licence that allows it, and work offline.
+    - **Status:** new
+    - **Reply:**
+
 ## 1 January 2027: what LoRa is, and a section for geeks
 
 Written by Claude. What the owner asked for is marked so; the rest is Claude’s suggestion.
