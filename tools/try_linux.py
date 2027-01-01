@@ -205,6 +205,10 @@ def main() -> None:
         began = time.monotonic()
         subprocess.run([home / "python" / "bin" / "python3", *words], check=True, cwd=home)
         print(f"  {words[1]}: {time.monotonic() - began:.1f} s", flush=True)
+    probe = "import faulthandler, runpy, sys; faulthandler.dump_traceback_later(3, exit=True);"
+    probe += "sys.argv = ['meshy']; runpy.run_module('meshy', run_name='__main__')"
+    python = home / "python" / "bin" / "python3"
+    print(subprocess.run([python, "-c", probe], cwd=home, capture_output=True, text=True).stderr)
     second = subprocess.run([home / "start.sh"], capture_output=True, text=True, timeout=60)
     assert second.returncode == 3 and "already running" in second.stdout, second
     print("  ok: a second start says that it runs already", flush=True)
