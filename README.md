@@ -81,7 +81,7 @@ Open http://localhost:8080/ and enter the access code that it prints. Press Ctrl
 stop it. On Mac or Linux, use `.venv/bin/` in place of `.venv\Scripts\`.
 
 **The first page of *Basic*** starts with two cards, *Me* and *My circle*. Below them are bulletins, your groups, people and channels, each with a small button to
-add or remove some. At the bottom are *Settings*, which also has setup, and *Help*, which also explains what MeshCore and Meshy are.
+add or remove some. At the bottom are *Settings*, which also has setup, and *Help*, which shows in pictures what Meshy is for and how it works. Its two slideshows are stories to scroll through on a phone.
 
 **Pigeons.** In *Basic*, everyone is a pigeon of their own, with other feathers, crest and eyes. Point at one with the mouse for the initial. That is only for fun, only on your
 device, and never sent. *Me* gives you another one, and *Settings* has *Pigeons* or *Initials*.

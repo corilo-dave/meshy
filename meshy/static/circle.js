@@ -258,7 +258,7 @@ function circlePicture(circle, tagged = false, tell = null) {
   const box = make("div", { className: `circle ${state_}${complete ? " whole" : ""}${points.length > 5 || !id ? " large" : ""}${points.length > 8 ? " crowd" : ""}`, data: { id } }, ringOf(circle));
   points.forEach((p, i) => {
     const what = p.node ? `${p.name}: ${nodeWords(p.node)}. Show more` : p.me ? "You" : !p.in ? `${p.name}, invited but not heard here yet` : waiting ? `${p.name}, ${p.got ? "got it" : "has not confirmed yet"}` : p.name;
-    const face = p.more ? make("span", { className: "face", textContent: `+${p.more}` }) : badgeFor(p.node && !p.public_key ? "groups" : "people", p.name, p.me ? "me" : p.public_key?.slice(0, 16) ?? p.node?.id);
+    const face = p.more ? make("span", { className: "face", textContent: `+${p.more}` }) : badgeFor(p.node && !p.public_key ? "groups" : "people", p.name, p.me ? "me" : p.public_key?.slice(0, 16) ?? p.node?.id, p.node?.people);
     const button = make("button", { type: "button", className: `point${p.in ? "" : " faint"}${waiting && !p.me ? (p.arrived ? " got arrived" : p.got ? " got" : p.in ? " waits" : "") : ""}`, title: p.me || p.more || p.node ? what : `${what}. Write to them`, ariaLabel: p.me || p.more || p.node ? what : `${what}. Write to them`, data: { focus: `point ${id} ${p.public_key ?? p.name}` }, onclick: () => pressPoint(circle, p) }, face, make("small", {}, p.me ? "Me" : p.name, ...(p.node ? [make("em", { textContent: nodeWords(p.node) })] : [])));
     if (p.node) button.ariaExpanded = String(openNode === p.node.id);
     const [x, y] = spotOn(90 + i * step);

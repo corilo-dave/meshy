@@ -206,16 +206,7 @@ const STEPS = {
 
   start: {
     title: "Help",
-    draw: () => offline ? offlineHelp() : [make("div", {},
-      choice("What are MeshCore and Meshy?", "Two-way radios, messages and your circle, in plain words", showPrimer),
-      choice("How circles work", "Who hears you, whose alarm sounds, and who got it", showCircleHelp),
-      choice("How do I reach someone?", "Add a person, start a group, or find a local channel", () => guideTo("reach")),
-      choice("Something isn’t working", "We’ll find out what is wrong, together", () => guideTo("trouble"))),
-    make("h3", { textContent: "To watch, in a few minutes" }),
-    make("div", {},
-      choice("When the pigeons fly", "How messages travel by two-way radio", () => (location.href = "/slides")),
-      choice("Meshy completes the circle", "What Meshy does for families and neighbours", () => (location.href = "/meshy"))),
-    quiet("Setting up, and changing or removing something, is in Settings.")],
+    draw: helpPage, // help.js
   },
   primer: {
     title: "How MeshCore works",

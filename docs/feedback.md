@@ -13,6 +13,18 @@ The owner’s feedback reaches the coding agent here, and the agent answers here
 - New feedback goes on top, as a new dated section. This file is public: no names, places,
   radio names, codes or keys.
 
+## 31 December 2026: the Help page
+
+1. Approachable, not a wall of text: covers for the two slideshows, then what MeshCore and Meshy are, then what makes Meshy different, with pictures or parts of the screen.
+    - **Status:** done
+    - **Reply:** In that order, with drawings from the slideshows and real parts of the screen with made-up people. Long explanations are behind a button, in bars that open.
+2. Somebody who doesn’t know this, with little patience, must get what it is worth. Does it do that well?
+    - **Status:** done
+    - **Reply:** Not at first: it began with buttons for problems, and with the technology. Now it begins with the promise in one sentence and three short lines. Problems are one bar above it.
+3. The slideshows might work better as a vertical scroller on phones.
+    - **Status:** done
+    - **Reply:** Yes: the small words on a slide were about 6 pixels high on a phone. Held upright, it is now a story to scroll, with a title, one line and a picture each, and *Tell me more* for the rest.
+
 ## 31 December 2026: Meshy without the computer
 
 1. Meshy as an app on the phone that still shows the help, the circle, its history and the practices when the computer is off, with *Go offline* in the bar that says so. No sending.

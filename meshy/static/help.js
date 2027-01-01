@@ -1,0 +1,86 @@
+"use strict";
+
+// The Help page: something to look at first, and the words behind it for whoever wants more. The
+// drawings are those of the slideshows (tools/help_pictures.py). What shows a part of Meshy is that
+// part itself, with made-up people, so it always looks as it really does. The same page is shown
+// without the computer. Loaded before app.js, which provides the helpers used here.
+
+const HELP_PICTURES = ["cover-pigeons", "cover-circle", "radio", "screens", "way", "alarm", "street"];
+const helpPicture = (name) => make("img", { src: `/static/help-${name}.svg?v=${PAGE_VERSION}`, alt: "", loading: "lazy" });
+
+const slidesCover = (name, title, words, page) => make("button", { type: "button", className: "cover", data: { focus: `cover ${name}` }, onclick: () => openSlides(page) },
+  make("span", { className: "cover-art" }, helpPicture(name), make("b", { textContent: title }), make("i", { ariaHidden: "true" }, lineIcon("M8 5.5v13l10.5-6.5z"))),
+  make("small", { textContent: words }));
+
+/** Nobody can press it, and a screen reader hears what it shows instead. */
+function sample(words, ...parts) {
+  const inside = make("div", {}, ...parts);
+  inside.inert = true;
+  const box = make("div", { className: "sample", ariaLabel: words }, inside);
+  box.setAttribute("role", "img");
+  return box;
+}
+
+function sampleCircle() {
+  const message = { status: "sent", at: now() };
+  const person = (name, got, seen) => ({ name, public_key: null, in: true, got, seen });
+  const group = (title, ...people) => ({ id: `sample ${title}`, title, message, people });
+  const family = group("Family", person("Ann", true), person("Ben", true), person("Chloe", true), person("June", false));
+  const street = group("Oak Street", person("Marco", false), person("Ines", false), person("Priya", false));
+  const hiro = { id: "dm-sample", title: "Hiro", message, people: [person("Hiro", true, true)] };
+  const point = (node, got) => ({ node, name: node.title, public_key: node === hiro ? "sample" : null, in: true, got });
+  return circlePicture({ id: "", title: "My circle", unread: 0, mentioned_at: null, message, people: [point(family, true), point(street, false), point(hiro, true)] });
+}
+
+const sampleMessage = () => make("div", { className: "sample-chat" },
+  make("div", { className: "bubble" }, signChip("ok"), " All three of us are at home. Power is out."),
+  make("span", { className: "got" }, tick(), "Got by Ann, Ben and Hiro"));
+
+const sampleBulletins = () => make("div", { className: "sample-lines" },
+  ...[["Power is out: Oak Street", "400 m north of you · until noon"], ["Safe drinking water: Community hall", "1.2 km east of you · until 8 pm"]].map(([title, words]) => plainLine(title, words, "", () => {})));
+
+/** One thing that Meshy does: what it looks like, and what it is for. */
+const feature = (image, title, words, more, onclick) => make("section", { className: "highlight" }, image, make("div", {},
+  make("h3", { textContent: title }), say(words), ...(more ? [make("button", { type: "button", className: "plain", textContent: more, data: { focus: `more ${title}` }, onclick })] : [])));
+
+function helpPage() {
+  const now_ = offline
+    ? [["Reach the computer", "unreachable"], ["The power is out", "powerOut"], ["Use the radio with a phone", "withoutPC"]]
+    : [["Something isn’t working", "trouble"], ["The power is out", "powerOut"], ["How do I reach someone?", "reach"]];
+  return [make("div", { className: "help-page" },
+    reveal("Something wrong? Get help now", ...now_.map(([words, step]) => other(words, () => guideTo(step)))),
+
+    // What it is worth, in ten seconds, for somebody who reads no further
+    make("section", { className: "promise" },
+      make("h2", { textContent: "When phones and the internet go down, you can still reach your people." }),
+      make("ul", {}, ...["One message tells everyone you care about", "You see who got it, and who didn’t", "An alarm can wake them if it can’t wait"].map((words) => make("li", {}, lineIcon(TICK), make("span", { textContent: words })))),
+      say("Each home needs a small two-way radio and Meshy. No phone network, no monthly bill.")),
+
+    make("h2", { textContent: "See how, in a minute or two" }),
+    make("div", { className: "covers" },
+      slidesCover("cover-pigeons", "When the pigeons fly", "How a message gets through when phones and the internet are down", "/slides"),
+      slidesCover("cover-circle", "Meshy completes the circle", "What Meshy does for your family and your neighbours", "/meshy")),
+
+    make("h2", { textContent: "What are MeshCore and Meshy?" }),
+    make("div", { className: "two-things" },
+      make("section", {}, helpPicture("radio"), make("h3", { textContent: "MeshCore is in the radio" }), say("Your two-way radio sends short messages through the air. It needs no phone network and no internet.")),
+      make("section", {}, helpPicture("screens"), make("h3", { textContent: "Meshy is on your screen" }), say("It is where you read and write them. It runs on your computer, and phones at home can join in."))),
+    make("figure", { className: "the-way" }, helpPicture("way"), make("figcaption", { textContent: "Radios on roofs and hills, called repeaters, pass a message on until it arrives." })),
+    other("How it works, in more detail", () => guideTo("primer")),
+
+    make("h2", { textContent: "What makes Meshy different" }),
+    feature(sample("An example circle. Family and Hiro got the message, Oak Street has not answered yet.", sampleCircle()), "Your circle",
+      "Choose your people once: family, neighbours, a friend across town. From then on, one message tells them all.", "How circles work", showCircleHelp),
+    feature(sample("A message: I’m OK. All three of us are at home. Power is out. Got by Ann, Ben and Hiro.", sampleMessage()), "You know who got it",
+      "People press “Got it”, and you see their names. If somebody doesn’t answer, you know whom to look for."),
+    feature(helpPicture("alarm"), "An alarm when it can’t wait",
+      "It sounds out loud in the homes that have you in their circle. Only people in your own circle can set off yours. It does not reach 911."),
+    feature(sample("Two bulletins: the power is out on Oak Street, and there is safe drinking water at the community hall.", sampleBulletins()), "What is going on nearby",
+      "A bulletin says what, where and until when. It stays in sight, and is gone when it is over.", "How bulletins work", showAboutBulletins),
+    feature(helpPicture("street"), "Neighbours help each other",
+      "One house has a generator, next door needs water. Labels such as “I can help” make that easy to see."),
+    feature(make("div", { className: "sample flock" }, flockPicture("home")), "Ready, because you practised",
+      "Meshy reminds you now and then. One press sends a test to your circle, and you see who answers."),
+
+    ...(offline ? [] : [quiet("Setting up, and changing or removing something, is in Settings.")]))];
+}

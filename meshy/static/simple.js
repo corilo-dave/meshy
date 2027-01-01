@@ -63,9 +63,9 @@ const nameAndRadio = (p) => (p.name && p.radio_name && p.name !== p.radio_name ?
 
 const initialsOf = (name) => (name.match(/[\p{L}\p{N}]+/gu) ?? []).map((word) => [...word][0]).slice(0, 2).join("").toUpperCase() || "?";
 
-function badgeFor(kind, name, id) {
+function badgeFor(kind, name, id, people) {
   if (kind === "people" && pigeonsOn()) return pigeonFace(name, id);
-  if (kind === "groups") return groupFace(id);
+  if (kind === "groups") return groupFace(id, people);
   if (kind === "channels") return make("span", { className: "face hash", textContent: "#", ariaHidden: "true" });
   const tint = [...name].reduce((sum, letter) => sum + letter.codePointAt(0), 0) % 4;
   return make("span", { className: `face tint${tint}`, textContent: initialsOf(name), ariaHidden: "true" });
@@ -73,8 +73,8 @@ function badgeFor(kind, name, id) {
 
 /** A group is three small circles, so that nobody takes it for a person (the owner's wish). They
  *  are people who were heard in it, and empty as long as there are fewer. */
-function groupFace(id) {
-  const people = (circles.find((c) => c.id === id) ?? myNodes.find((node) => node.id === id))?.people ?? [];
+function groupFace(id, known) {
+  const people = known ?? (circles.find((c) => c.id === id) ?? myNodes.find((node) => node.id === id))?.people ?? [];
   const small = (p, i) => {
     if (!p) return make("i", { className: `tint${i + 1}` });
     return pigeonsOn() ? make("i", {}, pigeonHead(p.public_key?.slice(0, 16) ?? pigeonId(p.name))) : make("i", { className: `tint${i + 1}`, textContent: initialsOf(p.name).slice(0, 1) });

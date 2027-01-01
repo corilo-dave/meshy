@@ -471,12 +471,9 @@ addEventListener("hashchange", followAddress);
 const showAboutBulletins = () => openSheet("How bulletins work", $("about-bulletins").content.cloneNode(true));
 
 function primerParts() {
-  const primer = $("primer").content.cloneNode(true);
-  primer.querySelector(".watch").onclick = (event) => {
-    event.preventDefault();
-    watchSlides(guide?.walk ? "radio" : "primer");
-  };
-  return [primer, make("h3", { textContent: "Bulletins, which are Meshy’s own" }), $("about-bulletins").content.cloneNode(true)];
+  const covers = make("div", { className: "covers" }, slidesCover("cover-pigeons", "When the pigeons fly", "How a message gets through when phones and the internet are down", "/slides"));
+  covers.firstChild.onclick = () => watchSlides(guide?.walk ? "radio" : "primer"); // and back to here
+  return [covers, $("primer").content.cloneNode(true), reveal("Bulletins, which are Meshy’s own", $("about-bulletins").content.cloneNode(true))];
 }
 /** In the guide it is one more step, so the arrow leads back to where one was. */
 const showPrimer = () => (guide ? guideTo("primer") : openSheet("How MeshCore works", ...primerParts()));

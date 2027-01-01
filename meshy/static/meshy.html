@@ -28,9 +28,10 @@
   <button id="full" type="button" hidden>Full screen</button>
 </header>
 
-<main>
-<div id="stage"><div id="canvas">
-  <section id="slide-cover" class="honey" hidden>
+<main id="story" hidden></main>
+<main id="show">
+<div id="stage"><div id="canvas" class="canvas">
+  <section id="slide-cover" data-phone="960 130 920 900" class="honey" hidden>
     <svg aria-hidden="true" class="scene" viewBox="0 0 1920 1080"><path d="M0 800C300 740 700 860 1100 800C1450 750 1700 780 1920 730V1080H0Z" fill="#c9dac5"/><path d="M0 930C500 860 900 970 1920 870V1080H0Z" fill="#a9c6aa"/><circle cx="1400" cy="560" r="330" fill="none" stroke="#2f6b47" stroke-width="18" stroke-linecap="round" stroke-dasharray="1700 374" transform="rotate(-20 1400 560)"/><use href="#house-1" transform="translate(1130 850) scale(1.15)"/><use href="#house-3" transform="translate(1400 965) scale(1.15)"/><use href="#house-4" transform="translate(1680 850) scale(1.15)"/><use href="#tree" transform="translate(950 900) scale(0.9)"/></svg>
     <svg aria-hidden="true" class="scene" viewBox="0 0 1920 1080"><g class="glide"><use href="#pigeon" transform="translate(1290 215) scale(2.3 2.3)"/></g></svg>
     <div class="covertext"><h1>Meshy completes the circle</h1><p class="sub">What it adds to MeshCore, for families and neighbours</p><p class="tag">The companion to “When the pigeons fly”</p></div>
@@ -39,7 +40,7 @@
       <details><summary>If someone asks</summary><p>MeshCore is the system inside the two-way radios. Meshy is a free app that runs on a computer at home, beside your two-way radio.</p></details>
     </div>
   </section>
-  <section id="slide-questions" class="night" hidden>
+  <section id="slide-questions" data-phone="80 360 1000 560" class="night" hidden>
     <svg aria-hidden="true" class="scene" viewBox="0 0 1920 1080"><path d="M0 870C300 850 500 900 700 875C900 850 1000 855 1130 860C1400 870 1600 890 1920 865V1080H0Z" fill="#293830"/><use href="#house-5" transform="translate(960 930) scale(1.5)"/></svg>
     <div class="head"><h2>The pigeon can fly. Now what?</h2><p class="sub">The lights are out, and somebody at home picks up the two-way radio.</p></div>
     <p class="ask" data-at="150 400">How does this work?</p>
@@ -53,7 +54,7 @@
       <details><summary>If someone asks</summary><p>MeshCore has very good apps of its own, made for people who enjoy the technology. Meshy uses the same two-way radios and the same network, and people on either can write to each other.</p></details>
     </div>
   </section>
-  <section id="slide-easy" class="sage" hidden>
+  <section id="slide-easy" data-phone="100 320 1000 760" class="sage" hidden>
     <div class="head"><h2>Easy enough for everyone</h2><p class="sub">Meshy leads you through it once, one plain question at a time.</p></div>
     <div class="ways"><div class="way"><b>1</b><h3>Connect</h3><p>Plug in your two-way radio. Meshy finds it.</p></div><div class="way"><b>2</b><h3>Invite</h3><p>Family, friends and neighbours scan a code, or get a link.</p></div><div class="way"><b>3</b><h3>Choose</h3><p>Who should hear from you first?</p></div><div class="way"><b>4</b><h3>Practise</h3><p>Send a test, and see who answers.</p></div></div>
     <p class="band">Phones at home join over Wi-Fi. And a printed sheet leads anyone through it, even if they have never seen Meshy.</p>
@@ -62,7 +63,7 @@
       <details><summary>If someone asks</summary><p>Everyone you want to reach needs a two-way radio of their own. Those who live with you share yours. Putting MeshCore on a new one, and installing Meshy, needs the internet once.</p></details>
     </div>
   </section>
-  <section id="slide-circle" class="honey" hidden>
+  <section id="slide-circle" data-phone="900 90 980 980" class="honey" hidden>
     <div class="head"><h2>Your circle</h2><p class="sub">The people you think of first, together.</p></div>
     <div class="aside"><p>Your family. The neighbours on your street. Grandma, across town.</p><p>Groups or single people, <b>in any mix</b>. You choose them once.</p><p class="note">Everyone makes their own circle. Yours can hold people who have never met.</p></div>
     <svg aria-hidden="true" class="scene" viewBox="0 0 1920 1080"><path d="M1615 801A330 330 0 0 1 1165 801" fill="none" stroke="#a9bcae" stroke-width="10" stroke-linecap="round"/><path d="M1149 785A330 330 0 0 1 1149 335" fill="none" stroke="#a9bcae" stroke-width="10" stroke-linecap="round"/><path d="M1165 319A330 330 0 0 1 1615 319" fill="none" stroke="#a9bcae" stroke-width="10" stroke-linecap="round"/><path d="M1631 335A330 330 0 0 1 1631 785" fill="none" stroke="#a9bcae" stroke-width="10" stroke-linecap="round"/><circle cx="1390" cy="890" r="104" fill="#fbfbf8" stroke="#a9bcae" stroke-width="5"/><use href="#pigeon" transform="translate(1312 852) scale(1.2)"/><circle cx="1060" cy="560" r="104" fill="#fbfbf8" stroke="#a9bcae" stroke-width="5"/><use href="#house-1" transform="translate(1060 618) scale(0.66)"/><circle cx="1390" cy="230" r="104" fill="#fbfbf8" stroke="#a9bcae" stroke-width="5"/><use href="#house-3" transform="translate(1348 278) scale(0.42)"/><use href="#house-1" transform="translate(1432 278) scale(0.42)"/><circle cx="1720" cy="560" r="104" fill="#fbfbf8" stroke="#a9bcae" stroke-width="5"/><use href="#house-4" transform="translate(1720 618) scale(0.66)"/></svg>
@@ -72,7 +73,7 @@
       <details><summary>If someone asks</summary><p>A group is a chat that several people share. A circle is your own list of the groups and people to tell first. Nobody is told whom you chose. Meshy shows when somebody has you in their circle, once they practise with you or answer you.</p></details>
     </div>
   </section>
-  <section id="slide-one" class="honey" hidden>
+  <section id="slide-one" data-phone="100 350 820 520" class="honey" hidden>
     <div class="head"><h2>One message tells them all</h2><p class="sub">Pick a label, add a few words, and send it once.</p></div>
     <div class="note-card"><p class="to">To <b>your circle</b></p><div class="chips"><span class="ok2">I’m OK</span><span class="hlp">I need help</span><span class="can">I can help</span><span class="way2">On my way</span></div><p class="txt">At home, all three of us. Power is out.</p><p class="send">Send to your circle</p></div>
     <svg aria-hidden="true" class="scene" viewBox="0 0 1920 1080"><path d="M930 600Q1140 340 1400 330M930 640Q1160 600 1400 610M930 690Q1140 860 1400 890" fill="none" stroke="#2f6f9f" stroke-width="8" stroke-linecap="round" stroke-dasharray="2 22"/><use href="#house-1" transform="translate(1580 430) scale(0.95)"/><use href="#house-3" transform="translate(1510 725) scale(0.8)"/><use href="#house-2" transform="translate(1680 725) scale(0.8)"/><use href="#house-4" transform="translate(1580 1000) scale(0.95)"/></svg>
@@ -84,7 +85,7 @@
       <details><summary>If someone asks</summary><p>Meshy sends it to each group and each person, one after the other. Whoever uses another MeshCore app can read it too.</p></details>
     </div>
   </section>
-  <section id="slide-got" class="honey" hidden>
+  <section id="slide-got" data-phone="900 90 980 980" class="honey" hidden>
     <div class="head"><h2>The circle lights up</h2><p class="sub">You see who has your message, and who doesn’t yet.</p></div>
     <div class="aside"><p><b>Got it:</b> somebody has read it, and pressed the button.</p><p><b>Arrived:</b> it is on their two-way radio. Nobody may have read it yet.</p><p class="note">Oak Street is still dark? Now you know which door to knock on.</p></div>
     <svg aria-hidden="true" class="scene" viewBox="0 0 1920 1080"><path d="M1615 801A330 330 0 0 1 1165 801" fill="none" stroke="#2f6b47" stroke-width="20" stroke-linecap="round"/><path d="M1149 785A330 330 0 0 1 1149 335" fill="none" stroke="#2f6b47" stroke-width="20" stroke-linecap="round"/><path d="M1165 319A330 330 0 0 1 1615 319" fill="none" stroke="#a9bcae" stroke-width="10" stroke-linecap="round"/><path d="M1631 335A330 330 0 0 1 1631 785" fill="none" stroke="#2f6b47" stroke-width="20" stroke-linecap="round"/><circle cx="1390" cy="890" r="104" fill="#fbfbf8" stroke="#2f6b47" stroke-width="9"/><use href="#pigeon" transform="translate(1312 852) scale(1.2)"/><circle cx="1060" cy="560" r="104" fill="#fbfbf8" stroke="#2f6b47" stroke-width="9"/><use href="#house-1" transform="translate(1060 618) scale(0.66)"/><circle cx="1138" cy="486" r="32" fill="#2f6b47"/><path d="M1124 486l10 11 20-22" fill="none" stroke="#fbfbf8" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/><circle cx="1390" cy="230" r="104" fill="#fbfbf8" stroke="#a9bcae" stroke-width="5"/><use href="#house-3" transform="translate(1348 278) scale(0.42)"/><use href="#house-1" transform="translate(1432 278) scale(0.42)"/><circle cx="1720" cy="560" r="104" fill="#fbfbf8" stroke="#2f6b47" stroke-width="9"/><use href="#house-4" transform="translate(1720 618) scale(0.66)"/><circle cx="1798" cy="486" r="30" fill="#fbfbf8" stroke="#2f6b47" stroke-width="5"/><path d="M1798 470v30M1787 490l11 12 11-12" fill="none" stroke="#2f6b47" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></svg>
@@ -94,7 +95,7 @@
       <details><summary>If someone asks</summary><p>One “Got it” is enough to light up a group, and Meshy shows how many have pressed it. No answer doesn’t have to mean trouble: their two-way radio may be off, or out of reach.</p></details>
     </div>
   </section>
-  <section id="slide-alarm" class="night" hidden>
+  <section id="slide-alarm" data-phone="920 340 1000 700" class="night" hidden>
     <svg aria-hidden="true" class="scene" viewBox="0 0 1920 1080"><path d="M0 870C300 850 500 900 700 875C900 850 1000 855 1130 860C1400 870 1600 890 1920 865V1080H0Z" fill="#293830"/><circle cx="1420" cy="760" r="235" fill="none" stroke="#e0685c" stroke-width="12"/><circle cx="1420" cy="760" r="320" fill="none" stroke="#e0685c" stroke-width="9" opacity=".6"/><circle cx="1420" cy="760" r="405" fill="none" stroke="#e0685c" stroke-width="6" opacity=".3"/><use href="#house-1" transform="translate(1420 860) scale(1.3)"/></svg>
     <div class="head"><h2>When it can’t wait</h2><p class="sub">An alarm that wakes the people who count on each other.</p></div>
     <div class="aside dark"><p>Sound an alarm, and it rings out loud in the homes that have you in their circle.</p><p>Only people in your own circle can set off yours. <b>Never a stranger.</b></p><p class="note">It does not reach 911. If any phone works, call 911 first.</p></div>
@@ -103,7 +104,7 @@
       <details><summary>If someone asks</summary><p>The computer that runs Meshy makes the sound, so it has to be on, with its volume up. A phone only joins in while Meshy is open on it. An alarm is rare and serious, so it is a switch of its own.</p></details>
     </div>
   </section>
-  <section id="slide-bulletins" class="sage" hidden>
+  <section id="slide-bulletins" data-phone="1170 310 640 620" class="sage" hidden>
     <div class="head"><h2>What is going on out there?</h2><p class="sub">Bulletins turn scattered messages into one picture.</p></div>
     <svg aria-hidden="true" class="scene" viewBox="0 0 1920 1080"><defs><clipPath id="edge"><rect x="128" y="330" width="1010" height="640" rx="36"/></clipPath></defs><g clip-path="url(#edge)"><rect x="128" y="330" width="1010" height="640" fill="#f4eedd"/><path d="M128 330H620C560 430 400 440 330 520C270 590 200 600 128 610z" fill="#bcd8e4"/><path d="M840 720c90-60 220-50 300 0v250H780c-20-90 0-200 60-250z" fill="#cfe0c8"/><path d="M128 800L1138 560M470 330L700 970M900 330L760 970M128 690L560 970" fill="none" stroke="#fbfbf8" stroke-width="26"/></g><g transform="translate(420 690)"><path d="M0 0C-34-46-54-72-54-104a54 54 0 1 1 108 0C54-72 34-46 0 0z" fill="#c99a00" stroke="#fbfbf8" stroke-width="7"/><circle cy="-104" r="19" fill="#fbfbf8"/></g><g transform="translate(690 560)"><path d="M0 0C-34-46-54-72-54-104a54 54 0 1 1 108 0C54-72 34-46 0 0z" fill="#2487b8" stroke="#fbfbf8" stroke-width="7"/><circle cy="-104" r="19" fill="#fbfbf8"/></g><g transform="translate(930 850)"><path d="M0 0C-34-46-54-72-54-104a54 54 0 1 1 108 0C54-72 34-46 0 0z" fill="#7a5aa0" stroke="#fbfbf8" stroke-width="7"/><circle cy="-104" r="19" fill="#fbfbf8"/></g><g transform="translate(980 530)"><path d="M0 0C-34-46-54-72-54-104a54 54 0 1 1 108 0C54-72 34-46 0 0z" fill="#66727b" stroke="#fbfbf8" stroke-width="7"/><circle cy="-104" r="19" fill="#fbfbf8"/></g></svg>
     <div class="bulls"><div class="bull p1"><h3>Power is out</h3><p>Oak Street, since noon</p></div><div class="bull p2"><h3>Safe drinking water</h3><p>Community hall, until 8 pm</p></div><div class="bull p3"><h3>Warm place to sleep</h3><p>School gym, room for 40</p></div><div class="bull p4"><h3>Road closed</h3><p>Fallen tree on Mill Road</p></div></div>
@@ -112,7 +113,7 @@
       <details><summary>If someone asks</summary><p>Each bulletin is one short message. Meshy reads it and draws it, and other apps show it as a sentence. When something changes, you update it, and it disappears when it is over. They come from people like you, so Meshy always shows who said it.</p></details>
     </div>
   </section>
-  <section id="slide-have" class="honey" hidden>
+  <section id="slide-have" data-phone="60 360 960 640" class="honey" hidden>
     <svg aria-hidden="true" class="scene" viewBox="0 0 1920 1080"><path d="M0 760C200 720 400 640 590 640C760 640 820 560 1000 560C1150 560 1200 600 1330 600C1500 600 1700 700 1920 740V1080H0Z" fill="#c9dac5"/><path d="M0 870C300 850 500 900 700 875C900 850 1000 855 1130 860C1400 870 1600 890 1920 865V1080H0Z" fill="#a9c6aa"/><use href="#house-1" transform="translate(250 900) scale(1.15)"/><use href="#house-3" transform="translate(720 915) scale(1.15)"/><use href="#house-2" transform="translate(1200 905) scale(1.15)"/><use href="#house-4" transform="translate(1670 900) scale(1.15)"/></svg>
     <div class="head"><h2>What we have, and what we need</h2><p class="sub">A street full of people who can help each other.</p></div>
     <p class="ask have" data-at="90 480 340">We have a generator</p>
@@ -124,7 +125,7 @@
       <details><summary>If someone asks</summary><p>Today, this is a message to your group with a label such as “I can help” or “I need help”. Only tell strangers what you don’t mind everybody knowing: anyone can read an open channel.</p></details>
     </div>
   </section>
-  <section id="slide-practise" class="sage" hidden>
+  <section id="slide-practise" data-phone="100 340 980 420" class="sage" hidden>
     <div class="head"><h2>Ready, because you practised</h2><p class="sub">Set it up once. Try it now and then.</p></div>
     <div class="list"><div class="it"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m7.5 12.5 3 3 6-6.5"/></svg><p>Meshy reminds you, once a month</p></div><div class="it"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m7.5 12.5 3 3 6-6.5"/></svg><p>One press sends a test to your circle</p></div><div class="it"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m7.5 12.5 3 3 6-6.5"/></svg><p>You see who answered, and who didn’t</p></div><div class="it"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m7.5 12.5 3 3 6-6.5"/></svg><p>It checks your equipment, too</p></div></div>
     <svg aria-hidden="true" class="scene" viewBox="0 0 1920 1080"><path d="M900 1080C1050 960 1250 930 1450 940C1650 950 1800 930 1920 890V1080z" fill="#a9c6aa"/><path d="M1080 640q400 40 840-10" fill="none" stroke="#7d8a84" stroke-width="7"/><use href="#pigeon" transform="translate(1130 565) scale(0.9)"/><use href="#pigeon" transform="translate(1310 573) scale(0.9)"/><use href="#tree" transform="translate(1720 1000) scale(1.2)"/><use href="#loft" transform="translate(1330 1000) scale(0.95)"/></svg>
@@ -135,7 +136,7 @@
       <details><summary>If someone asks</summary><p>The reminder comes once a month, unless you choose something else. A practice is marked TEST, so nobody worries, and it never sounds an alarm.</p></details>
     </div>
   </section>
-  <section id="slide-next" class="honey" hidden>
+  <section id="slide-next" data-phone="100 250 1000 830" class="honey" hidden>
     <div class="head"><h2>Where we want to go</h2><p class="sub">Meshy as your family’s hub for being prepared.</p></div>
     <p class="pill soon" data-at="128 330">Ideas for later. Not in Meshy yet.</p>
     <div class="ways three"><div class="way later"><h3>Checklists</h3><p>What to do before a storm, an earthquake or a long power cut.</p></div><div class="way later"><h3>Your emergency kit</h3><p>What’s in it, and a reminder when the water, food or batteries need changing.</p></div><div class="way later"><h3>Have and need</h3><p>The moment something happens, your people see what each home has, and what it needs.</p></div></div>
@@ -144,7 +145,7 @@
       <details><summary>If someone asks</summary><p>What the slides before this one show is there today. These are plans without a date, and they may change.</p></details>
     </div>
   </section>
-  <section id="slide-complete" class="night" hidden>
+  <section id="slide-complete" data-phone="900 90 980 980" class="night" hidden>
     <svg aria-hidden="true" class="scene" viewBox="0 0 1920 1080"><circle cx="1390" cy="540" r="330" fill="none" stroke="#f0c25a" stroke-width="80" opacity=".08"/></svg>
     <div class="covertext last"><h2>MeshCore gets us most of the way.</h2><h2 class="gold">Meshy completes the circle.</h2><p class="sub">Two two-way radios, Meshy, and somebody you care about. That is enough to begin.</p></div>
     <svg aria-hidden="true" class="scene" viewBox="0 0 1920 1080"><path d="M1615 781A330 330 0 0 1 1165 781" fill="none" stroke="#2f6b47" stroke-width="20" stroke-linecap="round"/><path d="M1149 765A330 330 0 0 1 1149 315" fill="none" stroke="#2f6b47" stroke-width="20" stroke-linecap="round"/><path d="M1165 299A330 330 0 0 1 1615 299" fill="none" stroke="#2f6b47" stroke-width="20" stroke-linecap="round"/><path d="M1631 315A330 330 0 0 1 1631 765" fill="none" stroke="#2f6b47" stroke-width="20" stroke-linecap="round"/><circle cx="1390" cy="870" r="104" fill="#fbfbf8" stroke="#2f6b47" stroke-width="9"/><use href="#pigeon" transform="translate(1312 832) scale(1.2)"/><circle cx="1060" cy="540" r="104" fill="#fbfbf8" stroke="#2f6b47" stroke-width="9"/><use href="#house-1" transform="translate(1060 598) scale(0.66)"/><circle cx="1138" cy="466" r="32" fill="#2f6b47"/><path d="M1124 466l10 11 20-22" fill="none" stroke="#fbfbf8" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/><circle cx="1390" cy="210" r="104" fill="#fbfbf8" stroke="#2f6b47" stroke-width="9"/><use href="#house-3" transform="translate(1348 258) scale(0.42)"/><use href="#house-1" transform="translate(1432 258) scale(0.42)"/><circle cx="1468" cy="136" r="32" fill="#2f6b47"/><path d="M1454 136l10 11 20-22" fill="none" stroke="#fbfbf8" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/><circle cx="1720" cy="540" r="104" fill="#fbfbf8" stroke="#2f6b47" stroke-width="9"/><use href="#house-4" transform="translate(1720 598) scale(0.66)"/><circle cx="1798" cy="466" r="32" fill="#2f6b47"/><path d="M1784 466l10 11 20-22" fill="none" stroke="#fbfbf8" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></svg>

@@ -57,6 +57,7 @@ async function keepCopy() {
 async function keepPages() {
   if (keeping || localStorage.getItem("kept pages") === PAGE_VERSION) return;
   keeping = true;
+  for (const name of HELP_PICTURES) helpPicture(name).loading = "eager";
   for (const page of ["/slides", "/meshy"]) {
     const frame = make("iframe", { src: page, tabIndex: -1, className: "kept-page" });
     frame.ariaHidden = "true";
@@ -142,17 +143,16 @@ function askCopy(method, path) {
   throw new Error(OFFLINE_WORDS);
 }
 
+/** What one may need at once, and the way to all the rest, which is the same as with the computer. */
 const offlineHelp = () => [
   make("div", {},
     choice("Reach the computer again", "What to look at first", () => showGuide("unreachable")),
     choice("The power is out", "What to switch off, and what to keep", () => showGuide("powerOut")),
     choice("Use the radio with this phone", "If the computer doesn’t work at all", () => showGuide("withoutPC")),
-    choice("What are MeshCore and Meshy?", "Two-way radios, messages and your circle, in plain words", showPrimer),
-    choice("How circles work", "Who hears you, whose alarm sounds, and who got it", showCircleHelp)),
-  make("h3", { textContent: "To watch, in a few minutes" }),
-  make("div", {},
-    choice("When the pigeons fly", "How messages travel by two-way radio", () => openSlides("/slides")),
-    choice("Meshy completes the circle", "What Meshy does for families and neighbours", () => openSlides("/meshy")))];
+    choice("All about Meshy", "How it works, and what it does for you", () => showGuide("start"))),
+  make("div", { className: "covers" },
+    slidesCover("cover-pigeons", "When the pigeons fly", "How a message gets through when phones and the internet are down", "/slides"),
+    slidesCover("cover-circle", "Meshy completes the circle", "What Meshy does for your family and your neighbours", "/meshy"))];
 
 function drawOffline() {
   const box = $("offline-box");

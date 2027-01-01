@@ -67,7 +67,62 @@ $("stage").addEventListener("touchend", (event) => {
 }, { passive: true });
 $("stage").onclick = () => { if (document.fullscreenElement) show(at + 1); };
 
+// On a phone held upright, a slide is too small to read. There it is a story to scroll through.
+const upright = matchMedia("(max-width: 47.99rem) and (orientation: portrait)");
+
+function tellStory() {
+  const element = (tag, className, ...children) => {
+    const made = document.createElement(tag);
+    made.className = className;
+    made.append(...children);
+    return made;
+  };
+  const windows = [];
+  const panels = slides.map((slide) => {
+    const titles = [...slide.querySelectorAll(".covertext :is(h1, h2), .head h2")]; // the last slide has two
+    const sub = slide.querySelector(".covertext .sub, .head .sub");
+    const inside = slide.cloneNode(true);
+    inside.hidden = false;
+    inside.removeAttribute("id");
+    inside.querySelector(".words").remove();
+    const part = element("div", "window", element("div", "canvas", inside));
+    part.ariaHidden = "true"; // the words say it
+    windows.push([part, slide.dataset.phone.split(" ").map(Number)]);
+    const words = slide.querySelector(".words");
+    const more = element("details", "", element("summary", "", "Tell me more"), ...[...words.querySelectorAll("p")].map((p) => p.cloneNode(true)));
+    const no911 = slide.querySelector(".n911");
+    return element("article", `panel ${slide.className}`, ...titles.map((one) => one.cloneNode(true)), ...(sub ? [sub.cloneNode(true)] : []), part, ...(no911 ? [no911.cloneNode(true)] : []), more);
+  });
+  const end = (words, first, address) => {
+    const button = element("button", first ? "first" : "", words);
+    button.onclick = () => (location.href = address);
+    return button;
+  };
+  $("story").append(...panels, element("div", "story-end", ...(onward ? [end(onwardWords, true, onward), end(settingUp ? "Set up my two-way radio" : "Back to Meshy", false, "/")] : [end(settingUp ? "Set up my two-way radio" : "Back to Meshy", true, "/")])));
+  const size = () => {
+    for (const [part, [x, y, width, height]] of windows) {
+      const scale = $("story").clientWidth / width;
+      part.style.height = `${height * scale}px`;
+      part.firstChild.style.transform = `scale(${scale}) translate(${-x}px, ${-y}px)`;
+    }
+  };
+  new ResizeObserver(size).observe($("story"));
+  const seen = new IntersectionObserver((all) => all.forEach((one) => one.isIntersecting && one.target.classList.add("seen")), { threshold: 0.3 });
+  for (const [part] of windows) seen.observe(part);
+  const read = () => document.body.style.setProperty("--read", Math.min(1, scrollY / Math.max(1, document.documentElement.scrollHeight - innerHeight)));
+  addEventListener("scroll", read, { passive: true });
+}
+
+function choose() {
+  const scrolls = upright.matches;
+  if (scrolls && !$("story").children.length) tellStory();
+  document.body.classList.toggle("scrolls", scrolls);
+  $("story").hidden = !scrolls;
+  if (scrolls) return;
+  fromAddress();
+  fit();
+}
 new ResizeObserver(fit).observe($("stage"));
-addEventListener("hashchange", fromAddress);
-fromAddress();
-fit();
+addEventListener("hashchange", () => upright.matches || fromAddress());
+upright.addEventListener("change", choose);
+choose();

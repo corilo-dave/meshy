@@ -212,6 +212,55 @@
 .checks button { flex: none; }
 .count { font-weight: 600; }
 
+/* The Help page (help.js) */
+#guide-body > .guide:has(> .help-page) { max-width: 52rem; container-type: inline-size; }
+.help-page { display: grid; gap: 1.1rem; }
+.help-page h2 { margin: 1.4rem 0 0; font: 700 1.5rem/1.15 var(--label); }
+#guide-body .help-page h3 { font: 700 1.3rem/1.2 var(--label); }
+.help-page img { display: block; width: 100%; height: auto; }
+.promise { display: grid; gap: .9rem; padding: 1.4rem 1.2rem; border-radius: var(--round-large); background: var(--sky); }
+.help-page .promise h2 { margin: 0; font-size: 1.7rem; text-wrap: balance; }
+.promise ul { display: grid; gap: .5rem; margin: 0; padding: 0; list-style: none; font-weight: 600; }
+.promise li { display: flex; align-items: center; gap: .7rem; }
+.promise li svg { flex: none; width: 1.3rem; height: 1.3rem; stroke: var(--good); stroke-width: 3; }
+.promise p { margin: 0; color: var(--quiet); }
+.covers { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: 1rem; }
+.cover { display: grid; align-content: start; min-height: 0; padding: 0; overflow: hidden; border: 1.5px solid var(--line); border-radius: var(--round-large); background: var(--panel); text-align: left; container-type: inline-size; }
+.cover-art { position: relative; display: block; aspect-ratio: 16 / 9; background: #fdf1d6; }
+.cover-art img { display: block; width: 100%; height: 100%; }
+/* On the drawing, which is light in both colours */
+.cover-art b { position: absolute; left: 7%; top: 11%; width: 42%; color: #25332c; font: 700 8.2cqw/1.06 var(--label); }
+.cover-art i { position: absolute; left: 7%; bottom: 9%; display: grid; place-items: center; width: 2.6rem; height: 2.6rem; border-radius: 50%; background: #33614a; }
+.cover-art i svg { width: 1.3rem; height: 1.3rem; stroke: none; fill: #fbfbf8; }
+.cover small { padding: .7rem 1rem .8rem; color: var(--quiet); font-size: .9375rem; font-weight: 400; line-height: 1.35; }
+.two-things { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: 1rem; }
+.two-things section, .the-way, .highlight { overflow: hidden; border: 1.5px solid var(--line); border-radius: var(--round-large); background: var(--panel); }
+.two-things section { display: grid; align-content: start; gap: .4rem; padding-bottom: 1rem; }
+.two-things img { aspect-ratio: 8 / 5; object-fit: cover; }
+.two-things :is(h3, p) { margin: 0; padding: 0 1rem; }
+.two-things h3 { padding-top: .5rem; }
+.the-way { margin: 0; }
+.the-way figcaption { padding: .7rem 1rem .8rem; color: var(--quiet); font-size: .9375rem; }
+.highlight { display: grid; align-items: center; }
+.highlight > div:last-child { display: grid; justify-items: start; gap: .4rem; padding: 1rem 1.1rem; }
+.highlight p { margin: 0; }
+.highlight .plain { padding: 0; }
+.sample { display: grid; place-items: center; align-self: stretch; padding: 1.4rem 1rem; background: var(--raised); }
+.sample > div { width: 100%; max-width: 19rem; }
+.sample > div:has(.circle) { max-width: 16rem; padding: 2.2rem 0 1.4rem; }
+.sample.flock svg { width: 100%; max-width: 17rem; stroke: none; }
+.sample-chat { display: grid; justify-items: end; gap: .35rem; }
+.sample-chat .got { display: inline-flex; align-items: center; gap: .3rem; font-size: .875rem; }
+.sample-chat .got svg { flex: none; width: 1rem; height: 1rem; }
+.sample-lines { display: grid; gap: .5rem; }
+.sample-lines span { white-space: normal; }
+@container (min-width: 38rem) {
+  .highlight { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); }
+  .highlight:nth-of-type(even) > :first-child { order: 2; }
+  .highlight > img { height: 100%; min-height: 11rem; object-fit: cover; }
+  .highlight > div:last-child { padding: 1.4rem 1.6rem; }
+}
+
 /* Without the computer (offline.js): what needs it is gone */
 .kept-page { position: fixed; left: -2000px; top: 0; width: 800px; height: 600px; border: 0; visibility: hidden; }
 .offline :is(#plain-urgent, #plain-invites, #plain-news, #plain-rows, #plain-foot, #plain-two, #side-list, #side-equipment, #finder, #home-news, #home-body, #overview-state, #tell-box, #change-circle, #map, .write-tools, .ask-card, .me-row, .equipment-card, .sky-button, .last-told + .quiet) { display: none !important; }

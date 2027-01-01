@@ -215,6 +215,9 @@ def test_slideshow(client, site, address, file, count):
     # The content security policy would drop a style in the page without a word.
     assert not re.search(r"\sstyle=|<style", page)
     slides = re.findall(r"<section .*?</section>", page, re.S)
+    # On a phone, each shows only a part of its drawing (slides.js).
+    parts = re.findall(r'<section [^>]*data-phone="(\d+ \d+ \d+ \d+)"', page)
+    assert len(parts) == count
     assert len(slides) == count and all('<div class="words">' in slide for slide in slides)
     # For many people, a radio only plays music (the owner's wish).
     words = re.sub(r"<[^>]*>", "", page.split("</header>")[1])
@@ -329,3 +332,17 @@ def test_the_neighbourhood_is_that_of_the_home(client_factory):
         place = client.get("/api/state").json()["place"]
         assert place == {"hood": "Mount Pleasant east", "city": "V" * 30}
         assert client.put("/api/plan/hello", json={"marked": True}).status_code == 204
+
+
+def test_no_two_files_of_the_page_use_the_same_name():
+    """They share one space for names, and a second one of the same name stops its whole file."""
+    page = (STATIC / "index.html").read_text(encoding="utf-8")
+    seen = {}
+    for file in re.findall(r'<script src="/static/([\w.]+)"', page):
+        script = (STATIC / file).read_text(encoding="utf-8")
+        names = re.findall(r"^(?:async )?(?:const|let|function\*?|class) ([\w$]+)", script, re.M)
+        for several in re.findall(r"^(?:const|let) [\[{]([^=]*)[\]}] =", script, re.M):
+            names += re.findall(r"[\w$]+", several)
+        for name in names:
+            assert name not in seen, f"{name} is in {seen.get(name)} and in {file}"
+            seen[name] = file
