@@ -90,7 +90,7 @@ stop it. On Mac or Linux, use `.venv/bin/` in place of `.venv\Scripts\`.
 **The first page of *Basic*** starts with two cards, *Me* and *My circle*. Below them are bulletins, your groups, people and channels, each with a small button to
 add or remove some. At the bottom are *Settings*, which also has setup, and *Help*, which shows in pictures what Meshy is for and how it works. *The night the lights went out* tells it in a minute, and two slideshows tell more. On a phone, they are stories to scroll through.
 
-**Pigeons.** In *Basic*, everyone is a pigeon of their own, with other feathers, crest and eyes. Point at one with the mouse for the initial. That is only for fun, only on your
+**Pigeons.** In *Basic*, everyone is a pigeon of their own, with other feathers, crest and eyes. Point at one with the mouse, and it nods. That is only for fun, only on your
 device, and never sent. Press yours under *Me* for another one. Those you tried stay beside it until you close the page, so you can go back. *Settings* has *Pigeons* or *Initials*.
 
 **My circle.** Your circle is your own list of the groups and people to tell first, in any mix. A group is shared by everyone in it; a circle is yours, and nobody is told whom you chose. Choose it once, and practise with it now and then: that is all it takes

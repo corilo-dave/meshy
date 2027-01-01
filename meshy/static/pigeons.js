@@ -1,7 +1,7 @@
 "use strict";
 
 // A pigeon for every person, on the basic screen: feathers, crest and eyes, made up from who they
-// are (the owner's idea). Their initial shows under the mouse. Only for fun and only on this device: nothing of
+// are (the owner's idea). Only for fun and only on this device: nothing of
 // it is ever sent. Loaded before app.js, which provides the helpers used here.
 
 const pigeonsOn = () => !ADVANCED && localStorage.getItem("pigeons") !== "off";
@@ -93,7 +93,7 @@ function pigeonHead(id, turn = turnOf(id)) {
 }
 
 function pigeonFace(name, id = pigeonId(name)) {
-  return make("span", { className: "face bird", ariaHidden: "true", data: { initial: initialsOf(name).slice(0, 1) } }, pigeonHead(id));
+  return make("span", { className: "face bird", ariaHidden: "true" }, pigeonHead(id));
 }
 
 const MOST_TRIED = 8;
@@ -101,11 +101,13 @@ const MOST_TRIED = 8;
 const triedFor = (id) => JSON.parse(sessionStorage.getItem(`tried pigeons ${id}`) ?? "[]");
 
 /** The pigeon of oneself or of a person. Pressing it brings another one, and the ones before wait
- *  beside it, to go back to (the owner's wish: no words about it). With a field for the name, its
- *  initial is the one that is being typed. */
-function pigeonCard(id, name, input) {
-  if (!pigeonsOn()) return [];
-  const box = make("div", { className: "my-pigeon" });
+ *  beside it, to go back to (the owner's wish: no words about it). `beside` is what goes next to it,
+ *  such as the name. */
+function pigeonCard(id, name, ...beside) {
+  if (!pigeonsOn()) return beside;
+  let head = make("span");
+  const row = make("div", { className: "tried", role: "group", ariaLabel: "Pigeons you tried" });
+  const box = make("div", { className: "my-pigeon" }, head, make("div", {}, ...beside, row));
   const wear = (turn) => {
     nests[id] = turn;
     localStorage.setItem("pigeons of people", JSON.stringify(nests));
@@ -123,14 +125,15 @@ function pigeonCard(id, name, input) {
       const all = [...new Set([...(tried.length ? tried : [now_]), nests[id]])];
       if (all.length > MOST_TRIED) all.splice(1, all.length - MOST_TRIED); // the first one always stays
       sessionStorage.setItem(`tried pigeons ${id}`, JSON.stringify(all));
-    }) }, pigeonFace(input?.value.trim() || name || "Me", id), make("i", { ariaHidden: "true" }, lineIcon("M19.5 12a7.5 7.5 0 1 1-2.3-5.4M19.5 3.5v4.5h-4.5")));
+    }) }, pigeonFace(name, id), make("i", { ariaHidden: "true" }, lineIcon("M19.5 12a7.5 7.5 0 1 1-2.3-5.4M19.5 3.5v4.5h-4.5")));
     const before = tried.map((turn, i) => make("button", { type: "button", ariaPressed: String(turn === now_), ariaLabel: `Pigeon ${i + 1} of ${tried.length}`, title: turn === now_ ? "This one" : "Take this one again", data: { focus: `pigeon ${turn}` }, onclick: change(() => wear(turn)) }, make("span", { className: "face bird" }, pigeonHead(id, turn))));
     const focused = focusedIn(box);
-    box.replaceChildren(another, ...(before.length ? [make("div", { className: "tried", role: "group", ariaLabel: "Pigeons you tried" }, ...before)] : []));
+    head.replaceWith((head = another));
+    row.replaceChildren(...before); // what is beside it keeps its words and its focus
+    row.hidden = !before.length;
     refocus(box, focused);
   };
   fill();
-  input?.addEventListener("input", fill);
   return [box];
 }
-const myPigeon = (input) => pigeonCard("me", myName(), input);
+const myPigeon = (...beside) => pigeonCard("me", myName() || "Me", ...beside);

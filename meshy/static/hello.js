@@ -19,9 +19,10 @@ function placeFields() {
   const hood = field("Your neighbourhood", { value: state.place.hood, maxLength: 30, autocapitalize: "words" });
   const city = field("Your city or town", { value: state.place.city, maxLength: 30, autocapitalize: "words" });
   const save = async () => {
-    if (hood.input.value === state.place.hood && city.input.value === state.place.city) return;
-    await api("PUT", "/place", { hood: hood.input.value, city: city.input.value });
-    state.place = { hood: hood.input.value.trim(), city: city.input.value.trim() };
+    const wanted = { hood: hood.input.value.trim(), city: city.input.value.trim() }; // now: one may type on meanwhile
+    if (wanted.hood === state.place.hood && wanted.city === state.place.city) return;
+    await api("PUT", "/place", wanted);
+    state.place = wanted;
   };
   return { hood, city, save };
 }

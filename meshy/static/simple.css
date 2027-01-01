@@ -507,18 +507,22 @@
 /* A pigeon for each person (pigeons.js). Under the mouse, its initial glows on a pane of glass. */
 .face.bird { position: relative; overflow: hidden; background: var(--sky); }
 .face.bird svg { width: 86%; height: 86%; margin-top: 14%; stroke: none; }
-.face.bird::after { content: attr(data-initial); position: absolute; inset: 0; display: grid; place-items: center; border-radius: 50%; background: rgb(23 33 28 / .55); color: #fff; font: 800 1.25em/1 var(--label); text-shadow: 0 0 .25em #fff, 0 0 .7em #ffd98a, 0 0 1.1em #ffb84d; opacity: 0; transition: opacity .15s; }
-@media (hover: hover) { .face.bird:hover::after, :is(button, li):hover > .face.bird::after { opacity: 1; } }
-button:focus-visible > .face.bird::after { opacity: 1; }
+/* Under the mouse it looks up and nods. For whoever asked for less movement, it sits still. */
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .face.bird svg, .face.many svg { transform-origin: 50% 90%; }
+  button:hover > .face.bird svg, button:hover > .face.many svg { animation: nod .75s ease-in-out; }
+}
+@keyframes nod { 20% { transform: translateY(-6%) rotate(-9deg); } 45% { transform: translateY(2%) rotate(7deg); } 70% { transform: translateY(-3%) rotate(-4deg); } }
 .point.waits .face.bird svg { opacity: .55; }
-.my-pigeon { display: flex; align-items: center; gap: 1rem 1.2rem; padding: .3rem 0; }
+.my-pigeon { display: flex; align-items: flex-start; gap: 1.2rem; }
+.my-pigeon > div { flex: 1; display: grid; gap: .6rem; min-width: 0; }
+.about-me { display: grid; gap: 1rem; }
 .another { position: relative; flex: none; min-height: 0; padding: 0; border-radius: 50%; }
 .another .face { width: 5.5rem; height: 5.5rem; font-size: 2rem; }
-#app .my-pigeon .face.bird::after { display: none; } /* here one presses it, and the name is right below */
 .another i { position: absolute; right: -.1rem; bottom: -.1rem; display: grid; place-items: center; width: 1.9rem; height: 1.9rem; border: 1.5px solid var(--edge); border-radius: 50%; background: var(--panel); color: var(--accent); }
 .another i svg { width: 1.05rem; height: 1.05rem; stroke-width: 2.2; }
 @media (hover: hover) { .another i { opacity: 0; transition: opacity .15s; } .another:is(:hover, :focus-visible) i { opacity: 1; } } /* a phone has no hover, so there it is always in sight */
-.tried { display: flex; flex-wrap: wrap; gap: .3rem; }
+.tried:not([hidden]) { display: flex; flex-wrap: wrap; gap: .3rem; }
 .tried button { min-height: 0; padding: .15rem; border: 2px solid transparent; border-radius: 50%; opacity: .7; }
 .tried button:hover { opacity: 1; }
 .tried [aria-pressed=true] { border-color: var(--accent); opacity: 1; }
@@ -567,7 +571,6 @@ li:has(> .circle-mark) { position: relative; }
 /* Me: what Meshy keeps, and what is on the radio, with its small map (me.js, placemap.js) */
 .me-part { display: grid; gap: .7rem; padding: 1rem; border: 1px solid var(--line); border-radius: var(--round-large); background: var(--panel); }
 .me-part h3 { margin: 0; font: 700 1.25rem/1.2 var(--label); }
-.me-part h4 { margin: .5rem 0 0; font-size: 1rem; }
 .me-part dl { margin: 0; }
 .place-map { position: relative; overflow: hidden; height: 15rem; border: 1px solid var(--line); border-radius: var(--round); background: var(--sky); }
 .place-map > :is(canvas, .small-streets) { position: absolute; inset: 0; width: 100%; height: 100%; }

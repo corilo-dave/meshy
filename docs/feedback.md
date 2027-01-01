@@ -79,6 +79,13 @@ The owner’s own words, from trying preview 138, summed up by the coding agent.
     - **Status:** done
     - **Reply:** Press the pigeon for another one. Up to eight that one tried wait beside it, and the one from the beginning always stays. The icon shows under the mouse, and always on a phone, which has no mouse. The same on the page of a person.
 
+10. The page *Me* is simpler: “My name” beside the pigeon, no group *In Meshy*, and only what is on the radio has to be confirmed.
+    - **Status:** done
+    - **Reply:** The name, neighbourhood and city are saved as soon as one leaves the field. *On the radio* keeps its one button. Coordinates, key and region are behind *More*. The page of a person has the name beside the pigeon, too.
+11. No initial on the pigeon under the mouse, or something more playful.
+    - **Status:** done
+    - **Reply:** It looks up and nods. Not for whoever set their device to less movement.
+
 ## 1 January 2027: “Mom” in the slideshows
 
 Written by Claude. The owner decided this while planning a film from the story slideshow. These files are yours to
