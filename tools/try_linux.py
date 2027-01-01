@@ -140,8 +140,9 @@ def main() -> None:
     (home / "config.toml").write_text(mine)
     print(subprocess.run([home / "install.sh"], check=True, capture_output=True, text=True).stdout)
     until("it runs", lambda: running() == "2027.01.01-1")
-    owner = run("ps", "-o", "user=", "-C", "python3").split()
-    assert "root" not in owner, owner
+    main_one = run("systemctl", "show", "-p", "MainPID", "--value", "meshy").strip()
+    owner = run("ps", "-o", "user=", "-p", main_one).split()
+    assert owner and owner != ["root"], owner
     ask("POST", "/api/login", {"code": CODE})
     ask("PUT", "/api/area", {"name": "Kept", "lat": 1, "lon": 2})
     until("it can update itself", lambda: ask("GET", "/api/state")["update"]["can"])

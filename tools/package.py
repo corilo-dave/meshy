@@ -13,6 +13,7 @@ import io
 import os
 import platform
 import shutil
+import struct
 import subprocess
 import sys
 import tarfile
@@ -63,6 +64,16 @@ def add_python(folder: Path) -> None:
     subprocess.run([*pip, "-r", str(ROOT / "requirements.txt")], check=True)
 
 
+def add_icon(folder: Path) -> None:
+    """For the shortcut. An .ico file is a short header and then, since Windows Vista, a PNG."""
+    picture = (ROOT / "meshy" / "static" / "icon.png").read_bytes()
+    width, height = struct.unpack(">II", picture[16:24])
+    sizes = (width % 256, height % 256)  # 0 means 256
+    header = struct.pack("<HHH", 0, 1, 1)
+    header += struct.pack("<BBBBHHII", *sizes, 0, 0, 1, 32, len(picture), 22)
+    (folder / "meshy.ico").write_bytes(header + picture)
+
+
 def add_linux_python(folder: Path) -> None:
     """One that runs from any folder, with what Meshy needs inside. It comes from the project that
     also supplies the Python of uv, because python.org has none for Linux."""
@@ -106,6 +117,7 @@ def main() -> None:
     (folder / "meshy" / "VERSION.txt").write_text(name + "\n", "utf-8")
     if windows:
         add_python(folder / "python")
+        add_icon(folder)
         print(shutil.make_archive(str(BUILD / "Meshy-Windows"), "zip", BUILD, "Meshy"))
         return
     add_linux_python(folder / "python")
