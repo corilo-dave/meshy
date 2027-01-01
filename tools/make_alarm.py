@@ -2,8 +2,8 @@
 
 Three slow, rising calls, each a little louder than the last, then a pause, so that it can
 repeat. Every call swells and fades: that is heard as well as a hard beep, but does not startle.
-It starts with a moment of silence: a phone only plays it later if a tap has played a little of
-it before.
+A phone only plays it later if a tap has played something before. That is silence.wav, a second of
+nothing: when it was the start of this file, a slow phone let some of the alarm out.
 """
 
 import math

@@ -466,6 +466,10 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
     def alarm() -> Response:
         return FileResponse(alerts.SOUND, media_type="audio/wav")  # iPhones ask for parts
 
+    @app.get("/silence.wav")
+    def silence() -> Response:
+        return FileResponse(alerts.SOUND.with_name("silence.wav"), media_type="audio/wav")
+
     @app.get("/card")
     def card_page(request: Request) -> Response:
         return pages.answer("card.html", request)
