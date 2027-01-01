@@ -1,5 +1,7 @@
 # Meshy
 
+**New here? [See what it is for, in pictures and a short film](https://corilo-dave.github.io/meshy/).** That page is also the one to share.
+
 An app for keeping in touch when phones and the internet are down. It uses a
 [MeshCore](https://github.com/meshcore-dev/MeshCore) two-way radio (a transceiver), which
 sends and receives short text messages with no network. Meshy runs on a PC beside the
