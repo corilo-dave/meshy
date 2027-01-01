@@ -130,7 +130,7 @@ second radio. What is on that radio already stays. *Check everything* tells you 
 **Whoever has the file can write as you and read your groups**, so keep it on a USB stick with your papers. Messages are
 not in it. The file has the shape that other projects describe for the MeshCore app's own, but that app itself was not tried.
 
-**A photo of each radio and repeater** helps anyone at home to recognise it. Meshy asks for one when you add a radio or log in
+**A photo of each radio and repeater** helps anyone at home to recognise it. Meshy offers it on the page of a radio, with the printed sheet, and when you log in
 to a repeater. Press the round picture on its card, in *My equipment* (*Advanced*) or, for
 radios, in *Settings*, your radio (*Basic*). Move and zoom the photo until it fits the circle. On a phone you can take it right there. Photos are made smaller, and lose what a phone
 hides in them, such as the place. They stay in `data` on your PC, and are never sent over the mesh. A new radio that takes

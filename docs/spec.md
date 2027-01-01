@@ -43,7 +43,7 @@ Emergency preparedness. Most people will open it rarely, and only when other com
 - **Every page has a way back.** A page that opens from another keeps it below (`stackSheet`), and the arrow and the phone’s back gesture lead there; the cross closes them all. After a form, one is back where it began, and not in the form. A guide that begins on such a page leads back to it (`from`).
 - **Cards of one’s equipment** all have one shape: the round photo, the name and how it is, and one button. A radio’s colour is changed by pressing its coloured edge. What is about the active radio, such as *Announce my radio*, is with its figures.
 - **No boxes on top of the page** (the owner’s wish, 31 December 2026). `openSheet` shows a page in the place of a chat, with the lists still beside it, and the phone’s back gesture closes it. Only the alarm is a box, because it has to interrupt.
-- *Set up and share* (`plan` in `guide.js`): what is done once. The household’s plan in seven parts (`PLAN`), then bringing others in: neighbours, repeaters, rooms. What is done shows by itself (`isDone`); only phones and paper are marked by a press, and kept on the PC for all devices (`/api/plan`). The first four parts are walked through in one go.
+- *Set up and share* (`plan` in `guide.js`): what is done once. The nest with its eggs (`NEST`, `MORE_EGGS`; see below), then bringing others in: neighbours, repeaters, rooms. What is done shows by itself (`isDone`); only phones and paper are marked by a press, and kept on the PC for all devices (`/api/plan`). The first four parts are walked through in one go.
 - *Settings*: only how Meshy behaves. Nothing that is done once, and no way to a list.
 - *Set up* on a radio: all about that radio, also its backup.
 - *My equipment*: radios. One’s own, how the active one is doing (five figures and the charts; the five for experts below the charts), and one list of all repeaters, rooms and sensors with one button to add any of them.
@@ -74,6 +74,17 @@ Emergency preparedness. Most people will open it rarely, and only when other com
 **Your area and maps** (`area.js`, `world.js`, `maps.py`; the owner’s wish, 1 January 2027). Three things, each of which works without the next: (1) an outline of the whole world with its towns, which comes with Meshy; (2) the area, which is a town near the home. It is kept in Meshy and is **not** the place of the radio, which others can see; (3) a map with streets, downloaded once. Nothing in an emergency waits for any of it, and the town can be left out when setting up. A map with streets is not offered there, but on the map and in *Settings*.
 
 The maps with streets are **ready made and on our own GitHub release `maps`**, one for each area (`tools/map_packs.py`). Protomaps allows copies and asks apps not to use its server, so Meshy never does. **The list begins small and grows when somebody asks** (the owner’s idea, 1 January 2027): a button opens a filled-in issue, GitHub makes the map, and the next one who lives there finds it. Meshy can’t start that by itself, because it would need a key, and a key in a public app is no secret. Anybody can write an issue, so only two numbers of it are used, never its words, and there are at most 300 areas. Requests and the renewal four times a year only run once `maps.yml` is on `main`. The whole list comes to Meshy and the page chooses from it, so nobody is told where a home is, except by such a request, which says so. That release is always a prerelease: the updater asks for the *latest* one.
+
+**Agreed with the owner, and not built yet** (1 January 2027; the details are in [feedback.md](feedback.md)). The help, the README and the slideshows only describe what is there, because anybody can download a preview. Move each of these into the text when it is built, and change the help with it.
+
+- *Basic*: bulletins as one line on the first page; on a laptop, who wrote is at the top; the card *My circle* says what its colour means.
+- Writing to the circle: the label is a part of the message box, and the button names it. A message can be a label alone.
+- “Got it” only below messages with a label, those that ask for it, and the newest one.
+- *Advanced* is as calm as *Basic*, with more behind each thing: one quiet line below a message and a page *How it arrived*; one next step on the page of the circle; “New” for one’s own people; one way to each thing in a group.
+- *Change or remove something* leaves *Settings*.
+- An invitation to Meshy that also says who sent it, and adds them on both sides after a question.
+- A pigeon that coos when a message arrives, as a choice.
+- A ready-made card for a Raspberry Pi.
 
 **Just enough up front, and the complexity later** (the owner’s principle, 1 January 2027). One thing on each page, with one sentence on why. What setting up can finish without waits until later. Anything longer is behind *Tell me more* on the same page. There is no bar with the steps.
 
@@ -433,7 +444,7 @@ WEATHER - Deep Cove: 8C, rain, wind SW 20, river rising | 6h, every 3h @49.328,-
 POWER - Lynn Valley: out, since noon | 12h
 ```
 
-**A bulletin is a name on a pin** (`bulletin.js`; the owner’s decision, 30 December 2026: “we went overboard”). Tap the place, type the name, send. The pin can be changed (those that the home chose, `signs.py`), and *Sound an alarm* is a choice that starts off, because it means urgency. The rest waits under *More options*, with values that will do: no colour, just this spot, one day, no details, no place in words. **Do not bring categories back into the form.** It writes a `NOTICE`, or an `ALERT` for an alarm. The other kinds are read and drawn as before, for older copies of Meshy and for sensors, which send `WEATHER`; changing one of them turns it into a pin.
+**A bulletin is a name on a pin** (`bulletin.js`; the owner’s decision, 30 December 2026: “we went overboard”). Tap the place, type the name, send. The pin can be changed (those that the home chose, `signs.py`), and *Play a sound in their homes* is a choice that starts off, because it means urgency. The rest waits under *More options*, with values that will do: no colour, just this spot, one day, no details, no place in words. **Do not bring categories back into the form.** It writes a `NOTICE`, or an `ALERT` for an alarm. The other kinds are read and drawn as before, for older copies of Meshy and for sensors, which send `WEATHER`; changing one of them turns it into a pin.
 
 The first word says what it is. Then come the place, the values, how long it holds, when to expect the next one, and where it is about.
 
