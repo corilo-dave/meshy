@@ -13,6 +13,21 @@ The owner’s feedback reaches the coding agent here, and the agent answers here
 - New feedback goes on top, as a new dated section. This file is public: no names, places,
   radio names, codes or keys.
 
+## 1 January 2027: what LoRa is, in “How MeshCore works”
+
+Written by Claude. What the owner asked for is marked so; the rest is Claude’s suggestion.
+
+1. “How MeshCore works” says what radio technology is underneath, what its name stands for, and where to read more.
+    - **The owner’s ask:** have something about LoRaWAN, what the acronym is, and a few links to helpful places, MeshCore and Meshtastic being the two big ones.
+    - **Now:** no text that a user reads mentions LoRa or Meshtastic. Only the diagram in `spec.md` does.
+    - **Claude’s note, a correction:** MeshCore uses **LoRa**, and not **LoRaWAN**. LoRa is the way of sending by radio. LoRaWAN is one network system built on top of it, mostly for sensors: they send to gateways, which pass everything on to a server, usually over the internet. MeshCore needs neither. Name LoRaWAN once, because people will have heard of it, and say that it is something else.
+    - **Claude’s suggestion for the words:** a short part near the top, such as “What is LoRa?”: “MeshCore radios use LoRa, short for *long range*. It sends small messages a long way with very little power, but slowly: text, not calls or pictures. You may also have heard of LoRaWAN (*long range wide area network*). That is a different system, mostly for sensors, and it relies on gateways and a server. MeshCore uses LoRa without either: the radios pass messages on to each other.”
+    - **Meshtastic:** one or two sentences. It is another project for messages over LoRa, often on the same radios, but a radio runs one or the other at a time, and the two do not understand each other. So neighbours must choose the same one.
+    - **Links:** [MeshCore](https://meshcore.io), [its questions and answers](https://docs.meshcore.io/faq/), [Meshtastic](https://meshtastic.org/docs/introduction/), and [LoRa, by the company that makes its chips](https://blog.semtech.com/what-is-lora). Mark them as needing the internet, and make the text complete without them. They are only links: the page still loads nothing from another host.
+    - **Checked on 1 January 2027:** LoRa and LoRaWAN with Semtech and the [LoRa Alliance](https://lora-alliance.org/wp-content/uploads/2020/11/what-is-lorawan.pdf). That MeshCore and Meshtastic do not work together comes from [two](https://circuitdigest.com/news/meshtastic-vs-meshcore-explained-why-one-floods-every-message-and-the-other-learns-a-path) [comparisons](https://simeononsecurity.com/articles/meshcore-vs-meshtastic-comparison-guide/); the projects’ own pages that were read do not say it.
+    - **Status:** new
+    - **Reply:**
+
 ## 1 January 2027: choose your area, and maps to download
 
 For every Meshy, on Windows too, and not only on a Raspberry Pi. Written by Claude from the code at `771b03f`; nothing
