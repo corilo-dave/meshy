@@ -316,6 +316,7 @@ const STEPS = {
   },
 
   ...RADIO_STEPS, // setup.js
+  ...AREA_STEPS, // area.js
   hello: HELLO_STEP, // hello.js
 
   // Setting up, part by part

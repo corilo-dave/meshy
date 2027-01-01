@@ -247,6 +247,19 @@ class Radios:
         self.home.set("place", json.dumps({"hood": tidy(hood), "city": tidy(city)}))
         self._tell("place", {"place": self.place()})
 
+    # About where that is: a town, so that the map begins there and the right one can be
+    # downloaded. It stays in Meshy, and is not the place of the radio, which others can see.
+
+    def area(self) -> dict | None:
+        return json.loads(self.home.get("area") or "null")
+
+    def set_area(self, name: str, lat: float, lon: float) -> None:
+        self._must_be_real()
+        named = " ".join("".join(c if c.isprintable() else " " for c in name).split())
+        area = {"name": named, "lat": round(lat, 2), "lon": round(lon, 2)}
+        self.home.set("area", json.dumps(area))
+        self._tell("area", {"area": self.area()})
+
     # Which labels and pins the forms offer, for everyone at home (signs.py)
 
     def signs(self) -> dict:

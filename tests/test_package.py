@@ -7,7 +7,7 @@ from tools import package
 
 def test_only_public_files_go_in():
     names = package.tracked()
-    assert {"start.bat", "allow-phones.bat", "get-maps.bat", "help.txt"} <= set(names)
+    assert {"start.bat", "allow-phones.bat", "help.txt"} <= set(names)
     assert "meshy/__main__.py" in names and "meshy/static/index.html" in names
     assert not [n for n in names if n == "config.toml" or n.startswith(("data", "tests"))]
     ignored = subprocess.run(

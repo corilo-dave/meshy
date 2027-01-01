@@ -86,7 +86,9 @@ def asked_for(text: str, areas: list[dict], towns: list[list]) -> tuple[dict | N
     if len(areas) >= MOST_AREAS:
         return None, "The list of maps is full for now, so somebody has to look at this first."
     named = [{"name": n, "where": w, "lat": la, "lon": lo} for n, w, _, la, lo in towns]
-    town = min(named, key=lambda t: distance(t, place))
+    # The largest one nearby, as people there would say it. The list has the largest first.
+    nearby = next((t for t in named if distance(t, place) <= 25), None)
+    town = nearby or min(named, key=lambda t: distance(t, place))
     far = distance(town, place) > NEAR_ENOUGH_KM
     area = {**town, **place, "name": f"Around {town['name']}"} if far else town
     plain = unicodedata.normalize("NFKD", f"{area['name']} {area['where']}")

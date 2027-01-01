@@ -23,7 +23,7 @@ BUILD = ROOT / "dist"
 PYTHON = "3.13.17"
 PYTHON_SHA256 = "9e35319bffedab8b36ad44d8f377cb4f1733bcec257a0b6d04d94f01486ddb38"
 # What a household needs. Tests and the owner's notes stay behind.
-FILES = ("meshy", "tools/get_maps.py", "start.bat", "allow-phones.bat", "get-maps.bat")
+FILES = ("meshy", "tools/get_maps.py", "start.bat", "allow-phones.bat")
 FILES += ("help.txt", "README.md", "LICENSE", "config.example.toml")
 
 

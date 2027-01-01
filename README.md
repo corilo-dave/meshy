@@ -429,16 +429,23 @@ airtime. *Stop* is under *Bulletins*.
 
 ## The map
 
-The map shows every radio that shares its position, and needs no internet. Download the
-maps once, while online:
+The map shows every radio that shares its position, and needs no internet. A simple map of the
+whole world comes with Meshy: shores, borders, and the towns with more than 5,000 people. *Settings*,
+*Your area and maps* (also a step of setting up) asks for the nearest town, so that every map
+begins there. That stays in Meshy, and is not the place of your radio.
 
-    python -m tools.get_maps
+**A map with streets.** The same page offers a ready-made one for everything within 80 km of a city,
+mostly 30 to 90 MB, and 21 MB more the first time. Once it is here, it needs no internet. It goes in
+`data/maps`. You can have several, and remove any. Is there none for your area? *Ask for a map of my
+area* opens a filled-in request on GitHub, which needs a free account there and is public. GitHub
+then makes the map, and it is on everybody's list.
 
-This puts about 500 MB in `data/maps`: the whole world in little detail, and every
-street from Tacoma to Whistler. Add `--box west,south,east,north` for another region.
-The files are not committed. The maps are made by
-[Protomaps](https://protomaps.com) from OpenStreetMap data, and the page must keep the
-credit it shows.
+The maps are on the release [maps](https://github.com/corilo-dave/meshy/releases/tag/maps). GitHub cuts
+them out of the daily file that [Protomaps](https://protomaps.com) makes from OpenStreetMap data
+(`tools/map_packs.py`, `tools/map_areas.json`), and makes them anew four times a year. Protomaps asks
+others to pass on their own copies, and not to send people to its server. The page must keep the credit it
+shows. For a place of your own choice, without GitHub, there is still
+`python -m tools.get_maps --box west,south,east,north`.
 
 The map is a panel beside whatever is open: the button next to *Find a name* opens and closes it.
 A phone shows it in full. It follows the open chat. You see a line to that person
@@ -451,11 +458,11 @@ do *Clear* and Escape. The small map icon does the same, and opens the map if it
 *Layers*, on the map, turns off what you don't need: each kind of radio, the bulletins of
 each group, channel or person, and the circles. Everything is on again when you open the page.
 
-Without those files, the map falls back to a simple shoreline of the south coast of
-British Columbia, `meshy/static/land.json`. `tools/make_map.py` makes it for other areas.
-
-That shoreline is GSHHG 2.3.7 by Wessel and Smith (1996), under the GNU LGPL. It is
-not made for navigation, and it leaves out some narrow inlets and rivers.
+The simple map is `meshy/static/world.json` and `cities.json`, made by `tools/make_world.py` from
+[Natural Earth](https://www.naturalearthdata.com) (public domain) and [GeoNames](https://www.geonames.org)
+(CC BY 4.0). The south coast of British Columbia has a finer shoreline, `land.json`
+(`tools/make_map.py`): GSHHG 2.3.7 by Wessel and Smith (1996), under the GNU LGPL. None of them is
+made for navigation, and they leave out small islands, inlets and rivers.
 
 ## Hops and distances
 
@@ -497,4 +504,4 @@ Edit `requirements.in` or `requirements-dev.in`, then:
 ## Licence
 
 [MIT](LICENSE). The libraries in `meshy/static/vendor` and the ones that Python installs have their own
-licences, and so does the shoreline in `land.json` (GNU LGPL). Map data is from OpenStreetMap.
+licences, and so does the shoreline in `land.json` (GNU LGPL). The towns are from GeoNames (CC BY 4.0). Map data is from OpenStreetMap.

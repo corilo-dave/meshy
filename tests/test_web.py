@@ -168,11 +168,22 @@ def test_maps_are_served_in_parts(site, tmp_path):
         part = client.get("/maps/world.pmtiles", headers={"Range": "bytes=2-4"})
         assert (part.status_code, part.content) == (206, b"234")
         assert client.get("/maps/region.pmtiles").status_code == 404
-        assert client.get("/maps/chat.pmtiles").status_code == 422
+        assert client.get("/maps/chat.pmtiles").status_code == 404
         assert client.get("/maps/fonts/Noto Sans Regular/0-255.pbf").content == b"letters"
         assert client.get("/maps/fonts/..%2F..%2F/0-255.pbf").status_code == 404
         maps = client.get("/api/state").json()["maps"]
-        assert maps == {"world": True, "region": False, "fonts": True}
+        assert (maps["world"], maps["region"], maps["fonts"]) == (True, None, True)
+        assert maps["areas"] == [] and maps["doing"] is None
+
+
+def test_the_area_is_kept_and_is_a_place_on_earth(site):
+    with TestClient(site.app) as client:
+        site.login(client)
+        area = {"name": "Squamish", "lat": 49.704, "lon": -123.16}
+        assert client.get("/api/state").json()["area"] is None
+        assert client.put("/api/area", json={**area, "lat": 95}).status_code == 422
+        assert client.put("/api/area", json=area).status_code == 204
+        assert client.get("/api/state").json()["area"] == {**area, "lat": 49.7}
 
 
 def test_page_never_builds_html_from_text():

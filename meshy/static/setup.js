@@ -378,7 +378,7 @@ const RADIO_STEPS = {
           localStorage.setItem("my name", person.input.value.trim());
           await near.save();
         }, () => {
-          if (!radio) return photoOf(state.radios.find((one) => one.now).key) ? guideOn() : guideTo("photo", { then: data.then });
+          if (!radio) return photoOf(state.radios.find((one) => one.now).key) ? onToArea() : guideTo("photo", { then: data.then });
           toast(`${name.input.value} is ready.`);
           guideTo("radioAdded", { radio: { ...radio, name: name.input.value.trim() } });
         });
@@ -398,11 +398,11 @@ const RADIO_STEPS = {
     draw: () => [say("One last thing about the radio. In a hurry, not everyone at home knows what it looks like. A photo helps them find it, here and on the sheet that you can print.")],
     live() {
       const radio = state.radios.find((one) => one.now);
-      if (photoOf(radio.key)) return [...photoPart(radio.key, radioName(radio)), big("Continue", guideOn)];
+      if (photoOf(radio.key)) return [...photoPart(radio.key, radioName(radio)), big("Continue", onToArea)];
       return [avatar(radio.key, radioName(radio), "large"), big("Take or choose a photo", () => addPhoto(radio.key, radioName(radio))),
         quiet("It stays on your computer. It is never sent over the radio, and what a phone hides in a photo, such as the place, is taken out."),
         ...(state.on_pc ? [quiet("Is the radio easier to photograph with your phone? Do it later there: Meshy asks on the page of your radio.")] : []),
-        other("Later", guideOn)];
+        other("Later", onToArea)];
     },
   },
 

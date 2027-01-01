@@ -52,15 +52,15 @@ Point 12 of the next section is how a Pi gets to the internet for this.
     - **The owner’s words:** it need not have “super resolution. We just need to let people know basically where they are.”
     - **Now:** the map that comes with Meshy (`land.json`, 173 KB) is only the shoreline of the south coast of British Columbia, with no borders or names. Somebody elsewhere sees nothing they know.
     - **Claude’s suggestion:** a small outline of the whole world inside Meshy: coasts, large lakes, borders, and the names of larger cities. Natural Earth has these, and is in the public domain. Aim for a few MB. Keep the finer shoreline where it is there. It must show without any download, also in the small map for the radio’s place.
-    - **Status:** new
-    - **Reply:**
+    - **Status:** done
+    - **Reply:** The whole world is in Meshy: shores, lakes, borders, states and provinces, and all towns with more than 5,000 people, 7 MB together. It is behind every map until there is one with streets. The finer shoreline stayed.
 2. *Choose your area* is a step of setting up.
     - **The owner’s ask:** you tell Meshy where you are, and it can then offer the right map.
     - **Now:** setting up asks for a neighbourhood and a city, as words only. The place of the radio is set later, under *Me*. Nothing connects these.
     - **Claude’s suggestion:** choose the nearest city from a list inside Meshy, or tap the outline map. That works without internet and asks nobody. Do not count on the phone’s own location: browsers only give it to secure pages, and Meshy’s is not one. It can be skipped, and changed in *Settings*.
     - **Watch out:** this is not the place of the radio, which others can see. Keep the two apart, say that the area stays in Meshy, and only offer to use it for the radio.
-    - **Status:** new
-    - **Reply:**
+    - **Status:** done
+    - **Reply:** *About where do you live?* comes after the names and the photo of the radio, with *Not now*. One types a town or moves the map. Also in *Settings*, *Your area and maps*. It says that it stays in Meshy and is not the place of the radio. The small map for the radio’s place begins there, but is never filled in from it.
 3. A detailed map of that area can be downloaded, if one likes.
     - **The owner’s ask:** optional map packs, logically divided into regions, each a modest download that suits how far the radio may reach.
     - **Now:** `get-maps.bat` or `tools/get_maps.py` gets the world in little detail and one region with every street, about 500 MB together. Another region needs coordinates typed into a command, and takes the place of the first. Only the Windows `pmtiles` program is fetched by itself. Meshy knows exactly two maps, `world` and `region`.
@@ -68,24 +68,24 @@ Point 12 of the next section is how a Pi gets to the internet for this.
     - **Sizes:** measure them, and do not guess: a city and open country differ a lot. `pmtiles extract` has `--dry-run`, which should tell the size without downloading the map. For a large area, offer less detail (`--maxzoom`): each level less is about half the size. Look at the free space first, above all on an SD card.
     - **Downloading:** from the page, with progress and *Stop*. Meshy stays usable. What was there stays until the new map is complete, and an interrupted download leaves nothing broken. Fetch the `pmtiles` program for each system, with a fixed version and SHA-256, as for Windows now.
     - **Ask first:** Protomaps discourages apps from linking to its downloads, and its daily builds are only kept for a week. One owner with a command is one thing, and a button in every home another. Ask them before this goes into a release. If they would rather not, ready-made packs on GitHub’s releases are the other way (each file under 2 GiB), and then a fixed list of regions makes sense.
-    - **Status:** new
-    - **Reply:**
+    - **Status:** done
+    - **Reply:** Downloaded from the page, with its size before, progress and *Stop*. A broken connection goes on where it was, the SHA-256 is checked, and what was there stays until the new one is complete. Two things are different from the suggestion. **Ready-made maps on our own GitHub release** instead of cutting on each computer: Protomaps allows copies and asks apps not to use its server, so nobody has to be asked. And **one size**, all within 80 km, with every street: mostly 30 to 90 MB. The list begins with twelve areas and grows when somebody asks, which was the owner’s idea. Requests are answered once this is on `main`.
 4. The suggested size fits how far messages may get there.
     - **The owner’s ask:** if there is internet, look up something about the reach in that area, so that the map covers what one may ever see.
     - **What Claude found:** no source that says it. MeshCore’s public map (`map.meshcore.io`) has radios and repeaters with their place, as far as people put them there, and its description says nothing of reach or links. Its page reads a public address for the list, but no terms of use were found. MeshCore’s own help gives no distances. Repeaters can carry a message very far, so how far one radio reaches says little.
     - **Claude’s suggestion, first:** a fixed distance to begin with, which one can change. It needs no internet service and tells nobody anything. Choose it once the sizes are measured.
     - **Then, from one’s own radio:** Meshy already keeps the places of the radios it heard. After some days it can say *Your radio heard others up to 80 km away, beyond your map* and offer a larger one. That is the real reach there, and not a guess. Leave out the few far ones that are surely a mistake.
     - **Maybe later:** repeaters from the public map, to suggest the size on the first day. Ask its makers first. Ask the person too, each time, because it tells that service roughly where they live. Fetching the whole list and choosing on the computer would avoid that, if it is small enough. Without an answer, the fixed distance stays.
-    - **Status:** new
-    - **Reply:**
+    - **Status:** done
+    - **Reply:** All maps reach 80 km. If Meshy knows two or more radios beyond the map, in an area that has one, it offers that one too. The public map of MeshCore is not asked.
 5. It fits the rest of Meshy.
     - **Everything works without a map.** Setting up is complete with *Not now*, and nothing in an emergency waits for one.
     - **Whoever has maps keeps them:** the files in `data/maps` go on working after the update, and `--box` stays for special cases.
     - **Say who made it:** the credit to OpenStreetMap stays wherever its map is shown.
     - **Texts:** the README, `docs/download.md` and `spec.md` describe `get-maps.bat` and the one region. Change them too, and the setup guide.
     - **Try it** in a browser at the width of a desktop and a phone, for a place in British Columbia and one far from it, and with the internet cut off half-way.
-    - **Status:** new
-    - **Reply:**
+    - **Status:** done
+    - **Reply:** Everything works without a map, and maps from before go on working and can be removed on the page. The credit is on each map. `get-maps.bat` is gone, and the command is there for special cases. Tried in Edge at both widths, with a real download from GitHub, stopped and begun again, for places in British Columbia and far from it. A connection that breaks off was only tried in the tests.
 
 ## 1 January 2027: Meshy on a Raspberry Pi: updates, and a ready-made card
 

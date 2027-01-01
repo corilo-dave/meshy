@@ -88,6 +88,15 @@ const onUpdate = {
     state.place = place;
     fitTell();
   },
+  area({ area }) {
+    if (!state) return;
+    state.area = area;
+    drawMaps();
+    drawSettings();
+  },
+  maps({ maps }) {
+    if (state) mapsChanged(maps);
+  },
   signs({ signs }) {
     if (!state) return;
     state.signs = signs;

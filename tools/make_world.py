@@ -10,7 +10,7 @@ Needed only to make them anew. FOLDER holds these files, downloaded before:
   ne_10m_admin_1_states_provinces_lines, ne_50m_land, ne_50m_lakes and
   ne_50m_admin_0_boundary_lines_land
 - from https://download.geonames.org/export/dump/ (CC BY 4.0):
-  cities15000.zip, and admin1CodesASCII.txt as admin1.txt
+  cities5000.zip, and admin1CodesASCII.txt as admin1.txt
 
 The outline is there twice: whole and coarse for looking from far away, and finer in cells of ten
 degrees, so that the page only draws those that are in sight.
@@ -172,8 +172,8 @@ def cities(folder: Path) -> list[list]:
     for line in (folder / "admin1.txt").read_text("utf-8").splitlines():
         code, name, *_ = line.split("\t")
         states[code] = name
-    with zipfile.ZipFile(folder / "cities15000.zip") as archive:
-        text = io.TextIOWrapper(archive.open("cities15000.txt"), "utf-8")
+    with zipfile.ZipFile(folder / "cities5000.zip") as archive:
+        text = io.TextIOWrapper(archive.open("cities5000.txt"), "utf-8")
         rows = [line.rstrip("\n").split("\t") for line in text]
     # PPLX is a part of a city. Those that are no longer there have codes of their own.
     rows = [r for r in rows if r[7] not in ("PPLX", "PPLH", "PPLQ", "PPLW", "PPLCH")]

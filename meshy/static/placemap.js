@@ -1,27 +1,29 @@
 "use strict";
 
 // A small map in a page, to see where the radio is and to move it (me.js). It is the same map as the
-// large one (map.js): the streets if they are on the PC, or else the shoreline. To look, it stands
+// large one (map.js): the streets if they are on the PC, or else the outline. To look, it stands
 // still, so that a thumb can scroll past it. To change the place, one drags the map below the pin.
+// With `free` it can be dragged from the start, and begins with the whole world (area.js).
 // Loaded before app.js, which provides the helpers used here.
 
 let smallStreets = null; // one at a time: each holds a part of the graphics card
 
 /** {box, set(position), edit()}. `moved` is told the new place while one drags. */
-function placeMap(position, moved) {
+function placeMap(position, moved, { size = 0, free = false } = {}) {
   const canvas = make("canvas", {});
   const behind = make("div", { className: "small-streets" });
   const pin = draw("svg", { viewBox: "0 0 36 46", class: "small-pin", "aria-hidden": "true" }, draw("path", { d: "M18 45C7 30 2 24 2 17a16 16 0 1 1 32 0c0 7-5 13-16 28z", fill: COLOR.person, stroke: COLOR.halo, "stroke-width": 2.5 }), draw("circle", { cx: 18, cy: 17, r: 5.5, fill: COLOR.halo }));
   const zoomBy = (factor) => () => {
-    at.size = Math.max(600, Math.min(512 * 2 ** 18, at.size * factor));
+    at.size = Math.max(300, Math.min(512 * 2 ** 18, at.size * factor));
     paintSmall();
   };
   const button = (words, d, factor) => make("button", { type: "button", className: "icon", title: words, ariaLabel: words, onclick: zoomBy(factor) }, lineIcon(d));
   const box = make("div", { className: "place-map" }, behind, canvas, pin, make("div", { className: "small-zoom" }, button("Closer", "M12 5v14M5 12h14", 2), button("Further away", "M5 12h14", 0.5)));
-  // Without a place yet: where one's people are, or the middle of the map that comes with Meshy.
+  // Without a place yet: where one's people are, or the area that was chosen, or the whole world.
   const near = state.people.places.find((p) => p.type === 1) ?? state.people.places[0];
-  const start = position ?? (near ? [near.lat, near.lon] : null);
-  const at = { x: 0.5, y: 0.5, size: position ? 700000 : 60000 };
+  const begin = near && !free ? near : state.area;
+  const start = position ?? (begin ? [begin.lat, begin.lon] : null);
+  const at = { x: 0.5, y: 0.4, size: size || (position ? 700000 : start ? 60000 : 500) };
   const go = ([lat, lon]) => Object.assign(at, { x: worldX(lon), y: worldY(lat) });
   let streets_ = null;
   const paintSmall = () => {
@@ -36,16 +38,15 @@ function placeMap(position, moved) {
     [canvas.width, canvas.height] = [width * ratio, height * ratio];
     const c = canvas.getContext("2d");
     c.scale(ratio, ratio);
-    c.fillStyle = COLOR.water;
-    c.fillRect(0, 0, width, height);
-    if (land) paintLand(c, (worldX(origin.lon) - at.x) * at.size + width / 2, (worldY(origin.lat) - at.y) * at.size + height / 2, at.size);
+    paintWorld(c, at, width, height);
+    paintTowns(c, at, width, height);
   };
-  const ready = land ? Promise.resolve() : loadLand().catch(() => {});
+  const ready = world ? Promise.resolve() : loadWorld().catch(() => {});
   ready.then(() => {
-    go(start ?? [origin.lat, origin.lon]);
+    if (start) go(start);
     paintSmall();
   });
-  if (state.maps.world && state.maps.fonts) {
+  if (hasStreets()) {
     ready.then(() => newStreets(behind)).then((map) => {
       if (!box.isConnected) return map.remove();
       smallStreets?.remove();
@@ -75,11 +76,13 @@ function placeMap(position, moved) {
     moved([lat, lon]);
   };
   canvas.onpointerup = canvas.onpointercancel = () => (last = null);
-  box.classList.toggle("unset", !position);
+  box.classList.toggle("unset", !position && !free);
+  box.classList.toggle("moving", free);
   return {
     box,
-    set(place) {
+    set(place, closer = 0) {
       go(place);
+      if (closer) at.size = closer;
       box.classList.remove("unset");
       paintSmall();
     },

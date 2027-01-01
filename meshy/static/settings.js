@@ -38,6 +38,7 @@ function drawSettings() {
     ...(ADVANCED ? [] : [card("People", avatarChoice())]),
     card("Alerts", ...alarmSettings(), ...(ADVANCED ? [gotIt] : [])),
     card("At home",
+      ...(state.looking_around ? [] : [choice("Your area and maps", areaWords(), () => showArea())]),
       ...(canInstall ? [choice("Install as an app", "An icon on this phone’s home screen, which also opens without the computer", showInstall)] : []),
       choice("Connect a phone", "Shows a code for its camera", showConnectPhone),
       ...(state.awake.can ? [settingSwitch("Keep the computer awake", awakeWords(), state.awake.wanted, (on) => api("PUT", "/awake", { marked: on }).catch((error) => toast(error.message)))] : [])),

@@ -18,8 +18,8 @@ firmware. In Meshy, set it to the same region as the people you want to reach.
 again at step 2. A few PCs may refuse even then. Leave their protection on, and use another PC, or the
 MeshCore app on a phone.
 
-Nothing else has to be installed, and after this it needs no internet. For street maps, double-click
-**get-maps.bat** once while online. It is about 500 MB, and covers Tacoma to Whistler.
+Nothing else has to be installed, and after this it needs no internet. A simple map of the
+whole world comes with it. For one with streets, go to *Settings*, *Your area and maps* while online.
 
 **A newer version:** close Meshy, and extract the new ZIP over the same folder. Your messages
 and settings stay.

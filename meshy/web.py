@@ -38,6 +38,7 @@ from .emergency import Emergency
 from .fake_radio import DemoRadio
 from .fake_town import TownRadio
 from .groups import Groups
+from .maps import Maps
 from .photos import MOST_BYTES as PHOTO_BYTES
 from .radio_setup import RadioSetup, open_windows_settings, usb_ports
 from .radios import COLOURS, PRETEND, Radios
@@ -182,6 +183,14 @@ class Place(BaseModel):
     city: str = Field(max_length=100)
 
 
+class Area(BaseModel):
+    """About where the home is: a town, for the maps. Not the place of the radio."""
+
+    name: str = Field(max_length=100)
+    lat: float = Field(ge=-85, le=85)
+    lon: float = Field(ge=-180, le=180)
+
+
 class Signs(BaseModel):
     """Which labels and pins the forms of this home offer."""
 
@@ -316,7 +325,7 @@ def database_path(config: Config) -> Path:
 
 
 def maps_path(config: Config) -> Path:
-    """Where tools/get_maps.py puts the offline maps: beside the database."""
+    """Where the maps with streets are (maps.py): beside the database."""
     return Path(config.data.path).parent / "maps"
 
 
@@ -421,12 +430,13 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
         app.state.updates.start()
         yield
         app.state.updates.close()
+        await maps.close()
         await radios.close()
 
     # The docs pages load files from a CDN, and this app must work offline.
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
     hub = app.state.hub = Hub()
-    maps = maps_path(config)
+    maps = app.state.maps = Maps(maps_path(config), hub.publish)
     pages = Pages(STATIC)
     version()  # now, before the files can change
     started = int(time.time())
@@ -569,11 +579,8 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
             "people": chat().people(),
             "invites": chat().open_invites(),
             "signals": list(chat().signals),
-            "maps": {
-                "world": (maps / "world.pmtiles").is_file(),
-                "region": (maps / "region.pmtiles").is_file(),
-                "fonts": (maps / "fonts").is_dir(),
-            },
+            "area": app.state.radios.area(),
+            "maps": maps.overview(),
         }
 
     @api.post("/alert/seen", status_code=204)
@@ -640,6 +647,27 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
     @api.put("/place", status_code=204)
     async def set_place(body: Place) -> None:
         app.state.radios.set_place(body.hood, body.city)
+
+    @api.put("/area", status_code=204)
+    async def set_area(body: Area) -> None:
+        app.state.radios.set_area(body.name, body.lat, body.lon)
+
+    @api.get("/maps")
+    async def maps_to_download() -> dict:
+        return await maps.available()
+
+    @api.post("/maps/stop", status_code=204)
+    async def stop_map() -> None:
+        maps.stop()
+
+    @api.post("/maps/{id}", status_code=202)
+    async def download_map(id: str) -> dict:
+        await maps.download(id)
+        return maps.overview()
+
+    @api.delete("/maps/{id}", status_code=204)
+    async def remove_map(id: str) -> None:
+        maps.remove(id)
 
     @api.put("/signs", status_code=204)
     async def set_signs(body: Signs) -> None:
@@ -988,15 +1016,15 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
 
     # The page asks for small parts of these large files, with Range headers.
     @app.get("/maps/{name}.pmtiles", dependencies=[Depends(require_login)])
-    async def map_file(name: Literal["world", "region"]) -> FileResponse:
-        file = maps / f"{name}.pmtiles"
-        if not file.is_file():
+    async def map_file(name: str) -> FileResponse:
+        file = maps.file(name)
+        if not file:
             raise Refused("not_found", "That map is not on this PC.", 404)
         return FileResponse(file, media_type="application/octet-stream")
 
     @app.get("/maps/fonts/{font}/{part}.pbf", dependencies=[Depends(require_login)])
     async def map_font(font: str, part: str) -> FileResponse:
-        file = maps / "fonts" / font / f"{part}.pbf"
+        file = maps.folder / "fonts" / font / f"{part}.pbf"
         safe = re.fullmatch(r"[A-Za-z ]+", font) and re.fullmatch(r"\d+-\d+", part)
         if not safe or not file.is_file():
             raise Refused("not_found", "That lettering is not on this PC.", 404)
