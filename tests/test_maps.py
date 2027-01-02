@@ -87,7 +87,7 @@ def test_the_first_map_brings_what_all_of_them_need(mine, github, tmp_path):
 
 
 def test_a_broken_connection_goes_on_where_it_was(mine, github, monkeypatch):
-    monkeypatch.setattr(maps.threading.Event, "wait", lambda *_: False)
+    monkeypatch.setattr(mine._stop, "wait", lambda *_: False)  # only its own: threads use them, too
     github["breaks"] = [700, 1000]
     assert get(mine)["areas"]
     assert mine.file("town").read_bytes() == github["town-1.pmtiles"]
