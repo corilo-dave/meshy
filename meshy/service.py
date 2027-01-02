@@ -74,7 +74,7 @@ def radio_change(change: str, values: dict, info: RadioInfo | None) -> tuple[str
             raise Refused("bad_power", f"This radio takes 1 to {most} dBm.")
         return "set_power", (values["power"],)
     if change == "adding":
-        return "set_manual_add", (values["manual"],)
+        return "set_manual_add", (values["manual"], values.get("adds"), values.get("hops"))
     region = regions.find(values["region"])
     if not region:
         raise Refused("bad_region", "Meshy does not know that region.")
@@ -183,6 +183,8 @@ class ChatService:
             "model": self.info.model if self.info else "",
             "version": self.info.version if self.info else "",
             "manual_add_contacts": bool(self.info and self.info.manual_add_contacts),
+            "auto_adds": self.info.auto_adds if self.info else None,
+            "auto_add_hops": self.info.auto_add_hops if self.info else None,
             "adding_kept": self.db.get("adding_kept") is not None,
             "now": int(time.time()),  # a phone's clock can differ from this PC's
             "heard_at": self.heard_at,

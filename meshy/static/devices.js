@@ -136,18 +136,12 @@ const repeaterBattery = (status) => (status.bat ? `${(status.bat / 1000).toFixed
 function glance(d) {
   const { status } = d.facts;
   if (!status) return [];
-  // From 3.3 to 4.2 V, which is empty to full for one lithium cell. No percentage: it would
-  // promise more than a voltage can tell.
-  const full = Math.max(0.04, Math.min(1, (status.bat - 3300) / 900));
-  const level = status.bat < 3500 ? "bad" : status.bat < 3700 ? "poor" : "good";
-  const battery = make("i", { className: `battery ${level}` }, make("i"));
-  battery.firstChild.style.width = `${full * 100}%`;
   const [count, word] = strength(status.last_snr);
   const sending = status.uptime ? (status.airtime / status.uptime) * 100 : 0;
   const part = (name, picture, words) => make("div", {}, make("span", { textContent: name }), make("b", {}, ...(picture ? [picture] : []), words));
   const last = d.kind === "room" ? part("Posts", null, postCount(status)) : part("Sending", null, `${sending.toFixed(1)}% of the time`);
   return [make("div", { className: "at-a-glance" },
-    part("Battery", status.bat ? battery : null, repeaterBattery(status) + (status.bat && level === "bad" ? ", low" : "")),
+    part("Battery", status.bat ? batteryIcon(status.bat / 1000) : null, repeaterBattery(status) + (status.bat && status.bat < 3500 ? ", low" : "")),
     part("Last signal", bars(count), word),
     part("On for", null, duration(status.uptime)),
     last)];

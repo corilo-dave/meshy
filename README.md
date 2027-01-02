@@ -125,7 +125,8 @@ pairs it with the number on its screen. If that fails, it opens the Bluetooth se
 Windows. Everyone you want to reach needs the same region setting. Meshy
 warns you if that of your radio can’t be right where you live. *Edit settings* on your
 radio changes it, in *My equipment* (*Advanced*) or in *Settings* (*Basic*).
-*New people* there says who becomes a contact: whom you choose, or everyone your radio hears. Close the MeshCore app, if you use it: a radio talks to one thing at a time.
+*New contacts* there says what your radio adds as a contact by itself: nobody, so that you choose, or people, repeaters, rooms
+and sensors, and whether it replaces the oldest once its list is full. Close the MeshCore app, if you use it: a radio talks to one thing at a time.
 
 **Back up your radio.** *Set up and share*, *A backup of the radio* saves one file with all that makes it yours: its
 identity, name, region, groups and people, and the photos of it and of your repeaters. If it breaks, put the file on a new radio, which takes its place: for
@@ -260,7 +261,7 @@ more in the app. Private groups have random keys, so they cannot be found.
 ## Alerts
 
 **You can play a sound with a message,** so that people notice it. It is no warning system: they may be out, asleep, or
-have their computer off, so look at who has answered. Press *Play a sound*, at the bottom of the box, for one message to your circle. Bulletins have the same.
+have their computer off, so look at who has answered. Press *Sound*, at the bottom of the box, for one message to your circle. Bulletins have the same.
 No label plays one by itself. *I need help* turns the switch on, where you see it, and you can
 turn it off again. Before you send, a short orange line says so, with *Hear it* to play it here for a few seconds. The button has a small loudspeaker. So has the message. In other apps it is an exclamation mark: `[HELP!]`, `[WARNING!]`
 or just `[!]`.
@@ -317,7 +318,7 @@ in your circle, and those you have a chat with, are left out of the list to remo
 everyone at home. They go in a hello, and with a message if you choose them under *Place*, below the message box: `(Dave) [HELP!] Tree on the road (Kitsilano, Vancouver)`.
 That choice stays. A long message drops the city first, then the neighbourhood. *Exact, from my radio* adds the radio's position, for one message only.
 
-**Labels.** *I'm OK*, *I need help* and *More* are along the top edge of the box where you write to your circle. Pressing one says something about this message and sends nothing; press it again to take it off. A label can go without any words: two presses, the label and *Send*. At the bottom of the box are your place, if you like, and the sound. Below it you see how the message will look, and the small pigeon changes between that and the plain text. In the message it looks like this: `Oak Street: (Dave) [OK] Home by six`. Meshy shows it with its colour and picture. In *Advanced*, *Settings*, *Labels and bulletins*, you choose which labels and which pins for bulletins everyone at home
+**Labels.** *Label*, below the words in the box where you write to your circle, opens the list: *I need help*, *I'm OK* and the others. Pressing one says something about this message and sends nothing; press it again to take it off. A label can go without any words. Beside it are your place, if you like, and the sound. Below the box you see how the message will look, and the small pigeon changes between that and the plain text. In the message it looks like this: `Oak Street: (Dave) [OK] Home by six`. Meshy shows it with its colour and picture. In *Advanced*, *Settings*, *Labels and bulletins*, you choose which labels and which pins for bulletins everyone at home
 is offered: the *Emergency* set, the *Protest* set, or your own. *OK* and *HELP* are always there, and you always see every label that others send.
 **A Meshy from before 2027 does not know this form:** it shows the message as plain text and plays no sound, so update everyone's.
 
@@ -341,6 +342,10 @@ a hello waits in the message box, because MeshCore does not tell them that you c
 message of that name before the reply above it; press it to go there. That is a guess: your radio may
 have missed the one that was meant. Press any *@name* for their latest messages in the chat, and to
 highlight them all.
+
+On the page of your circle, what they wrote and you have not answered is at the top, with *Got it* and *Reply*. The middle of the
+circle opens all of the last three days. The first time, *Got it* shows what it will send; after that it sends at once, unless you
+untick *Don’t show this again*. *Settings*, *Tips* brings that explanation back.
 
 **Got it** is below messages with a label, those that ask for it, and the newest one. For any other, press the message. It chooses that message. Choose several, or *Add all new*, and send one short answer
 for all of them. You see the exact message first, and nothing goes out until you press *Send*. Its sender sees *Got by Bob*. Others read `GOT IT - 3 messages from Alice [k3f9a2bq07xw]`,

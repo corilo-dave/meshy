@@ -142,7 +142,7 @@ function drawCheck(box) {
   if (!p) return;
   const { asking, silent_at: silent, at, battery, position } = p.check;
   const ask = doing(other(ADVANCED ? `Request telemetry${at || silent ? " again" : ""}` : at || silent ? "Check again" : "Check their radio", null), () => api("POST", `/contacts/${p.public_key}/check`));
-  const volts = battery === null ? "" : `Battery ${battery.toFixed(2)} V${battery < 3.5 ? ", nearly empty" : battery < 3.7 ? ", getting low" : ""}`;
+  const volts = battery === null ? "" : `${battery.toFixed(2)} V, ${batteryWords(battery)}`;
   const where = position ? (me() ? capital(spotWords({ lat: position[0], lon: position[1] })) : position.map((n) => n.toFixed(4)).join(", ")) : "";
   const askThem = other("Ask them to allow it", () => {
     saveDraft(`dm-${p.public_key}`, "May I check your radio? In Meshy, open My circle and turn on “Allow my circle to check my radio”.");
@@ -152,10 +152,12 @@ function drawCheck(box) {
   box.replaceChildren(
     ...(asking ? [make("p", { className: "looking", role: "status", textContent: "Asking their radio. This can take a minute…" })]
       : silent ? [make("p", { role: "status" }, bold(`No answer ${ago(silent)}.`), " Their radio may be off or out of reach, or it doesn’t let you check it. That says nothing about them.")] : []),
-    ...(at ? [make("div", { className: "radio-answer" }, bold(`Their radio answered ${ago(at)}`), make("small", { textContent: [volts, where].filter(Boolean).join(" · ") }))] : []),
+    ...(at ? [make("div", { className: "radio-answer" }, ...(battery === null ? [] : [batteryIcon(battery)]), make("div", {}, bold(`Their radio answered ${ago(at)}`), make("small", { textContent: [volts, where].filter(Boolean).join(" · ") })))] : []),
     ...(asking ? [] : [ask, ...(silent && !at ? [askThem] : [])]));
   refocus(box, focused);
 }
+/** Beside a name: how full it was, if their radio said so within the last two days. */
+const batteryOf = (p) => (p?.check.battery != null && now() - p.check.at < 2 * DAY ? [batteryIcon(p.check.battery, `, ${ago(p.check.at)}`)] : []);
 const refreshCheck = () => document.querySelectorAll("[data-check]").forEach(drawCheck);
 function checkPart(p) {
   const box = make("div", { className: "radio-check", data: { check: p.public_key } });

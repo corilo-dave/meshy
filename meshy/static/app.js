@@ -150,7 +150,7 @@ const onUpdate = {
     if (!state) return;
     const others = state.conversations.filter((c) => c.id !== conversation.id);
     state.conversations = [conversation, ...others];
-    if (conversation.channel_kind === "private") refreshCircles();
+    if (conversation.channel_kind === "private" || isMine(conversation.id)) refreshCircles();
     drawList();
     if (conversation.id === current) {
       drawChatFrame();
@@ -310,8 +310,7 @@ function setRadio(radio) {
 let doubtDrawn = "";
 
 function drawRadio() {
-  const { manual_add_contacts, adding_kept } = state.radio;
-  const doubt = JSON.stringify([regionDoubt(), state.area?.name, manual_add_contacts, adding_kept]);
+  const doubt = JSON.stringify([regionDoubt(), state.area?.name, choosesPeople(state.radio), state.radio.adding_kept]);
   if (doubt !== doubtDrawn) { // it is said on the first page
     doubtDrawn = doubt;
     drawHome();
@@ -479,12 +478,12 @@ function drawFacts() {
     ["Heard", radio.heard_count.toLocaleString(), "since Meshy started"],
     ["Last delivered", radio.last_delivery ? ago(radio.last_delivery.at) : "–", radio.last_delivery ? `to ${radio.last_delivery.name}` : "your private messages"],
     ["Last announced", radio.announced_at ? ago(radio.announced_at) : "–", "from Meshy"],
-    ["Battery", stats ? `${(stats.battery_mv / 1000).toFixed(2)} V` : "–", stats?.battery_mv < 3500 ? "low: plug it in" : ""],
+    ["Battery", stats ? [batteryIcon(stats.battery_mv / 1000), `${(stats.battery_mv / 1000).toFixed(2)} V`] : "–", stats?.battery_mv < 3500 ? "low: plug it in" : ""],
     ["Background noise", stats ? `${stats.noise_floor} dBm`.replace("-", "−") : "–", "lower is better"],
     ["Received / sent", stats ? `${stats.received.toLocaleString()} / ${stats.sent.toLocaleString()}` : "–", "since it was switched on"],
     ["Radio on for", stats ? duration(stats.uptime) : "–", ""],
   ];
-  const drawn = tiles.map(([label, value, note]) => make("div", { className: "tile" }, make("span", { textContent: label }), make("b", { textContent: value }), make("small", { textContent: note })));
+  const drawn = tiles.map(([label, value, note]) => make("div", { className: "tile" }, make("span", { textContent: label }), make("b", {}, ...[value].flat()), make("small", { textContent: note })));
   $("tiles").replaceChildren(...drawn.slice(0, 5));
   $("more-tiles").replaceChildren(...drawn.slice(5));
   drawRadioStored();

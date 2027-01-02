@@ -813,6 +813,9 @@ async def test_the_settings_of_our_radio(chat):
         assert radio["power"] == 14
         await configure("adding", manual=True)
         assert chat.service.radio_state()["manual_add_contacts"]
+        await configure("adding", manual=True, adds=5, hops=2)
+        state = chat.service.radio_state()
+        assert (state["auto_adds"], state["auto_add_hops"]) == (5, 2)
         sent = len(chat.radio.log)
         for change, values in (
             ("name", {"name": "a: b"}),

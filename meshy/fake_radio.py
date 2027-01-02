@@ -244,9 +244,14 @@ class FakeRadio:
         values = {k: getattr(region, k) for k in ("frequency", "bandwidth", "spreading", "coding")}
         self.info = replace(self.info, **values)
 
-    async def set_manual_add(self, on: bool) -> None:
+    async def set_manual_add(
+        self, on: bool, adds: int | None = None, hops: int | None = None
+    ) -> None:
         await self._command("set_manual_add", on)
-        self.info = replace(self.info, manual_add_contacts=on)
+        before = self.info
+        kinds = adds if adds is not None else (before.auto_adds or 0) & ~0x1E
+        far = before.auto_add_hops if hops is None else hops
+        self.info = replace(before, manual_add_contacts=on, auto_adds=kinds, auto_add_hops=far)
 
     async def private_key(self) -> bytes:
         await self._command("private_key")
@@ -314,6 +319,7 @@ class DemoRadio(FakeRadio):
         self.info = replace(self.info, frequency=910.525, bandwidth=62.5, spreading=7, coding=5)
         self.info = replace(self.info, power=20, max_power=22, shares_position=True)
         self.info = replace(self.info, position=(49.2965, -123.14), manual_add_contacts=True)
+        self.info = replace(self.info, auto_adds=0, auto_add_hops=0)
         self.random = random.Random(7)
         self.answers = itertools.cycle(
             ("OK, thanks for telling me", "Good to hear from you", "Got it, all fine here")

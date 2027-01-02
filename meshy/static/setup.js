@@ -367,7 +367,7 @@ const RADIO_STEPS = {
           button.textContent = region.button();
         });
         if (state.area && towns && !state.looking_around) region.suggest({ ...townNear(state.area), name: state.area.name }); // said before
-        const adds = !now_.manual_add_contacts && !state.looking_around && !state.radio.adding_kept;
+        const adds = !choosesPeople(now_) && !state.looking_around && !state.radio.adding_kept;
         const mine = make("input", { type: "checkbox", checked: true }); // one sees it, and can say no
         const seen = make("div", { className: "read-by" });
         const example = () => {

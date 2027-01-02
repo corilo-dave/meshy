@@ -66,7 +66,12 @@
 .at-a-glance { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem .8rem; }
 .at-a-glance span { display: block; font-size: .8125rem; color: var(--quiet); }
 .at-a-glance b { display: flex; align-items: center; gap: .4rem; font-size: .9375rem; }
-.battery { flex: none; width: 1.7rem; height: .85rem; padding: 2px; border: 1.5px solid var(--quiet); border-radius: 3px; }
+.battery { position: relative; flex: none; display: inline-block; width: 1.7rem; height: .85rem; margin-right: .2rem; padding: 2px; border: 1.5px solid var(--quiet); border-radius: 3px; vertical-align: -.05em; }
+.battery::after { content: ""; position: absolute; top: 25%; right: -4.5px; width: 3px; height: 50%; border-radius: 0 1px 1px 0; background: var(--quiet); }
+.tile .battery { margin-right: .5rem; }
+.radio-answer:has(.battery) { display: flex; align-items: center; gap: .8rem; }
+.radio-answer small { display: block; }
+.radio-answer .battery { width: 2.4rem; height: 1.2rem; }
 .battery i { display: block; height: 100%; border-radius: 1px; background: var(--good); }
 .battery.poor i { background: var(--due); }
 .battery.bad i { background: var(--bad); }

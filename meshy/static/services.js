@@ -269,10 +269,16 @@ function gotButton(s, className) {
 /** The answer, before it goes. */
 async function showGot(s, chat) {
   const clientId = uuid();
+  const once = onceOnly();
   try {
-    const { text } = (await api("POST", `/services/${s.id}/got`, {})).message;
-    openSheet("Tell them you got this?", gotPreview(text, chat, "their bulletin", `${state.radio.name} got this`), reportButton(s, "Send", "primary", async () => {
+    if (knows("got it")) {
       await api("POST", `/services/${s.id}/got`, { client_id: clientId });
+      return toast("Your answer is on its way.");
+    }
+    const { text } = (await api("POST", `/services/${s.id}/got`, {})).message;
+    openSheet("Tell them you got this?", gotPreview(text, chat, "their bulletin", `${state.radio.name} got this`), once.row, reportButton(s, "Send", "primary", async () => {
+      await api("POST", `/services/${s.id}/got`, { client_id: clientId });
+      once.save();
       closeSheet();
     }, "Your answer is on its way."));
   } catch (error) {

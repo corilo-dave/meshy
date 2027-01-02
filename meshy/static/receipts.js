@@ -62,12 +62,15 @@ function receiptParts(m) {
     const asked = PLEASE.test(m.text);
     const button = make("button", { type: "button", className: `got-it${asked ? " asked" : ""}${isGotInSight(m) ? "" : " hushed"}`, ariaPressed: String(on), data: { focus: `got ${m.id}` } }, tick(), on ? "Chosen" : "Got it");
     button.onclick = () => {
+      if (knows("got it") && !confirming.size) return sendGot([m.id], button);
       if (on) confirming.delete(m.id);
       else if (confirming.size >= MOST_PICKED) return toast(`At most ${MOST_PICKED} at once.`);
       else confirming.add(m.id);
       drawPicked();
     };
-    return [asked ? [] : [button], [...parts, ...(asked ? [button] : []), ...telemetryParts(m)]];
+    const several = knows("got it") && !confirming.size ? freshOnes() : [];
+    const all = several.length > 1 && several.at(-1).id === m.id ? [make("button", { type: "button", className: "got-it", data: { focus: "got all" }, onclick: (event) => sendGot(several.map((one) => one.id), event.currentTarget) }, `Got all ${several.length}`)] : [];
+    return [asked ? all : [button, ...all], [...parts, ...(asked ? [button] : []), ...telemetryParts(m)]];
   }
   return [[], [...parts, ...telemetryParts(m)]];
 }
@@ -81,6 +84,29 @@ function drawPicked() {
   refocus($("messages"), keep);
 }
 
+/** What is new here and can be confirmed, the oldest first, as many as one answer can name. */
+const freshOnes = () => (typeof newAfter === "number" ? [...shown.values()].filter((m) => m.id > newAfter && canConfirm(m)).sort((a, b) => a.id - b.id).slice(-MOST_PICKED) : []);
+
+/** At once, for somebody who knows what it does. */
+async function sendGot(ids, button) {
+  const id = current;
+  button.disabled = true;
+  try {
+    await api("POST", `/conversations/${encodeURIComponent(id)}/got`, { message_ids: ids, client_id: uuid() });
+    if (id === current) await loadChat();
+  } catch (error) {
+    toastFailed(error);
+    button.disabled = false;
+  }
+}
+
+/** Below the explanation, and ticked already: once is enough for most (the owner's wish). Returns what to
+ *  show, and what to do once it is sent. */
+function onceOnly() {
+  const input = make("input", { type: "checkbox", checked: true });
+  return { row: make("label", { className: "switch once-only" }, input, make("span", { textContent: "Don’t show this again. From then on, “Got it” sends at once" })), save: () => input.checked && learn("got it") };
+}
+
 /** What a "Got it" looks like to others, before it goes. `about` is what theirs shows it below. */
 function gotPreview(text, chat, about, words) {
   const readers = chat.kind === "dm" ? `Only ${chat.title} gets it.` : `Everyone in ${chat.title} can read it.`;
@@ -92,6 +118,7 @@ function gotPreview(text, chat, about, words) {
     make("small", { className: "quiet", textContent: `${readers} Nothing is sent until you press Send.` }));
 }
 
+let previewOnce = null; // whether to show that again (onceOnly)
 let previewOf = ""; // the choice that the bar shows the message of
 
 async function previewPicked() {
@@ -104,6 +131,8 @@ async function previewPicked() {
   if (now_ !== previewOf) return; // chosen differently since
   if (answer.error) previewOf = ""; // to try again
   $("picked-preview").replaceChildren(answer.error ? make("p", { className: "error", textContent: answer.error.message }) : gotPreview(answer.text, chat, ids.length === 1 ? "their message" : "each of their messages", `Got by ${state.radio.name}`));
+  previewOnce ??= onceOnly();
+  if (!answer.error) $("picked-preview").append(previewOnce.row);
 }
 
 function drawPickedBar() {
@@ -136,6 +165,8 @@ async function sendPicked() {
   $("send-picked").disabled = true;
   try {
     await api("POST", `/conversations/${encodeURIComponent(id)}/got`, { message_ids: [...confirming], client_id: uuid() });
+    previewOnce?.save();
+    previewOnce = null;
     clearPicked();
     if (id === current) await loadChat();
   } catch (error) {

@@ -57,7 +57,9 @@ class RadioInfo:
     name: str
     public_key: str
     max_channels: int
-    manual_add_contacts: bool = False
+    manual_add_contacts: bool = False  # not every kind: then `auto_adds` says which
+    auto_adds: int | None = None  # the bits of those, or None if the firmware has no such thing
+    auto_add_hops: int | None = None  # only from so near: 0 is any distance, 1 is direct
     model: str = ""
     version: str = ""
     frequency: float = 0  # MHz
@@ -73,7 +75,7 @@ class RadioInfo:
 
 # What a radio still adds by itself although one chooses: one bit for each kind of contact
 # (AUTO_ADD_... in MeshCore's companion_radio). The lowest is about something else.
-ADDS_PEOPLE, ADDS_ANY = 0x02, 0x1E
+ADDS_ANY = 0x1E
 
 MAY_CHECK = 2  # in the flags of a contact: this one may ask for our battery
 
@@ -185,7 +187,9 @@ class Radio(Protocol):
     async def set_position(self, lat: float, lon: float, share: bool) -> None: ...
     async def set_power(self, dbm: int) -> None: ...
     async def set_region(self, region: Region) -> None: ...
-    async def set_manual_add(self, on: bool) -> None: ...
+    async def set_manual_add(
+        self, on: bool, adds: int | None = None, hops: int | None = None
+    ) -> None: ...
     async def private_key(self) -> bytes: ...
     async def set_private_key(self, key: bytes) -> None: ...
     async def set_time(self, now: int) -> None: ...
@@ -423,12 +427,14 @@ class MeshCoreRadio:
 
     async def _info(self, info: dict) -> RadioInfo:
         details = await self._ask(self._device.commands.send_device_query())
+        adds = await self._auto_adds()
         return RadioInfo(
             name=info["name"],
             public_key=info["public_key"],
             max_channels=details.get("max_channels", 0),
-            manual_add_contacts=bool(info.get("manual_add_contacts"))
-            and not await self._still_adds() & ADDS_PEOPLE,
+            manual_add_contacts=bool(info.get("manual_add_contacts")),
+            auto_adds=adds.get("config"),
+            auto_add_hops=adds.get("max_hops"),
             model=details.get("model", ""),
             version=details.get("ver", ""),
             frequency=info.get("radio_freq", 0),
@@ -459,16 +465,25 @@ class MeshCoreRadio:
         values = (region.frequency, region.bandwidth, region.spreading, region.coding)
         await self._ask(self._device.commands.set_radio(*values))
 
-    async def _still_adds(self) -> int:
+    async def _auto_adds(self) -> dict:
         try:
-            return (await self._ask(self._device.commands.get_autoadd_config())).get("config", 0)
-        except RadioError:  # older firmware has no such exceptions
-            return 0
+            return await self._ask(self._device.commands.get_autoadd_config())
+        except RadioError:  # older firmware only knows all or nobody
+            return {}
 
-    async def set_manual_add(self, on: bool) -> None:
+    async def set_manual_add(
+        self, on: bool, adds: int | None = None, hops: int | None = None
+    ) -> None:
+        """Whether it adds everybody it hears, or only what one chooses. `adds` are the kinds it
+        still adds by itself, and what it does once its list is full. Without them, nobody is added
+        any more, and the rest stays as it is."""
         await self._ask(self._device.commands.set_manual_add_contacts(on))
-        if on and (still := await self._still_adds()) & ADDS_ANY:
-            await self._ask(self._device.commands.set_autoadd_config(still & ~ADDS_ANY))
+        before = (await self._auto_adds()).get("config")
+        if before is None:
+            return
+        wanted = adds if adds is not None else before & ~ADDS_ANY if on else before
+        if wanted != before or hops is not None:
+            await self._ask(self._device.commands.set_autoadd_config(wanted, hops))
 
     async def private_key(self) -> bytes:
         """64 bytes: with them, any radio is this one."""

@@ -233,13 +233,13 @@
           <p id="tell-who" class="quiet"></p>
           <form id="tell">
             <div id="tell-paper">
-              <div id="tell-quick" role="group" aria-label="Label for this message"></div>
-              <div id="tell-labels" role="group" aria-label="More labels" hidden></div>
               <textarea id="tell-text" rows="4" aria-labelledby="tell-title" autocapitalize="sentences"></textarea>
               <div id="tell-bar">
+                <button id="tell-label" type="button" aria-expanded="false" aria-controls="tell-labels"></button>
                 <label id="tell-place-row"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21c-4.5-5.5-7-8.7-7-11.5a7 7 0 1 1 14 0c0 2.8-2.5 6-7 11.5zM12 7a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z"/></svg><select id="tell-place" aria-label="My place"></select></label>
-                <button id="tell-loud" type="button" aria-pressed="false" title="In the homes that have you in their circle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 19V5L7.5 9.5zM15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/></svg>Play a sound</button>
+                <button id="tell-loud" type="button" aria-pressed="false" title="In the homes that have you in their circle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 19V5L7.5 9.5zM15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/></svg>Sound</button>
               </div>
+              <div id="tell-labels" role="group" aria-label="Label for this message" hidden></div>
             </div>
             <p id="tell-alarm" class="sound-note" role="status" hidden></p>
             <div id="tell-preview" hidden>

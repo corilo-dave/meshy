@@ -15,24 +15,22 @@ function changeView(key, value) {
 function drawSettings() {
   if (!isAt("settings") || !state || !emergency) return;
   if ($("settings-body").contains(document.activeElement) && document.activeElement.tagName === "SELECT") return;
-  const { radio } = state;
   const none = noRadio();
   const card = (title, ...rows) => make("section", {}, make("h3", { textContent: title }), make("div", { className: "settings-card" }, ...rows));
   const gets = choice("Your circle", myCircle().length ? circleNames() : "Nobody chosen yet", showTargets);
   gets.classList.toggle("undone", !myCircle().length);
-  const radioWords = none ? "None yet" : `${radio.name || "Not reached yet"} · ${RADIO[radio.status].toLowerCase()}`;
   const gotIt = settingSwitch("“Got it” in open channels too", "Every answer there takes airtime from everyone nearby", localStorage.getItem("got in channels") === "on", (on) => {
     localStorage.setItem("got in channels", on ? "on" : "off");
     refreshServices(0);
   });
   const back = { from: () => openPage("settings") };
   $("settings-body").replaceChildren(make("div", {},
-    card("Set up",
-      choice("Set up and share", "Your nest, and bringing others in", () => showGuide("plan", back))),
+    // First, and the same cards as elsewhere: the gear leads to what is stored on it (the owner's wish)
+    make("section", {}, make("h3", { textContent: state.radios.length > 1 ? "Your radios" : "Your radio" }),
+      none ? big("Connect your radio", () => showGuide("radio", back)) : make("div", { className: "radio-cards" }, ...radioCards()),
+      ...(none || state.looking_around ? [] : [other("Add a radio", () => showGuide("radio", back))])),
     // What is done once is under "Set up and share" (the plan, in guide.js), and only there.
-    ...(ADVANCED ? [] : [card("Your radio", none
-      ? choice("Connect your radio", radioWords, () => showGuide("radio"))
-      : choice(radioWords, "Its name, region and place, or add or remove one", showRadios))]),
+    card("Set up", choice("Set up and share", "Your nest, and bringing others in", () => showGuide("plan", back))),
     card("Check-ins", gets, practicePeriod(), ...(ADVANCED ? [choice("Labels and bulletins", `The ${SET_TITLES[state.signs.set].toLowerCase()} set: ${countWords(state.signs.labels.length, "label", "labels")}, ${countWords(state.signs.pins.length, "pin", "pins")}`, showSigns)] : [])),
     ...(ADVANCED ? [] : [card("People", avatarChoice())]),
     card("Alerts", ...alarmSettings(), ...(ADVANCED ? [gotIt] : [])),
@@ -41,6 +39,12 @@ function drawSettings() {
       ...(canInstall ? [choice("Install as an app", "An icon on this phone’s home screen, which also opens without the computer", showInstall)] : []),
       choice("Connect a phone", "Shows a code for its camera", showConnectPhone),
       ...(state.awake.can ? [settingSwitch("Keep the computer awake", awakeWords(), state.awake.wanted, (on) => api("PUT", "/awake", { marked: on }).catch((error) => toastFailed(error)))] : [])),
+    ...(TIPS.some(knows) ? [card("Tips", choice("Show the tips again", "What you closed on this device, such as the one for “Got it”", () => {
+      for (const tip of TIPS) localStorage.removeItem(`knows ${tip}`);
+      drawSettings();
+      drawLevelNote();
+      toast("The tips are back.");
+    }))] : []),
     quiet(ADVANCED ? "The sun or moon changes the colours, and holding the pigeon leads back to the basic screen. Both only on this device." : "The sun or moon changes the colours, and holding the pigeon leads to the advanced screen. Both only on this device."),
     ...(state.update.can ? [card("New versions",
       ...(state.update.new ? [choice("A new version is ready", `${state.update.new}. Press to install it`, showUpdate)] : []),

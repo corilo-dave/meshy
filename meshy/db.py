@@ -663,6 +663,10 @@ class Database:
             row["last_message"] = self.message(row.pop("message_id"))
         return self._named(rows, "title")
 
+    def read_to(self, id: str) -> int:
+        row = self._one("SELECT last_read_id FROM conversations WHERE id = ?", id)
+        return row["last_read_id"] if row else 0
+
     def mark_read(self, id: str, message_id: int) -> None:
         self.sql.execute(
             "UPDATE conversations SET last_read_id = max(last_read_id, min(?,"

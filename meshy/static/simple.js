@@ -285,16 +285,15 @@ function skyButton() {
  *  It stays until somebody answers it, on this device, and never beside a call for help. */
 function drawLevelNote() {
   const box = $("level-note");
-  box.hidden = !ADVANCED || noRadio() || localStorage.getItem("knows advanced") !== null || Boolean(emergency?.people.some((p) => p.help));
+  box.hidden = !ADVANCED || noRadio() || knows("advanced") || Boolean(emergency?.people.some((p) => p.help));
   if (box.hidden || box.children.length) return;
-  const known = () => localStorage.setItem("knows advanced", "yes");
   box.append(make("b", { textContent: "You’re on the advanced screen" }),
     make("p", { textContent: "It has the map, your equipment and more detail. Hold the pigeon at the top to change between Basic and Advanced." }),
     make("div", {}, make("button", { type: "button", className: "secondary", textContent: "Back to Basic", onclick: () => {
-      known();
+      learn("advanced");
       changeView("level", "simple");
     } }), make("button", { type: "button", className: "primary", textContent: "Stay here", onclick: () => {
-      known();
+      learn("advanced");
       box.hidden = true;
     } })));
 }

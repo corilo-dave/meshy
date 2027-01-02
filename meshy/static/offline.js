@@ -37,7 +37,7 @@ async function keepCopy() {
   if (offline || state !== before) return; // what came meanwhile is saved by its own turn
   const copy = {
     at: now(), emergency, messages,
-    circles: { groups: circles.filter((c) => isMine(c.id)), mine: myNodes, asks: [] },
+    circles: { groups: circles.filter((c) => isMine(c.id)), mine: myNodes, asks: [], wrote },
     state: {
       ...state, conversations: chats, signals: [], invites: [], alert: { ...state.alert, calls: [] }, update: { ...state.update, new: null },
       people: { ...state.people, contacts: state.people.contacts.filter((p) => inMyCircle(p.public_key)), found: [], devices: [], places: [] },
@@ -108,7 +108,7 @@ function goOffline() {
   sessionStorage.setItem("offline", "yes");
   closeSheet();
   ({ state, emergency } = copy);
-  ({ groups: circles, mine: myNodes, asks } = copy.circles);
+  ({ groups: circles, mine: myNodes, asks, wrote = [] } = copy.circles); // an older copy has none
   services = [];
   setZone(state.utc_offset);
   $("app").classList.add("offline");

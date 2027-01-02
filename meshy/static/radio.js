@@ -27,8 +27,62 @@ const DOUBT_WORDS = () => (regionDoubt() === "elsewhere" ? `Your radio’s regio
 const fixRegion = () => changeRadio(activeRadio(), "region");
 const regionNews = () => (regionDoubt() && !emergency?.people.some((p) => p.help) ? [plainLine(DOUBT_WORDS(), "It may hear nobody. Choose its region", "due", fixRegion)] : []);
 
+// Whom a radio adds as contacts by itself. MeshCore has two settings for it, and the page shows what they
+// come to, and at the advanced level both as they are stored: one is "everyone" or "I choose". While one
+// chooses, the other can still have kinds that are added anyway, from how far, and what happens once the
+// list is full. Older firmware only has the first.
+
+const ADDED_KINDS = [[2, "people", "People"], [4, "repeaters", "Repeaters"], [8, "rooms", "Rooms"], [16, "sensors", "Sensors"]]; // the bits, as in radio.py
+const ALL_KINDS = 30;
+const REPLACES = 1;
+/** What it really adds by itself. */
+const addsOf = (radio) => (radio.manual_add_contacts ? (radio.auto_adds ?? 0) & ALL_KINDS : ALL_KINDS);
+const choosesPeople = (radio) => !(addsOf(radio) & 2);
+
+function addingWords(radio) {
+  const kinds = addsOf(radio);
+  if (kinds === ALL_KINDS) return "It adds everyone it hears";
+  return kinds ? `It adds ${listed.format(ADDED_KINDS.filter(([bit]) => kinds & bit).map(([, name]) => name))} by itself` : "You choose whom to add";
+}
+
+function addingParts(radio, save, done) {
+  const now_ = addsOf(radio);
+  const fine = radio.auto_adds !== null; // whether its firmware knows the kinds
+  const keep = async (kinds, replaces, hops) => {
+    await save("adding", () => ({ manual: kinds !== ALL_KINDS, ...(fine ? { adds: (kinds === ALL_KINDS ? 0 : kinds) | (replaces ? REPLACES : 0), ...(hops === null ? {} : { hops }) } : {}) }))();
+    if (kinds & 2 && isActive(radio)) await api("POST", "/radio/adding/keep"); // so that it is not suggested again
+  };
+  const replacing = Boolean(radio.auto_adds & REPLACES);
+  const choose_ = doing(big("I choose whom to add", () => {}), async () => {
+    await keep(0, replacing, null);
+    await done("You choose now. Whoever it hears waits under People, until you add them.")();
+  });
+  const tickBox = (title, checked, about = "") => {
+    const input = make("input", { type: "checkbox", checked });
+    return { input, row: make("label", { className: "switch" }, input, make("span", {}, bold(title), ...(about ? [make("small", { textContent: about })] : []))) };
+  };
+  const kinds = fine ? ADDED_KINDS.map(([bit, , title]) => ({ bit, ...tickBox(title, Boolean(now_ & bit)) })) : [{ bit: ALL_KINDS, ...tickBox("Everyone it hears", now_ === ALL_KINDS) }];
+  const full = tickBox("Replace the oldest once its list is full", replacing, "Those marked as favourites in the MeshCore app stay. Without this, it adds nobody more");
+  const far = select("From how far", [["0", "Any distance"], ["1", "Only directly, without repeaters"], ...[1, 2, 3, 4].map((n) => [String(n + 1), `Over at most ${countWords(n, "repeater", "repeaters")}`]), ...(radio.auto_add_hops > 5 ? [[String(radio.auto_add_hops), `Over at most ${radio.auto_add_hops - 1} repeaters`]] : [])], String(radio.auto_add_hops ?? 0));
+  const form = sheetForm("Save to the radio", [make("h3", { textContent: "What it adds by itself" }), make("div", { className: "pick-rows" }, ...kinds.map((one) => one.row)),
+    ...(fine ? [full.row, ...(radio.auto_add_hops === null || !ADVANCED ? [] : [far.row])] : [quiet("Its firmware is older, and only knows all or nobody.")])],
+  () => keep(kinds.filter((one) => one.input.checked).reduce((sum, one) => sum | one.bit, 0), full.input.checked, radio.auto_add_hops === null ? null : Number(far.input.value)), done("Saved on the radio."));
+  const stored = make("dl");
+  const fact = (title, value) => stored.append(make("dt", { textContent: title }), make("dd", { textContent: value }));
+  fact("manual_add_contacts", radio.manual_add_contacts ? "1: only what one chooses" : "0: everyone it hears");
+  fact("autoadd_config", fine ? `${radio.auto_adds}: ${[...ADDED_KINDS.filter(([bit]) => radio.auto_adds & bit).map(([, name]) => name), ...(replacing ? ["replace the oldest"] : [])].join(", ") || "nothing"}${radio.manual_add_contacts ? "" : ". Kinds only count while the one above is 1"}` : "not in this firmware");
+  if (radio.auto_add_hops !== null) fact("autoadd_max_hops", radio.auto_add_hops ? `${radio.auto_add_hops}: ${radio.auto_add_hops === 1 ? "only directly" : `at most ${countWords(radio.auto_add_hops - 1, "repeater", "repeaters")}`}` : "0: any distance");
+  return [
+    make("p", {}, "Now: ", bold(addingWords(radio).replace(/^(It|You)/, (word) => word.toLowerCase())), "."),
+    say("A radio can add everyone who announces themselves. Soon the list is full of strangers, and your own people are hard to find. If you choose, Meshy still shows whom it heard, and you add those you know."),
+    ...(choosesPeople(radio) ? [] : [choose_, quiet("Those it added already stay, until you remove them.")]),
+    form,
+    ...(ADVANCED ? [reveal("As it is stored on the radio", stored, quiet("The MeshCore app changes the same settings."))] : []),
+  ];
+}
+
 /** Once, for a radio that fills the list with strangers (the owner's wish). Whoever wants that says so there. */
-const addingNews = () => (state.radio.status === "connected" && !state.radio.manual_add_contacts && !state.radio.adding_kept && !state.looking_around && !noRadio() && !emergency?.people.some((p) => p.help) ? [plainLine("Your radio adds everyone it hears", "Choose yourself whom to add", "next-step", () => changeRadio(activeRadio(), "adding"))] : []);
+const addingNews = () => (state.radio.status === "connected" && !choosesPeople(state.radio) && !state.radio.adding_kept && !state.looking_around && !noRadio() && !emergency?.people.some((p) => p.help) ? [plainLine("Your radio adds everyone it hears", "Choose yourself whom to add", "next-step", () => changeRadio(activeRadio(), "adding"))] : []);
 
 /** What people use around the town of this home, once the list of towns is there. */
 async function regionsHere() {
@@ -43,7 +97,7 @@ const radioStored = (radio) => [
   ["name", "Name", radio.name || "Not known yet"],
   ["region", "Region", `${regionWords(radio)}${radio.frequency && ADVANCED ? ` · ${radio.frequency} MHz, ${radio.bandwidth} kHz, SF${radio.spreading}` : ""}`],
   ["position", "Place", radio.position ? `${radio.position.map((n) => n.toFixed(4)).join(", ")} · ${radio.shares_position ? "shared when it announces" : "only you see it"}` : "Not set"],
-  ["adding", "New people", radio.manual_add_contacts ? "You choose whom to add" : "It adds everyone it hears"],
+  ["adding", "New contacts", addingWords(radio)],
   ...(ADVANCED ? [["power", "Transmit power", radio.power ? `${radio.power} of at most ${radio.max_power} dBm` : "Not known yet"]] : []),
 ];
 
@@ -106,23 +160,7 @@ async function changeRadio(radio, what) {
     const power = field(`Power, 1 to ${radio.max_power || 22} dBm`, { type: "number", min: 1, max: radio.max_power || 22, step: 1, required: true, value: radio.power });
     return openSheet("Transmit power", quiet("More reaches further, and uses more battery. Never send without the antenna. Some places have a legal limit."), sheetForm("Change the power", [power.row], save("power", () => ({ power: Number(power.input.value) })), done("Changed.")));
   }
-  if (what === "adding") {
-    const choose_ = doing(big("I choose whom to add", () => {}), async () => {
-      await save("adding", () => ({ manual: true }))();
-      await done("You choose now. Whoever it hears waits under People, until you add them.")();
-    });
-    const everyone = doing(other("Add everyone it hears", () => {}), async () => {
-      if (radio.manual_add_contacts) await save("adding", () => ({ manual: false }))();
-      if (isActive(radio)) await api("POST", "/radio/adding/keep");
-      await done("It adds everyone it hears.")();
-    });
-    return openSheet(`New people on ${radio.name}`,
-      make("p", {}, "Now: ", bold(radio.manual_add_contacts ? "you choose whom to add" : "it adds everyone it hears"), "."),
-      say("A radio can add everyone who announces themselves. Soon the list is full of strangers, and your own people are hard to find."),
-      say("If you choose, Meshy still shows whom it heard, and you add those you know."),
-      ...(radio.manual_add_contacts ? [] : [quiet("Those it added already stay, until you remove them.")]),
-      radio.manual_add_contacts ? everyone : choose_, ...(radio.manual_add_contacts ? [] : [everyone]));
-  }
+  if (what === "adding") return openSheet(`New contacts on ${radio.name}`, ...addingParts(radio, save, done));
   if (what === "region") {
     const now = regionList.find(inRegion(radio));
     const list = select("Region", [...(now ? [] : [["", regionWords(radio)]]), ...regionList.map((r) => [r.title, r.title])], now?.title ?? "");

@@ -91,7 +91,50 @@ class Groups:
                 mine.append(self._one_person(node, message))
             else:
                 mine.append(self._circle(self.chat.conversation(node["id"]), message))
-        return {"groups": list(found.values()), "mine": mine, "asks": self._asks(nodes, found)}
+        asks = self._asks(nodes, found)
+        return {
+            "groups": list(found.values()),
+            "mine": mine,
+            "asks": asks,
+            "wrote": self._wrote(nodes),
+        }
+
+    def _wrote(self, nodes: list[dict]) -> list[dict]:
+        """What people in the circle wrote to us lately, the newest first, with what we answered.
+        A call for help, or whatever plays a sound, is only answered by "Got it": a later message
+        of ours may have been about something else."""
+        found = []
+        for node in nodes:
+            id, read_to = node["id"], self.db.read_to(node["id"])
+            sent = [m["id"] for m in self.db.sent_in(id, 20) if self._is_reply(m)]
+            latest = [
+                m
+                for m in self.db.latest_incoming(id, 30)
+                if receipts.can_be_confirmed(m) and time.time() - m["created_at"] < ASKED_FOR
+            ]
+            for message in receipts.annotate(self.db, id, latest, False):
+                label = signs.parse(message["text"])
+                urgent = bool(label and (label[0] == "help" or label[2]))
+                found.append(
+                    {
+                        "id": message["id"],
+                        "conversation_id": id,
+                        "title": node["title"],
+                        "sender": message["sender_name"] or "",
+                        "text": message["text"],
+                        "at": message["created_at"],
+                        "unread": message["id"] > read_to,
+                        "urgent": urgent,
+                        "i_got": message["i_got"],
+                        "replied": not urgent and message["id"] < max(sent, default=0),
+                    }
+                )
+        return sorted(found, key=lambda m: (-m["at"], -m["id"]))[:30]
+
+    @staticmethod
+    def _is_reply(message: dict) -> bool:
+        label = signs.parse(message["text"])
+        return receipts.can_be_confirmed(message) and not (label and label[0] == "test")
 
     def _sent_to_circle(self, nodes: list[dict]) -> dict[str, dict]:
         sent = json.loads(self.db.get("circle_sent") or "{}")

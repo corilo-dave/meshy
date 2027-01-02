@@ -215,7 +215,11 @@ class Marked(BaseModel):
 
 
 class Adding(BaseModel):
+    """Whom a radio adds as contacts by itself. The bits of `adds` are in radio.py."""
+
     manual: bool
+    adds: int | None = Field(default=None, ge=0, le=31)
+    hops: int | None = Field(default=None, ge=0, le=64)
 
 
 # What somebody says about the nest. "unsaved" takes back a backup that Meshy knows of.
@@ -1047,7 +1051,7 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
     @api.put("/radios/{id}/adding", status_code=204)
     async def set_radio_adding(id: int, body: Adding) -> None:
         """Whether it adds everyone it hears as a contact, or only whom somebody chooses."""
-        await app.state.radios.configure(id, "adding", manual=body.manual)
+        await app.state.radios.configure(id, "adding", **body.model_dump())
 
     @api.post("/radio/adding/keep", status_code=204)
     async def keep_adding() -> None:

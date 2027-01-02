@@ -33,6 +33,21 @@ The owner’s feedback reaches the coding agent here, and the agent answers here
 6. Add several contacts at once, and remove several.
     - **Status:** done
     - **Reply:** *Add several* and *Remove several* under *People*, with ticks. Nobody of the circle, or with whom there is a chat, is on the list to remove.
+7. On the page of the circle, see what they wrote and answer it with *Got it*. The middle opens the latest, and writing comes second.
+    - **Status:** done
+    - **Reply:** What is not answered is on top with *Got it* and *Reply*. The middle opens the last three days, with *Write to everyone* below. If there is nothing to read, it writes, as before.
+8. The labels take too much room in the form, and are too prominent.
+    - **Status:** done
+    - **Reply:** One small *Label* button beside the place and the sound. It opens the list, and then shows the one you chose.
+9. “Got it” should explain itself once, with “don’t show again”, and the settings should bring such tips back, also the one about the advanced screen.
+    - **Status:** done
+    - **Reply:** As asked. From then on it sends at once. Several new messages can still be answered with one: *Got all 3*.
+10. A picture of the battery for the radio check.
+    - **Status:** done
+    - **Reply:** On the answer, beside the name in the circle, and on your own radio. The repeaters had it already.
+11. The radio first in the settings, as its card, with *Add a radio*. And show how contacts are added, with both settings of the radio.
+    - **Status:** done
+    - **Reply:** The gear on the card leads to its settings. *New contacts* has each kind, the distance, and what happens once the list is full. *Advanced* also shows the values as the radio stores them.
 
 ## 1 January 2027: the first setup on a real Raspberry Pi
 

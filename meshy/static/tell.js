@@ -47,34 +47,38 @@ function tellText() {
   return signed(`${label} ${withPlace(text, room)}`.trim(), limit);
 }
 
-const QUICK = ["ok", "help"]; // always in sight. Every home has them (signs.py)
-
-/** Small labels along the top edge of the box: they say something about this message, and send
- *  nothing (the owner: this is no SOS button). Pressing one again takes it off. */
+const LABEL_ICON = "M4 4.5h7.5l8 8-7 7-8.5-8.5zM8 8.5v.01";
+/** One small button below the words, with the label that this message has (the owner's wish: they took too
+ *  much room). It opens all of them. They say something about this message and send nothing: this is no SOS
+ *  button. Pressing one again takes it off. */
 function drawLabels() {
   const { labels } = state.signs;
   if (quickLabel && !labels.includes(quickLabel)) quickLabel = "";
+  const box = $("tell-labels");
   const pick = (key) => () => {
     // A call for help turns the sound on, in sight, and it can be turned off again.
     if (key === "help" && quickLabel !== "help") tellLoud = true;
     else if (quickLabel === "help") tellLoud = false;
     quickLabel = quickLabel === key ? "" : key;
     told = null;
-    $("tell-labels").hidden = true;
+    box.hidden = true;
     fitTell();
+    $("tell-label").focus();
   };
-  // One colour for whichever is chosen. Its own colour is in the message, where it means something.
-  const chip = (key) => make("button", { type: "button", ariaPressed: String(key === quickLabel), data: { focus: `label ${key}` }, onclick: pick(key) }, signIcon(key), SIGNS[key][0]);
-  const more = $("tell-labels");
-  const others = labels.filter((key) => !QUICK.includes(key) && key !== quickLabel);
-  const focused = focusedIn($("tell-quick"));
-  $("tell-quick").replaceChildren(...QUICK.map(chip), ...(quickLabel && !QUICK.includes(quickLabel) ? [chip(quickLabel)] : []),
-    ...(others.length ? [make("button", { type: "button", className: "more", textContent: more.hidden ? "More" : "Fewer", ariaExpanded: String(!more.hidden), data: { focus: "label more" }, onclick: () => {
-      more.hidden = !more.hidden;
-      drawLabels();
-    } })] : []));
-  refocus($("tell-quick"), focused);
-  more.replaceChildren(...(more.hidden ? [] : others.map((key) => make("button", { type: "button", onclick: pick(key) }, signIcon(key), SIGNS[key][0]))));
+  const button = $("tell-label");
+  button.replaceChildren(quickLabel ? signIcon(quickLabel) : lineIcon(LABEL_ICON), quickLabel ? SIGNS[quickLabel][0] : "Label");
+  button.classList.toggle("chosen", Boolean(quickLabel));
+  button.ariaExpanded = String(!box.hidden);
+  button.onclick = () => {
+    box.hidden = !box.hidden;
+    drawLabels();
+  };
+  // What matters most is first, whichever set a home has chosen
+  const first = ["help", "ok"];
+  const sorted = [...first, ...labels.filter((key) => !first.includes(key))];
+  const focused = focusedIn(box);
+  box.replaceChildren(...(box.hidden ? [] : sorted.map((key) => make("button", { type: "button", ariaPressed: String(key === quickLabel), data: { focus: `label ${key}` }, onclick: pick(key) }, signIcon(key), SIGNS[key][0]))));
+  refocus(box, focused);
 }
 
 let seenAsText = false;
@@ -96,7 +100,7 @@ function drawSeen(text) {
 /** The neighbourhood, the exact place of the radio, or none. */
 function drawPlaces() {
   const words = placeInWords();
-  const options = [["", placeChosen() ? "No place" : "Add my place"], [words ? "hood" : "add", words || "Add my neighbourhood…"], ...(state.radio.position ? [["exact", "Exact, from my radio"]] : [])];
+  const options = [["", placeChosen() ? "No place" : "Place"], [words ? "hood" : "add", words || "Add my neighbourhood…"], ...(state.radio.position ? [["exact", "Exact, from my radio"]] : [])];
   const list = $("tell-place");
   const key = JSON.stringify(options);
   if (list.dataset.key !== key) {

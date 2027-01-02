@@ -303,3 +303,32 @@ async def test_the_rings_show_the_last_message_to_all_of_the_circle(chat):
         assert [node["message"]["text"] for node in mine] == ["Home by six"] * 2
         assert not mine[1]["people"][0]["seen"]  # it arrived, and that is all that is known
         assert groups.circles()["groups"][0]["message"]["text"] == "Bring bread"
+
+
+@scenario
+async def test_what_the_circle_wrote_and_what_we_answered(chat):
+    async with chat.running():
+        groups = Groups(chat.service)
+        chat.db.set("emergency_target", DM)
+
+        def wrote():
+            facts = ("text", "unread", "urgent", "i_got", "replied")
+            return [tuple(m[key] for key in facts) for m in groups.circles()["wrote"]]
+
+        await hear(chat, dm("Home by six", 1), dm("[HELP!] Tree on the road", 2))
+        call, words = wrote()  # the newest first
+        assert call == ("[HELP!] Tree on the road", True, True, None, False)
+        assert words == ("Home by six", True, False, None, False)
+        # An ordinary message of ours answers what is ordinary. A practice answers nothing.
+        chat.service.send(DM, "client-1", "[TEST] Practice, please answer")
+        assert not any(replied for *_, replied in wrote())
+        chat.service.send(DM, "client-2", "Good, see you")
+        assert [replied for *_, replied in wrote()] == [False, True]
+        newest = groups.circles()["wrote"][0]["id"]
+        chat.service.confirm(DM, [newest], "client-3")
+        assert groups.circles()["wrote"][0]["i_got"]
+        # What they only confirmed is no message to read
+        await hear(chat, dm('GOT IT - "Good, see you" [2222]', 3))
+        assert len(wrote()) == 2
+        chat.service.mark_read(DM, newest)
+        assert not any(unread for _, unread, *_ in wrote())

@@ -198,7 +198,9 @@ def test_telling_the_circle_that_one_is_ok(screen, size):
     page.evaluate("() => { showGuide('checkins'); }")
     expect(allow).to_have_count(0)
     page.evaluate("() => { goHome(); showCircle(); startWriting(); }")
-    one.button(re.compile("I’m OK"), "#tell-box").click()
+    one.button("Label", "#tell-box").click()
+    one.button(re.compile("I’m OK"), "#tell-labels").click()
+    expect(page.locator("#tell-label")).to_have_text("I’m OK")
     page.locator("#tell-text").fill("All at home")
     one.button(re.compile("^Send"), "#tell-box").click()
     page.wait_for_function("() => myNodes.length === 2 && myNodes.every(n => n.people[0].got)")
@@ -451,7 +453,9 @@ def test_checking_somebodys_radio(screen, size):
     about = "name => showPerson(state.people.contacts.find(p => p.name.startsWith(name)))"
     page.evaluate(about, "Alice")
     one.button("Check their radio").click()
-    expect(page.locator(".radio-answer")).to_contain_text("Battery")
+    expect(
+        page.locator(".radio-answer").get_by_role("img", name=re.compile("Battery"))
+    ).to_be_visible()
     page.evaluate("() => $('sheet').close()")
     page.evaluate(about, "Carol")
     one.button("Check their radio").click()
@@ -579,19 +583,25 @@ def test_choosing_whom_to_add(screen, size):
     news.click()
     one.button("I choose whom to add", "#sheet-body").click()
     expect(news).to_have_count(0)
-    page.wait_for_function("() => state.radio.manual_add_contacts")
+    page.wait_for_function("() => choosesPeople(state.radio)")
     # When setting up, it is ticked already
     page.evaluate(adding, False)
-    page.wait_for_function("() => !state.radio.manual_add_contacts")
+    page.wait_for_function("() => !choosesPeople(state.radio)")
     page.evaluate("() => showGuide('names', {}, true)")
     expect(page.get_by_label(re.compile("I choose whom to add"))).to_be_checked()
     one.button("Continue", "#guide-body").click()
-    page.wait_for_function("() => state.radio.manual_add_contacts")
+    page.wait_for_function("() => choosesPeople(state.radio)")
     # Whoever likes it so is not asked again
     page.evaluate(adding, False)
     page.evaluate("() => { closeGuide(); changeRadio(activeRadio(), 'adding'); }")
-    one.button("Add everyone it hears", "#sheet-body").click()
+    sheet = page.locator("#sheet-body")
+    expect(sheet.get_by_label("Repeaters")).to_be_checked()
+    sheet.get_by_label("Repeaters").uncheck()
+    one.fits()
+    one.button("Save to the radio", "#sheet-body").click()
     page.wait_for_function("() => state.radio.adding_kept")
+    words = page.evaluate("() => addingWords(state.radio)")
+    assert words == "It adds people, rooms, and sensors by itself"
     expect(news).to_have_count(0)
 
 
@@ -824,3 +834,79 @@ def test_escape_closes_what_is_on_top(screen):
     at(one, "settings")
     page.evaluate("() => showPanel('map')")  # which the settings have no room for
     assert page.evaluate("() => [where.page, mapOpen()]") == ["", True]
+
+
+# What one's circle wrote
+
+
+@BOTH
+def test_reading_and_answering_on_the_page_of_the_circle(screen, size):
+    """In the simulation, whose circle has written a lot."""
+    one = screen(size)
+    page = one.page
+    page.evaluate("() => void api('PUT', '/look-around', { marked: true })")
+    page.wait_for_function("() => typeof wrote !== 'undefined' && wrote.length > 5")
+    page.evaluate("() => showCircle()")
+    cards = page.locator(".wrote-here .wrote")
+    expect(cards).to_have_count(1 if size == PHONE else 2)
+    one.fits()
+    # The first time it says what will go out
+    answered = "() => wrote.filter(m => m.i_got).length"
+    cards.first.get_by_role("button", name="Got it").click()
+    expect(cards.first.locator(".got-preview")).to_contain_text("GOT IT - ")
+    assert page.evaluate(answered) == 0
+    one.fits()
+    one.button("Send “Got it”", ".wrote-here").click()
+    page.wait_for_function(f"n => ({answered})() === n", arg=1)
+    # And from then on it goes at once. The middle of the circle has all of them.
+    middle = page.locator(".circle .middle")
+    expect(middle).to_contain_text("Read")
+    middle.click()
+    expect(page.locator("#sheet-title")).to_have_text("From your circle")
+    got = page.locator(".wrote-all .wrote").get_by_role("button", name="Got it")
+    got.first.click()
+    page.wait_for_function(f"n => ({answered})() === n", arg=2)
+    one.fits()
+    # Writing to all is one step further
+    one.button("Write to everyone", "#sheet-body").click()
+    expect(page.locator("#tell-text")).to_be_focused()
+
+
+def test_the_tips_come_back(screen):
+    one = screen(PHONE, "advanced")
+    page = one.page
+    page.evaluate("() => openPage('settings')")
+    one.button(re.compile("^Show the tips again"), "#settings").click()
+    assert not page.evaluate("() => TIPS.some(knows)")
+    page.evaluate("() => goHome()")
+    expect(page.locator("#level-note")).to_be_visible()
+
+
+def test_got_it_in_a_chat_explains_itself_once(screen):
+    one = screen(WIDE)
+    page = one.page
+    page.evaluate("() => startDirect(state.people.contacts.find(p => p.name === 'Alice'))")
+    got = page.locator("#messages").get_by_role("button", name="Got it")
+    got.click()
+    expect(page.locator("#picked .once-only input")).to_be_checked()
+    page.locator("#send-picked").click()
+    expect(page.locator("#messages")).to_contain_text("Got by you")
+    assert page.evaluate("() => knows('got it')")
+
+
+@BOTH
+def test_the_radio_is_first_in_the_settings(screen, size):
+    for level in ("simple", "advanced"):
+        one = screen(size, level)
+        page = one.page
+        page.evaluate("() => openPage('settings')")
+        first = page.locator("#settings-body section").first
+        expect(first).to_contain_text("Demo radio")
+        expect(first.get_by_role("button", name="Add a radio")).to_be_visible()
+        one.fits()
+        first.get_by_role("button", name=re.compile("^Set up")).click()
+        one.button(re.compile("^New contacts"), "#sheet-body").click()
+        expect(page.locator("#sheet-body")).to_contain_text("you choose whom to add")
+        page.go_back()
+        page.go_back()
+        expect(page.locator("#settings-body")).to_be_visible()

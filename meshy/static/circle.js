@@ -9,6 +9,7 @@
 
 let circles = []; // each private group
 let myNodes = []; // the groups and people of one's own circle, with the last message to all of it
+let wrote = []; // what they wrote to us lately, the newest first (groups.py)
 let asks = []; // who has us in their circle, and is not in ours
 let circlesTimer = 0;
 const MOST_POINTS = 10; // more people than this are one point together
@@ -19,7 +20,7 @@ function refreshCircles(wait = 400) {
   circlesTimer = setTimeout(async () => {
     const fresh = await api("GET", "/circles").catch(() => null);
     if (!fresh) return;
-    ({ groups: circles, mine: myNodes, asks } = fresh);
+    ({ groups: circles, mine: myNodes, asks, wrote } = fresh);
     keepSoon();
     drawCircles();
     if (ADVANCED) {
@@ -39,9 +40,12 @@ function arc(angle, half, className) {
 }
 
 /** What the middle says, the most important first. */
-function middleWords({ id, unread, mentioned_at: called, message, people }) {
+function middleWords({ id, unread, mentioned_at: called, message, people }, own = false) {
   const inside = people.filter((p) => p.in);
   const got = inside.filter((p) => p.got).length;
+  // To read and answer comes before how far our own got (the owner's wish).
+  const open = own ? wrote.filter(isOpen_) : [];
+  if (open.length) return [open.some((m) => m.urgent) ? "called" : "new", open.length === 1 ? `New from ${writtenBy_(open[0])}` : `${open.length} to read`];
   // For the whole circle, how far the message got comes first: what is new is in the list.
   if (!id && message?.status === "sent") {
     const [answered, all] = answeredOf(myNodes);
@@ -56,6 +60,103 @@ function middleWords({ id, unread, mentioned_at: called, message, people }) {
   if (!inside.length) return ["", "Nobody heard here yet"];
   if (one) return inside[0].seen ? ["complete", "They got it"] : got ? ["", "Arrived, no answer yet"] : ["", "Sent, not confirmed yet"];
   return got === inside.length ? ["complete", inside.length > 1 ? `All ${got} got it` : "They got it"] : ["", `${got} of ${inside.length} got it`];
+}
+
+// What the circle wrote: on its page, to read and to answer. The middle of the ring opens all of it, and
+// writing to everybody is one step further (the owner's wish).
+
+const isAnswered = (m) => m.replied || Boolean(m.i_got && m.i_got !== "failed");
+/** What still waits for somebody here. Words without a label do so until they are read. */
+const isOpen_ = (m) => !isAnswered(m) && (m.unread || m.urgent || Boolean(labelOf(writerOf(m.text).words).label));
+const writtenBy_ = (m) => writerOf(m.text).writer || (m.sender ? who(m.sender) : m.title);
+
+/** Once all that is new there was shown or answered, it is no longer new. */
+function readWrote(ids) {
+  for (const node of myNodes) {
+    const fresh = wrote.filter((m) => m.conversation_id === node.id && m.unread);
+    if (fresh.length && fresh.length === node.unread && fresh.every((m) => ids.includes(m.id))) tellRead(node.id, fresh[0].id).then(() => refreshCircles(0));
+  }
+}
+
+function wroteCard(m) {
+  const { writer, words } = writerOf(m.text);
+  const said = labelOf(words);
+  const radio = m.sender ? who(m.sender) : m.title;
+  const where_ = [writer && writer !== radio ? radio : "", m.sender ? m.title : ""].filter(Boolean).join(", ");
+  const tools = make("div", { className: "wrote-tools" });
+  const answer = async (button, done = () => {}) => {
+    button.disabled = true;
+    try {
+      await api("POST", `/conversations/${encodeURIComponent(m.conversation_id)}/got`, { message_ids: [m.id], client_id: uuid() });
+      done();
+      m.i_got = "queued"; // what the PC says comes in a moment
+      readWrote([m.id]);
+      drawCircles();
+      refreshCircles();
+    } catch (error) {
+      button.disabled = false;
+      toastFailed(error);
+    }
+  };
+  /** The first time it shows what will go out, right here. */
+  const explain = async (button) => {
+    button.disabled = true;
+    try {
+      const { text } = await api("POST", `/conversations/${encodeURIComponent(m.conversation_id)}/got`, { message_ids: [m.id] });
+      const once = onceOnly();
+      explaining = m.id;
+      const send = make("button", { type: "button", className: "primary", textContent: "Send “Got it”", onclick: () => answer(send, () => {
+        once.save();
+        explaining = null;
+      }) });
+      tools.replaceChildren(gotPreview(text, m.sender ? { title: m.title } : { kind: "dm", title: m.title }, "their message", `Got by ${state.radio.name}`), once.row, make("div", { className: "wrote-buttons" }, send, other("Cancel", () => {
+        explaining = null;
+        drawCircles();
+      })));
+      send.focus();
+    } catch (error) {
+      button.disabled = false;
+      toastFailed(error);
+    }
+  };
+  const got = make("button", { type: "button", className: "secondary got", data: { focus: `wrote got ${m.id}` }, onclick: () => (knows("got it") ? answer(got) : explain(got)) }, tick(), "Got it");
+  if (m.i_got === "failed") tools.append(make("p", { className: "got late", textContent: "Your “Got it” was not confirmed" }));
+  if (!offline) tools.append(make("div", { className: "wrote-buttons" }, ...(m.i_got && m.i_got !== "failed" ? [make("span", { className: "got" }, tick(), "You got it")] : [got]),
+    make("button", { type: "button", className: "plain", textContent: "Reply", ariaLabel: `Reply to ${writtenBy_(m)}`, data: { focus: `wrote reply ${m.id}` }, onclick: () => writeTo(m.conversation_id) })));
+  return make("article", { className: `wrote${m.urgent && !isAnswered(m) ? " urgent" : isOpen_(m) ? " open" : ""}`, data: { message: String(m.id) } },
+    make("div", { className: "wrote-by" }, badgeFor("people", writer || radio), make("div", {}, bold(writer || radio), make("small", { textContent: [where_, ago(m.at)].filter(Boolean).join(" · ") }))),
+    make("p", {}, ...labelParts(said), ...typedWords(said, richText(said.rest))), tools);
+}
+let explaining = null; // the message whose "Got it" is being explained: it stays as it is meanwhile
+
+const WROTE_TITLE = "From your circle";
+/** On the page itself: what waits for an answer, calls for help first. */
+function wroteParts() {
+  const open = wrote.filter(isOpen_).sort((a, b) => b.urgent - a.urgent);
+  if (!open.length) return [];
+  const here = roomForHome.matches ? 2 : 1; // the circle has to be in sight, too
+  const rest = open.length - here;
+  return [make("section", { className: "wrote-here", ariaLabel: WROTE_TITLE }, ...open.slice(0, here).map(wroteCard), ...(rest > 0 ? [make("button", { type: "button", className: "plain", textContent: `Show ${rest} more`, data: { focus: "wrote more" }, onclick: showWrote })] : []))];
+}
+
+/** All of the last days. Without any, the middle of the ring is for writing. */
+function showWrote() {
+  if (!wrote.length) return startWriting();
+  const box = make("div", { className: "wrote-all" });
+  openSheet(WROTE_TITLE, box, ...(offline ? [] : [make("div", { className: "wrote-write" }, big("Write to everyone", () => {
+    closeSheet();
+    startWriting();
+  }))]));
+  drawWrote();
+  readWrote(wrote.map((m) => m.id));
+}
+
+function drawWrote() {
+  const box = $("sheet").open && $("sheet-body").querySelector(".wrote-all");
+  if (!box || (explaining && box.querySelector(`[data-message="${explaining}"] .got-preview`))) return;
+  const focused = focusedIn(box);
+  box.replaceChildren(...wrote.map(wroteCard));
+  refocus(box, focused);
 }
 
 /** How many people pressed "Got it", of all that Meshy knows of. Whoever is there twice counts once. */
@@ -132,18 +233,18 @@ function recipients() {
   const line = (node, p) => {
     const contact = p.public_key && contactBy(p.public_key);
     const status = !p.in ? "Not heard here yet" : !node.message ? "" : p.got ? "Got it" : "No answer yet";
-    const far = ADVANCED && contact ? `${heardWords(contact)}${contact.hops === null ? "" : contact.hops ? `, ${countWords(contact.hops, "repeater", "repeaters")} away` : ", directly"}${contact.check.battery === null ? "" : `, battery ${contact.check.battery.toFixed(1)} V`}` : "";
+    const far = ADVANCED && contact ? `${heardWords(contact)}${contact.hops === null ? "" : contact.hops ? `, ${countWords(contact.hops, "repeater", "repeaters")} away` : ", directly"}` : "";
     return make("li", {}, make("i", { className: !p.in ? "faint" : node.message && p.got ? "lit" : "" }),
       contact ? make("button", { type: "button", className: "link", textContent: p.name, title: "About them", onclick: () => showPerson(contact) }) : make("span", { textContent: p.name }),
       ...(p.counts_at ? [make("span", { className: "counts", title: `Has you in their circle (${ago(p.counts_at)})`, role: "img", ariaLabel: "Has you in their circle" }, lineIcon(RING))] : []),
-      make("small", { textContent: [status, far].filter(Boolean).join(" · ") }));
+      ...batteryOf(contact), make("small", { textContent: [status, far].filter(Boolean).join(" · ") }));
   };
   const part = (node) => {
     const person = isPerson(node);
     const contact = person && contactIn(node.id);
     const icon = (title, d, onclick) => make("button", { type: "button", className: "icon", title, ariaLabel: `${title}: ${node.title}`, data: { focus: `${title} ${node.id}` }, onclick }, lineIcon(d));
     return make("section", {},
-      make("header", {}, badgeFor(person ? "people" : "groups", node.title, person ? node.id.slice(3, 19) : node.id, node.people), make("div", {}, bold(node.title), make("small", { textContent: nodeWords(node) })),
+      make("header", {}, badgeFor(person ? "people" : "groups", node.title, person ? node.id.slice(3, 19) : node.id, node.people), make("div", {}, bold(node.title), make("small", { textContent: nodeWords(node) })), ...(contact ? batteryOf(contact) : []),
         icon("Open the chat", "M4 5h16v11.5H10L5.5 20v-3.5H4z", () => writeTo(node.id)),
         ...(offline ? [] : person ? (contact ? [icon("About them", SYMBOLS.info[1], () => showPerson(contact))] : []) : chatBy(node.id) ? [icon("About this group", SYMBOLS.info[1], () => showGroup(chatBy(node.id)))] : [])),
       ...(person || !node.people.length ? [] : [make("ul", {}, ...node.people.map((p) => line(node, p)))]));
@@ -341,7 +442,8 @@ const circleMark = (on) => (on ? [make("button", { type: "button", className: "c
  *  `still` one nothing can: in an open group, the message box is beside it already. */
 function circlePicture(circle, tell = null, still = false) {
   const { id, title } = circle;
-  const [state_, words] = middleWords(circle);
+  const [state_, words] = middleWords(circle, Boolean(tell));
+  const toRead = Boolean(tell) && wrote.length > 0;
   const { points, waiting, complete } = pointsOf(circle);
   const step = 360 / points.length;
   const box = make("div", { className: `circle ${state_}${complete ? " whole" : ""}${points.length > 5 || !id ? " large" : ""}${points.length > 8 ? " crowd" : ""}`, data: { id } }, ringOf(circle));
@@ -355,9 +457,9 @@ function circlePicture(circle, tell = null, still = false) {
     point_.classList.toggle("above", y < 40); // its name, so that it stays clear of the middle
     box.append(point_);
   });
-  const press = still ? {} : { type: "button", ariaLabel: `${title}: ${words}. Write to everyone`, data: { focus: `circle ${id}` }, onclick: tell ?? (() => writeTo(id)) };
+  const press = still ? {} : { type: "button", ariaLabel: `${title}: ${words}. ${toRead ? "Read what they wrote" : "Write to everyone"}`, data: { focus: `circle ${id}` }, onclick: tell ?? (() => writeTo(id)) };
   box.append(make(still ? "div" : "button", { className: "middle", ...press },
-    make("b", { textContent: id || offline ? title : "Tell all" }), make("span", { textContent: still && !circle.message ? "Shows who got your last message" : words }), ...(still && !complete ? [] : [lineIcon(complete ? "M5 12.5l4.5 4.5L19 7" : "M4 12 20 4l-5 16-3.5-6.5z")])));
+    make("b", { textContent: toRead ? (wrote.some(isOpen_) ? "Read" : "Messages") : id || offline ? title : "Tell all" }), make("span", { textContent: still && !circle.message ? "Shows who got your last message" : words }), ...(still && !complete ? [] : [lineIcon(toRead ? "M3.5 6h17v12h-17zM3.5 7l8.5 6.5L20.5 7" : complete ? "M5 12.5l4.5 4.5L19 7" : "M4 12 20 4l-5 16-3.5-6.5z")])));
   return box;
 }
 
@@ -412,13 +514,15 @@ function drawCircles() {
   const heading = ADVANCED ? [make("h2", { textContent: "Your circle" })] : [];
   if (main) {
     const { message } = main;
-    fill("main-circle", ...heading, ...askCards(), ...(offline ? [] : groupCards()),
+    if (!explaining || !$("main-circle").querySelector(".got-preview")) fill("main-circle", ...heading, ...wroteParts(),
       ...(message ? [make("p", { className: "last-told" }, `“${labelInWords(writerOf(message.text).words)}”`, make("small", { textContent: ago(message.at) }))] : ADVANCED ? [quiet("Nothing sent to them in the last three days.")] : []),
-      ...(ADVANCED ? (roomForHome.matches ? [] : [make("div", { className: "chart-page" }, ...chartParts())]) : [make("div", { className: "circles one" }, circlePicture(main, () => startWriting()))]),
+      ...(ADVANCED ? (roomForHome.matches ? [] : [make("div", { className: "chart-page" }, ...chartParts())]) : [make("div", { className: "circles one" }, circlePicture(main, showWrote))]),
       make("div", { className: "write-tools" },
-        make("button", { type: "button", className: "secondary write", textContent: "Write a message", data: { focus: "write" }, onclick: () => startWriting() })),
-      recipients(), ...(offline ? practiceHistory() : [letThemCheck()]));
+        make("button", { type: "button", className: "secondary write", textContent: "Write a message", data: { focus: "write" }, onclick: () => startWriting() }),
+        ...(ADVANCED && wrote.length ? [make("button", { type: "button", className: "plain", textContent: "What they wrote", data: { focus: "what they wrote" }, onclick: showWrote })] : [])),
+      ...askCards(), ...(offline ? [] : groupCards()), recipients(), ...(offline ? practiceHistory() : [letThemCheck()]));
   } else fill("main-circle", ...heading, quiet("The people you check in with first: groups, single people, or some of each. Choose once, and practise now and then. That is all it takes to be ready."), other("Choose your circle", showTargets));
+  drawWrote();
   drawChatCircle();
   drawTopCards();
   drawSides();

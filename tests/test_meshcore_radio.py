@@ -321,19 +321,27 @@ def test_the_key_of_the_radio(monkeypatch):
     use(monkeypatch, script)
 
 
-def test_a_radio_that_is_told_to_add_nobody_adds_nobody(monkeypatch):
-    """Newer firmware has exceptions to that, one for each kind of contact."""
+def test_whom_a_radio_adds_by_itself(monkeypatch):
+    """Newer firmware has exceptions while one chooses, one for each kind of contact."""
 
     async def script(radio, device):
+        def changes(name):
+            return [values for called, values, _ in device.called if called == name]
+
         device.answer = Event(EventType.AUTOADD_CONFIG, {"config": 0b00111, "max_hops": 3})
-        assert not (await radio._info(INFO)).manual_add_contacts  # it still adds people
+        info = await radio._info(INFO)
+        assert (info.manual_add_contacts, info.auto_adds, info.auto_add_hops) == (True, 7, 3)
         device.called.clear()
-        await radio.set_manual_add(True)
-        assert ("set_autoadd_config", (1,), {}) in device.called
+        await radio.set_manual_add(True)  # nobody, and what happens once it is full stays
+        assert changes("set_autoadd_config") == [(1, None)]
+        device.called.clear()
+        await radio.set_manual_add(True, 4, 1)
+        assert changes("set_autoadd_config") == [(4, 1)]
         device.called.clear()
         await radio.set_manual_add(False)
-        assert [name for name, *_ in device.called] == ["set_manual_add_contacts"]
+        assert changes("set_manual_add_contacts") == [(False,)]
+        assert not changes("set_autoadd_config")
         device.answer = Event(EventType.ERROR, {})  # older firmware
-        assert await radio._still_adds() == 0
+        assert await radio._auto_adds() == {}
 
     use(monkeypatch, script)

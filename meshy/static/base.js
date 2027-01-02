@@ -28,6 +28,16 @@ function draw(tag, props = {}, ...children) {
 /** A drawing of one line, in the colour of the words beside it. */
 const lineIcon = (d, props = {}) => draw("svg", { viewBox: "0 0 24 24", "aria-hidden": "true", ...props }, draw("path", { d }));
 
+const batteryWords = (volts) => (volts < 3.5 ? "nearly empty" : volts < 3.7 ? "getting low" : "fine");
+/** How full the battery of a radio is, as a picture: from 3.3 to 4.2 V, which is empty to full for one lithium
+ *  cell. No percentage: it would promise more than a voltage can tell. */
+function batteryIcon(volts, when_ = "") {
+  const words = `Battery ${batteryWords(volts)}, ${volts.toFixed(2)} V${when_}`;
+  const icon = make("span", { className: `battery ${volts < 3.5 ? "bad" : volts < 3.7 ? "poor" : "good"}`, role: "img", ariaLabel: words, title: words }, make("i"));
+  icon.firstChild.style.width = `${Math.max(0.06, Math.min(1, (volts - 3.3) / 0.9)) * 100}%`;
+  return icon;
+}
+
 // Parts of the page are drawn again while someone is using them. What had the focus, by its
 // data-focus, gets it back.
 const focusedIn = (box) => (box.contains(document.activeElement) ? document.activeElement.dataset.focus : undefined);
@@ -119,6 +129,11 @@ function since(seconds) {
   const passed = hours < 1 ? ago(seconds) : hours < 48 ? `${hours} ${hours === 1 ? "hour" : "hours"} ago` : `${Math.floor(hours / 24)} days ago`;
   return `${day === "Today" ? "" : `${day === "Yesterday" ? "yesterday" : `on ${day}`} `}at ${clock(seconds)}, ${passed}`;
 }
+
+// Tips: what explains itself once, until somebody has seen it on this device. The settings bring them back.
+const TIPS = ["advanced", "got it"];
+const knows = (tip) => localStorage.getItem(`knows ${tip}`) !== null;
+const learn = (tip) => localStorage.setItem(`knows ${tip}`, "yes");
 
 const quiet = (textContent) => make("p", { className: "quiet", textContent });
 
