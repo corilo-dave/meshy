@@ -146,6 +146,8 @@
 .repeat-panel input:checked { background: var(--good); }
 .repeat-panel input:checked::before { transform: translateX(1.5rem); }
 .repeat-panel input:disabled { opacity: .5; }
+.repeat-row { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 1rem; }
+@media (max-width: 30rem) { :is(#sheet-body, #chosen-device) .repeat-panel { gap: .6rem; padding: .8rem; } .repeat-panel > svg { display: none; } .repeat-row { gap: .7rem; } .repeat-row .avatar.large { width: 5.5rem; height: 5.5rem; } .repeat-row .avatar.large svg { width: 1.8rem; height: 1.8rem; } .repeat-row .avatar.large span { font-size: .75rem; } }
 .heard-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); gap: .6rem; }
 .heard-card { display: grid; align-content: start; gap: .15rem; padding: .8rem; border: 1px solid var(--line); border-radius: var(--round); background: var(--panel); }
 .heard-card small { color: var(--quiet); font-size: .875rem; line-height: 1.4; }

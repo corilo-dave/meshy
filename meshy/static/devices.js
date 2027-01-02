@@ -247,7 +247,7 @@ function repeaterParts(d) {
   const talking = Boolean(d.doing);
   const act_ = (job) => () => manage(d, job).catch((error) => toast(error.message));
   const tile = (name, value, note = "") => make("div", { className: "tile" }, make("span", { textContent: name }), make("b", { textContent: value }), make("small", { textContent: note }));
-  const parts = room ? [] : [repeatPanel(d)];
+  const parts = room ? [] : [make("div", { className: "repeat-row" }, avatar(d.public_key, d.name, "large"), repeatPanel(d))]; // side by side (the owner's wish)
   const check = make("button", { type: "button", className: status || room ? "secondary" : "primary", textContent: d.doing === "status" ? "Asking it…" : status ? "Check again" : "Check on it", disabled: talking, onclick: act_("status") });
   parts.push(make("h3", { textContent: "How is it?" }));
   if (status) {
@@ -366,8 +366,6 @@ function devicePage(d) {
       : kind === "room"
       ? "A room is a radio that keeps the latest messages for everyone who logs in, and sends you what you missed."
       : "A sensor is a radio that measures something. It answers when you ask, once you are logged in."),
-    // First, because right after logging in one may be standing beside it.
-    ...(kind === "repeater" && d.logged_in_at ? photoPart(key, d.name) : []),
     now,
     ...(d.logged_in_at ? [] : loginPart(d)),
     facts,
