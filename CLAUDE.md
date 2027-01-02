@@ -21,7 +21,9 @@
   repository and run it; others use the download.
 - The repository is public. Never connect a self-hosted runner to it, and never
   add a workflow that deploys to someone's PC.
-- Before pushing, run `ruff check .` and `python -m pytest`.
+- Before pushing, run `ruff check .` and `python -m pytest`. That includes `tests/test_pages.py`,
+  which clicks through the pages in Edge or Chrome and takes a few minutes. When a fault of the page
+  got through, add what would have found it. Only change a page after such a run has ended.
 - Keep these working:
   - `python -m meshy --config FILE [--host H] [--port P] [--fake-radio]`
   - `--fake-radio` never opens the real radio, so it can run beside a copy that holds it.

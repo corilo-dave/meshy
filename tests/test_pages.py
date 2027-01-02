@@ -1,0 +1,450 @@
+"""The pages, clicked through in a real browser: the program itself runs, with the simulated radio.
+
+Each test has a Meshy and a browser of its own, so none depends on another. It uses the Edge or
+Chrome that is on the computer, and nothing is downloaded. Without either, these are skipped; on
+GitHub they must run. Every test also fails if a script breaks, if anything is wider than the
+screen, or if the page asks another host for something.
+
+These are about what somebody does, and not about how it looks. When a fault of the page got
+through, add what would have found it.
+"""
+
+import os
+import re
+import socket
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+import httpx
+import pytest
+from playwright.sync_api import Error, expect, sync_playwright
+
+ROOT = Path(__file__).parent.parent
+CODE = "111111"
+WIDE, PHONE = (1300, 900), (390, 844)
+BOTH = pytest.mark.parametrize("size", [WIDE, PHONE], ids=["wide", "phone"])
+WAIT = 20_000  # ms: GitHub's machines can be slow
+ORANGE = "rgb(240, 138, 36)"
+
+
+@pytest.fixture(scope="module")
+def browser():
+    # Only for this file: while it runs, asyncio.run() of the other tests would not work.
+    with sync_playwright() as tool:
+        for channel in ("msedge", "chrome"):
+            try:
+                found = tool.chromium.launch(channel=channel)
+            except Error:
+                continue
+            yield found
+            found.close()
+            return
+        if os.environ.get("CI"):
+            pytest.fail("There is no Edge or Chrome here, so the pages were not tried.")
+        pytest.skip("This needs Edge or Chrome.")
+
+
+def start(folder):
+    with socket.socket() as free:
+        free.bind(("127.0.0.1", 0))
+        port = free.getsockname()[1]
+    settings = f'[web]\nhost = "127.0.0.1"\nport = {port}\naccess_code = "{CODE}"\n'
+    (folder / "config.toml").write_text(settings)
+    env = {**os.environ, "PYTHONPATH": str(ROOT), "PYTHONUTF8": "1"}
+    with (folder / "output.txt").open("w") as output:
+        program = [sys.executable, "-m", "meshy", "--fake-radio"]
+        running = subprocess.Popen(program, cwd=folder, env=env, stdout=output, stderr=output)
+    return running, f"http://127.0.0.1:{port}"
+
+
+@pytest.fixture(scope="module")
+def spare(tmp_path_factory, browser):
+    """Starting one takes some seconds. So the next one starts while a test still runs."""
+    waiting = []
+
+    def more():
+        waiting.append(start(tmp_path_factory.mktemp("meshy")))
+
+    def take():
+        more()
+        return waiting.pop(0)
+
+    more()
+    yield take
+    for running, _ in waiting:
+        running.kill()
+        running.wait()
+
+
+@pytest.fixture
+def meshy(spare):
+    """The address of a running Meshy with nothing in it but what the simulated radio has."""
+    running, address = spare()
+    try:
+        for _ in range(300):
+            try:
+                httpx.get(address, trust_env=False)
+                break
+            except httpx.TransportError:
+                time.sleep(0.1)
+        yield address
+    finally:
+        running.kill()
+        running.wait()
+
+
+class Screen:
+    """One device that has Meshy open."""
+
+    def __init__(self, browser, address, size, level, **kept):
+        self.address, self.problems = address, []
+        width, height = size
+        phone = size == PHONE
+        self.context = browser.new_context(
+            viewport={"width": width, "height": height}, has_touch=phone, locale="en-CA"
+        )
+        self.page = self.context.new_page()
+        self.page.set_default_timeout(WAIT)
+        self.page.on("pageerror", lambda error: self.problems.append(f"Script: {error.stack}"))
+        self.page.on("request", self._only_meshy)
+        # No test may depend on the internet, or on GitHub being there.
+        self.context.route(lambda url: not url.startswith(address), lambda route: route.abort())
+        self.page.route("**/api/maps", lambda route: route.fulfill(json={"base": 0, "areas": []}))
+        self.page.goto(f"{address}/")
+        kept = {"level": level, "welcomed": "yes", "knows advanced": "yes"} | kept
+        self.page.evaluate("kept => Object.assign(localStorage, kept)", kept)
+        self.page.goto(f"{address}/#code={CODE}")
+        self.page.reload()
+        self.ready()
+
+    def _only_meshy(self, request):
+        if not request.url.startswith((self.address, "data:", "blob:")):
+            self.problems.append(f"Asked another host: {request.url}")
+
+    def ready(self):
+        self.page.wait_for_function(
+            "() => typeof state !== 'undefined' && state?.radio?.status === 'connected'"
+            " && typeof emergency !== 'undefined' && emergency"
+        )
+
+    def fits(self):
+        wide = "() => document.documentElement.scrollWidth > innerWidth"
+        assert not self.page.evaluate(wide), f"Wider than the screen: {self.page.url}"
+
+    def shown(self, *ids):
+        """Which of these parts one can see."""
+        seen = "ids => ids.filter(id => document.getElementById(id).offsetParent !== null)"
+        return self.page.evaluate(seen, list(ids))
+
+    def button(self, name, inside=None):
+        place = self.page.locator(inside) if inside else self.page
+        return place.get_by_role("button", name=name).locator("visible=true").first
+
+
+@pytest.fixture
+def screen(browser, meshy):
+    opened = []
+
+    def show(size=WIDE, level="simple", **kept):
+        opened.append(Screen(browser, meshy, size, level, **kept))
+        return opened[-1]
+
+    yield show
+    problems = []
+    for one in opened:
+        if not one.page.is_closed():
+            one.fits()
+        problems += one.problems
+        one.context.close()
+    assert not problems
+
+
+# What everybody comes for
+
+
+@BOTH
+def test_every_page_opens(screen, size):
+    for level in ("simple", "advanced"):
+        one = screen(size, level)
+        for name in ("circle", "settings", "guide", "home", ""):
+            one.page.evaluate("name => name ? openPage(name) : goHome()", name)
+            one.page.wait_for_timeout(150)
+            one.fits()
+        for page in ("showMe()", "showMe('code')", "showMe('meshy')", "showTargets()"):
+            one.page.evaluate(f"() => {{ {page} }}")
+            one.page.wait_for_timeout(100)
+            one.fits()
+        people = one.page.evaluate("state.people.contacts.length")
+        assert people == 3
+        one.page.evaluate("() => showPerson(state.people.contacts[0])")
+        expect(one.page.locator("#sheet-title")).to_have_text("About this person")
+
+
+@BOTH
+def test_telling_the_circle_that_one_is_ok(screen, size):
+    one = screen(size)
+    page = one.page
+    page.evaluate("() => showGuide('checkins')")
+    page.locator("#guide-body").get_by_label(re.compile("Alice")).check()
+    page.locator("#guide-body").get_by_label(re.compile("Bob")).check()
+    expect(page.locator(".picked-circle")).to_contain_text("Alice and Bob")
+    page.evaluate("() => { goHome(); showCircle(); startWriting(); }")
+    one.button(re.compile("I’m OK"), "#tell-box").click()
+    page.locator("#tell-text").fill("All at home")
+    one.button(re.compile("^Send"), "#tell-box").click()
+    page.wait_for_function("() => myNodes.length === 2 && myNodes.every(n => n.people[0].got)")
+    sent = page.evaluate("() => myNodes.map(n => n.message.text)")
+    assert sent == ["[OK] All at home"] * 2
+
+
+@BOTH
+def test_a_message_to_one_person(screen, size):
+    one = screen(size)
+    one.page.evaluate("() => startDirect(state.people.contacts.find(p => p.name === 'Bob'))")
+    one.page.locator("#text").fill("Home by six")
+    one.button("Send", "#chat").click()
+    expect(one.page.locator("#messages")).to_contain_text("Home by six")
+    done = (
+        "() => [...shown.values()].some(m => m.text === 'Home by six' && m.status === 'delivered')"
+    )
+    one.page.wait_for_function(done)
+
+
+# Setting up
+
+
+@BOTH
+def test_setting_up_a_radio(screen, size):
+    one = screen(size)
+    page = one.page
+    page.evaluate("() => showGuide('names', {}, true)")
+    page.get_by_label("Your radio’s name").fill("Oak Street 12")
+    page.get_by_label("Your first name (optional)").fill("Ann")
+    page.get_by_label(re.compile("Your town")).fill("Vancouver, BC")
+    page.locator(".town-part .choice").first.click()
+    one.button(re.compile("^Continue"), "#guide-body").click()
+    title = page.locator("#guide-title")
+    expect(title).to_have_text("A map for your area")
+    expect(page.locator("#guide-body")).to_contain_text("There is no map with streets")
+    one.button("Skip this").click()
+    # The simulated radio has a place already, and people. So the circle comes next.
+    expect(title).to_have_text("Who would you check on first?")
+    assert page.evaluate("[state.area.name, localStorage['my name']]") == ["Vancouver", "Ann"]
+    page.wait_for_function("() => state.radio.name === 'Oak Street 12'")
+
+
+def test_the_place_of_the_radio(screen):
+    one = screen(PHONE)
+    page = one.page
+    area = {"name": "Vancouver", "lat": 49.25, "lon": -123.12}
+    page.evaluate("area => api('PUT', '/area', area).then(reload)", area)
+    page.evaluate("() => showGuide('place', {}, true)")
+    page.evaluate("() => { const r = state.radio; r.position = null; drawGuide(); }")
+    save = one.button("Save and continue")
+    expect(save).to_be_disabled()
+    box = page.locator(".place-map canvas").first.bounding_box()
+    page.mouse.click(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+    save.click()
+    expect(page.locator("#guide-title")).not_to_have_text("Where is your radio?")
+    lat, lon = page.evaluate("state.radio.position")
+    assert abs(lat - 49.25) < 0.05 and abs(lon + 123.12) < 0.05
+
+
+def test_without_people_the_nest_leads_to_somebody_first(screen):
+    one = screen(**{"my name": ""})  # asked already, and left empty
+    page = one.page
+    page.evaluate(
+        "() => { state.people.contacts = [];"
+        " state.conversations = state.conversations.filter(c => c.channel_kind === 'public');"
+        " showGuide('plan'); }"
+    )
+    expect(page.locator(".next-egg")).to_contain_text("Add your first person or group")
+    page.locator(".part", has_text="A practice that worked").click()
+    expect(page.locator("#guide-title")).to_have_text("Find your people")
+
+
+# The two screens
+
+
+@BOTH
+def test_holding_the_pigeon_changes_the_screen(screen, size):
+    """Both ways, also right after one got there: an animation that was left over once kept the
+    disc from shrinking."""
+    one = screen(size)
+    page = one.page
+    disc = (
+        "() => { const bird = [...document.querySelectorAll('.pigeon-button')]"
+        ".find(b => b.offsetParent);"
+        " const m = new DOMMatrix(getComputedStyle(bird, '::before').transform); return m.a; }"
+    )
+
+    def press(seconds):
+        box = page.locator(".pigeon-button:visible").first.bounding_box()
+        page.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+        page.mouse.down()
+        page.wait_for_timeout(300)
+        early = page.evaluate(disc)
+        page.wait_for_timeout(600)
+        late = page.evaluate(disc)
+        if seconds > 1:
+            page.wait_for_function("was => LEVEL !== was", arg=level)
+        page.mouse.up()
+        return early, late
+
+    level = "simple"
+    press(0.9)
+    expect(page.locator("#toast")).to_contain_text("Hold the pigeon")
+    assert page.evaluate("LEVEL") == "simple"
+    early, late = press(2)
+    assert early < late
+    one.ready()
+    assert page.evaluate("LEVEL") == "advanced"
+    level = "advanced"
+    early, late = press(2)
+    assert early > late
+    one.ready()
+    assert page.evaluate("LEVEL") == "simple"
+
+
+def test_one_side_panel_at_a_time(screen):
+    one = screen(WIDE, "advanced")
+    page = one.page
+    panels = ("side-list", "side-me", "side-circle", "side-equipment")
+    assert one.shown(*panels) == ["side-list"]
+    cards = {"me-row": "side-me", "circle-card": "side-circle", "equipment-card": "side-equipment"}
+    for card, panel in cards.items():
+        page.locator(f"#cards .{card}").click()
+        expect(page.locator(f"#{panel}")).to_be_visible()
+        assert one.shown(*panels) == [panel]
+        before = page.evaluate("location.hash + $('sheet').open")
+        one.button("All chats").click()
+        assert one.shown(*panels) == ["side-list"]
+        assert page.evaluate("location.hash + $('sheet').open") == before  # the page stays
+        page.locator(f"#cards .{card}").click()
+        assert one.shown(*panels) == [panel]
+
+
+# The equipment
+
+
+def login(one):
+    """To the repeater of the simulated radio, from its page."""
+    page = one.page
+    page.evaluate("() => openPage('home')")
+    page.evaluate(
+        "() => showDevice(state.people.manageable.find(r => /Hill/.test(r.name)).public_key)"
+    )
+    page.locator("input[type=password]:visible").fill("hello")
+    one.button("Log in").click()
+    expect(page.locator(".repeat-panel:visible b")).to_have_text("Repeating")
+
+
+@BOTH
+def test_a_repeater_that_does_not_repeat_says_so(screen, size):
+    one = screen(size, "advanced")
+    page = one.page
+    login(one)
+    page.locator(".repeat-panel input").click()
+    panel = page.locator(".repeat-panel")
+    expect(panel.locator("b")).to_have_text("Not repeating")
+    expect(panel).to_have_css("background-color", ORANGE)
+    if size == PHONE:
+        page.locator("#close-sheet").click()
+    pill = page.locator(".device-card .needs-you")
+    expect(pill).to_have_text("Not repeating")
+    heading = page.locator("summary", has=page.get_by_text("Repeaters", exact=True))
+    expect(heading.locator(".needs-you")).to_be_hidden()
+    heading.click()
+    expect(heading.locator(".needs-you")).to_be_visible()
+
+
+@BOTH
+def test_settings_are_one_step_deeper_than_the_page(screen, size):
+    one = screen(size, "advanced")
+    page = one.page
+    title, back = page.locator("#sheet-title"), page.locator("#sheet-back")
+    page.evaluate("() => openPage('home')")
+    one.button("Edit settings", "#radio-stored").click()
+    expect(title).to_have_text("Settings of Demo radio")
+    page.locator("#sheet-body .choice", has_text="Name").first.click()
+    page.locator("#sheet-body input").fill("Oak")
+    one.button("Change the name").click()
+    expect(title).to_have_text("Settings of Oak")
+    back.click()
+    expect(page.locator("#sheet")).to_be_hidden()
+    expect(page.locator("#radio-stored dd").first).to_have_text("Oak")
+    login(one)
+    its_page = "#sheet-body" if size == PHONE else "#chosen-device"
+    one.button("Edit settings", its_page).click()
+    expect(title).to_have_text("Settings of Hilltop repeater")
+    page.locator("#sheet-body .choice", has_text="Transmit power").click()
+    page.locator("#sheet-body input[type=number]").fill("14")
+    one.button("Change the power").click()
+    expect(title).to_have_text("Settings of Hilltop repeater")
+    expect(page.locator("#sheet-body .settings-of")).to_contain_text("14 dBm")
+    back.click()
+    expect(page.locator(f"{its_page} .settings-to-read")).to_contain_text("14 dBm")
+
+
+def test_the_last_choice_of_the_equipment_comes_back(screen):
+    one = screen(WIDE, "advanced")
+    page = one.page
+    page.locator("#cards .equipment-card").click()
+    expect(page.locator("#active-radio")).to_be_visible()
+    page.locator(".device-card", has_text="Ridge room").click()
+    expect(page.locator(".chosen-name")).to_have_text("Ridge room")
+    page.reload()
+    one.ready()
+    expect(page.locator(".chosen-name")).to_have_text("Ridge room")
+    expect(page.locator("#active-radio")).to_be_hidden()
+
+
+# What is between people
+
+
+@BOTH
+def test_checking_somebodys_radio(screen, size):
+    one = screen(size)
+    page = one.page
+    about = "name => showPerson(state.people.contacts.find(p => p.name.startsWith(name)))"
+    page.evaluate(about, "Alice")
+    one.button("Check their radio").click()
+    expect(page.locator(".radio-answer")).to_contain_text("Battery")
+    page.evaluate("() => $('sheet').close()")
+    page.evaluate(about, "Carol")
+    one.button("Check their radio").click()
+    expect(page.locator(".radio-check")).to_contain_text("That says nothing about them.")
+    one.button("Ask them to allow it").click()
+    expect(page.locator("#text")).to_have_value(re.compile("May I check your radio"))
+
+
+@BOTH
+def test_a_bulletin_with_a_place(screen, size):
+    one = screen(size, "advanced")
+    page = one.page
+    page.evaluate("() => addBulletin({})")
+    page.get_by_label("What is it?").fill("Road closed")
+    page.locator(".where-fold summary").click()
+    canvas = page.locator(".where-fold canvas").first
+    canvas.scroll_into_view_if_needed()
+    page.wait_for_timeout(300)
+    box = canvas.bounding_box()
+    page.mouse.click(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+    expect(page.locator(".small-pin.named")).to_be_visible()
+    one.button("Send", "#sheet-body").click()
+    expect(page.locator("#toast")).to_have_text(re.compile("on its way"))
+    page.wait_for_function(
+        "() => services.some(s => s.values.title === 'Road closed' && s.position)"
+    )
+
+
+def test_what_failed_looks_different_and_is_read_aloud(screen):
+    for level in ("simple", "advanced"):
+        one = screen(PHONE, level)
+        one.page.evaluate("() => toastFailed(new Error('The radio was silent.'))")
+        toast = one.page.locator("#toast")
+        expect(toast).to_have_class(re.compile("failed"))
+        aloud = "box => [...box.children].filter(c => c.getAttribute('aria-hidden') !== 'true')"
+        assert toast.evaluate(f"{aloud}.map(c => c.textContent)") == ["The radio was silent."]

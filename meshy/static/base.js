@@ -147,6 +147,8 @@ function sheetBack() {
   sheetButtons();
   history.pushState({ ...history.state, sheet: true, spare: false }, "");
   drawManaged(); // what it lists may have changed meanwhile
+  drawDevices(); // and so may a device whose settings were on top
+  refreshCheck();
   return true;
 }
 

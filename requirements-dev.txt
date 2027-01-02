@@ -37,6 +37,8 @@ fastapi==0.170.4
     # via
     #   -c requirements.txt
     #   -r requirements.in
+greenlet==3.5.6
+    # via playwright
 h11==0.16.0
     # via
     #   -c requirements.txt
@@ -63,6 +65,8 @@ opentelemetry-api==1.46.2
     #   fastapi
 packaging==26.4
     # via pytest
+playwright==1.66.1
+    # via -r requirements-dev.in
 pluggy==1.7.0
     # via pytest
 pycayennelpp==2.4.0
@@ -72,6 +76,7 @@ pycayennelpp==2.4.0
 pycryptodome==4.8.1
     # via
     #   -c requirements.txt
+    #   -r requirements.in
     #   meshcore
 pydantic==2.14.4
     # via

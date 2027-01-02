@@ -39,4 +39,5 @@ jobs:
           cache: pip
           cache-dependency-path: requirements-dev.txt
       - run: pip install -r requirements-dev.txt
-      - run: python -m pytest
+      # The pages are clicked through on Linux, once: it is the same kind of browser.
+      - run: python -m pytest --ignore=tests/test_pages.py

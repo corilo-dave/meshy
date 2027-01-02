@@ -29,8 +29,11 @@ function readySound() {
     if (sounding) $("alarm-silent").hidden = true;
   }, () => {});
 }
-addEventListener("pointerup", readySound);
-addEventListener("keydown", readySound);
+// Once every script is there: a finger can still be down from the page before (holdPigeon).
+addEventListener("DOMContentLoaded", () => {
+  addEventListener("pointerup", readySound);
+  addEventListener("keydown", readySound);
+});
 
 function soundAlarm(on) {
   clearInterval(buzzing);
