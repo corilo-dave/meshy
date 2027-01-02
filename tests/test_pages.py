@@ -728,7 +728,7 @@ def test_who_writes_from_a_radio(screen, size):
     shared = "state.people.contacts.find(p => p.name === 'Oak Street 14')"
     page.wait_for_function(
         f"() => typeof state !== 'undefined' && state && {shared}?.writers"
-        ".reduce((sum, one) => sum + one.messages, 0) === 4"
+        ".reduce((sum, one) => sum + one.messages, 0) === 5"  # one is in a group
     )
     page.evaluate(f"() => startDirect({shared})")
     expect(page.locator("#chat-about")).to_contain_text("Yusuf")
