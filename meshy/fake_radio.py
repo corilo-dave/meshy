@@ -447,9 +447,13 @@ class DemoRadio(FakeRadio):
             answer = next(self.answers)
             if text.startswith("meshcore://channel/"):
                 answer = "Thanks for the invite!"  # never repeat a key
-            reply = Incoming("dm", answer, timestamp, sender=key[:12], snr=8)
+            reply = Incoming("dm", self._by(name, answer), timestamp, sender=key[:12], snr=8)
             self._later(2.5, [reply])
         return sent
+
+    def _by(self, name: str, text: str) -> str:
+        """Here nobody shares a radio. In the town (fake_town.py) some do."""
+        return text
 
     async def send_channel(self, slot: int, text: str, timestamp: int) -> None:
         await super().send_channel(slot, text, timestamp)

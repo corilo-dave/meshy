@@ -296,7 +296,10 @@ def test_holding_the_pigeon_changes_the_screen(screen, size):
         page.wait_for_timeout(600)
         late = page.evaluate(disc)
         if seconds > 1:
-            page.wait_for_function("was => LEVEL !== was", arg=level)
+            # In between, the page loads again.
+            page.wait_for_function(
+                "was => typeof LEVEL !== 'undefined' && LEVEL !== was", arg=level
+            )
         page.mouse.up()
         return early, late
 
@@ -621,3 +624,51 @@ def test_choosing_two_people_at_once_loses_nobody(screen):
         " box.click(); }"
     )
     page.wait_for_function("() => myCircle().length === 2")
+
+
+@BOTH
+def test_who_writes_from_a_radio(screen, size):
+    """In the simulation, three people share one radio."""
+    one = screen(size)
+    page = one.page
+    page.evaluate("() => void api('PUT', '/look-around', { marked: true })")
+    shared = "state.people.contacts.find(p => p.name === 'Oak Street 14')"
+    page.wait_for_function(
+        f"() => typeof state !== 'undefined' && state && {shared}?.writers.length === 3"
+    )
+    page.evaluate(f"() => startDirect({shared})")
+    expect(page.locator("#chat-about")).to_contain_text("Yusuf")
+    expect(page.locator("#messages .by-writer")).to_have_count(4)
+    one.fits()
+    page.evaluate(f"() => showPerson({shared})")
+    writers = page.locator("#sheet-body .writers li")
+    expect(writers).to_have_count(3)
+    expect(writers.filter(has_text="Lina")).to_contain_text("2 messages")
+
+
+@BOTH
+def test_adding_and_removing_several_people(screen, size):
+    one = screen(size)
+    page = one.page
+    page.wait_for_function("() => canAdd().length > 1")
+    before = page.evaluate("() => [state.people.contacts.length, canAdd().length]")
+    page.evaluate("() => showManage('people')")
+    one.button("Add several", "#sheet-body").click()
+    one.button(re.compile("^Tick all"), "#sheet-body").click()
+    one.fits()
+    one.button(re.compile(r"^Add \d"), "#sheet-body").click()
+    expect(page.locator("#sheet-title")).to_have_text("People")
+    page.wait_for_function("n => state.people.contacts.length === n", arg=sum(before))
+    one.button("Remove several", "#sheet-body").click()
+    # Whoever there is a chat with is not on the list, so no one is removed by mistake.
+    people = page.locator("#sheet-body .pick-rows label")
+    assert "Alice" not in "".join(people.all_inner_texts())
+    people.nth(0).click()
+    people.nth(1).click()
+    hold = one.button(re.compile("^Hold to remove 2"), "#sheet-body")
+    hold.scroll_into_view_if_needed()
+    box = hold.bounding_box()
+    page.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+    page.mouse.down()
+    page.wait_for_function("n => state.people.contacts.length === n", arg=sum(before) - 2)
+    page.mouse.up()

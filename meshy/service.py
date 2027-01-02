@@ -33,6 +33,7 @@ from .radio import (
     RadioSilent,
     trouble,
 )
+from .writers import Writers
 
 log = logging.getLogger("meshy")
 
@@ -146,6 +147,7 @@ class ChatService:
         self._telling: asyncio.TimerHandle | None = None
         self.devices = Devices(self)
         self.checks = Checks(self)
+        self.writers = Writers(db)
         self.automatic = Automatic(self)
         self._radio: Radio | None = None
         self._lock = asyncio.Lock()  # one radio command at a time
@@ -322,11 +324,14 @@ class ChatService:
 
     def people(self) -> dict:
         readings = self.db.latest_of_all()
+        contacts = self.db.people()
+        writers = self.writers.by_radio(contacts)
+        for p in contacts:
+            key = p["public_key"]
+            p["check"] = self.checks.of(key, readings.get(key, []))
+            p["writers"] = writers.get(key, [])
         return {
-            "contacts": [
-                {**p, "check": self.checks.of(p["public_key"], readings.get(p["public_key"], []))}
-                for p in self.db.people()
-            ],
+            "contacts": contacts,
             "found": self.db.found(),
             "devices": self.devices.overview(),
             "others": self.db.other_contacts(),
@@ -564,6 +569,8 @@ class ChatService:
             if saved["service"]:
                 self.publish("services", {})
             self.conversation_changed(conversation)
+            if self.writers.read():
+                self.people_changed()
             if sender:
                 self.publish("group", {"id": conversation})  # a name was heard there
 
@@ -700,6 +707,44 @@ class ChatService:
         await self.ask("remove_contact", key)
         self.db.forget_login(key)
         await self._reload_contacts()
+
+    async def add_several(self, keys: list[str]) -> dict:
+        """Some of those the radio has heard. It reads the list again only once, at the end."""
+        heard = {p["public_key"]: p for p in self.db.found()}
+        return await self._one_by_one([heard[key] for key in keys if key in heard], self._add_one)
+
+    async def remove_several(self, keys: list[str]) -> dict:
+        known = {p["public_key"]: p for p in self.db.people()}
+        people = [known[key] for key in keys if key in known]
+        return await self._one_by_one(people, self._remove_one)
+
+    async def _one_by_one(self, people: list[dict], change: Callable) -> dict:
+        """What was done before something went wrong stays done, so say how many that were."""
+        done, problem = 0, ""
+        for person in people:
+            try:
+                await change(person)
+            except RadioFull:
+                problem = "Your radio’s contact list is full. Remove someone first."
+                break
+            except (Refused, RadioError, RadioLost) as error:
+                problem = str(error)
+                break
+            done += 1
+        if done:
+            await self._reload_contacts()
+        return {"done": done, "problem": problem}
+
+    async def _add_one(self, person: dict) -> None:
+        key, heard = person["public_key"], person["last_advert"]
+        position = (person["lat"], person["lon"]) if person["lat"] is not None else None
+        name = short_name(person["radio_name"])
+        await self.ask("add_contact", Contact(key, name, person["type"], heard, position=position))
+        self.db.set(f"added {key}", str(int(time.time())))
+
+    async def _remove_one(self, person: dict) -> None:
+        await self.ask("remove_contact", person["public_key"])
+        self.db.forget_login(person["public_key"])
 
     async def _reload_contacts(self) -> None:
         try:

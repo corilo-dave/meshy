@@ -27,6 +27,12 @@ The owner’s feedback reaches the coding agent here, and the agent answers here
 4. The radio adds everyone it hears as a contact. Show that setting, let one change it, and suggest turning it off.
     - **Status:** done
     - **Reply:** *New people* in the settings of a radio. Meshy suggests choosing oneself, ticked when setting up, and as a line on the first page for a radio that is in use already. Those that were added stay until somebody removes them.
+5. See who writes from one radio: several people can share it, and over time there should be a list of them.
+    - **Status:** done
+    - **Reply:** On the page of a person, named at the top of the chat, and beside each message of a private chat. It is made from the names in the messages, so it begins with those you have already. Private groups count, if the name there belongs to that radio. To try it, open *Oak Street 14* in the simulation: three people write there, and answer in turns.
+6. Add several contacts at once, and remove several.
+    - **Status:** done
+    - **Reply:** *Add several* and *Remove several* under *People*, with ticks. Nobody of the circle, or with whom there is a chat, is on the list to remove.
 
 ## 1 January 2027: the first setup on a real Raspberry Pi
 

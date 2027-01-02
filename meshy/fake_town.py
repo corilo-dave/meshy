@@ -4,6 +4,7 @@ and now and then write by themselves, so that every screen has something to show
 """
 
 import asyncio
+import itertools
 import time
 from dataclasses import replace
 
@@ -49,6 +50,17 @@ GROUPS = {  # who has written there. Our name is not in it.
 CIRCLE = (FAMILY, "Oak Street", "Hiro")  # ours. And those who have us in theirs:
 COUNT_ON_US = {"Ann", "Ben", "Chloe", "Oak Street 9", "Marco", "Priya"}
 SLOW = {"Grandma June", "Walter", "Tomas"}  # they do not press "Got it"
+# Radios that several people share. They take turns to answer, and say who it is (writers.py).
+SHARED = {"Oak Street 14": ("Omar", "Lina", "Yusuf"), "Ann": ("Ann", "Leo")}
+IN_PRIVATE = (
+    ("Oak Street 14", "(Omar) Thanks for the ladder, I bring it back tonight"),
+    ("Oak Street 14", "(Lina) Yusuf has a cough, so no swimming today"),
+    ("Oak Street 14", "(Yusuf) Can I borrow your football?"),
+    ("Oak Street 14", "(Lina) [OK] All home now"),
+    ("Ann", "(Leo) Mum asks if you have eggs"),
+    ("Ann", "Can you call Grandma when the phones are back?"),
+    ("Hiro", "Hi, new here!"),
+)
 OPEN = ("#weather", "#meshy", "#northshore", "#hiking")
 TALK = (  # where, who, what. {me} is our radio.
     (FAMILY, "Ann", "Home by six, picking up bread"),
@@ -129,9 +141,8 @@ class TownRadio(DemoRadio):
         self.inbox.clear()
         for i, (where, who, text) in enumerate(TALK):
             self.inbox.append(self._said(where, who, text, now - 60 * (len(TALK) - i)))
-        for i, (who, text) in enumerate(
-            (("Ann", "Can you call Grandma when the phones are back?"), ("Hiro", "Hi, new here!"))
-        ):
+        self.turns = {name: itertools.cycle(people) for name, people in SHARED.items()}
+        for i, (who, text) in enumerate(IN_PRIVATE):
             sender = fake_key(who)[:12]
             self.inbox.append(Incoming("dm", text, now - 50 + i, sender=sender, snr=8, hops=0))
 
@@ -141,6 +152,9 @@ class TownRadio(DemoRadio):
         path = self.far[-hops:] if hops else ()
         signal = {"snr": 9 - 3 * hops, "hops": hops, "path": path}
         return Incoming("channel", words, when, slot=self.slots[where], **signal)
+
+    def _by(self, name: str, text: str) -> str:
+        return f"({next(self.turns[name])}) {text}" if name in self.turns else text
 
     async def connect(self, on_event: EventHandler) -> RadioInfo:
         info = await super().connect(on_event)

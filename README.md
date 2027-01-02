@@ -308,6 +308,11 @@ channel, and Meshy adds the name of who wrote it in parentheses: `Oak Street: (D
 **Oak Street (Dave)**. Your name is optional and kept on each device: *Me* shows what others read while you type it. Without one, everything only carries the radio's name. Meshy also leaves it out of an ordinary message that has no room
 for it. Strangers can read it in an open channel.
 
+Over time Meshy lists who writes from each radio. Press the name at the top of a chat to see them.
+
+**Many contacts at once.** Under *People*, *Add several* and *Remove several* let you tick as many as you like. People
+in your circle, and those you have a chat with, are left out of the list to remove.
+
 **Your neighbourhood.** You can give your neighbourhood and city during setup, or later under *Me*. They are the same for
 everyone at home. They go in a hello, and with a message if you choose them under *Place*, below the message box: `(Dave) [HELP!] Tree on the road (Kitsilano, Vancouver)`.
 That choice stays. A long message drops the city first, then the neighbourhood. *Exact, from my radio* adds the radio's position, for one message only.

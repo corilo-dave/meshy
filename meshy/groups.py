@@ -63,7 +63,13 @@ class Groups:
             "id": id,
             "you": self.chat.name,
             "invited": invited,
-            "heard": [self._heard(row, contacts, matches) for row in self.db.names_heard(id)],
+            "heard": [
+                {
+                    **self._heard(row, contacts, matches),
+                    "writers": self.chat.writers.there(id, row["name"]),
+                }
+                for row in self.db.names_heard(id)
+            ],
         }
 
     def circles(self) -> dict:

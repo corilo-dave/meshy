@@ -187,6 +187,7 @@ function showPerson(p) {
   openSheet(
     "About this person",
     ...pigeonCard(p.public_key.slice(0, 16), p.name, name),
+    ...writersPart(p),
     make("h3", { textContent: "Why are they here?" }),
     quiet(why),
     make("h3", { textContent: "Are they there now?" }),

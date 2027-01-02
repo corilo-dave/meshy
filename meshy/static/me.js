@@ -28,6 +28,17 @@ function writerOf(text) {
   return writer ? { writer, words: reply + text.slice(all.length) } : { writer: "", words: text };
 }
 
+/** Who writes from a radio, in a few words (writers.py). */
+const writeHere = (names, where = "from this radio") => `${listed.format(names.length > 3 ? [...names.slice(0, 2), `${names.length - 2} more`] : names)} ${names.length > 1 ? "write" : "writes"} ${where}`;
+const writerFace = (name) => badgeFor("writer", name);
+
+/** On the page of a person: everybody who wrote from their radio, as far as they said so. */
+function writersPart({ writers }) {
+  if (!writers?.length) return [];
+  const row = ({ name, messages, last_at }) => make("li", {}, writerFace(name), make("div", {}, bold(name), make("small", { textContent: `${messages} ${messages === 1 ? "message" : "messages"} · last ${now() - last_at < DAY ? ago(last_at) : dayName(last_at)}` })));
+  return [make("h3", { textContent: writers.length > 1 ? "Who writes from this radio" : "Who writes from it" }), make("ul", { className: "writers" }, ...writers.map(row)), quiet("The names they put in front of what they write. They all share this chat.")];
+}
+
 /** The message with the name of who writes it. Left out if there is no room for it. */
 function signed(text, limit = 160, person = myName()) {
   const [name, words] = [asWriter(person), text.trim()];

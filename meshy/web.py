@@ -151,6 +151,10 @@ class NewContact(BaseModel):
     link: str | None = Field(default=None, max_length=2000)
 
 
+class Several(BaseModel):
+    public_keys: list[str] = Field(min_length=1, max_length=400)
+
+
 class DeviceLogin(BaseModel):
     """Without a password, the one that worked last time is used."""
 
@@ -811,6 +815,14 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
         if body.public_key:
             return {"person": await chat().add_found(body.public_key)}
         return await chat().open_link(body.link or "")
+
+    @api.post("/contacts/add")
+    async def add_contacts(body: Several) -> dict:
+        return await chat().add_several(body.public_keys)
+
+    @api.post("/contacts/remove")
+    async def remove_contacts(body: Several) -> dict:
+        return await chat().remove_several(body.public_keys)
 
     # Rooms and sensors. The answers come later, as a "devices" update.
     @api.get("/devices/{key}")

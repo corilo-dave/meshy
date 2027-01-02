@@ -153,6 +153,7 @@ OF_RADIO = (
 class Database:
     def __init__(self, path: Path):
         path.parent.mkdir(parents=True, exist_ok=True)
+        self.moves = 0  # how often messages went to another conversation, or away
         self.sql = sqlite3.connect(path, isolation_level=None)
         self.sql.row_factory = sqlite3.Row
         self.sql.execute("PRAGMA journal_mode = WAL")
@@ -253,6 +254,7 @@ class Database:
             for old in unknown:
                 contact = self.contact_by_prefix(old["id"].removeprefix("dm-"))
                 if contact:
+                    self.moves += 1
                     new = self.open_dm(contact)
                     self.sql.execute(
                         "UPDATE OR IGNORE messages SET conversation_id = ?"
@@ -610,6 +612,7 @@ class Database:
     def delete_conversation(self, id: str) -> None:
         """All that is known about a channel that was left."""
         inside = "(SELECT id FROM messages WHERE conversation_id = ?)"
+        self.moves += 1
         with self.sql:
             tables = ("ack_codes", "hidden_reports", "cleared_reports", "passed_on")
             for table in (*tables, "echo_signals"):
@@ -1008,6 +1011,22 @@ class Database:
             " GROUP BY sender_name) g JOIN messages m ON m.id = g.latest ORDER BY m.id DESC",
             group,
         )
+
+    def maybe_signed(self, after: int) -> list[dict]:
+        """Received messages that may say who wrote them (writers.py), private and in groups."""
+        return self._all(
+            "SELECT m.id, m.conversation_id, m.sender_name, m.text, m.created_at, p.name AS radio"
+            " FROM messages m JOIN conversations c ON c.id = m.conversation_id"
+            " LEFT JOIN contacts p ON p.public_key = c.public_key"
+            " WHERE m.id > ? AND m.direction = 'in' AND m.author IS NULL"
+            " AND (c.kind = 'dm' OR c.channel_kind = 'private')"
+            " AND (m.text LIKE '%(%) %' OR m.text LIKE '% - %') ORDER BY m.id",
+            after,
+        )
+
+    def all_matches(self) -> dict[tuple[str, str], str]:
+        rows = self._all("SELECT * FROM group_names")
+        return {(row["conversation_id"], row["sender_name"]): row["public_key"] for row in rows}
 
     def matches(self, group: str) -> list[dict]:
         """Which contact the owner said each name is."""

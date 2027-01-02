@@ -380,6 +380,8 @@
 .next-egg svg { flex: none; width: 2.75rem; height: 2.75rem; padding: .6rem; border-radius: 50%; background: var(--accent); color: var(--on-accent); }
 .big-nest svg { display: block; stroke: none; fill: none; overflow: visible; width: min(15rem, 70%); margin: 0 auto; }
 .pick-rows { display: grid; gap: .3rem; }
+.pick-rows .switch .face { flex: none; width: 2.1rem; height: 2.1rem; font-size: .9rem; }
+.pick-end { position: sticky; bottom: 0; padding: .6rem 0; background: var(--page); }
 
 /* The simulation: nobody may take it for the real thing. Stripes are used for nothing else. */
 #simulation { position: fixed; z-index: 3; inset: var(--shift, 0px) 0 auto; display: flex; align-items: center; justify-content: center; gap: 10px; height: var(--bar); padding: env(safe-area-inset-top) 8px 0 16px; background: repeating-linear-gradient(-45deg, #f2c230 0 14px, #e3ae12 14px 28px); color: #17130a; font: 600 14px/1.1 system-ui, sans-serif; }

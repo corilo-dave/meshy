@@ -32,7 +32,7 @@ function drawManaged() {
   const { kind, list } = managing;
   if (list.querySelector(".hold")) return;
   const rows = { people: state.people.contacts.map(personToManage), groups: privateGroups().map(chatToManage), channels: state.conversations.filter((c) => c.active && isOpenChannel(c)).map(chatToManage) }[kind];
-  list.replaceChildren(...(rows.length ? rows : [make("li", {}, quiet("None yet."))]));
+  list.replaceChildren(...(kind === "people" && canRemove().length > 1 ? [make("li", {}, other("Remove several", removeSeveral))] : []), ...(rows.length ? rows : [make("li", {}, quiet("None yet."))]));
 }
 
 /** One line, with what one can do to it. Removing opens a button to hold, right below. */
@@ -87,9 +87,67 @@ function drawFound() {
   const known = text ? state.people.contacts.filter(matches).slice(0, 4) : [];
   box.replaceChildren(
     ...(known.length ? [quiet(`You have ${listed.format(known.map((p) => p.name))} already.`)] : []),
-    ...(heard.length ? [make("h3", { textContent: "Nearby radios" }), quiet("Your radio heard these announce themselves."), make("ul", {}, ...heard.map(foundRow))] : known.length ? [] : [
+    ...(heard.length ? [make("h3", { textContent: "Nearby radios" }), quiet("Your radio heard these announce themselves."), make("ul", {}, ...heard.map(foundRow)), ...(canAdd().length > 1 && !text ? [other("Add several", addSeveral)] : [])] : known.length ? [] : [
       ...(text ? [make("p", { className: "looking", role: "status", textContent: `Listening for “${text}”…` })] : []),
       quiet("Ask them to press “Announce my radio” in Meshy, or Advert in the MeshCore app. They appear here as soon as your radio hears them.")]));
+}
+
+// Several at once (the owner's wish), on a page of their own: one ticks them, and then it is one step.
+
+/** `people` can be ticked, `about` says something on each, and `act_` makes what does it, once some are. */
+function pickSeveral(title, intro, people, about, act_) {
+  const ticked = new Set();
+  const find = field("Find a name", { type: "search", autocapitalize: "words" });
+  const rows = make("div", { className: "pick-rows" });
+  const end = make("div", { className: "pick-end" });
+  const seen = () => people.filter((p) => plainName(`${p.name} ${p.radio_name}`).includes(plainName(find.input.value)));
+  const all = make("button", { type: "button", className: "plain" });
+  const count = () => {
+    const rest = seen().filter((p) => !ticked.has(p.public_key));
+    all.textContent = rest.length ? `Tick all ${seen().length}` : "Untick all";
+    all.hidden = !seen().length;
+    all.onclick = () => {
+      for (const p of seen()) rest.length ? ticked.add(p.public_key) : ticked.delete(p.public_key);
+      draw_();
+    };
+    end.replaceChildren(ticked.size ? act_([...ticked]) : quiet("Nobody is ticked yet."));
+  };
+  const draw_ = () => {
+    rows.replaceChildren(...seen().map((p) => {
+      const input = make("input", { type: "checkbox", checked: ticked.has(p.public_key) });
+      input.onchange = () => {
+        input.checked ? ticked.add(p.public_key) : ticked.delete(p.public_key);
+        count();
+      };
+      return make("label", { className: "switch" }, input, p.type === 1 ? badgeFor("people", p.name || "?") : deviceFace(p.type === 3 ? "room" : "sensor"), make("span", {}, bold(p.name || "No name"), make("small", { textContent: about(p) })));
+    }));
+    count();
+  };
+  find.input.oninput = draw_;
+  draw_();
+  openSheet(title, ...intro, ...(people.length > 8 ? [find.row] : []), all, rows, end);
+}
+
+/** Says what became of it, also if it stopped halfway. */
+async function severalDone({ done, problem }, verb) {
+  await reload().catch(() => {});
+  showManage("people");
+  const words = `${countWords(done, "contact", "contacts")} ${verb}.`;
+  if (problem) toastFailed(new Error(`${words} Then it stopped: ${problem}`));
+  else toast(words);
+}
+
+const canAdd = () => state.people.found.filter((p) => p.type === 1 || ADVANCED);
+const addSeveral = () => pickSeveral("Add several", [quiet("Your radio heard these announce themselves, the latest first.")], canAdd(), (p) => `${FOUND[p.type] ?? ""}Heard ${ago(p.heard_at)} · key ${shortKey(p)}`,
+  (keys) => doing(big(`Add ${keys.length}`, () => {}), async () => severalDone(await api("POST", "/contacts/add", { public_keys: keys }), "added")));
+
+/** Never anybody of one's circle, or with whom there is a chat: those one removes one by one. */
+const canRemove = () => state.people.contacts.filter((p) => !isMine(`dm-${p.public_key}`) && !inMyCircle(p.public_key) && !chatBy(`dm-${p.public_key}`)?.last_message);
+function removeSeveral() {
+  const people = canRemove();
+  const kept = state.people.contacts.length - people.length;
+  pickSeveral("Remove several", kept ? [quiet(`${kept} of your people ${kept === 1 ? "is" : "are"} not on this list, because you have a chat or they are in your circle.`)] : [], people, heardWords,
+    (keys) => holdChoice(`Hold to remove ${keys.length}`, "You can’t write to each other until you add them again.", async () => severalDone(await api("POST", "/contacts/remove", { public_keys: keys }), "removed")));
 }
 
 /** Something more that one can open: a bar with an arrow, which looks like it can be pressed. */

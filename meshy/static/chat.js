@@ -39,7 +39,7 @@ function drawChatFrame() {
     private: `Private group${groupWaits.id === c.id ? groupWaits.words : ""}`,
   };
   const device = deviceOf(c);
-  $("chat-about").textContent = c.device ? `${c.device === "room" ? "Room" : "Sensor"} · ${device ? deviceWords(device) : "no longer in your contacts"}` : c.kind === "dm" ? (c.radio_name && c.radio_name !== c.title ? `Radio name: ${c.radio_name}` : "Direct message") : c.active ? about[c.channel_kind] : `You left this ${groupWord(c)}`;
+  $("chat-about").textContent = c.device ? `${c.device === "room" ? "Room" : "Sensor"} · ${device ? deviceWords(device) : "no longer in your contacts"}` : c.kind === "dm" ? [c.radio_name && c.radio_name !== c.title ? `Radio name: ${c.radio_name}` : "", person?.writers?.length ? writeHere(person.writers.map((one) => one.name), "here") : ""].filter(Boolean).join(" · ") || "Direct message" : c.active ? about[c.channel_kind] : `You left this ${groupWord(c)}`;
   $("open-channel").hidden = c.device ? !device : c.kind === "channel" ? false : !c.can_send;
   $("device-login").hidden = !device || device.kind !== "room" || c.can_send;
   $("composer").hidden = offline || !c.can_send;
@@ -212,7 +212,8 @@ function drawMessage(m, channel, room) {
   const { writer, words } = plain ? writerOf(m.text) : { writer: "", words: m.text };
   // Several people can write with one radio: the name is beside that of the radio.
   if (writer && row.firstChild) row.firstChild.append(` (${writer})`);
-  else if (writer && (m.direction === "in" || writer !== signer())) row.append(make("p", { className: "sender", textContent: `${m.direction === "in" ? conversation().title : state.radio.name} (${writer})` }));
+  else if (writer && m.direction === "in") row.append(make("p", { className: "sender by-writer" }, writerFace(writer), writer)); // the radio is at the top of the chat
+  else if (writer && writer !== signer()) row.append(make("p", { className: "sender", textContent: `${state.radio.name} (${writer})` }));
   const said = plain ? labelOf(words) : { label: "", rest: words };
   row.classList.toggle("picked", confirming.has(m.id));
   row.classList.toggle("spotlit", Boolean(spotlight) && isFrom(m, spotlight));

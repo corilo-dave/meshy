@@ -292,6 +292,7 @@ function heardRow(c, n) {
   row.append(make("b", { textContent: `Writes as ${n.name}` }));
   if (n.yours) line("Someone else is using your name", "alarm");
   line(`${n.messages} ${n.messages === 1 ? "message" : "messages"} · ${n.messages === 1 ? "" : `first ${on(n.first_at)}, `}last ${on(n.last_at)}`);
+  if (n.writers.length) line(writeHere(n.writers));
   const signal = [n.hops === null ? "" : hopWords(n.hops), n.snr === null ? "" : `${strength(n.snr)[1].toLowerCase()} signal, ${decibels(n.snr)}`].filter(Boolean);
   if (ADVANCED && signal.length) line(`Latest: ${signal.join(" · ")}`);
   line("Name not verified");
