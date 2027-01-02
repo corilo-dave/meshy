@@ -241,7 +241,7 @@ so look at the small name too when it matters.
 
 There are two separate choices, kept on each device: *Basic* or *Advanced*, and *Light* or
 *Dark*. The sun or moon in the header changes the colours. Hold the pigeon beside it until it has its headset on, and you are in
-*Advanced*. There it carries the word *Advanced*, and one press leads back. Basic is one screen and a
+*Advanced*. There it carries the word *Advanced*, and you hold it again to come back. Basic is one screen and a
 guide. Advanced adds the map, signal strength, hops, routes, rooms, sensors and live radio
 figures, in a compact layout.
 

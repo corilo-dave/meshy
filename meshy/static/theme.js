@@ -11,11 +11,6 @@ document.documentElement.dataset.theme = THEME;
 document.documentElement.dataset.level = LEVEL;
 document.querySelector("meta[name=theme-color]").content = THEME === "dark" ? "#14171a" : "#ffffff";
 
-// The level was just changed with the mouse on the pigeon: where that was (switchLevel in simple.js).
-const switchedAt = sessionStorage.getItem("switched at");
-sessionStorage.removeItem("switched at");
-if (switchedAt) document.documentElement.dataset.switched = "";
-
 // The browser keeps this page, so that it opens without the computer (offline.js). So ask first of
 // all whether there is a newer one. This is here, on its own, so that a fault elsewhere in an old
 // page cannot keep it from being replaced.

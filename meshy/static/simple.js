@@ -219,20 +219,22 @@ const [PIGEON, ITS_DOUBLE] = ADVANCED ? ["#headset-pigeon", "#pigeon"] : ["#pige
 for (const drawn of document.querySelectorAll(".pigeon use")) drawn.setAttribute("href", PIGEON);
 const pigeon = (asleep, which = PIGEON) => draw("svg", { viewBox: "0 0 132 100", class: asleep ? "pigeon asleep" : "pigeon", "aria-hidden": "true" }, draw("use", { href: which }));
 
-/** The pigeon, with the sun or the moon above it. It leads to the other screen, where its double lives: to Advanced
- *  by holding it, so that nobody gets there by accident, and back with one press (the owner's wish). */
+/** The pigeon, with the sun or the moon above it. It leads to the other screen, where its double lives: one holds
+ *  it, in both directions, so that nobody changes over by accident (the owner's wish). */
 function pigeonButton(asleep) {
-  const words = ADVANCED ? "Back to the basic screen" : "Hold for the advanced screen";
+  const words = ADVANCED ? "Hold for the basic screen" : "Hold for the advanced screen";
   const double = pigeon(asleep, ITS_DOUBLE);
   double.classList.add("double");
-  const bird = make("button", { type: "button", className: "pigeon-button", title: words, ariaLabel: ADVANCED ? words : "Show the advanced screen", onclick: (event) => (ADVANCED || !event.detail) && switchLevel(event) }, pigeon(asleep), double, ...(ADVANCED ? [make("b", { className: "level-name", textContent: "Advanced" })] : []));
-  if (!ADVANCED) holdPigeon(bird);
+  const bird = make("button", { type: "button", className: "pigeon-button", title: words, ariaLabel: ADVANCED ? "Show the basic screen" : "Show the advanced screen", onclick: (event) => event.detail || switchLevel() }, pigeon(asleep), double, ...(ADVANCED ? [make("b", { className: "level-name", textContent: "Advanced" })] : []));
+  holdPigeon(bird);
   return make("div", { className: "scene" }, bird, skyButton());
 }
 
-const PIGEON_HOLD = 1500; // as long as it takes to put on the headset (simple.css)
+const PIGEON_HOLD = 1500; // as long as it takes to put on the headset, or to take it off (simple.css)
+const switchLevel = () => changeView("level", ADVANCED ? "simple" : "advanced");
 
-/** While it is held, a disc grows behind the pigeon, and then it has its headset on. A short press says how it works.
+/** While it is held, a disc grows behind the pigeon, and it puts its headset on. On the way back the disc shrinks, and
+ *  the headset comes off. A short press says how it works.
  *  A keyboard or a screen reader sends a click without a pointer, which changes at once. */
 function holdPigeon(bird) {
   const start = (down) => {
@@ -246,11 +248,11 @@ function holdPigeon(bird) {
     };
     const letGo = () => {
       end();
-      toast("Hold the pigeon until it has its headset on. That opens the advanced screen.");
+      toast(ADVANCED ? "Hold the pigeon until its headset is off. That leads back to Basic." : "Hold the pigeon until it has its headset on. That opens the advanced screen.");
     };
     const timer = setTimeout(() => {
       end();
-      switchLevel({ detail: 1, screenX: down.screenX, screenY: down.screenY });
+      switchLevel();
     }, PIGEON_HOLD);
     for (const name of ends) addEventListener(name, letGo);
   };
@@ -259,18 +261,6 @@ function holdPigeon(bird) {
   bird.addEventListener("touchstart", (event) => event.cancelable && event.preventDefault(), { passive: false });
   bird.oncontextmenu = (event) => event.preventDefault();
 }
-
-/** The page starts again under a mouse that is still on the pigeon. Showing the double at once
- *  would look like a flicker, so it waits until the mouse has really left (theme.js). */
-function switchLevel(event) {
-  if (event.detail) sessionStorage.setItem("switched at", `${event.screenX} ${event.screenY}`); // not from the keyboard
-  changeView("level", ADVANCED ? "simple" : "advanced");
-}
-addEventListener("pointermove", (event) => {
-  if (!("switched" in document.documentElement.dataset) || event.target.closest?.(".pigeon-button")) return;
-  // Without a real move, this only comes from the page being drawn under the mouse.
-  if (`${event.screenX} ${event.screenY}` !== switchedAt) delete document.documentElement.dataset.switched;
-});
 
 /** The sun by day, the moon by night: pressing it changes the colours. */
 function skyButton() {
@@ -288,7 +278,7 @@ function drawLevelNote() {
   if (box.hidden || box.children.length) return;
   const known = () => localStorage.setItem("knows advanced", "yes");
   box.append(make("b", { textContent: "You’re on the advanced screen" }),
-    make("p", { textContent: "It has the map, your equipment and more detail. Press the pigeon at the top to go back to Basic. There, hold it to come here again." }),
+    make("p", { textContent: "It has the map, your equipment and more detail. Hold the pigeon at the top to change between Basic and Advanced." }),
     make("div", {}, make("button", { type: "button", className: "secondary", textContent: "Back to Basic", onclick: () => {
       known();
       changeView("level", "simple");

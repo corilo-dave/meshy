@@ -20,7 +20,7 @@
 .status-panel.alarm b { color: var(--bad); }
 .status-panel > .secondary { flex: 1 0 100%; margin-bottom: 5px; }
 @media (hover: hover) and (min-width: 48rem) { .words:hover b { text-decoration: underline; text-decoration-color: var(--accent); text-underline-offset: .2em; } }
-/* The pigeon itself is what one presses. Its double shows where that leads. */
+/* The pigeon itself is what one holds. Its double shows where that leads. */
 .scene { position: relative; flex: none; align-self: end; padding: 18px 24px 0 0; }
 .pigeon-button { display: grid; min-height: 0; padding: 0; border-radius: 8px; }
 .pigeon-button .pigeon { grid-area: 1 / 1; width: 83px; }
@@ -31,20 +31,17 @@
 #level-note p { margin: 0; font-size: .9375rem; }
 #level-note div { display: flex; flex-wrap: wrap; gap: .5rem; }
 #level-note button { flex: 1; white-space: nowrap; }
-.pigeon-button .double, [data-level=advanced] .pigeon-button:is(:active, :focus-visible) .pigeon:not(.double) { visibility: hidden; }
-[data-level=advanced] .pigeon-button:is(:active, :focus-visible) .double { visibility: visible; }
-@media (hover: hover) {
-  html[data-level=advanced]:not([data-switched]) .pigeon-button:hover .pigeon:not(.double) { visibility: hidden; }
-  html[data-level=advanced]:not([data-switched]) .pigeon-button:hover .double { visibility: visible; }
-}
-/* Held, to get to the advanced screen: PIGEON_HOLD in simple.js */
-[data-level=simple] .pigeon-button { position: relative; isolation: isolate; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
-[data-level=simple] .pigeon-button::before { content: ""; position: absolute; z-index: -1; left: 50%; top: 50%; width: 92px; height: 92px; margin: -46px; border-radius: 50%; background: #f2c230; transform: scale(0); transition: transform .25s ease-out; }
-.pigeon-button.holding::before { transform: none !important; transition: transform 1.5s linear !important; }
-.pigeon-button.holding .pigeon:not(.double) { animation: headset-off 1.5s linear forwards; }
-.pigeon-button.holding .double { animation: headset-on 1.5s linear forwards; }
-@keyframes headset-off { 0%, 66% { visibility: visible; } 67%, to { visibility: hidden; } }
-@keyframes headset-on { 0%, 66% { visibility: hidden; } 67%, to { visibility: visible; } }
+.pigeon-button .double { visibility: hidden; }
+/* Held, to get to the other screen: PIGEON_HOLD in simple.js */
+.pigeon-button { position: relative; isolation: isolate; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.pigeon-button::before { content: ""; position: absolute; z-index: -1; left: 50%; top: 50%; width: 92px; height: 92px; margin: -46px; border-radius: 50%; background: #f2c230; transform: scale(0); transition: transform .25s ease-out; }
+[data-level=simple] .pigeon-button.holding::before { transform: none; transition: transform 1.5s linear; }
+[data-level=advanced] .pigeon-button.holding::before { animation: disc-away 1.5s linear forwards; }
+.pigeon-button.holding .pigeon:not(.double) { animation: one-goes 1.5s linear forwards; }
+.pigeon-button.holding .double { animation: other-comes 1.5s linear forwards; }
+@keyframes disc-away { from { transform: none; } to { transform: scale(0); } }
+@keyframes one-goes { 0%, 66% { visibility: visible; } 67%, to { visibility: hidden; } }
+@keyframes other-comes { 0%, 66% { visibility: hidden; } 67%, to { visibility: visible; } }
 @media (prefers-reduced-motion: no-preference) {
   .pigeon-button.holding { animation: eager .3s ease-in-out infinite alternate; }
   @keyframes eager { from { transform: rotate(-4deg); } to { transform: rotate(4deg) translateY(-3px); } }
