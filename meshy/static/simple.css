@@ -333,7 +333,7 @@
   #plain-home > header { padding-left: 1.25rem; }
   #leave-circle { display: none; }
   #app .top-card.me-row { box-shadow: none; }
-  :is(.on-me .top-card.me-row, .homing:not(.on-me) .top-card.equipment-card) { border-color: var(--accent); background: var(--raised); }
+  :is(.on-me .top-card.me-row, .homing:not(.on-me) .top-card.equipment-card, [data-level=advanced] .circling:not(.on-me) .top-card.circle-card) { border-color: var(--accent); background: var(--raised); }
   #guide-body { padding-top: 1.8rem; }
   #plain { border-right: 1px solid var(--line); }
 }

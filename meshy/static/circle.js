@@ -132,7 +132,7 @@ function recipients() {
   const line = (node, p) => {
     const contact = p.public_key && contactBy(p.public_key);
     const status = !p.in ? "Not heard here yet" : !node.message ? "" : p.got ? "Got it" : "No answer yet";
-    const far = ADVANCED && contact ? `${heardWords(contact)}${contact.hops === null ? "" : contact.hops ? `, ${countWords(contact.hops, "repeater", "repeaters")} away` : ", directly"}` : "";
+    const far = ADVANCED && contact ? `${heardWords(contact)}${contact.hops === null ? "" : contact.hops ? `, ${countWords(contact.hops, "repeater", "repeaters")} away` : ", directly"}${contact.check.battery === null ? "" : `, battery ${contact.check.battery.toFixed(1)} V`}` : "";
     return make("li", {}, make("i", { className: !p.in ? "faint" : node.message && p.got ? "lit" : "" }),
       contact ? make("button", { type: "button", className: "link", textContent: p.name, title: "About them", onclick: () => showPerson(contact) }) : make("span", { textContent: p.name }),
       ...(p.counts_at ? [make("span", { className: "counts", title: `Has you in their circle (${ago(p.counts_at)})`, role: "img", ariaLabel: "Has you in their circle" }, lineIcon(RING))] : []),
@@ -397,11 +397,12 @@ function drawCircles() {
     const { message } = main;
     fill("main-circle", ...heading, ...askCards(), ...(offline ? [] : groupCards()),
       ...(message ? [make("p", { className: "last-told" }, `“${labelInWords(writerOf(message.text).words)}”`, make("small", { textContent: ago(message.at) }))] : ADVANCED ? [quiet("Nothing sent to them in the last three days.")] : []),
-      ...(ADVANCED ? [] : [make("div", { className: "circles one" }, circlePicture(main, () => startWriting()))]),
+      ...(ADVANCED ? (roomForHome.matches ? [] : [make("div", { className: "chart-page" }, ...chartParts())]) : [make("div", { className: "circles one" }, circlePicture(main, () => startWriting()))]),
       make("div", { className: "write-tools" },
         make("button", { type: "button", className: "secondary write", textContent: "Write a message", data: { focus: "write" }, onclick: () => startWriting() })),
       recipients(), ...(offline ? practiceHistory() : [letThemCheck()]));
   } else fill("main-circle", ...heading, quiet("The people you check in with first: groups, single people, or some of each. Choose once, and practise now and then. That is all it takes to be ready."), other("Choose your circle", showTargets));
   drawChatCircle();
   drawTopCards();
+  drawSides();
 }

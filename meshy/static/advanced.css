@@ -148,3 +148,50 @@
 .heard-way i.level-1 { border-top: 3px dotted var(--bad); }
 .heard-way i.unknown { border-top: 3px dashed var(--edge); }
 .more-figures > summary { cursor: pointer; margin-bottom: .5rem; font-weight: 600; color: var(--accent); }
+
+/* The side panel of each card (drawSides in chart.js) */
+.side-part { display: none; }
+.side-part .all-chats, #side-equipment .all-chats { display: inline-flex; align-items: center; gap: .35rem; justify-self: start; }
+.all-chats svg { width: 1.1rem; height: 1.1rem; }
+@media (min-width: 48rem) {
+  [data-level=advanced] :is(.on-me #side-me, .circling:not(.on-me) #side-circle) { display: grid; align-content: start; gap: .8rem; flex: 1; min-height: 0; overflow-y: auto; padding: .5rem .8rem 1.2rem; }
+  [data-level=advanced] :is(.on-me, .circling) :is(#side-list, #finder, #results) { display: none; }
+  [data-level=advanced] .on-me #side-equipment { display: none; }
+}
+.side-part .qr { width: 100%; max-width: 15rem; margin: 0 auto; }
+
+/* One's circle as a chart (chart.js) */
+.circle-chart { display: block; width: 100%; max-width: 26rem; margin: 0 auto; fill: none; stroke: none; overflow: visible; font-family: var(--label); }
+.hop-ring { stroke: var(--line); stroke-width: 1; stroke-dasharray: 2 4; }
+.circle-chart .chart-arc { stroke: var(--edge); stroke-width: 7; stroke-linecap: butt; }
+.circle-chart .chart-arc.answered { stroke: var(--good); }
+.circle-chart .chart-arc.some { stroke: var(--good); stroke-dasharray: 5 4; }
+.circle-chart .chart-arc.lost { stroke: var(--bad); stroke-dasharray: 5 4; }
+.chart-name { fill: var(--ink); font-size: 12px; font-weight: 700; text-anchor: middle; }
+.chart-spoke { stroke: var(--edge); stroke-width: 1.2; stroke-dasharray: 2 4; }
+.chart-spoke.answered { stroke: var(--good); stroke-width: 2.5; stroke-dasharray: none; }
+.chart-spoke.arrived { stroke: var(--good); stroke-width: 1.5; }
+.chart-person circle { fill: var(--panel); stroke: var(--edge); stroke-width: 1.6; }
+.chart-person text { fill: var(--quiet); stroke: none; font-weight: 700; text-anchor: middle; }
+.chart-person.answered circle { fill: var(--good); stroke: var(--good); }
+.chart-person.answered text { fill: var(--page); }
+.chart-person.arrived circle { stroke: var(--good); stroke-width: 2.2; }
+.chart-person.arrived text { fill: var(--ink); }
+.chart-person.lost circle { stroke: var(--bad); stroke-dasharray: 3 2; }
+.chart-person.absent { opacity: .5; }
+.chart-person.absent circle { stroke-dasharray: 2 2; }
+.chart-person[role=button] { cursor: pointer; }
+.chart-person[role=button]:is(:hover, :focus-visible) circle { stroke: var(--accent); stroke-width: 3; }
+.chart-person:focus { outline: none; }
+.chart-tick { fill: var(--page); stroke: var(--good); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.chart-middle { fill: var(--raised); stroke: var(--line); }
+.chart-middle.whole { stroke: var(--good); stroke-width: 3; }
+.chart-count { fill: var(--ink); font-size: 22px; font-weight: 700; text-anchor: middle; }
+.chart-words { fill: var(--quiet); font-size: 10px; text-anchor: middle; }
+.chart-key { display: flex; flex-wrap: wrap; justify-content: center; gap: .3rem .9rem; color: var(--quiet); font-size: .875rem; }
+.chart-key li { display: inline-flex; align-items: center; gap: .35rem; }
+.chart-key svg { width: 1rem; height: 1rem; }
+.chart-page { display: grid; gap: .6rem; }
+/* Advanced says more about each person, so that goes below the name */
+[data-level=advanced] .recipients li { display: grid; grid-template-columns: auto auto 1fr; justify-content: start; align-items: center; gap: 0 .5rem; }
+[data-level=advanced] .recipients li small { grid-column: 2 / -1; margin: 0; text-align: left; }

@@ -13,13 +13,14 @@ function placeButtons() {
   if (ADVANCED) {
     // The list of the equipment is beside its page, and on a phone at the top of it.
     const parts = [$("radio-list"), $("device-panels")];
-    if (roomForHome.matches) $("side-equipment").append(...parts);
+    if (roomForHome.matches) $("side-equipment").replaceChildren(allChats(), ...parts);
     else {
       $("home-page").prepend(parts[0]);
       $("home-page").append(parts[1]);
     }
     $("list").append($("plain-foot"));
     $("cards").after($("offline-box"));
+    drawSides();
     return drawHome();
   }
   // Without a radio there is only one thing to do, and it goes where one looks first.
@@ -168,7 +169,7 @@ const lineIconFace = (d) => make("span", { className: "face device" }, lineIcon(
 
 /** On a phone a page of its own. On a wide screen it is what the main area shows by itself. */
 function showCircle() {
-  if (roomForHome.matches) return goHome();
+  if (roomForHome.matches && !ADVANCED) return goHome();
   openPage("circle");
 }
 $("leave-circle").onclick = leaveHome;

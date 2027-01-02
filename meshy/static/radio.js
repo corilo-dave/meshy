@@ -184,8 +184,8 @@ const gearButton = (name, onclick) => make("button", { type: "button", className
 function equipmentFold(key, title, count, add, onclick, warning, ...content) {
   const saved = localStorage.getItem(`equipment ${key}`);
   const fold = make("details", { className: "equipment-fold", open: saved ? saved === "open" : count > 0 || key === "radios" },
-    make("summary", { data: { focus: `equipment ${key}` } }, make("h3", { textContent: title }), ...(count ? [make("span", { className: "count", textContent: count })] : []), ...(warning ? [make("span", { className: "needs-you", textContent: warning })] : []),
-      ...(state.looking_around ? [] : [make("button", { type: "button", className: "icon tool", title: add, ariaLabel: add, onclick: (event) => {
+    make("summary", { data: { focus: `equipment ${key}` } }, make("h3", { textContent: title }), ...(count && add ? [make("span", { className: "count", textContent: count })] : []), ...(warning ? [make("span", { className: "needs-you", textContent: warning })] : []),
+      ...(state.looking_around || !add ? [] : [make("button", { type: "button", className: "icon tool", title: add, ariaLabel: add, onclick: (event) => {
         event.preventDefault(); // it is in the line that folds
         onclick();
       } }, lineIcon("M12 5v14M5 12h14"))])),

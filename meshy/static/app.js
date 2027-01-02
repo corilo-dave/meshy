@@ -429,6 +429,7 @@ function followAddress() {
   showGuidePane(guiding);
   drawPanels();
   drawSettings();
+  drawSides();
   if (homing || circling || !id) {
     drawHome();
     refreshHome(0);

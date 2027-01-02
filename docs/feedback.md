@@ -57,6 +57,16 @@ The owner’s points, summed up by the coding agent.
     - **Status:** done
     - **Reply:** All four parts fold, and stay as you left them on that device. *Not repeating* also shows on a folded part.
 
+12. In *Advanced*, a picture of the circle that shows who responded, more sophisticated than in *Basic*, with more details and without clutter.
+    - **Status:** done
+    - **Reply:** A chart: arcs for groups and people, colour and lines for who answered, and the distance from the middle for the repeaters between. Names, last heard and hops come under the mouse, and the page of each person with a press.
+13. Each of the three cards has a side panel of its own: *My code* and *Share Meshy* beside *Me*.
+    - **Status:** done
+    - **Reply:** As asked, with the chart beside *My circle*. *All chats* leads back to the list. A phone has no room beside the page, so it keeps the tabs.
+14. The end of holding the pigeon is jarring: it flutters, jumps and changes.
+    - **Status:** done
+    - **Reply:** It is still before the headset changes, keeps the new look while the page starts again, and the yellow disc then goes on the other side.
+
 ## 1 January 2027: a short film for the Help page
 
 The story from the slideshow is now a film: `meshy/static/story.mp4`, 90 seconds, 1280 × 720,
