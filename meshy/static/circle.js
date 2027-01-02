@@ -125,7 +125,7 @@ function wroteCard(m) {
     make("button", { type: "button", className: "plain", textContent: "Reply", ariaLabel: `Reply to ${writtenBy_(m)}`, data: { focus: `wrote reply ${m.id}` }, onclick: () => writeTo(m.conversation_id) })));
   return make("article", { className: `wrote${m.urgent && !isAnswered(m) ? " urgent" : isOpen_(m) ? " open" : ""}`, data: { message: String(m.id) } },
     make("div", { className: "wrote-by" }, badgeFor("people", writer || radio), make("div", {}, bold(writer || radio), make("small", { textContent: [where_, ago(m.at)].filter(Boolean).join(" · ") }))),
-    make("p", {}, ...labelParts(said), ...typedWords(said, richText(said.rest))), tools);
+    drawLabelled(make("div", { className: "wrote-words" }), said, [...richText(said.rest)]), tools);
 }
 let explaining = null; // the message whose "Got it" is being explained: it stays as it is meanwhile
 

@@ -668,7 +668,14 @@ li:has(> .circle-mark) { position: relative; }
 .where-buttons { display: flex; flex-wrap: wrap; gap: .8rem; }
 
 /* The sound, the label and the typed words of a message share one middle. */
-.bubble .sign { vertical-align: middle; }
+/* Meshy Markup: a label is the heading of its message, in a box with a breath of its colour (drawLabelled) */
+.labelled.bubble { min-width: 9rem; border-color: color-mix(in srgb, var(--tone) 42%, var(--line)); background-color: color-mix(in srgb, var(--tone) 9%, var(--panel)); }
+.out .labelled.bubble { background-color: color-mix(in srgb, var(--tone) 9%, var(--mine)); }
+.label-head { display: flex; align-items: center; gap: .55rem; white-space: normal; }
+.label-head:not(:last-child) { margin-bottom: .3rem; }
+.label-head i { flex: none; display: grid; place-items: center; width: 1.9rem; height: 1.9rem; margin-left: -.2rem; border-radius: 50%; background: var(--tone); }
+.label-head svg { width: 1.15rem; height: 1.15rem; stroke-width: 2.4; }
+.label-head b { font: 700 1.125rem/1.25 var(--label); }
 .typed { font: 700 1rem/1.5 "Courier New", Courier, "serif-monospace", monospace; vertical-align: middle; }
 .where-buttons .plain { padding-left: 0; }
 .film { display: grid; gap: .2rem; }
@@ -697,7 +704,7 @@ div.let-check { display: grid; gap: .6rem; justify-items: start; }
 .wrote-by { display: flex; align-items: center; gap: .6rem; }
 .wrote .face { flex: none; width: 2.1rem; height: 2.1rem; font-size: .9rem; }
 .wrote-by small { display: block; color: var(--quiet); font-size: .875rem; }
-.wrote > p { margin: 0; font-size: 1.0625rem; overflow-wrap: anywhere; }
+.wrote > .wrote-words { white-space: pre-wrap; font-size: 1.0625rem; overflow-wrap: anywhere; }
 .wrote-tools { display: grid; gap: .5rem; }
 .wrote-buttons { display: flex; align-items: center; gap: .5rem; }
 .wrote-buttons .got { display: inline-flex; align-items: center; gap: .35rem; }

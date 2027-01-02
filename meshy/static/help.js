@@ -51,7 +51,7 @@ function sampleCircle() {
 }
 
 const sampleMessage = () => make("div", { className: "sample-chat" },
-  make("div", { className: "bubble" }, signChip("ok"), " ", make("span", { className: "typed", textContent: "All three of us are at home. Power is out." })),
+  drawLabelled(make("div", { className: "bubble" }), { label: "ok" }, ["All three of us are at home. Power is out."]),
   make("span", { className: "got" }, tick(), "Got by Ann, Ben and Hiro"));
 
 const sampleBulletins = () => make("div", { className: "sample-lines" },

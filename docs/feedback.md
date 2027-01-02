@@ -81,6 +81,9 @@ The owner’s feedback reaches the coding agent here, and the agent answers here
 22. Add a simulated radio to the list, in place of a simulation that replaces one’s own radio: as the only one, or as the second, to learn and experiment.
     - **Status:** done
     - **Reply:** *Add another radio*, *A simulated radio*. It has a card and keeps what one does there. One radio is active at a time, as with two real ones, so one’s own still comes back after an hour or a restart: a call for help must not wait behind a simulation that somebody forgot.
+23. Make the label of a message more beautiful. The drawing is called *Meshy Markup*, and the typed form *Meshy Markdown*. Does Markdown have a standard for labels?
+    - **Status:** done
+    - **Reply:** It has none. `[OK]` in front is a common habit and can be read in every app, so it stays. Drawn, the label is now the heading of the message, with its picture on a round of its colour and a breath of that colour in the box.
 
 ## 1 January 2027: the first setup on a real Raspberry Pi
 

@@ -72,6 +72,23 @@ const labelParts = ({ label, loud }) => [...(loud ? [soundMark()] : []), ...(lab
  *  these are not (the owner's wish). Without a label they look as always. */
 const typedWords = ({ label, loud }, words) => (label || loud ? [make("span", { className: "typed" }, ...words)] : words);
 
+/** Meshy Markup, which is how Meshy draws what goes out as Meshy Markdown: "[OK] Home by six" (the owner's
+ *  names for the two). A label is the heading of its message: its picture on a round of its colour, and its
+ *  word. The box it is in has a breath of the same colour. `parts` come first, such as a quote. */
+function drawLabelled(box, said, words, ...parts) {
+  box.append(...parts);
+  if (said.label) {
+    const [title, colour] = SIGNS[said.label];
+    box.classList.add("labelled");
+    box.style.setProperty("--tone", colour);
+    const round = make("i", {}, signIcon(said.label));
+    round.style.color = inkOn(colour);
+    box.append(make("div", { className: "label-head" }, round, bold(title), ...(said.loud ? [soundMark()] : [])));
+  } else if (said.loud) box.append(soundMark());
+  box.append(...typedWords(said, words));
+  return box;
+}
+
 /** For a line in a list: "I'm OK: Home by six". */
 function labelInWords(words) {
   const { label, loud, rest } = labelOf(words);

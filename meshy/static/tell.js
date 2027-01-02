@@ -93,7 +93,9 @@ function drawSeen(text) {
     seenAsText = !seenAsText;
     drawSeen(text);
   }));
-  $("tell-seen").replaceChildren(...(seenAsText ? [make("div", { className: "bubble as-sent", textContent: myCircle()[0]?.kind === "channel" ? asRead(state.radio.name, text) : text })] : [make("p", { className: "sender", textContent: `${state.radio.name}${writer ? ` (${writer})` : ""}` }), make("div", { className: "bubble" }, ...labelParts(said), ...typedWords(said, [said.rest]), ...spotMap(said.rest, "mine"))]), meta);
+  const seen_ = drawLabelled(make("div", { className: "bubble" }), said, [said.rest]);
+  seen_.append(...spotMap(said.rest, "mine"));
+  $("tell-seen").replaceChildren(...(seenAsText ? [make("div", { className: "bubble as-sent", textContent: myCircle()[0]?.kind === "channel" ? asRead(state.radio.name, text) : text })] : [make("p", { className: "sender", textContent: `${state.radio.name}${writer ? ` (${writer})` : ""}` }), seen_]), meta);
   refocus($("tell-seen"), focused);
 }
 

@@ -217,7 +217,12 @@ function drawMessage(m, channel, room) {
   const said = plain ? labelOf(words) : { label: "", rest: words };
   row.classList.toggle("picked", confirming.has(m.id));
   row.classList.toggle("spotlit", Boolean(spotlight) && isFrom(m, spotlight));
-  row.append(...(raw ? [make("div", { className: "bubble as-sent", textContent: sentText(m) })] : m.invite ? inviteCard(m) : m.service ? [chatReport(m)] : m.receipt ? [receiptNote(m)] : readHello(m.text) ? [helloCard(m)] : sharedContact(m.text) ? [contactCard(sharedContact(m.text), m.direction === "out")] : [make("div", { className: "bubble" }, ...quoteOf(m), ...labelParts(said), ...typedWords(said, richText(said.rest)), ...spotMap(said.rest, m.id))]));
+  const bubble = () => {
+    const box = drawLabelled(make("div", { className: "bubble" }), said, [...richText(said.rest)], ...quoteOf(m));
+    box.append(...spotMap(said.rest, m.id));
+    return box;
+  };
+  row.append(...(raw ? [make("div", { className: "bubble as-sent", textContent: sentText(m) })] : m.invite ? inviteCard(m) : m.service ? [chatReport(m)] : m.receipt ? [receiptNote(m)] : readHello(m.text) ? [helloCard(m)] : sharedContact(m.text) ? [contactCard(sharedContact(m.text), m.direction === "out")] : [bubble()]));
   const time = make("time", { textContent: clock(m.created_at) });
   const meta = make("p", { className: "meta" }, time, ...(m.direction === "in" ? signalDetail(m) : []));
   if (m.direction === "out") {

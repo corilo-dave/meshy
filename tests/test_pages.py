@@ -206,6 +206,12 @@ def test_telling_the_circle_that_one_is_ok(screen, size):
     page.wait_for_function("() => myNodes.length === 2 && myNodes.every(n => n.people[0].got)")
     sent = page.evaluate("() => myNodes.map(n => n.message.text)")
     assert sent == ["[OK] All at home"] * 2
+    # In the chat, the label is the heading of its message
+    page.evaluate("() => openChat(myNodes[0].id)")
+    message = page.locator("#messages .bubble.labelled").last
+    expect(message.locator(".label-head")).to_have_text("I’m OK")
+    expect(message.locator(".typed")).to_have_text("All at home")
+    one.fits()
 
 
 @BOTH

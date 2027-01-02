@@ -288,7 +288,7 @@ two numbers such as `49.2827, -123.1207` show how far that is, and a pin on the 
 addresses, email addresses, phone numbers and MeshCore links do what they say. Web links need the
 internet.
 
-**What was really sent.** Meshy draws some messages in another way than they were sent: labels, hellos, invitations, how a message arrived, the name in front. Press *Aa* at the top of a chat to see the exact words of all its messages, as other apps show them. Press it again to go back. Each device remembers it for each chat.
+**What was really sent.** Meshy draws some messages in another way than they were sent (*Meshy Markup*, for what was typed as *Meshy Markdown*, such as `[OK] Home by six`): labels, hellos, invitations, how a message arrived, the name in front. Press *Aa* at the top of a chat to see the exact words of all its messages, as other apps show them. Press it again to go back. Each device remembers it for each chat.
 
 **Is their radio on?** On the page of a person, *Check their radio* asks it. It answers by itself, with its battery, and with its place if its owner shares that (MeshCore calls it a telemetry request). Radios only answer whom their owner allows. So no answer can mean that it is off, out of reach, or not allowed to answer you: it says nothing about the person.
 **Check all radios**, in *Who gets it* on the page of your circle, asks everyone in your circle, one after the other. Below each name it says when their radio answered, with its battery, or that it did not and when it last did.
