@@ -568,7 +568,7 @@ function drawFacts() {
   if (!equipmentOpen()) return;
   const { radio, simulated } = state;
   drawRadios();
-  $("active-radio").hidden = noRadio();
+  drawChosen();
   $("announce").hidden = radio.status !== "connected";
   $("active-radio").dataset.colour = state.radios.length > 1 ? state.radios.find((r) => r.now).colour : "";
   $("active-title").hidden = state.radios.length < 2; // the colour alone would not do for everyone

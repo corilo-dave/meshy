@@ -67,6 +67,10 @@ The owner’s points, summed up by the coding agent.
     - **Status:** done
     - **Reply:** It is still before the headset changes, keeps the new look while the page starts again, and the yellow disc then goes on the other side.
 
+15. *Not repeating* on the heading only while that part is folded, and the same small label on the card, in place of the large orange one. A card shows its page on the right, the gear has the settings that are stored on the radio, and the same for the cards of radios: the active one is chosen at first, or whatever was chosen last.
+    - **Status:** done
+    - **Reply:** As asked. The settings are rows, as for a radio, and not one form: each change goes over the air by itself and can take a minute, so one that fails does not take the others with it. On a phone a card opens its page on top.
+
 ## 1 January 2027: a short film for the Help page
 
 The story from the slideshow is now a film: `meshy/static/story.mp4`, 90 seconds, 1280 × 720,

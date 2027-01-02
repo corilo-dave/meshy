@@ -31,7 +31,7 @@ function photoPart(key, name) {
 function wayBack() {
   const body = $("sheet").open ? $("sheet-body") : null;
   if (body?.querySelector(".radio-cards")) return showRadios;
-  const device = body?.querySelector(".device-now")?.dataset.key;
+  const device = deviceBoxes()[0]?.dataset.key;
   return device ? () => showDevice(device) : () => $("sheet").close();
 }
 
@@ -153,7 +153,7 @@ async function fitPhoto(key, name, file, back) {
 function redrawCards() {
   const cards = $("sheet").open && $("sheet-body").querySelector(".radio-cards");
   if (cards) cards.replaceChildren(...radioCards());
-  const device = $("sheet").open && $("sheet-body").querySelector(".device-now");
-  if (device) showDevice(device.dataset.key);
+  const [device] = deviceBoxes();
+  if (device && $("sheet-body").contains(device)) device.again();
   refreshGuide();
 }

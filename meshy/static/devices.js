@@ -25,29 +25,25 @@ function deviceWords(d) {
 /** "on", "off", or undefined as long as nobody asked it. */
 const repeating = (d) => (d.kind === "repeater" ? (d.facts?.repeat ?? d.facts?.settings)?.repeat : undefined);
 
-/** On its card. One that does not repeat looks like any other, and everybody counts on it (the owner's wish). */
-function repeatStrip(d) {
-  const on = repeating(d) === "on";
-  return make("div", { className: `repeat-strip${on ? "" : " off"}`, role: "status" }, lineIcon(on ? MAST : OFF_MAST), bold(on ? "Repeating" : "Not repeating"),
-    ...(!on && d.role === ADMIN ? [make("button", { type: "button", className: "secondary", textContent: d.doing === "repeat" ? "Starting…" : "Start", disabled: Boolean(d.doing), data: { focus: `repeat ${d.public_key}` }, onclick: () => manage(d, "repeat", "on").catch((error) => toast(error.message)) })] : []));
-}
+/** On its card, as small as the one on a folded part. One that does not repeat looks like any other (the owner's wish). */
+const repeatPill = (d) => (repeating(d) ? [make("span", { className: `needs-you${repeating(d) === "on" ? " fine" : ""}`, textContent: repeating(d) === "on" ? "Repeating" : "Not repeating" })] : []);
 const OFF_MAST = "M12 9v12M8 21h8M4 3l16 16";
 
 /** Like the card of a radio: what it looks like, its name with all the room there is, how it is, and a
- *  gear. Below it how it does, for those that one looks after. */
+ *  gear with its settings. Below it how it does, for those that one looks after. Pressing it shows its page. */
 function deviceCard(d) {
   const looksAfter = d.kind === "repeater" || (d.kind === "room" && d.role === ADMIN);
   const status = d.facts?.status;
   const quietNow = looksAfter && !d.doing && !d.problem && !d.news;
   const words = quietNow ? (status ? `Checked ${daysAgo(status.at).split(",")[0]}` : "Not checked yet") : d.latest.length ? d.latest.slice(0, 3).map(readingWords).join(" · ") : deviceWords(d);
   const check = make("button", { type: "button", className: "icon check-on", title: "Check on it", ariaLabel: `Check on ${d.name}`, disabled: Boolean(d.doing), data: { focus: `check ${d.public_key}` }, onclick: () => manage(d, "status").catch((error) => toast(error.message)) }, lineIcon(AGAIN));
-  const readable = d.kind === "room" && d.logged_in_at;
-  return make("li", { className: "device-card" },
+  const show = () => showDevice(d.public_key);
+  return make("li", { className: `device-card${isChosen(d.public_key) ? " chosen" : ""}`, onclick: (event) => event.target.closest("button") || show() },
     d.kind === "repeater" ? avatar(d.public_key, d.name) : make("span", { className: "avatar", title: DEVICE_FACES[d.kind][0] }, lineIcon(DEVICE_FACES[d.kind][1])),
     make("div", { className: "radio-words" },
-      readable ? make("button", { type: "button", className: "link", title: "Read it", textContent: d.name, data: { focus: `open ${d.public_key}` }, onclick: () => openChat(`dm-${d.public_key}`) }) : bold(d.name),
-      make("small", {}, [words, d.hops === null ? "" : hopWords(d.hops).toLowerCase()].filter(Boolean).join(" · "), ...(looksAfter ? [check] : []))),
-    gearButton(d.name, () => showDevice(d.public_key)), ...(repeating(d) ? [repeatStrip(d)] : []), ...(looksAfter ? glance(d) : []));
+      make("button", { type: "button", className: "link", textContent: d.name, ariaCurrent: String(isChosen(d.public_key)), data: { focus: `open ${d.public_key}` }, onclick: show }),
+      make("small", {}, [words, d.hops === null ? "" : hopWords(d.hops).toLowerCase()].filter(Boolean).join(" · "), ...(looksAfter ? [check] : [])), ...repeatPill(d)),
+    gearButton(d.name, () => showDeviceSettings(d.public_key)), ...(looksAfter ? glance(d) : []));
 }
 
 /** A house for a room, a pulse for a sensor, and a mast for a repeater. */
@@ -71,14 +67,57 @@ function drawDevices() {
     panel("room", "Rooms", "Add a room", () => chooseDevice("room")),
     panel("sensor", "Sensors", "Add a sensor", () => chooseDevice("sensor")));
   refocus($("device-panels"), focused);
-  const box = $("sheet").open && $("sheet-body").querySelector(".device-now");
-  if (box) {
+  for (const box of deviceBoxes()) {
     const d = deviceBy(box.dataset.key);
-    // Logging in changes the whole sheet.
-    if (d && Boolean(d.logged_in_at) !== box.loggedIn) showDevice(d.public_key);
-    else if (d) drawDeviceNow(box, d);
-    else if (!box.repeater && !box.leaving) $("sheet").close();
+    // Logging in changes the whole page. Beside the cards, drawChosen sees to that.
+    if (d && Boolean(d.logged_in_at) !== box.loggedIn) box.again();
+    else if (d) box.draw(d);
+    else if (!box.repeater && !box.leaving && $("sheet-body").contains(box)) $("sheet").close();
   }
+  drawChosen();
+}
+
+/** What shows a device now: its page, and its settings on top of that. */
+const deviceBoxes = () => [...($("sheet").open ? $("sheet-body").querySelectorAll("[data-key].device-now") : []), ...$("chosen-device").querySelectorAll("[data-key].device-now")];
+
+// The equipment: a card chooses what the page beside it shows, and it is the same one next time (the owner's
+// wish). On a phone there is no room beside it, so a device opens as a page of its own.
+
+let chosenThing = localStorage.getItem("equipment chosen"); // "radio 2", or the key of a device
+
+/** A radio or a device, or else the active radio. */
+function theChosen() {
+  const radio = state.radios.find((r) => `radio ${r.id}` === chosenThing);
+  return radio ? { radio } : knownDevice(chosenThing) ? { device: chosenThing } : { radio: state.radios.find((r) => r.now) };
+}
+const isChosen = (what) => ADVANCED && roomForHome.matches && (theChosen().device ?? `radio ${theChosen().radio?.id}`) === what;
+
+function chooseEquipment(what) {
+  chosenThing = what;
+  localStorage.setItem("equipment chosen", what);
+  $("sheet").close();
+  if (!equipmentOpen()) openPage("home");
+  drawRadios();
+  drawDevices();
+  $("home").scrollTop = 0;
+}
+
+/** The page beside the cards: the figures of the active radio (app.js), or one device. */
+function drawChosen() {
+  const box = $("chosen-device");
+  const { radio, device } = theChosen();
+  const own = !roomForHome.matches || (!device && (!radio || radio.now));
+  $("active-radio").hidden = !own || noRadio();
+  box.hidden = own;
+  if (own) return box.replaceChildren();
+  const d = device && knownDevice(device);
+  const is = device ? `${device} ${Boolean(d.logged_in_at)} ${photoOf(device) ?? ""}` : JSON.stringify(radio);
+  if (box.dataset.is === is && box.children.length) return; // what is typed there stays, and drawDevices does the rest
+  box.dataset.is = is;
+  if (device) return box.replaceChildren(make("h3", { className: "chosen-name", textContent: d.name }), ...devicePage(d));
+  box.replaceChildren(make("h3", { className: "chosen-name", textContent: radioName(radio) }), ...photoPart(radio.key, radioName(radio)),
+    say("This radio is not active. Meshy keeps its messages, people and groups, and new messages wait on the radio itself."),
+    quiet("Its figures and live traffic only show while it is active."), activateButton(radio));
 }
 
 // Repeaters
@@ -224,27 +263,12 @@ function repeaterParts(d) {
   parts.push(check);
   if (!room) parts.push(...hearsPart(d));
   if (!admin) return parts;
-  parts.push(make("h3", { textContent: "Settings" }));
-  if (!settings) parts.push(quiet(room ? "Its name, passwords, place and power." : "Its name, place and power. They are kept on it, so it has to be asked first."));
-  else {
-    parts.push(make("div", {},
-      choice("Name", settings.name, () => changeRepeater(d, "name", settings)),
-      choice("Place", d.lat === null ? "Not set, or not shared" : `${d.lat.toFixed(4)}, ${d.lon.toFixed(4)}`, () => changeRepeater(d, "position", settings)),
-      choice("Transmit power", `${settings.tx} dBm${Number(settings.tx) >= 22 ? ", the most there is" : ""}`, () => changeRepeater(d, "tx", settings)),
-      ...(room && settings["guest.password"] !== undefined ? [
-        choice("Password for everyone", settings["guest.password"] || "None", () => changeRepeater(d, "guest", settings)),
-        choice(settings["allow.read.only"] === "on" ? "Stop letting anyone read" : "Let anyone read", settings["allow.read.only"] === "on" ? "Whoever has no password can read now" : "Only those with the password read now", () => changeRepeater(d, "readonly", settings))] : []),
-      ...(room ? [choice(settings.repeat !== "off" ? "Stop repeating" : "Start repeating", settings.repeat !== "off" ? "It passes messages on now" : "It passes nothing on now", () => changeRepeater(d, "repeat", settings))] : [])),
-    quiet(`Read ${ago(settings.at)} · ${settings.version.split(" ")[0]} · ${settings.radio.replaceAll(",", ", ")}`));
-  }
-  const read = other(d.doing === "settings" ? "Reading them…" : settings ? "Read them again" : "Show its settings", act_("settings"));
-  read.disabled = talking;
   const job = (title, about, go) => {
     const button = choice(title, about, go);
     button.disabled = talking;
     return button;
   };
-  parts.push(read, make("h3", { textContent: "Look after it" }), make("div", {},
+  parts.push(make("h3", { textContent: "Look after it" }), make("div", {},
     job("Announce it", "Tells radios and repeaters in reach that it is here", act_("announce")),
     job("Set its clock", "It can be wrong after a restart", act_("clock")),
     job("Restart it", "It is away for about a minute", () => changeRepeater(d, "restart", settings))));
@@ -254,7 +278,7 @@ let moreFigures = false; // while the page is drawn again
 
 /** Every change is asked once more, with what it means for the people around. */
 function changeRepeater(d, job, settings) {
-  const back = () => showDevice(d.public_key);
+  const back = () => (job === "restart" ? showDevice(d.public_key) : showDeviceSettings(d.public_key));
   const send = (value) => () => manage(d, job, value());
   const form = (label, rows, value) => sheetForm(label, rows, send(value), back);
   if (job === "name") {
@@ -293,20 +317,40 @@ function readingValue({ type, value }) {
 }
 const readingWords = (r) => `${readingName(r)} ${readingValue(r)}`;
 
-function showDevice(key) {
+/** A repeater is only among the devices once somebody logged in to it. */
+function knownDevice(key) {
   const fresh = state.people.manageable.find((r) => r.public_key === key);
-  // A repeater is only among the devices once somebody logged in to it.
-  const d = deviceBy(key) ?? (fresh && { ...fresh, kind: "repeater", latest: [], facts: {}, role: null, logged_in_at: null });
+  return deviceBy(key) ?? (fresh && { ...fresh, kind: "repeater", latest: [], facts: {}, role: null, logged_in_at: null });
+}
+
+/** Beside its card, or on a small screen as a page of its own. */
+function showDevice(key) {
+  const d = knownDevice(key);
   if (!d) return;
-  const room = d.kind === "room";
-  const repeater = d.kind === "repeater";
+  if (ADVANCED && roomForHome.matches) return chooseEquipment(key);
+  openSheet(d.name, ...devicePage(d));
+}
+
+function loginPart(d) {
+  const { public_key: key, kind } = d;
+  const [room, repeater] = [kind === "room", kind === "repeater"];
   const password = field("Password", { type: "password", maxLength: 15, placeholder: d.logged_in_at ? "Only if it changed" : "" });
   const login = sheetForm(d.logged_in_at ? "Log in again" : "Log in", [password.row], async () => {
     await api("POST", `/devices/${key}/login`, password.input.value || !d.logged_in_at ? { password: password.input.value } : {});
     password.input.value = "";
   }, () => {});
   if (d.logged_in_at) login.querySelector("button").className = "secondary";
-  const now = make("div", { className: "device-now", data: { key }, loggedIn: Boolean(d.logged_in_at), repeater });
+  return [login, quiet(d.logged_in_at
+    ? repeater ? "Its password is kept on this computer." : room ? "Logging in again brings the posts you missed." : "The last password is kept on this computer."
+    : repeater ? "Use the admin password. MeshCore’s default is “password”, so change it with a cable if it still is. It is kept on this computer."
+    : room ? "Ask its owner for the password. If it is yours, use its admin password: then you can manage it here, too. Some let you read with an empty one. It is kept on this computer."
+    : "Ask its owner for the password. Some let you read with an empty one. It is kept on this computer.")];
+}
+
+/** How it is, and what it can do. What is stored on it is behind its gear (showDeviceSettings). */
+function devicePage(d) {
+  const { public_key: key, kind } = d;
+  const now = make("div", { className: "device-now", data: { key }, loggedIn: Boolean(d.logged_in_at), repeater: kind === "repeater", draw: (one) => drawDeviceNow(now, one), again: () => $("sheet-body").contains(now) && showDevice(key) });
   const facts = make("dl");
   const home = me();
   for (const [name, value] of [
@@ -315,30 +359,67 @@ function showDevice(key) {
     ...(home && d.lat !== null ? [["Distance", `${kilometres(distance(home, d))} ${compass(bearing(home, d))}`]] : []),
     ["Key", `${shortKey(d)}…${key.slice(-4)}`],
   ]) facts.append(make("dt", { textContent: name }), make("dd", { textContent: value }));
-  openSheet(
-    d.name,
-    quiet(repeater
-      ? "A repeater passes on the messages of everyone around it. With its admin password, you can look after this one from here."
-      : room
+  drawDeviceNow(now, d);
+  return [
+    quiet(kind === "repeater"
+      ? d.logged_in_at ? "A repeater passes on the messages of everyone around it." : "A repeater passes on the messages of everyone around it. With its admin password, you can look after this one from here."
+      : kind === "room"
       ? "A room is a radio that keeps the latest messages for everyone who logs in, and sends you what you missed."
       : "A sensor is a radio that measures something. It answers when you ask, once you are logged in."),
     // First, because right after logging in one may be standing beside it.
-    ...(repeater && d.logged_in_at ? photoPart(key, d.name) : []),
+    ...(kind === "repeater" && d.logged_in_at ? photoPart(key, d.name) : []),
     now,
-    login,
-    quiet(d.logged_in_at
-      ? repeater ? "Its password is kept on this computer." : room ? "Logging in again brings the posts you missed." : "The last password is kept on this computer."
-      : repeater ? "Use the admin password. MeshCore’s default is “password”, so change it with a cable if it still is. It is kept on this computer."
-      : room ? "Ask its owner for the password. If it is yours, use its admin password: then you can manage it here, too. Some let you read with an empty one. It is kept on this computer."
-      : "Ask its owner for the password. Some let you read with an empty one. It is kept on this computer."),
+    ...(d.logged_in_at ? [] : loginPart(d)),
     facts,
     make("div", {},
       ...(d.lat !== null ? [choice("Show on the map", "", () => showOnMap(key))] : []),
-      ...(repeater && d.logged_in_at ? [choice("Stop managing it", "Meshy forgets the password. The repeater stays as it is, and its photo stays on this computer.", () => api("DELETE", `/devices/${key}/login`).then(() => $("sheet").close(), (error) => toast(error.message)))] : []),
-      ...(room && d.logged_in_at ? [choice("Log out", "Meshy forgets the password. The room stays in your list.", () => api("DELETE", `/devices/${key}/login`).then(() => $("sheet").close(), (error) => toast(error.message)))] : []),
-      ...(repeater ? [] : [removeDevice(d)])),
-  );
-  drawDeviceNow(now, d);
+      choice("Settings", d.logged_in_at && d.role === ADMIN && kind !== "sensor" ? "Its name, place and power, and its password here" : "Its password here, and removing it", () => showDeviceSettings(key))),
+  ];
+}
+
+/** Behind the gear, as for a radio: what is stored on it, and what Meshy keeps about it. */
+function showDeviceSettings(key) {
+  const d = knownDevice(key);
+  if (!d) return;
+  const { kind } = d;
+  const draw_ = (one) => box.replaceChildren(...storedOn(one));
+  const box = make("div", { className: "device-now", data: { key }, loggedIn: Boolean(d.logged_in_at), repeater: kind === "repeater", draw: draw_, again: () => showDeviceSettings(key) });
+  const leave = () => api("DELETE", `/devices/${key}/login`).then(() => $("sheet").close(), (error) => toast(error.message));
+  draw_(d);
+  openSheet(`Settings of ${d.name}`, box, make("h3", { textContent: d.logged_in_at ? "Its password here" : "Log in" }), ...loginPart(d),
+    make("div", {},
+      ...(kind === "repeater" && d.logged_in_at ? [choice("Stop managing it", "Meshy forgets the password. The repeater stays as it is, and its photo stays on this computer.", leave)] : []),
+      ...(kind === "room" && d.logged_in_at ? [choice("Log out", "Meshy forgets the password. The room stays in your list.", leave)] : []),
+      ...(kind === "repeater" ? [] : [removeDevice(d)])));
+  // They are kept on it, so it has to be asked. Not again each time: that takes a minute, and goes over the air.
+  if (kind !== "sensor" && d.role === ADMIN && !d.facts.settings && !d.doing && state.radio.status === "connected") manage(d, "settings").catch((error) => toast(error.message));
+}
+
+/** One row for each setting, as for a radio (radioChoices). */
+function storedOn(d) {
+  const room = d.kind === "room";
+  const settings = d.facts?.settings;
+  if (d.kind === "sensor" || !d.logged_in_at) return [];
+  if (d.role !== ADMIN) return [quiet(`Only its admin can change what is stored on this ${d.kind}.`)];
+  const row = (title, about, job) => {
+    const button = choice(title, about, () => changeRepeater(d, job, settings));
+    button.disabled = Boolean(d.doing);
+    return button;
+  };
+  const read = other(d.doing === "settings" ? "Reading them…" : settings ? "Read them again" : "Read its settings", () => manage(d, "settings").catch((error) => toast(error.message)));
+  read.disabled = Boolean(d.doing);
+  return [
+    ...(d.problem && !d.doing ? [make("p", { className: "warning", role: "status", textContent: d.problem })] : d.doing ? [make("p", { className: "looking", role: "status", textContent: d.doing === "settings" ? "Reading them from it. This can take a minute…" : "Telling it. This can take a minute…" })] : d.news ? [make("p", { role: "status", textContent: d.news })] : []),
+    ...(settings ? [make("div", {},
+      row("Name", settings.name, "name"),
+      row("Place", d.lat === null ? "Not set, or not shared" : `${d.lat.toFixed(4)}, ${d.lon.toFixed(4)}`, "position"),
+      row("Transmit power", `${settings.tx} dBm${Number(settings.tx) >= 22 ? ", the most there is" : ""}`, "tx"),
+      ...(room && settings["guest.password"] !== undefined ? [
+        row("Password for everyone", settings["guest.password"] || "None", "guest"),
+        row(settings["allow.read.only"] === "on" ? "Stop letting anyone read" : "Let anyone read", settings["allow.read.only"] === "on" ? "Whoever has no password can read now" : "Only those with the password read now", "readonly")] : []),
+      ...(room ? [row(settings.repeat !== "off" ? "Stop repeating" : "Start repeating", settings.repeat !== "off" ? "It passes messages on now" : "It passes nothing on now", "repeat")] : [])),
+    quiet(`These are stored on the ${d.kind} itself. Read ${ago(settings.at)} · ${settings.version.split(" ")[0]} · ${settings.radio.replaceAll(",", ", ")}`)] : []),
+    read];
 }
 
 async function drawDeviceNow(box, d) {

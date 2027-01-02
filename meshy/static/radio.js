@@ -194,29 +194,33 @@ function equipmentFold(key, title, count, add, onclick, warning, ...content) {
   return fold;
 }
 
-/** One card for each radio: what it looks like, its name, whether it is active, and one button. */
-function radioCard(r) {
+/** One card for each radio: what it looks like, its name, whether it is active, and one button. With `show`, pressing
+ *  it shows its page beside it. */
+function radioCard(r, show = null) {
   const status = r.now ? (state.radio.status === "connected" ? "Active" : `Active · ${RADIO[state.radio.status].toLowerCase()}`) : "Not active";
   const several = state.radios.length > 1;
-  return make("section", { className: `radio-card${r.now ? " active" : ""}${several ? "" : " single"}`, data: { colour: several ? r.colour : "" } },
+  return make("section", { className: `radio-card${r.now ? " active" : ""}${several ? "" : " single"}${show && isChosen(`radio ${r.id}`) ? " chosen" : ""}`, data: { colour: several ? r.colour : "" }, onclick: (event) => show && !event.target.closest("button") && show(r) },
     ...(several ? [colourEdge(r)] : []),
     avatar(r.key, radioName(r)),
-    make("div", { className: "radio-words" }, make("b", { textContent: radioName(r) }), make("small", { textContent: status })),
+    make("div", { className: "radio-words" }, show ? make("button", { type: "button", className: "link", textContent: radioName(r), ariaCurrent: String(isChosen(`radio ${r.id}`)), data: { focus: `open radio ${r.id}` }, onclick: () => show(r) }) : bold(radioName(r)), make("small", { textContent: status })),
     gearButton(radioName(r), () => (r.now ? showRadioSettings() : visitRadio(r))),
     ...(r.now ? [] : [make("div", { className: "radio-more" }, activateButton(r))]),
     ...(several && picking === r.id ? [swatches(r)] : []));
 }
 
-const radioCards = () => [...state.radios].sort((a, b) => b.now - a.now || a.id - b.id).map(radioCard);
+const radioCards = (show) => [...state.radios].sort((a, b) => b.now - a.now || a.id - b.id).map((r) => radioCard(r, show));
 
 let radiosDrawn = ""; // so that the cards, and the focus on them, stay until something changes
 
 /** At the top of My equipment. */
 function drawRadios() {
-  const key = JSON.stringify([state.radios, state.radio.status, state.photos, picking]);
+  const key = JSON.stringify([state.radios, state.radio.status, state.photos, picking, theChosen(), roomForHome.matches]);
   if (key === radiosDrawn) return;
   radiosDrawn = key;
-  const cards = radioCards();
+  const cards = radioCards((r) => {
+    if (roomForHome.matches) return chooseEquipment(`radio ${r.id}`);
+    return r.now ? $("active-radio").scrollIntoView({ block: "start" }) : visitRadio(r);
+  });
   const focused = focusedIn($("radio-list"));
   $("radio-list").replaceChildren(
     equipmentFold("radios", state.radios.length > 1 ? "Your radios" : "Your radio", state.radios.length > 1 ? state.radios.length : 0, "Add a radio", () => showGuide("radio"), "",
