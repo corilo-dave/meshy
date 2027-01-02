@@ -536,7 +536,7 @@ A MeshCore *room server* is a separate radio that keeps a list of who has logged
 | `POST /api/advert` | Announce this radio |
 | `WS /ws` | Live updates |
 
-- WebSocket events are `radio`, `message`, `message_status`, `conversation` and `contacts`. Each carries the full changed object.
+- WebSocket events are `radio`, `message`, `message_status`, `conversation`, `people` and others (`app.js` lists them). Each carries the full changed object.
 - `client_id` is a UUID made by the browser. Sending the same one twice must return the first message and transmit nothing new.
 - `POST` to `dm-<public key>` creates the conversation if the contact exists.
 - Errors look like `{"error": {"code": "too_long", "message": "..."}}`, with a message a person can read.
