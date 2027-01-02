@@ -357,13 +357,6 @@ def test_the_rows_of_the_sidebar(screen, size):
     assert open_rows(one) == ["people"]
     page.locator("#people-list .conversation").first.click()
     expect(page.locator("#text")).to_be_visible()
-    # One that has nothing in it by now cannot be the open one
-    page.evaluate("() => { localStorage.setItem('side row', 'groups'); }")
-    page.evaluate("() => goHome()")
-    page.reload()
-    one.ready()
-    page.wait_for_timeout(300)
-    assert open_rows(one) == ["equipment"]
 
 
 @BOTH
@@ -688,16 +681,26 @@ def test_choosing_whom_to_add(screen, size):
 
 
 @BOTH
-def test_an_empty_part_of_the_list_is_one_quiet_line(screen, size):
+def test_an_empty_row_is_like_the_others(screen, size):
     one = screen(size, "advanced")
     page = one.page
-    if size == PHONE:
-        page.evaluate("() => goHome()")
     groups, people = page.locator("#groups-fold"), page.locator("#people-fold")
     expect(groups.locator("> summary")).to_contain_text("none yet")
     expect(people.locator("> summary")).to_contain_text("3")
-    assert page.evaluate("() => $('groups-fold').classList.contains('none')")
-    groups.get_by_role("button", name="Manage groups").click()  # still there to add one
+    look = (
+        "row => { const s = row.querySelector('summary');"
+        " const h = getComputedStyle(s.firstElementChild);"
+        " const mark = getComputedStyle(s, '::before');"
+        " return [getComputedStyle(s).backgroundColor, s.offsetHeight, h.fontSize, h.color,"
+        " h.fontWeight, mark.visibility]; }"
+    )
+    assert groups.evaluate(look) == people.evaluate(look)
+    groups.locator("> summary h2").click()
+    assert open_rows(one) == ["groups"]
+    page.reload()
+    one.ready()
+    assert open_rows(one) == ["groups"]
+    groups.locator(".nothing button").click()
     expect(page.locator("#sheet-title")).to_have_text("Groups")
 
 

@@ -90,21 +90,15 @@
 /* The headings lead, on a band of their own, and the rows below need no lines between them. */
 #side-list > .fold { border: 0; }
 #side-list > .fold > summary { position: sticky; z-index: 1; top: 0; border: 0; background: var(--raised); }
-#side-list > .fold:not(.none) + .fold, #side-list > .fold.none + .fold:not(.none) { margin-top: .5rem; }
+#side-list > .fold + .fold { margin-top: .5rem; }
 [data-level=advanced] #side-list .fold h2 { font-size: 1.0625rem; color: var(--ink); }
 #side-list :is(.conversation, .person, .bulletin) { border-bottom: 0; }
 #side-list .conversation { padding-block: .45rem; }
 #side-list .name { font-weight: 500; }
 #side-list .unread .name { font-weight: 700; }
 #side-list .last, #side-list .when { font-size: .8125rem; }
-/* Nothing there: one faint line, and the button to add something */
-#side-list > .fold.none { margin: 0; }
-#side-list > .fold.none > summary { position: static; min-height: 2.5rem; background: none; cursor: default; pointer-events: none; }
-#side-list > .fold.none > summary::before { visibility: hidden; }
-#side-list > .fold.none > summary .tool { pointer-events: auto; }
-#side-list > .fold.none > :not(summary) { display: none; }
-[data-level=advanced] #side-list .fold.none h2 { font-size: .9375rem; font-weight: 500; color: var(--quiet); }
-#side-list .fold.none .count { font-size: .8125rem; }
+#side-list .nothing { margin: 0; padding: .2rem .4rem; }
+#side-list .nothing button { min-height: 2.5rem; color: var(--quiet); font-size: .9375rem; font-weight: 400; }
 #new-part { border-bottom: 1px solid var(--line); }
 #new-part h2 { padding: .6rem 1rem .3rem; font-size: .9375rem; color: var(--rose); }
 #side-list .note { padding: .5rem 1rem; }

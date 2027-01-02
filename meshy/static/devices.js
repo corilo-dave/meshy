@@ -77,7 +77,6 @@ function drawRows() {
   $("alerts-list").replaceChildren(...state.conversations.filter((c) => c.device === "sensor" && c.last_message && deviceOf(c)).map(chatRow));
   signEquipment();
   drawOwnCards();
-  settleRow();
 }
 
 function drawDevices() {

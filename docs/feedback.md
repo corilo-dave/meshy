@@ -51,6 +51,12 @@ The owner’s feedback reaches the coding agent here, and the agent answers here
 12. The side panel of *Advanced*: one row for each thing, with a card that opens its page and a gear for its settings. In the owner’s order, one open at a time, the last one remembered, and rooms and sensors in rows of their own.
     - **Status:** done
     - **Reply:** As specified. The owner chose the card of the equipment for all of them, and that *Me* opens its page and the gear *Settings*. Three things were not in the specification: invitations and up to three new chats stay above the rows, a closed row says how many are new, and channels you left have a last row. The chart moved to the page of the circle.
+13. On a phone, a repeater opened with a cross and a radio with an arrow.
+    - **Status:** done
+    - **Reply:** Radios, repeaters, rooms and sensors now open as the same page, with an arrow back, and so do their settings.
+14. In the side panel, *Bulletins* and *Sensors* looked out of place.
+    - **Status:** done
+    - **Reply:** They were empty, and an empty row had a look of its own. Now it looks and opens like the others, and says “none yet” where the number is.
 
 ## 1 January 2027: the first setup on a real Raspberry Pi
 

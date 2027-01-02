@@ -8,28 +8,14 @@
 
 const ROWS = ["equipment", "me", "circle", "bulletins", "people", "groups", "channels", "rooms", "sensors", "left"];
 const rowOf = (name) => $(`${name}-fold`);
-const isEmptyRow = (name) => rowOf(name).classList.contains("none");
 const savedRow = () => {
   const name = localStorage.getItem("side row");
   return ROWS.includes(name) ? name : "equipment";
 };
-let standsIn = false; // whether the equipment is open only because the row of last time has nothing in it
-
 /** Opens one and closes the others. Each device remembers the last that somebody opened. */
 function openRow(name, kept = true) {
-  standsIn = false;
   for (const one of ROWS) rowOf(one).open = one === name;
-  if (kept) localStorage.setItem("side row", name);
-}
-
-/** The row of last time may be empty by now, or not be filled yet. */
-function settleRow() {
-  const wanted = savedRow();
-  if (standsIn && !isEmptyRow(wanted)) return openRow(wanted, false);
-  if (rowOf(wanted).open && isEmptyRow(wanted)) {
-    openRow("equipment", false);
-    standsIn = true;
-  }
+  if (kept && name !== "left") localStorage.setItem("side row", name); // that one is not always there
 }
 
 function startRows() {
@@ -37,7 +23,7 @@ function startRows() {
     if (event.target.closest(".tool")) return;
     event.preventDefault(); // or the browser would only do this one
     if (rowOf(name).open) rowOf(name).open = false;
-    else if (!isEmptyRow(name)) openRow(name);
+    else openRow(name);
   };
   openRow(savedRow(), false);
 }
@@ -149,6 +135,5 @@ function drawSide() {
   signRow("channels", unread(active.filter(isOpenChannel)), "fresh-sign");
   signRow("rooms", unread(active.filter((c) => c.device === "room" && deviceOf(c))), "fresh-sign");
   signRow("sensors", unread(active.filter((c) => c.device === "sensor" && deviceOf(c))), "fresh-sign");
-  settleRow();
   refocus($("side-list"), focused);
 }

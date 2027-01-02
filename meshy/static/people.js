@@ -228,12 +228,16 @@ function foundRow(p) {
   return make("li", { className: "found" }, face, make("div", {}, make("b", { textContent: p.name }), about), button);
 }
 
-/** A part with nothing in it is one faint line that does not open (the owner's wish). `none` is what it says. */
+/** How many are in a row, or `none` in words. An empty row looks and opens like the others (the owner's wish), and
+ *  then has one line, which leads to where one adds something. */
 function countFold(name, count, always = false, none = count ? "" : "none yet") {
   const fold = $(`${name}-fold`);
   fold.hidden = !count && !always;
-  fold.classList.toggle("none", Boolean(none));
   fold.querySelector(".count").textContent = none || count;
+  const tool = fold.querySelector(":scope > summary .tool");
+  const line = fold.querySelector(":scope > .nothing");
+  if (!none || !tool) return line?.remove();
+  if (!line) fold.append(make("p", { className: "nothing" }, make("button", { type: "button", className: "plain", textContent: tool.title, onclick: () => tool.click() })));
 }
 
 function drawPeople() {
