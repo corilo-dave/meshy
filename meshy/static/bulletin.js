@@ -21,8 +21,8 @@ function fromService(s) {
 const addBulletin = (before = {}) => openSheet(before.replaces ? "Change this bulletin" : "Add a bulletin", ...bulletinForm(before, () => $("sheet").close()));
 
 /** "Where is it?": folded until it is wanted, because a bulletin needs no place. `changed` gets the
- *  place, or null. */
-function wherePart(position, near, changed) {
+ *  place, or null. `look` gives the bulletin as it is now, for its pin (the owner's wish). */
+function wherePart(position, near, look, changed) {
   const now_ = make("small", {});
   const part = make("details", { className: "where-fold" }, make("summary", {}, lineIcon("M12 21c-4-5.5-6.5-8.6-6.5-11.5a6.5 6.5 0 1 1 13 0C18.5 12.4 16 15.5 12 21zM12 7.4a2.2 2.2 0 1 0 0 4.4 2.2 2.2 0 0 0 0-4.4z"), make("b", { textContent: "Where is it?" }), now_));
   const home = me();
@@ -47,7 +47,7 @@ function wherePart(position, near, changed) {
   };
   part.ontoggle = () => {
     if (!part.open || chooser) return;
-    chooser = placeChooser(position, tell, { tap: true, near: near ?? home, size: near?.size ?? (home ? 700000 : 0) });
+    chooser = placeChooser(position, tell, { tap: true, look, near: near ?? home, size: near?.size ?? (home ? 700000 : 0) });
     for (const { input } of [chooser.lat, chooser.lon]) {
       input.addEventListener("input", () => {
         // One number alone is no place.
@@ -61,7 +61,7 @@ function wherePart(position, near, changed) {
   };
   told(position);
   part.open = Boolean(near);
-  return part;
+  return { part, repaint: () => chooser?.map.repaint() };
 }
 
 /** Buttons of which one is chosen, such as the pins or the colours. */
@@ -106,7 +106,7 @@ function bulletinForm(before, done) {
   const valid = select("How long does it hold?", [...hours, ["", "Until I remove it"]], before.replaces ? before.valid ?? "" : before.valid ?? USUAL_HOURS);
   const note = field("Details", { value: before.note ?? "", placeholder: "Such as: Use the side street", maxLength: 80, autocapitalize: "sentences" });
   const place = field("The place in words", { value: before.place ?? "", placeholder: "Such as: Main St and 4th", maxLength: 30, autocapitalize: "words" });
-  const spot = wherePart(position, before.near, (place_) => {
+  const spot = wherePart(position, before.near, () => ({ kind: loud() ? "alert" : "notice", values: values().values }), (place_) => {
     position = place_;
     preview();
   });
@@ -142,6 +142,7 @@ function bulletinForm(before, done) {
   });
   let turn = 0;
   const preview = async () => {
+    spot.repaint();
     const open = isOpenChannel(chat());
     alarmRow.hidden = !isMine(to.input.value);
     strangers.hidden = !open;
@@ -163,7 +164,7 @@ function bulletinForm(before, done) {
     make("div", { className: "two" }, within.row, valid.row), note.row, place.row,
     make("div", {}, quiet("Without Meshy, they read:"), text));
   const form = sheetForm(before.replaces ? "Send the change" : "Send", [
-    title.row, make("div", {}, make("b", { textContent: "Pin" }), pins), spot, to.row,
+    title.row, make("div", {}, make("b", { textContent: "Pin" }), pins), spot.part, to.row,
     ...(before.fixed ? [make("p", {}, "Goes to ", make("b", { textContent: chat()?.title ?? "them" }))] : []),
     alarmRow,
     loudNote, strangers, more, room,

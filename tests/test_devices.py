@@ -4,7 +4,7 @@ import asyncio
 import time
 
 import pytest
-from helpers import ALICE, scenario, until
+from helpers import ALICE, PUBLIC, scenario, until
 
 from meshy.devices import change
 from meshy.fake_radio import fake_key
@@ -212,7 +212,10 @@ async def test_what_a_repeater_says(chat):
         facts = device(chat, HILL)["facts"]
         assert facts["status"]["bat"] == 4110 and len(facts["neighbours"]["neighbours"]) == 3
         assert facts["settings"]["tx"] == "20" and facts["settings"]["version"].startswith("v1")
-        assert told(chat) == ["get name", "get repeat", "get tx", "get radio", "ver"]
+        assert facts["repeat"]["repeat"] == "on"
+        settings = ["get name", "get repeat", "get tx", "get radio", "ver"]
+        # Logging in and checking on it both ask whether it repeats.
+        assert told(chat) == ["get repeat", "get repeat", *settings]
         stamps = [call[3] for call in chat.radio.calls("send_command")]
         assert stamps == sorted(set(stamps))  # it ignores a command that is not newer
 
@@ -245,7 +248,56 @@ async def test_a_restart_is_sent_once(chat):
         await managed(chat)
         chat.service.devices.manage(HILL, "restart", "")
         assert "minute" in (await finished(chat, HILL))["news"]
-        assert [call[2] for call in chat.radio.calls("send_command")] == ["reboot"]
+        assert [call[2] for call in chat.radio.calls("send_command")][1:] == ["reboot"]
+
+
+@scenario
+async def test_whether_it_repeats(chat):
+    async with chat.running():
+        await managed(chat)
+        assert device(chat, HILL)["facts"]["repeat"]["repeat"] == "on"
+        chat.service.devices.manage(HILL, "repeat", "off")
+        assert "no longer" in (await finished(chat, HILL))["news"]
+        assert device(chat, HILL)["facts"]["repeat"]["repeat"] == "off"
+        chat.radio.settings[HILL]["repeat"] = "on"  # from somewhere else
+        chat.service.devices.manage(HILL, "status", "")
+        assert (await finished(chat, HILL))["facts"]["repeat"]["repeat"] == "on"
+
+
+@scenario
+async def test_whom_it_heard_before(chat):
+    async with chat.running():
+        await managed(chat)
+        now = int(time.time())
+        old = [
+            {"pubkey": "0badcafe", "secs_ago": 60, "snr": 5},
+            {"pubkey": "0ddba110", "secs_ago": 7 * 86400, "snr": 5},
+            {"pubkey": fake_key("Seymour")[:8], "secs_ago": 60, "snr": 1},
+        ]
+        chat.db.save_repeater_facts(HILL, "neighbours", {"neighbours": old})
+        chat.db.sql.execute("UPDATE repeater_facts SET at = ?", (now - 3600,))
+        chat.service.devices.manage(HILL, "neighbours", "")
+        found = (await finished(chat, HILL))["facts"]["neighbours"]["neighbours"]
+        assert len(found) == 4 and found[0]["snr"] == 7.5
+        assert found[3]["pubkey"] == "0badcafe" and found[3]["secs_ago"] >= 3660
+
+
+@scenario
+async def test_whom_the_messages_show_it_hears(chat):
+    async with chat.running():
+        await managed(chat)
+        ways = [
+            ("aabb", "9effdd", HILL[:6]),
+            ("9eff", HILL[:4]),
+            (HILL[:4], "1234"),  # it heard the sender itself
+            ("77", HILL[:2]),  # one byte could be another one
+        ]
+        for n, way in enumerate(ways):
+            heard = Incoming("channel", f"Alice: {n}", n + 1, slot=0, hops=len(way), path=way)
+            chat.radio.deliver(heard)
+        await until(lambda: len(chat.texts(PUBLIC)) == 4)
+        (one,) = device(chat, HILL)["brought"]
+        assert (one["start"], one["messages"]) == ("9effdd", 2)
 
 
 @scenario

@@ -9,6 +9,7 @@ for good is left out on purpose: its frequency, its password, and switching it o
 """
 
 import asyncio
+import contextlib
 import logging
 import re
 import secrets
@@ -22,6 +23,7 @@ log = logging.getLogger("meshy")
 REPEATER, ROOM, SENSOR = 2, 3, 4
 KINDS = {REPEATER: "repeater", ROOM: "room", SENSOR: "sensor"}
 ADMIN = 3
+HEARD_FOR = 7 * 86400  # seconds that a repeater counts as heard by another
 ROOM_TEXT_BYTES = 150  # a room cuts longer posts without saying so
 MANAGED = (REPEATER, ROOM)
 ROOM_JOBS = ("guest", "readonly")
@@ -137,11 +139,33 @@ class Devices:
             # two counts: of posts, and of posts that it passed on.
             facts = {**facts, "posts": facts.get("rx_airtime", 0) & 0xFFFF}
         self.db.save_repeater_facts(device["public_key"], "status", facts)
+        login = self.db.login(device["public_key"])
+        if device["type"] == REPEATER and login and login["role"] == ADMIN:
+            await self._repeats(device)
+
+    async def _repeats(self, device: dict) -> None:
+        """Whether it passes messages on at all: one that does not looks just like one that does."""
+        with contextlib.suppress(TimeoutError):  # what was asked before this has worked
+            says = (await self._tell(device, "get repeat")).removeprefix("> ").strip()
+            if says in ("on", "off"):
+                self.db.save_repeater_facts(device["public_key"], "repeat", {"repeat": says})
 
     async def _neighbours(self, device: dict) -> None:
+        """It forgets them when it restarts. So those of earlier answers stay for a week."""
+        key = device["public_key"]
         answer = await self.request(device, "request_neighbours")
-        facts = {k: answer.facts.get(k) for k in ("neighbours_count", "neighbours")}
-        self.db.save_repeater_facts(device["public_key"], "neighbours", facts)
+        before = self.db.repeater_facts(key).get("neighbours") or {"neighbours": [], "at": 0}
+        now = int(time.time())
+        new = answer.facts.get("neighbours") or []
+        known = {n["pubkey"] for n in new}
+        passed = now - before["at"]
+        old = [
+            {**n, "secs_ago": n["secs_ago"] + passed, "earlier": True}
+            for n in before["neighbours"] or []
+            if n["pubkey"] not in known and n["secs_ago"] + passed < HEARD_FOR
+        ]
+        facts = {"neighbours_count": answer.facts.get("neighbours_count"), "neighbours": new + old}
+        self.db.save_repeater_facts(key, "neighbours", facts)
 
     async def _settings(self, device: dict) -> None:
         facts = {}
@@ -152,6 +176,7 @@ class Devices:
             facts[name] = (await self._tell(device, f"get {name}")).removeprefix("> ")
         facts["version"] = await self._tell(device, "ver")
         self.db.save_repeater_facts(device["public_key"], "settings", facts)
+        self.db.save_repeater_facts(device["public_key"], "repeat", {"repeat": facts["repeat"]})
 
     async def _change(self, device: dict, commands: list[str], done: str, now: dict) -> None:
         key = device["public_key"]
@@ -169,6 +194,8 @@ class Devices:
         settings = self.db.repeater_facts(key).get("settings")
         if now and settings:
             self.db.save_repeater_facts(key, "settings", {**settings, **now})
+        if "repeat" in now:
+            self.db.save_repeater_facts(key, "repeat", now)
 
     def _next_stamp(self) -> int:
         """A repeater ignores a command that is not newer than the last."""
@@ -254,6 +281,8 @@ class Devices:
             raise Refused("refused", "It did not accept that password.")
         self.db.save_login(key, password, answer.role)
         if device["type"] == REPEATER:
+            if answer.role == ADMIN:
+                await self._repeats(device)
             return  # it has no chat
         self.db.open_dm(device)
         self.chat.conversation_changed(f"dm-{key}")

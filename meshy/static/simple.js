@@ -226,12 +226,20 @@ function pigeonButton(asleep) {
   const double = pigeon(asleep, ITS_DOUBLE);
   double.classList.add("double");
   const bird = make("button", { type: "button", className: "pigeon-button", title: words, ariaLabel: ADVANCED ? "Show the basic screen" : "Show the advanced screen", onclick: (event) => event.detail || switchLevel() }, pigeon(asleep), double, ...(ADVANCED ? [make("b", { className: "level-name", textContent: "Advanced" })] : []));
+  if (justChanged) bird.classList.add("arrived");
   holdPigeon(bird);
   return make("div", { className: "scene" }, bird, skyButton());
 }
 
 const PIGEON_HOLD = 1500; // as long as it takes to put on the headset, or to take it off (simple.css)
-const switchLevel = () => changeView("level", ADVANCED ? "simple" : "advanced");
+const switchLevel = () => {
+  sessionStorage.setItem("changed over", "yes");
+  changeView("level", ADVANCED ? "simple" : "advanced");
+};
+// The page starts again, and goes on where the last one stopped: the disc is still there, and then goes.
+let justChanged = sessionStorage.getItem("changed over") !== null;
+sessionStorage.removeItem("changed over");
+setTimeout(() => (justChanged = false), 2000);
 
 /** While it is held, a disc grows behind the pigeon, and it puts its headset on. On the way back the disc shrinks, and
  *  the headset comes off. A short press says how it works.
@@ -252,6 +260,7 @@ function holdPigeon(bird) {
     };
     const timer = setTimeout(() => {
       end();
+      bird.classList.add("held"); // as it will be there, until the page is
       switchLevel();
     }, PIGEON_HOLD);
     for (const name of ends) addEventListener(name, letGo);

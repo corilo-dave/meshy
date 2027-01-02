@@ -682,24 +682,26 @@ function drawAlertsOnTop(c, font) {
 const PIN_HEAD = 14; // pixels, half its width
 
 /** A bulletin: a pin with its symbol, and its name on a tag. An alert has a tag of its colour. */
-function drawNamePin(c, font, { s, top, width, x, y, words }) {
+function drawNamePin(c, font, { s, top, width, x, y, words }, strength_ = unrelated(s) ? FAINT : s.late ? 0.7 : 1) {
   const middle = top + 15;
   const alert = s.kind === "alert";
   const colour = pinColour(s) ?? COLOR.ink;
   const onColour = pinColour(s) ? inkOn(colour) : COLOR.halo;
-  c.globalAlpha = unrelated(s) ? FAINT : s.late ? 0.7 : 1;
+  c.globalAlpha = strength_;
   c.lineJoin = c.lineCap = "round";
   c.strokeStyle = COLOR.halo;
   c.lineWidth = 4;
-  c.beginPath();
-  c.roundRect(x + PIN_HEAD + 3, middle - 13, width - PIN_HEAD * 2 - 3, 26, ADVANCED ? 3 : 13);
-  c.stroke();
-  c.fillStyle = alert ? colour : COLOR.halo;
-  c.fill();
-  c.fillStyle = alert ? onColour : COLOR.ink;
-  c.font = `bold 15px ${font}`;
-  c.textBaseline = "middle";
-  c.fillText(words, x + PIN_HEAD + 11, middle + 1);
+  if (words) {
+    c.beginPath();
+    c.roundRect(x + PIN_HEAD + 3, middle - 13, width - PIN_HEAD * 2 - 3, 26, ADVANCED ? 3 : 13);
+    c.stroke();
+    c.fillStyle = alert ? colour : COLOR.halo;
+    c.fill();
+    c.fillStyle = alert ? onColour : COLOR.ink;
+    c.font = `bold 15px ${font}`;
+    c.textBaseline = "middle";
+    c.fillText(words, x + PIN_HEAD + 11, middle + 1);
+  }
   c.beginPath();
   c.arc(x, middle, PIN_HEAD, Math.PI * 0.82, Math.PI * 0.18);
   if (top === y - 42) c.lineTo(x, y); // the lowest of several about one spot
@@ -715,6 +717,21 @@ function drawNamePin(c, font, { s, top, width, x, y, words }) {
   c.stroke(new Path2D(reportPath(s.kind, s.values)));
   c.restore();
   c.globalAlpha = 1;
+}
+
+/** The same pin on the small map of the form (bulletin.js), with its tip at 20, 48 of the canvas. */
+function paintNamePin(canvas, s) {
+  const font = getComputedStyle(document.body).fontFamily;
+  const c = canvas.getContext("2d");
+  const words = s.values.title;
+  c.font = `bold 15px ${font}`;
+  const width = PIN_HEAD * 2 + 20 + c.measureText(words).width;
+  const ratio = devicePixelRatio || 1;
+  const [wide_, high] = [Math.ceil(width) + 12, 52];
+  [canvas.width, canvas.height] = [wide_ * ratio, high * ratio];
+  Object.assign(canvas.style, { width: `${wide_}px`, height: `${high}px` });
+  c.scale(ratio, ratio);
+  drawNamePin(c, font, { s, top: 6, width, x: 20, y: 48, words }, 1);
 }
 
 function drawSign(c, font, sign) {

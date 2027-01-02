@@ -22,6 +22,17 @@ function deviceWords(d) {
   return `${d.kind === "room" ? ROLES[d.role] : d.kind === "repeater" ? (d.role === ADMIN ? "You are its admin" : "You can look, but not change it") : "Logged in"} · ${ago(d.logged_in_at)}`;
 }
 
+/** "on", "off", or undefined as long as nobody asked it. */
+const repeating = (d) => (d.kind === "repeater" ? (d.facts?.repeat ?? d.facts?.settings)?.repeat : undefined);
+
+/** On its card. One that does not repeat looks like any other, and everybody counts on it (the owner's wish). */
+function repeatStrip(d) {
+  const on = repeating(d) === "on";
+  return make("div", { className: `repeat-strip${on ? "" : " off"}`, role: "status" }, lineIcon(on ? MAST : OFF_MAST), bold(on ? "Repeating" : "Not repeating"),
+    ...(!on && d.role === ADMIN ? [make("button", { type: "button", className: "secondary", textContent: d.doing === "repeat" ? "Starting…" : "Start", disabled: Boolean(d.doing), data: { focus: `repeat ${d.public_key}` }, onclick: () => manage(d, "repeat", "on").catch((error) => toast(error.message)) })] : []));
+}
+const OFF_MAST = "M12 9v12M8 21h8M4 3l16 16";
+
 /** Like the card of a radio: what it looks like, its name with all the room there is, how it is, and a
  *  gear. Below it how it does, for those that one looks after. */
 function deviceCard(d) {
@@ -36,7 +47,7 @@ function deviceCard(d) {
     make("div", { className: "radio-words" },
       readable ? make("button", { type: "button", className: "link", title: "Read it", textContent: d.name, data: { focus: `open ${d.public_key}` }, onclick: () => openChat(`dm-${d.public_key}`) }) : bold(d.name),
       make("small", {}, [words, d.hops === null ? "" : hopWords(d.hops).toLowerCase()].filter(Boolean).join(" · "), ...(looksAfter ? [check] : []))),
-    gearButton(d.name, () => showDevice(d.public_key)), ...(looksAfter ? glance(d) : []));
+    gearButton(d.name, () => showDevice(d.public_key)), ...(repeating(d) ? [repeatStrip(d)] : []), ...(looksAfter ? glance(d) : []));
 }
 
 /** A house for a room, a pulse for a sensor, and a mast for a repeater. */
@@ -51,7 +62,8 @@ function drawDevices() {
   const { devices } = state.people;
   const panel = (kind, title, add, choose) => {
     const rows = devices.filter((d) => d.kind === kind);
-    return make("section", { className: "device-panel" }, plusHeading(title, add, choose), rows.length ? make("ul", {}, ...rows.map(deviceCard)) : quiet("None yet."));
+    const off = rows.filter((d) => repeating(d) === "off").length;
+    return equipmentFold(kind, title, rows.length, add, choose, off ? (rows.length > 1 ? `${off} not repeating` : "Not repeating") : "", rows.length ? make("ul", {}, ...rows.map(deviceCard)) : quiet("None yet."));
   };
   const focused = focusedIn($("device-panels"));
   $("device-panels").replaceChildren(
@@ -142,47 +154,103 @@ function chooseRepeater() {
 /** One job. The answer comes later, and draws the sheet again. */
 const manage = (d, job, value = "") => api("POST", `/devices/${d.public_key}/manage`, { job, value });
 
+/** At the top of its page: does it repeat, and the switch for it. Both ways with one press, because either can
+ *  be taken back at once, and the panel says loudly what it does not do. */
+function repeatPanel(d) {
+  const now_ = repeating(d);
+  const admin = d.role === ADMIN;
+  const busy = d.doing === "repeat";
+  const words = busy ? "Telling it. This can take a minute…" : now_ === "on" ? "It passes messages on for everyone around it." : now_ === "off" ? "It is on, but passes nothing on. People who rely on it can’t reach each other." : admin ? "Check on it, and it says whether it passes messages on." : "Only its admin can see whether it passes messages on.";
+  const input = make("input", { type: "checkbox", role: "switch", checked: now_ === "on", disabled: Boolean(d.doing), ariaLabel: "Pass messages on", data: { focus: "repeating" } });
+  input.onchange = () => {
+    manage(d, "repeat", input.checked ? "on" : "off").catch((error) => {
+      toast(error.message);
+      input.checked = !input.checked;
+    });
+  };
+  return make("label", { className: `repeat-panel ${busy ? "" : now_ ?? ""}` }, lineIcon(now_ === "off" ? OFF_MAST : MAST), make("span", {}, bold(now_ === "on" ? "Repeating" : now_ === "off" ? "Not repeating" : "Repeating?"), make("small", { role: "status", textContent: words })), ...(admin && now_ ? [input] : []));
+}
+
+/** Whom it hears, one card for each: what it said itself, and what the messages show that came to us through it. It only
+ *  names those that announced themselves since it started, so the messages often know more. */
+function hearsPart(d) {
+  const { neighbours } = d.facts;
+  const nameOf = (key) => [...state.people.repeaters.map((r) => [r.key, r]), ...state.people.contacts.map((p) => [p.public_key.slice(0, 8), p])].find(([start]) => start.startsWith(key) || key.startsWith(start))?.[1];
+  const cards = (neighbours?.neighbours ?? []).map((n) => ({ key: n.pubkey, snr: n.snr, at: neighbours.at - n.secs_ago }));
+  for (const { start, messages, at } of d.brought ?? []) {
+    const same = cards.find((one) => one.key.startsWith(start) || start.startsWith(one.key));
+    if (same) Object.assign(same, { messages, at: Math.max(at, same.at) });
+    else cards.push({ key: start, messages, at });
+  }
+  cards.sort((a, b) => (b.messages ?? 0) - (a.messages ?? 0) || (b.snr ?? -99) - (a.snr ?? -99));
+  const card = ({ key, snr, at, messages }) => {
+    const who_ = nameOf(key);
+    const far = who_ && who_.lat !== null && who_.lat !== undefined && typeof d.lat === "number" ? `${kilometres(distance(d, who_))} ${inFull[compass(bearing(d, who_))]} of it` : "";
+    const [level, word] = snr === undefined ? [] : strength(snr);
+    return make("li", { className: "heard-card" }, make("div", { className: "heard-way" }, lineIcon(MAST), make("i", { className: level ? `level-${level}` : "unknown" }), ...(level ? [bars(level)] : [])),
+      bold(who_?.name || `Unknown, key ${key}`), make("small", { textContent: level ? `${word} signal, ${decibels(snr)}` : "Signal not known" }),
+      ...(messages ? [make("small", {}, bold(countWords(messages, "message", "messages")), " came to you this way in a week")] : []),
+      make("small", { textContent: [`Heard ${ago(at)}`, far].filter(Boolean).join(" · ") }));
+  };
+  const ask = other(d.doing === "neighbours" ? "Asking it…" : neighbours ? "Ask again" : "Ask it", () => manage(d, "neighbours").catch((error) => toast(error.message)));
+  ask.disabled = Boolean(d.doing);
+  return [make("h3", { textContent: "Whom does it hear?" }),
+    cards.length ? make("ul", { className: "heard-cards" }, ...cards.slice(0, 12).map(card)) : quiet(neighbours ? "Nothing known yet. It only names repeaters that announced themselves since it started, which they do rarely. So this can take many hours, also if it hears them well." : "Other repeaters in its reach. The more it hears, the further your messages get."),
+    ...(neighbours && cards.length ? [quiet(`It was asked ${ago(neighbours.at)}.`)] : []), ask];
+}
+
+/** What an admin can change, and what it says about itself. In the order in which one would ask: does it repeat, how is
+ *  it, whom does it hear, and only then the rest. A room has no first and third part. */
 function repeaterParts(d) {
-  const { status, neighbours, settings } = d.facts;
+  const { status, settings } = d.facts;
   const admin = d.role === ADMIN;
   const room = d.kind === "room";
   const talking = Boolean(d.doing);
-  const button = (words, job, className = "secondary") => make("button", { type: "button", className, textContent: words, disabled: talking, onclick: () => manage(d, job).catch((error) => toast(error.message)) });
-  const parts = [button("Check on it", "status", room ? "secondary" : "primary")];
+  const act_ = (job) => () => manage(d, job).catch((error) => toast(error.message));
   const tile = (name, value, note = "") => make("div", { className: "tile" }, make("span", { textContent: name }), make("b", { textContent: value }), make("small", { textContent: note }));
+  const parts = room ? [] : [repeatPanel(d)];
+  const check = make("button", { type: "button", className: status || room ? "secondary" : "primary", textContent: d.doing === "status" ? "Asking it…" : status ? "Check again" : "Check on it", disabled: talking, onclick: act_("status") });
+  parts.push(make("h3", { textContent: "How is it?" }));
   if (status) {
     const share = (seconds) => (status.uptime ? `${((seconds / status.uptime) * 100).toFixed(1)}%` : "–");
-    parts.push(quiet(`Checked ${ago(status.at)}`), make("div", { className: "readings" },
-      tile("Battery", repeaterBattery(status)), tile("On for", duration(status.uptime)),
-      tile("Noise", `${status.noise_floor} dBm`.replace("-", "−"), "lower is better"), tile("Last signal", decibels(status.last_snr)),
-      tile("Received / sent", `${status.nb_recv.toLocaleString()} / ${status.nb_sent.toLocaleString()}`), room ? tile("Posts", postCount(status), "since it started") : tile("Time on air", share(status.airtime), "sending, since it started")));
+    const [, word] = strength(status.last_snr);
+    parts.push(make("div", { className: "readings" },
+      tile("Battery", repeaterBattery(status), !status.bat ? "" : status.bat < 3500 ? "nearly empty" : status.bat < 3700 ? "getting low" : "fine"), tile("On for", duration(status.uptime), "since it last started"),
+      tile("Last signal", word, decibels(status.last_snr)), room ? tile("Posts", postCount(status), "since it started") : tile("Sending", share(status.airtime), "of the time")),
+    make("details", { className: "more-figures", open: moreFigures, ontoggle: (event) => (moreFigures = event.target.open) }, make("summary", { textContent: "More figures" }), make("div", { className: "readings" },
+      tile("Received", status.nb_recv.toLocaleString(), "since it started"), tile("Sent", status.nb_sent.toLocaleString(), "since it started"), tile("Noise", `${status.noise_floor} dBm`.replace("-", "−"), "lower is better"))),
+    quiet(`Checked ${ago(status.at)}`));
   }
-  if (!room) parts.push(button("Whom does it hear?", "neighbours"));
-  if (neighbours) {
-    const nameOf = (key) => [...state.people.repeaters.map((r) => [r.key, r.name]), ...state.people.contacts.map((p) => [p.public_key.slice(0, 8), p.name])].find(([start]) => start === key)?.[1] ?? `Unknown, key ${key}`;
-    const rows = (neighbours.neighbours ?? []).map((n) => make("li", {}, make("b", { textContent: nameOf(n.pubkey) }), make("small", { textContent: `${strength(n.snr)[1]} ${decibels(n.snr)} · ${ago(neighbours.at - n.secs_ago)}` })));
-    parts.push(quiet(`Asked ${ago(neighbours.at)}. Only what it hears directly${neighbours.neighbours_count > rows.length ? `, the latest ${rows.length} of ${neighbours.neighbours_count}` : ""}.`), rows.length ? make("ul", { className: "neighbours" }, ...rows) : quiet("No other repeater has announced itself to it directly since it started. They do that rarely, so it can take many hours, also when it hears them well."));
-  }
+  parts.push(check);
+  if (!room) parts.push(...hearsPart(d));
   if (!admin) return parts;
-  parts.push(make("div", { className: "report-actions" }, button("Announce it", "announce"), button("Set its clock", "clock")));
-  const list = make("div");
-  const on = settings?.repeat !== "off";
-  if (settings) {
-    parts.push(make("h3", { textContent: "Settings" }), quiet(`Read ${ago(settings.at)}. ${settings.version}. Radio: ${settings.radio.replaceAll(",", ", ")}`));
-    list.append(
+  parts.push(make("h3", { textContent: "Settings" }));
+  if (!settings) parts.push(quiet(room ? "Its name, passwords, place and power." : "Its name, place and power. They are kept on it, so it has to be asked first."));
+  else {
+    parts.push(make("div", {},
       choice("Name", settings.name, () => changeRepeater(d, "name", settings)),
       choice("Place", d.lat === null ? "Not set, or not shared" : `${d.lat.toFixed(4)}, ${d.lon.toFixed(4)}`, () => changeRepeater(d, "position", settings)),
-      choice("Transmit power", `${settings.tx} dBm`, () => changeRepeater(d, "tx", settings)),
+      choice("Transmit power", `${settings.tx} dBm${Number(settings.tx) >= 22 ? ", the most there is" : ""}`, () => changeRepeater(d, "tx", settings)),
       ...(room && settings["guest.password"] !== undefined ? [
         choice("Password for everyone", settings["guest.password"] || "None", () => changeRepeater(d, "guest", settings)),
         choice(settings["allow.read.only"] === "on" ? "Stop letting anyone read" : "Let anyone read", settings["allow.read.only"] === "on" ? "Whoever has no password can read now" : "Only those with the password read now", () => changeRepeater(d, "readonly", settings))] : []),
-      choice(on ? "Stop repeating" : "Start repeating", on ? "It passes messages on now" : "It passes nothing on now", () => changeRepeater(d, "repeat", settings)),
-    );
+      ...(room ? [choice(settings.repeat !== "off" ? "Stop repeating" : "Start repeating", settings.repeat !== "off" ? "It passes messages on now" : "It passes nothing on now", () => changeRepeater(d, "repeat", settings))] : [])),
+    quiet(`Read ${ago(settings.at)} · ${settings.version.split(" ")[0]} · ${settings.radio.replaceAll(",", ", ")}`));
   }
-  list.append(choice(settings ? "Read its settings again" : "Its settings", room ? "Name, passwords, place and power" : "Name, place, power and repeating", () => manage(d, "settings").catch((error) => toast(error.message))), choice("Restart it", "It is away for about a minute", () => changeRepeater(d, "restart", settings)));
-  parts.push(list);
+  const read = other(d.doing === "settings" ? "Reading them…" : settings ? "Read them again" : "Show its settings", act_("settings"));
+  read.disabled = talking;
+  const job = (title, about, go) => {
+    const button = choice(title, about, go);
+    button.disabled = talking;
+    return button;
+  };
+  parts.push(read, make("h3", { textContent: "Look after it" }), make("div", {},
+    job("Announce it", "Tells radios and repeaters in reach that it is here", act_("announce")),
+    job("Set its clock", "It can be wrong after a restart", act_("clock")),
+    job("Restart it", "It is away for about a minute", () => changeRepeater(d, "restart", settings))));
   return parts;
 }
+let moreFigures = false; // while the page is drawn again
 
 /** Every change is asked once more, with what it means for the people around. */
 function changeRepeater(d, job, settings) {

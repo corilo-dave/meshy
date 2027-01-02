@@ -5,6 +5,7 @@
 // still, so that a thumb can scroll past it. To change the place, one drags the map below the pin.
 // With `free` it can be dragged from the start, and begins with the whole world (area.js). With `tap`
 // there is no pin until one taps the place: before that, dragging only looks around (bulletin.js).
+// With `look`, a function that gives a bulletin, its own pin stands there, and how far it reaches.
 // Loaded before app.js, which provides the helpers used here.
 
 /** At the basic level, a place in a message opens as a map inside its card, with a pin (the owner's
@@ -34,17 +35,26 @@ function spotMap(text, id) {
 let smallStreets = null; // one at a time: each holds a part of the graphics card
 
 /** {box, set(position), edit()}. `moved` is told the new place while one drags. */
-function placeMap(position, moved, { size = 0, free = false, tap = false, near = null } = {}) {
+function placeMap(position, moved, { size = 0, free = false, tap = false, near = null, look = null } = {}) {
   const canvas = make("canvas", {});
   const behind = make("div", { className: "small-streets" });
-  const pin = draw("svg", { viewBox: "0 0 36 46", class: "small-pin", "aria-hidden": "true" }, draw("path", { d: "M18 45C7 30 2 24 2 17a16 16 0 1 1 32 0c0 7-5 13-16 28z", fill: COLOR.person, stroke: COLOR.halo, "stroke-width": 2.5 }), draw("circle", { cx: 18, cy: 17, r: 5.5, fill: COLOR.halo }));
+  const pin = look ? make("canvas", { className: "small-pin named" }) : draw("svg", { viewBox: "0 0 36 46", class: "small-pin", "aria-hidden": "true" }, draw("path", { d: "M18 45C7 30 2 24 2 17a16 16 0 1 1 32 0c0 7-5 13-16 28z", fill: COLOR.person, stroke: COLOR.halo, "stroke-width": 2.5 }), draw("circle", { cx: 18, cy: 17, r: 5.5, fill: COLOR.halo }));
+  const reach = make("i", { className: "small-reach", hidden: true });
+  const paintLook = () => {
+    if (!look) return;
+    const s = look();
+    paintNamePin(pin, s);
+    const across = s.values.within ? (2 * s.values.within * at.size) / (EARTH_KM * Math.cos(radians(placeAt(at.x, at.y).lat))) : 0;
+    reach.hidden = !across;
+    Object.assign(reach.style, { width: `${across}px`, height: `${across}px`, color: pinColour(s) ?? COLOR.ink });
+  };
   const zoomTo = (size_) => {
     at.size = Math.max(300, Math.min(512 * 2 ** 18, size_));
     paintSmall();
   };
   const zoomBy = (factor) => () => zoomTo(at.size * factor);
   const button = (words, d, factor) => make("button", { type: "button", className: "icon", title: words, ariaLabel: words, onclick: zoomBy(factor) }, lineIcon(d));
-  const box = make("div", { className: "place-map" }, behind, canvas, pin, make("div", { className: "small-zoom" }, button("Closer", "M12 5v14M5 12h14", 2), button("Further away", "M5 12h14", 0.5)));
+  const box = make("div", { className: "place-map" }, behind, canvas, reach, pin, make("div", { className: "small-zoom" }, button("Closer", "M12 5v14M5 12h14", 2), button("Further away", "M5 12h14", 0.5)));
   // Without a place yet: where one's people are, or the area that was chosen, or the whole world.
   const someone = state.people.places.find((p) => p.type === 1) ?? state.people.places[0];
   const begin = near ?? (someone && !free ? someone : state.area);
@@ -55,6 +65,7 @@ function placeMap(position, moved, { size = 0, free = false, tap = false, near =
   const paintSmall = () => {
     const { clientWidth: width, clientHeight: height } = canvas;
     if (!width) return;
+    paintLook();
     if (streets_) {
       const middle = placeAt(at.x, at.y);
       streets_.jumpTo({ center: [middle.lon, middle.lat], zoom: Math.log2(at.size / 512) });
@@ -139,6 +150,7 @@ function placeMap(position, moved, { size = 0, free = false, tap = false, near =
       paintSmall();
     },
     clear: () => box.classList.add("unset"),
+    repaint: paintLook,
     edit() {
       box.classList.add("moving");
       if (!box.classList.contains("unset")) return; // nothing has changed until one drags

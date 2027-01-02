@@ -47,6 +47,16 @@ The owner’s points, summed up by the coding agent.
     - **Status:** done
     - **Reply:** *Check their radio* on a person’s page shows that it is on, and its battery. *My circle can check my radio*, on the page of the circle, lets yours do the same for you; it is off until you turn it on, and never gives your place. After no answer there is *Ask them to allow it*. The word telemetry is gone from the screen: what you send about a message is now *Tell them how it arrived*, under its signal.
 
+9. The repeater: show whether it repeats, loudly when it does not, and make it easy to turn on and off. Cards for whom it hears. Make the page simpler and clearer.
+    - **Status:** done
+    - **Reply:** The page goes in the order in which one asks: does it repeat (a large switch, orange when it does not), how is it, whom does it hear, and then settings and looking after it, each with what it does. The card on *Equipment* warns, too, and has *Start*. The cards also count the messages that came to you through it, because a repeater only names others that announced themselves since it started. Logging in and checking on it both ask whether it repeats.
+10. Show the place of a new bulletin with the chosen pin, as it will look on the map.
+    - **Status:** done
+    - **Reply:** With its pin, colour, name and how far it reaches.
+11. Fold radios and repeaters on their own in the sidebar of *Equipment*.
+    - **Status:** done
+    - **Reply:** All four parts fold, and stay as you left them on that device. *Not repeating* also shows on a folded part.
+
 ## 1 January 2027: a short film for the Help page
 
 The story from the slideshow is now a film: `meshy/static/story.mp4`, 90 seconds, 1280 × 720,

@@ -42,9 +42,15 @@
 @keyframes disc-away { from { transform: none; } to { transform: scale(0); } }
 @keyframes one-goes { 0%, 66% { visibility: visible; } 67%, to { visibility: hidden; } }
 @keyframes other-comes { 0%, 66% { visibility: hidden; } 67%, to { visibility: visible; } }
+/* Held long enough: it stays like this until the other screen is there, and there the disc goes */
+.pigeon-button.held .double { visibility: visible; }
+.pigeon-button.held .pigeon:not(.double) { visibility: hidden; }
+[data-level=simple] .pigeon-button.held::before { transform: none; transition: none; }
+[data-level=advanced] .pigeon-button.arrived::before { animation: disc-away .6s .15s ease-in both; }
 @media (prefers-reduced-motion: no-preference) {
-  .pigeon-button.holding { animation: eager .3s ease-in-out infinite alternate; }
-  @keyframes eager { from { transform: rotate(-4deg); } to { transform: rotate(4deg) translateY(-3px); } }
+  /* It is still again before the headset changes, so that nothing jumps */
+  .pigeon-button.holding { animation: eager 1.5s ease-in-out; }
+  @keyframes eager { 0%, 62%, to { transform: none; } 9% { transform: rotate(-4deg); } 20% { transform: rotate(4deg) translateY(-3px); } 31% { transform: rotate(-4deg); } 42% { transform: rotate(3deg) translateY(-2px); } 53% { transform: rotate(-2deg); } }
 }
 .sky-button { position: absolute; top: 0; right: 0; display: grid; place-items: start end; width: 40px; height: 40px; min-height: 0; padding: 3px 3px 0 0; }
 .sky-button svg { width: 27px; height: 27px; stroke: var(--due); fill: var(--due); fill-opacity: .35; }
@@ -610,7 +616,11 @@ li:has(> .circle-mark) { position: relative; }
 .place-map.moving { border: 2px solid var(--accent); }
 .place-map.moving canvas { cursor: move; touch-action: none; }
 .small-pin { position: absolute; left: 50%; top: 50%; width: 2.25rem; height: 2.875rem; fill: none; transform: translate(-50%, -100%); pointer-events: none; }
-.place-map.unset .small-pin { display: none; }
+.place-map.unset :is(.small-pin, .small-reach) { display: none; }
+.place-map > .small-pin.named { inset: auto; left: 50%; top: 50%; transform: translate(-20px, -48px); cursor: auto; }
+.small-reach { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); border: 1.5px dashed; border-radius: 50%; pointer-events: none; }
+.small-reach::before { content: ""; position: absolute; inset: 0; border-radius: 50%; background: currentColor; opacity: .16; }
+.small-reach[hidden] { display: none; }
 .small-zoom { position: absolute; right: .5rem; top: .5rem; display: grid; gap: .4rem; }
 .small-zoom button { width: var(--tap); height: var(--tap); border: 1px solid var(--line); border-radius: .7rem; background: var(--panel); }
 .place-map > small { position: absolute; right: 0; bottom: 0; padding: .05rem .4rem; background: var(--veil); color: var(--quiet); font-size: .6875rem; pointer-events: none; }

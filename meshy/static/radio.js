@@ -179,8 +179,20 @@ function swatches(r) {
 const GEAR = "M12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8zM10.3 3h3.4l.5 2.6 1.7.9 2.5-.9 1.7 2.9-2 1.8v1.9l2 1.8-1.7 2.9-2.5-.9-1.7.9-.5 2.6h-3.4l-.5-2.6-1.7-.9-2.5.9-1.7-2.9 2-1.8v-1.9l-2-1.8 1.7-2.9 2.5.9 1.7-.9z";
 const AGAIN = "M19.5 12a7.5 7.5 0 1 1-2.3-5.4M19.5 3.5v4.5h-4.5";
 const gearButton = (name, onclick) => make("button", { type: "button", className: "icon gear", title: "Set up", ariaLabel: `Set up ${name}`, data: { focus: `gear ${name}` }, onclick }, lineIcon(GEAR));
-/** A heading with a plus beside it, as above the people (manage.js). */
-const plusHeading = (title, words, onclick) => make("div", { className: "with-tool" }, make("h3", { textContent: title }), ...(state.looking_around ? [] : [make("button", { type: "button", className: "icon tool", title: words, ariaLabel: words, data: { focus: words }, onclick }, lineIcon("M12 5v14M5 12h14"))]));
+/** One part of the equipment, which folds on its own and stays as it was left on this device (the owner's wish).
+ *  What needs somebody shows also while it is folded. */
+function equipmentFold(key, title, count, add, onclick, warning, ...content) {
+  const saved = localStorage.getItem(`equipment ${key}`);
+  const fold = make("details", { className: "equipment-fold", open: saved ? saved === "open" : count > 0 || key === "radios" },
+    make("summary", { data: { focus: `equipment ${key}` } }, make("h3", { textContent: title }), ...(count ? [make("span", { className: "count", textContent: count })] : []), ...(warning ? [make("span", { className: "needs-you", textContent: warning })] : []),
+      ...(state.looking_around ? [] : [make("button", { type: "button", className: "icon tool", title: add, ariaLabel: add, onclick: (event) => {
+        event.preventDefault(); // it is in the line that folds
+        onclick();
+      } }, lineIcon("M12 5v14M5 12h14"))])),
+    make("div", {}, ...content));
+  fold.querySelector("summary").addEventListener("click", (event) => event.target.closest(".tool") || localStorage.setItem(`equipment ${key}`, fold.open ? "closed" : "open"));
+  return fold;
+}
 
 /** One card for each radio: what it looks like, its name, whether it is active, and one button. */
 function radioCard(r) {
@@ -207,9 +219,9 @@ function drawRadios() {
   const cards = radioCards();
   const focused = focusedIn($("radio-list"));
   $("radio-list").replaceChildren(
-    plusHeading(state.radios.length > 1 ? "Your radios" : "Your radio", "Add a radio", () => showGuide("radio")),
+    equipmentFold("radios", state.radios.length > 1 ? "Your radios" : "Your radio", state.radios.length > 1 ? state.radios.length : 0, "Add a radio", () => showGuide("radio"), "",
     make("div", { className: "radio-cards" }, ...(noRadio() ? [make("button", { type: "button", className: "secondary add-radio", textContent: "Connect your radio", onclick: () => showGuide("radio") })] : cards)),
-    ...(state.radios.length > 1 ? [quiet("You see the messages, people and groups of the active one. For the others, new messages wait on the radio itself.")] : []));
+    ...(state.radios.length > 1 ? [quiet("You see the messages, people and groups of the active one. For the others, new messages wait on the radio itself.")] : [])));
   refocus($("radio-list"), focused);
 }
 

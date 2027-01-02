@@ -390,7 +390,32 @@ class Database:
         for row in rows:
             row["latest"] = self.latest_readings(row["public_key"])
             row["facts"] = self.repeater_facts(row["public_key"]) if row["type"] in (2, 3) else {}
+            row["brought"] = self.brought_by(row["public_key"]) if row["type"] == 2 else []
         return rows
+
+    def brought_by(self, key: str) -> list[dict]:
+        """From whom a repeater passed on what we received in the last week, by the way that those
+        messages took: proof of what it hears. Ways name a repeater by the start of its key, in
+        one to three bytes. One byte fits too many to say that it was this one."""
+        rows = self._all(
+            "SELECT path, created_at FROM messages WHERE direction = 'in' AND path LIKE ?"
+            " AND created_at > ? ORDER BY id DESC LIMIT 2000",
+            f"%{key[:4]}%",
+            int(time.time()) - 7 * 86400,
+        )
+        found: dict[str, dict] = {}
+        for row in rows:
+            way = row["path"].split()
+            at = next((i for i, one in enumerate(way) if len(one) > 2 and key.startswith(one)), 0)
+            if not at:
+                continue  # not in it, or it heard the sender directly
+            start = way[at - 1]
+            same = next((k for k in found if k.startswith(start) or start.startswith(k)), start)
+            one = found.pop(same, {"messages": 0, "at": row["created_at"]})
+            one["messages"] += 1
+            longest = max(same, start, key=len)
+            found[longest] = one
+        return [{"start": start, **one} for start, one in found.items()]
 
     def repeater_facts(self, key: str) -> dict:
         rows = self._all("SELECT * FROM repeater_facts WHERE public_key = ?", key)

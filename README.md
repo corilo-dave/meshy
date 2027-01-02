@@ -379,14 +379,14 @@ Meshy does not show who is in: the room only tells that about its admins. This h
 ## A repeater you look after
 
 *Advanced* has the same list as *Basic*, in rows with more facts, with *New* first (people, your groups, and wherever you were mentioned; an open channel keeps its count in its own part), and a third card on top: *Equipment*. It puts your radios,
-repeaters, rooms and sensors in the side panel, and the figures and live traffic of the active radio beside it. There, press the plus beside *Repeaters*, and log in
-with its admin password. Then you can check its battery, noise and traffic, see whom it hears,
-make it announce itself, set its clock, change its name, place and transmit power, stop or start
-repeating, and restart it. It all goes over the air, so your radio must be able to reach it, and
+repeaters, rooms and sensors in the side panel, each in a part that folds, and the figures and live traffic of the active radio beside it. There, press the plus beside *Repeaters*, and log in
+with its admin password. Its page begins with whether it **repeats**, and a switch for it. One that does not repeat is orange there and on its card, because it looks like any other and passes nothing on. Below are its battery
+and traffic, and a card for each radio that it hears: what it says itself, and how many messages came to you that way. Then you can
+change its name, place and transmit power, make it announce itself, set its clock and restart it. It all goes over the air, so your radio must be able to reach it, and
 each request can take a minute.
 
 Meshy leaves out what could put it out of reach for good: its frequency, its password and
-switching it off. Do those with a cable. This has only been tried with the simulated radio.
+switching it off. Do those with a cable.
 
 ## Bulletins
 

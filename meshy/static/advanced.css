@@ -106,3 +106,45 @@
 .lights .faint { opacity: .45; border-style: dotted; }
 .lights .lit { border-color: var(--good); background: var(--good); box-shadow: 0 0 .45rem var(--good); }
 .lights small { margin-left: .2rem; color: var(--quiet); font-size: .75rem; }
+
+/* The equipment: each part folds on its own (equipmentFold in radio.js) */
+.equipment-fold > summary { display: flex; align-items: center; gap: .55rem; min-height: var(--tap); cursor: pointer; list-style: none; }
+.equipment-fold > summary::-webkit-details-marker { display: none; }
+.equipment-fold > summary::before { content: ""; flex: none; width: .45rem; height: .45rem; margin-left: .15rem; border: solid var(--accent); border-width: 2px 2px 0 0; transform: rotate(45deg); }
+.equipment-fold[open] > summary::before { transform: rotate(135deg); }
+.equipment-fold > summary h3 { margin: 0; }
+.equipment-fold > summary .count { color: var(--quiet); font-size: .875rem; }
+.equipment-fold > summary .tool { margin-left: auto; }
+.equipment-fold > div { display: grid; gap: .6rem; padding-top: .3rem; }
+.needs-you { padding: .15rem .5rem; border-radius: 99px; background: #f08a24; color: #17130a; font: 700 .75rem/1.3 system-ui, sans-serif; }
+
+/* A repeater: whether it repeats comes first (devices.js) */
+.repeat-strip { grid-column: 1 / -1; display: flex; align-items: center; gap: .5rem; min-height: 2rem; color: var(--good); }
+.repeat-strip svg { flex: none; width: 1.3rem; height: 1.3rem; }
+.repeat-strip.off { padding: .5rem .7rem; border-radius: var(--round); background: #f08a24; color: #17130a; }
+.repeat-strip button { margin-left: auto; min-height: 2.25rem; padding: 0 1rem; }
+#sheet-body .repeat-panel { display: flex; flex-direction: row; align-items: center; gap: .9rem; padding: 1rem; border: 2px solid var(--line); border-radius: var(--round); background: var(--raised); cursor: pointer; }
+.repeat-panel > svg { flex: none; width: 2rem; height: 2rem; }
+.repeat-panel > span { flex: 1; min-width: 0; }
+.repeat-panel b { display: block; font-size: 1.25rem; line-height: 1.25; }
+.repeat-panel small { display: block; font-size: .9375rem; line-height: 1.4; }
+#sheet-body .repeat-panel.on { border-color: var(--good); }
+.repeat-panel.on > svg { color: var(--good); }
+#sheet-body .repeat-panel.off { border-color: #f08a24; background: #f08a24; color: #17130a; }
+.repeat-panel input { appearance: none; flex: none; width: 3.5rem; height: 2rem; min-height: 0; margin: 0; padding: 3px; border: 0; border-radius: 99px; background: #17130a; cursor: pointer; }
+.repeat-panel input::before { content: ""; display: block; width: calc(2rem - 6px); height: calc(2rem - 6px); border-radius: 50%; background: #fff; transition: transform .12s; }
+.repeat-panel input:checked { background: var(--good); }
+.repeat-panel input:checked::before { transform: translateX(1.5rem); }
+.repeat-panel input:disabled { opacity: .5; }
+.heard-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); gap: .6rem; }
+.heard-card { display: grid; align-content: start; gap: .15rem; padding: .8rem; border: 1px solid var(--line); border-radius: var(--round); background: var(--panel); }
+.heard-card small { color: var(--quiet); font-size: .875rem; line-height: 1.4; }
+.heard-card small b { color: var(--ink); }
+.heard-way { display: flex; align-items: center; gap: .5rem; margin-bottom: .3rem; }
+.heard-way svg { flex: none; }
+.heard-way > svg:first-child { width: 1.4rem; height: 1.4rem; }
+.heard-way i { flex: 1; border-top: 4px solid var(--good); border-radius: 2px; }
+.heard-way i.level-2 { border-top-style: dashed; border-color: var(--due); }
+.heard-way i.level-1 { border-top: 3px dotted var(--bad); }
+.heard-way i.unknown { border-top: 3px dashed var(--edge); }
+.more-figures > summary { cursor: pointer; margin-bottom: .5rem; font-weight: 600; color: var(--accent); }
