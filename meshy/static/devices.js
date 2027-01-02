@@ -30,24 +30,28 @@ const repeating = (d) => (d.kind === "repeater" ? (d.facts?.repeat ?? d.facts?.s
 const repeatPill = (d) => (repeating(d) === "off" ? [make("span", { className: "needs-you", textContent: "Not repeating" })] : []);
 const OFF_MAST = "M12 9v12M8 21h8M4 3l16 16";
 
-/** Like the card of a radio: what it looks like, its name with all the room there is, how it is, and a
- *  gear with its settings. Below it how it does, for those that one looks after. Pressing it shows its page. */
+/** In its row: how it does below it, for those that one looks after. Pressing a room opens what is said there,
+ *  once one is logged in, and anything else its page. */
 function deviceCard(d) {
   const looksAfter = d.kind === "repeater" || (d.kind === "room" && d.role === ADMIN);
   const status = d.facts?.status;
   const quietNow = looksAfter && !d.doing && !d.problem && !d.news;
   const words = quietNow ? (status ? `Checked ${daysAgo(status.at).split(",")[0]}` : "Not checked yet") : d.latest.length ? d.latest.slice(0, 3).map(readingWords).join(" · ") : deviceWords(d);
   const check = make("button", { type: "button", className: "icon check-on", title: "Check on it", ariaLabel: `Check on ${d.name}`, disabled: Boolean(d.doing), data: { focus: `check ${d.public_key}` }, onclick: () => manage(d, "status").catch((error) => toastFailed(error)) }, lineIcon(AGAIN));
+  const chat = d.kind === "room" && d.logged_in_at && chatBy(`dm-${d.public_key}`);
   const show = () => showDevice(d.public_key);
-  return make("li", { className: `device-card${isChosen(d.public_key) ? " chosen" : ""}`, onclick: (event) => event.target.closest("button") || show() },
-    d.kind === "repeater" ? avatar(d.public_key, d.name) : make("span", { className: "avatar", title: DEVICE_FACES[d.kind][0] }, lineIcon(DEVICE_FACES[d.kind][1])),
-    make("div", { className: "radio-words" },
-      make("button", { type: "button", className: "link", textContent: d.name, ariaCurrent: String(isChosen(d.public_key)), data: { focus: `open ${d.public_key}` }, onclick: show }),
-      make("small", {}, [words, d.hops === null ? "" : hopWords(d.hops).toLowerCase()].filter(Boolean).join(" · "), ...(looksAfter ? [check] : [])), ...repeatPill(d)),
-    gearButton(d.name, () => {
+  return sideCard({
+    key: d.public_key, name: d.name, chosen: isChosen(d.public_key) || Boolean(chat && chat.id === current),
+    picture: d.kind === "repeater" ? avatar(d.public_key, d.name) : make("span", { className: "avatar", title: DEVICE_FACES[d.kind][0] }, lineIcon(DEVICE_FACES[d.kind][1])),
+    words: [[words, d.hops === null ? "" : hopWords(d.hops).toLowerCase()].filter(Boolean).join(" · "), ...(looksAfter ? [check] : [])],
+    more: [...repeatPill(d), ...(chat?.unread ? [make("span", { className: "fresh-sign", textContent: `${chat.unread} new` })] : [])],
+    open: chat ? () => openChat(chat.id) : show,
+    gear() {
       show(); // so that its page is below
       showDeviceSettings(d.public_key);
-    }), ...(looksAfter ? glance(d) : []));
+    },
+    below: looksAfter ? glance(d) : [],
+  });
 }
 
 /** A house for a room, a pulse for a sensor, and a mast for a repeater. */
@@ -57,20 +61,28 @@ function deviceFace(kind) {
   return make("span", { className: "face device", title }, lineIcon(path));
 }
 
+/** The rows with devices: repeaters are one's equipment, and rooms and sensors have a row each. */
+function drawRows() {
+  if (!ADVANCED || !state) return;
+  drawRadios();
+  const { devices } = state.people;
+  for (const [kind, row] of [["repeater", "repeaters"], ["room", "rooms"], ["sensor", "sensors"]]) {
+    const list = $(`${row}-list`);
+    const focused = focusedIn(list);
+    const these = devices.filter((d) => d.kind === kind);
+    list.replaceChildren(...these.map(deviceCard));
+    refocus(list, focused);
+    if (kind !== "repeater") countFold(row, these.length, true);
+  }
+  $("alerts-list").replaceChildren(...state.conversations.filter((c) => c.device === "sensor" && c.last_message && deviceOf(c)).map(chatRow));
+  signEquipment();
+  drawOwnCards();
+  settleRow();
+}
+
 function drawDevices() {
   if (!ADVANCED || !state) return;
-  const { devices } = state.people;
-  const panel = (kind, title, add, choose) => {
-    const rows = devices.filter((d) => d.kind === kind);
-    const off = rows.filter((d) => repeating(d) === "off").length;
-    return equipmentFold(kind, title, rows.length, add, choose, off ? (rows.length > 1 ? `${off} not repeating` : "Not repeating") : "", rows.length ? make("ul", {}, ...rows.map(deviceCard)) : quiet("None yet."));
-  };
-  const focused = focusedIn($("device-panels"));
-  $("device-panels").replaceChildren(
-    panel("repeater", "Repeaters", "Add a repeater", chooseRepeater),
-    panel("room", "Rooms", "Add a room", () => chooseDevice("room")),
-    panel("sensor", "Sensors", "Add a sensor", () => chooseDevice("sensor")));
-  refocus($("device-panels"), focused);
+  drawRows();
   for (const box of deviceBoxes()) {
     const d = deviceBy(box.dataset.key);
     // Logging in changes the whole page. Beside the cards, drawChosen sees to that.
@@ -94,14 +106,13 @@ function theChosen() {
   const radio = state.radios.find((r) => `radio ${r.id}` === chosenThing);
   return radio ? { radio } : knownDevice(chosenThing) ? { device: chosenThing } : { radio: state.radios.find((r) => r.now) };
 }
-const isChosen = (what) => ADVANCED && roomForHome.matches && (theChosen().device ?? `radio ${theChosen().radio?.id}`) === what;
+const isChosen = (what) => ADVANCED && roomForHome.matches && isAt("home") && (theChosen().device ?? `radio ${theChosen().radio?.id}`) === what;
 
 function chooseEquipment(what) {
   chosenThing = what;
   localStorage.setItem("equipment chosen", what);
   closeSheet();
   if (!equipmentOpen()) openPage("home");
-  drawRadios();
   drawDevices();
   $("home").scrollTop = 0;
 }
@@ -110,6 +121,8 @@ function chooseEquipment(what) {
 function drawChosen() {
   const box = $("chosen-device");
   const { radio, device } = theChosen();
+  const kind = device && roomForHome.matches ? knownDevice(device).kind : "";
+  $("home-title").textContent = { room: "Room", sensor: "Sensor" }[kind] ?? "My equipment";
   const own = !roomForHome.matches || (!device && (!radio || radio.now));
   $("active-radio").hidden = !own || noRadio();
   box.hidden = own;

@@ -516,7 +516,7 @@ function drawCircles() {
     const { message } = main;
     if (!explaining || !$("main-circle").querySelector(".got-preview")) fill("main-circle", ...heading, ...wroteParts(),
       ...(message ? [make("p", { className: "last-told" }, `“${labelInWords(writerOf(message.text).words)}”`, make("small", { textContent: ago(message.at) }))] : ADVANCED ? [quiet("Nothing sent to them in the last three days.")] : []),
-      ...(ADVANCED ? (roomForHome.matches ? [] : [make("div", { className: "chart-page" }, ...chartParts())]) : [make("div", { className: "circles one" }, circlePicture(main, showWrote))]),
+      ...(ADVANCED ? [make("div", { className: "chart-page" }, ...chartParts())] : [make("div", { className: "circles one" }, circlePicture(main, showWrote))]),
       make("div", { className: "write-tools" },
         make("button", { type: "button", className: "secondary write", textContent: "Write a message", data: { focus: "write" }, onclick: () => startWriting() }),
         ...(ADVANCED && wrote.length ? [make("button", { type: "button", className: "plain", textContent: "What they wrote", data: { focus: "what they wrote" }, onclick: showWrote })] : [])),
@@ -525,5 +525,4 @@ function drawCircles() {
   drawWrote();
   drawChatCircle();
   drawTopCards();
-  drawSides();
 }

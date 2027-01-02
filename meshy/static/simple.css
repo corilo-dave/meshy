@@ -308,10 +308,11 @@
 
 /* Without the computer (offline.js): what needs it is gone */
 .kept-page { position: fixed; left: -2000px; top: 0; width: 800px; height: 600px; border: 0; visibility: hidden; }
-.offline :is(#plain-urgent, #plain-invites, #plain-news, #plain-rows, #plain-foot, #plain-two, #side-list, #side-equipment, #finder, #home-news, #home-body, #overview-state, #tell-box, #map, .write-tools, .ask-card, .me-row, .equipment-card, .sky-button, .last-told + .quiet) { display: none !important; }
+.offline :is(#plain-urgent, #plain-invites, #plain-news, #plain-rows, #plain-foot, #plain-two, #finder, #home-news, #home-body, #overview-state, #tell-box, #map, .write-tools, .ask-card, .me-row, .sky-button, .last-told + .quiet) { display: none !important; }
 .offline #chat :is(#show-group, #open-filter, #chat-map, #open-channel, #chat-groups, #edit-name, #pinned, .got-it, .invite button, .act) { display: none !important; }
 .offline .pigeon-button { pointer-events: none; }
-.offline :is(#plain-cards, #cards) { grid-template-columns: minmax(0, 1fr); }
+.offline #side-list > :not(#circle-fold) { display: none !important; }
+.offline #plain-cards { grid-template-columns: minmax(0, 1fr); }
 #offline-box:not([hidden]) { display: grid; gap: .8rem; padding: 1rem 0; }
 #offline-box h2 { margin: .4rem 0 0; font: 700 1.3rem/1.15 var(--label); }
 [data-level=advanced] #offline-box { padding: 1rem; overflow-y: auto; }
@@ -332,7 +333,7 @@
   #plain-home > header { padding-left: 1.25rem; }
   #leave-circle { display: none; }
   #app .top-card.me-row { box-shadow: none; }
-  :is(.on-me .top-card.me-row, [data-at=home]:not(.on-me) .top-card.equipment-card, [data-level=advanced] [data-at=circle]:not(.on-me) .top-card.circle-card) { border-color: var(--accent); background: var(--raised); }
+  .on-me .top-card.me-row { border-color: var(--accent); background: var(--raised); }
   #guide-body { padding-top: 1.8rem; }
   #plain { border-right: 1px solid var(--line); }
 }
@@ -368,7 +369,8 @@
 #more-figures[open] summary { margin-bottom: .7rem; }
 
 /* Without a radio there is only one thing to do */
-.no-radio :is(#plain-cards, #my-circle, #plain-news, #plain-home > header, #plain-rows, #plain-urgent, #plain-invites, #side-list, #finder) { display: none !important; }
+.no-radio :is(#plain-cards, #my-circle, #plain-news, #plain-home > header, #plain-rows, #plain-urgent, #plain-invites, #finder) { display: none !important; }
+.no-radio #side-list > :not(#equipment-fold, #me-fold) { display: none !important; }
 #plain-start:not([hidden]) { display: grid; gap: .9rem; }
 #plain-start h2 { font: 700 1.5rem/1.15 var(--label); }
 .town-part, .region-part { display: grid; gap: .5rem; }

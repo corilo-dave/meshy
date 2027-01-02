@@ -124,7 +124,7 @@ function onMyRadio(name, seen, example) {
   const list = make("dl");
   for (const [title, value] of [["Key", `${radio.public_key.slice(0, 8)}…${radio.public_key.slice(-4)}`], ["Region", radio.frequency ? `${radio.frequency} MHz, ${radio.bandwidth} kHz, SF${radio.spreading}` : "–"]]) list.append(make("dt", { textContent: title }), make("dd", { textContent: value }));
   const theirs = changeForm("Save to the radio", [name.row, seen, ...place.parts,
-    reveal("More", list, quiet(`The key never changes: it is how other radios know yours. The region is ${ADVANCED ? "in My equipment, under Set up" : "in Settings, under your radio"}. After a new name, announce your radio, so that others see it.`))],
+    reveal("More", list, quiet(`The key never changes: it is how other radios know yours. The region is ${ADVANCED ? "in My equipment, behind the gear of your radio" : "in Settings, under your radio"}. After a new name, announce your radio, so that others see it.`))],
   [name.input, ...place.inputs], async () => {
     const id = activeRadio().id;
     const named = name.input.value.trim();

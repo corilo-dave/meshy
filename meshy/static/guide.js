@@ -7,7 +7,7 @@
 
 let guide = null; // {step, data, walk, trail}
 
-const WHERE_REGION = ADVANCED ? "in My equipment, under Set up" : "in Settings, under your radio";
+const WHERE_REGION = ADVANCED ? "in My equipment, behind the gear of your radio" : "in Settings, under your radio";
 /** What is walked through in one go. Few, because a household does this once and wants to be done.
  *  What can wait is offered later, as more eggs for the nest. */
 const SETUP = ["radio", "names", "maps", "place", "people", "checkins", "practice"];

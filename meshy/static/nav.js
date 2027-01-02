@@ -54,7 +54,7 @@ function followAddress() {
   reading = isAt("bulletin") ? { id: where.id } : null;
   showGuidePane(isAt("guide"));
   drawSettings();
-  drawSides();
+  drawRows();
   if (!isAt("chat")) {
     drawHome();
     refreshHome(0);
@@ -220,6 +220,7 @@ function coverPage() {
 function markSheet() {
   $("app").classList.toggle("on-page", $("sheet").open);
   $("app").classList.toggle("on-me", sheetsInclude(...Object.values(ME_TABS)));
+  drawOwnCards();
 }
 
 // The panels of the advanced level. There is one, the map: beside the page, or over it on a small screen.

@@ -116,6 +116,7 @@ function goOffline() {
   $("app").hidden = false;
   $("banner").hidden = true;
   if (!["", "circle", "guide"].includes(where.page) && !(isAt("chat") && chatBy(where.id))) goHome();
+  if (ADVANCED) openRow("circle", false); // the one that is left
   drawOffline();
   drawRadio();
   drawAlarm();
@@ -132,6 +133,7 @@ function goOnline() {
   offlineCopy = null;
   sessionStorage.removeItem("offline");
   $("app").classList.remove("offline");
+  if (ADVANCED) openRow(savedRow(), false);
   drawOffline();
 }
 

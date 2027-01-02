@@ -48,6 +48,9 @@ The owner’s feedback reaches the coding agent here, and the agent answers here
 11. The radio first in the settings, as its card, with *Add a radio*. And show how contacts are added, with both settings of the radio.
     - **Status:** done
     - **Reply:** The gear on the card leads to its settings. *New contacts* has each kind, the distance, and what happens once the list is full. *Advanced* also shows the values as the radio stores them.
+12. The side panel of *Advanced*: one row for each thing, with a card that opens its page and a gear for its settings. In the owner’s order, one open at a time, the last one remembered, and rooms and sensors in rows of their own.
+    - **Status:** done
+    - **Reply:** As specified. The owner chose the card of the equipment for all of them, and that *Me* opens its page and the gear *Settings*. Three things were not in the specification: invitations and up to three new chats stay above the rows, a closed row says how many are new, and channels you left have a last row. The chart moved to the page of the circle.
 
 ## 1 January 2027: the first setup on a real Raspberry Pi
 

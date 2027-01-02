@@ -152,7 +152,6 @@
   <section id="list" aria-label="Conversations">
     <header class="status-panel"></header>
     <div id="level-note" role="status" hidden></div>
-    <nav id="cards" aria-label="Me, my circle and my equipment"></nav>
     <div id="list-news"></div>
     <div id="finder">
       <input id="find" type="search" aria-label="Find a person or channel, or paste a link" placeholder="Find a name" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
@@ -167,17 +166,26 @@
         <h2 class="section">New</h2>
         <ul id="new-list"></ul>
       </section>
+      <details id="equipment-fold" class="fold">
+        <summary><h2>My equipment</h2> <span class="sign"></span> <span class="count"></span> <button type="button" class="icon tool" data-manage="equipment" title="Add equipment" aria-label="Add equipment"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></summary>
+        <div id="radio-list"></div>
+        <ul id="repeaters-list" class="side-cards"></ul>
+      </details>
+      <details id="me-fold" class="fold">
+        <summary><h2>Me</h2> <span class="sign"></span> <span class="count"></span></summary>
+        <ul id="me-list" class="side-cards"></ul>
+      </details>
+      <details id="circle-fold" class="fold">
+        <summary><h2>My circle</h2> <span class="sign"></span> <span class="count"></span></summary>
+        <ul id="circle-list" class="side-cards"></ul>
+      </details>
       <details id="bulletins-fold" class="fold">
-        <summary><h2>Bulletins</h2> <span class="count"></span> <button type="button" class="icon tool" data-manage="bulletins" title="Add or set up bulletins" aria-label="Add or set up bulletins"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12v.01M12 12v.01M19 12v.01"/></svg></button></summary>
+        <summary><h2>Bulletins</h2> <span class="sign"></span> <span class="count"></span> <button type="button" class="icon tool" data-manage="bulletins" title="Add or set up bulletins" aria-label="Add or set up bulletins"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8zM10.3 3h3.4l.5 2.6 1.7.9 2.5-.9 1.7 2.9-2 1.8v1.9l2 1.8-1.7 2.9-2.5-.9-1.7.9-.5 2.6h-3.4l-.5-2.6-1.7-.9-2.5.9-1.7-2.9 2-1.8v-1.9l-2-1.8 1.7-2.9 2.5.9 1.7-.9z"/></svg></button></summary>
         <div id="automatic-list"></div>
         <ul id="bulletins-list"></ul>
       </details>
-      <details id="groups-fold" class="fold">
-        <summary><h2>Groups</h2> <span class="count"></span> <button type="button" class="icon tool" data-manage="groups" title="Manage groups" aria-label="Manage groups"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12v.01M12 12v.01M19 12v.01"/></svg></button></summary>
-        <ul id="groups-list"></ul>
-      </details>
       <details id="people-fold" class="fold">
-        <summary><h2>People</h2> <span class="count"></span> <button type="button" class="icon tool" data-manage="people" title="Add or manage people" aria-label="Add or manage people"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></summary>
+        <summary><h2>People</h2> <span class="sign"></span> <span class="count"></span> <button type="button" class="icon tool" data-manage="people" title="Add or manage people" aria-label="Add or manage people"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8zM10.3 3h3.4l.5 2.6 1.7.9 2.5-.9 1.7 2.9-2 1.8v1.9l2 1.8-1.7 2.9-2.5-.9-1.7.9-.5 2.6h-3.4l-.5-2.6-1.7-.9-2.5.9-1.7-2.9 2-1.8v-1.9l-2-1.8 1.7-2.9 2.5.9 1.7-.9z"/></svg></button></summary>
         <ul id="people-list"></ul>
         <details id="silent-fold">
           <summary>Not heard for over a month <span class="count"></span></summary>
@@ -185,18 +193,29 @@
         </details>
         <p id="people-note" class="note"></p>
       </details>
+      <details id="groups-fold" class="fold">
+        <summary><h2>Groups</h2> <span class="sign"></span> <span class="count"></span> <button type="button" class="icon tool" data-manage="groups" title="Manage groups" aria-label="Manage groups"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8zM10.3 3h3.4l.5 2.6 1.7.9 2.5-.9 1.7 2.9-2 1.8v1.9l2 1.8-1.7 2.9-2.5-.9-1.7.9-.5 2.6h-3.4l-.5-2.6-1.7-.9-2.5.9-1.7-2.9 2-1.8v-1.9l-2-1.8 1.7-2.9 2.5.9 1.7-.9z"/></svg></button></summary>
+        <ul id="groups-list"></ul>
+      </details>
       <details id="channels-fold" class="fold">
-        <summary><h2>Channels and rooms</h2> <span class="count"></span> <button type="button" class="icon tool" data-manage="channels" title="Manage channels" aria-label="Manage channels"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12v.01M12 12v.01M19 12v.01"/></svg></button></summary>
+        <summary><h2>Channels</h2> <span class="sign"></span> <span class="count"></span> <button type="button" class="icon tool" data-manage="channels" title="Manage channels" aria-label="Manage channels"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8zM10.3 3h3.4l.5 2.6 1.7.9 2.5-.9 1.7 2.9-2 1.8v1.9l2 1.8-1.7 2.9-2.5-.9-1.7.9-.5 2.6h-3.4l-.5-2.6-1.7-.9-2.5.9-1.7-2.9 2-1.8v-1.9l-2-1.8 1.7-2.9 2.5.9 1.7-.9z"/></svg></button></summary>
         <p id="listening" class="note" hidden></p>
         <ul id="channels-list"></ul>
       </details>
+      <details id="rooms-fold" class="fold">
+        <summary><h2>Rooms</h2> <span class="sign"></span> <span class="count"></span> <button type="button" class="icon tool" data-manage="rooms" title="Add or manage rooms" aria-label="Add or manage rooms"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8zM10.3 3h3.4l.5 2.6 1.7.9 2.5-.9 1.7 2.9-2 1.8v1.9l2 1.8-1.7 2.9-2.5-.9-1.7.9-.5 2.6h-3.4l-.5-2.6-1.7-.9-2.5.9-1.7-2.9 2-1.8v-1.9l-2-1.8 1.7-2.9 2.5.9 1.7-.9z"/></svg></button></summary>
+        <ul id="rooms-list" class="side-cards"></ul>
+      </details>
+      <details id="sensors-fold" class="fold">
+        <summary><h2>Sensors</h2> <span class="sign"></span> <span class="count"></span> <button type="button" class="icon tool" data-manage="sensors" title="Add or manage sensors" aria-label="Add or manage sensors"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8zM10.3 3h3.4l.5 2.6 1.7.9 2.5-.9 1.7 2.9-2 1.8v1.9l2 1.8-1.7 2.9-2.5-.9-1.7.9-.5 2.6h-3.4l-.5-2.6-1.7-.9-2.5.9-1.7-2.9 2-1.8v-1.9l-2-1.8 1.7-2.9 2.5.9 1.7-.9z"/></svg></button></summary>
+        <ul id="sensors-list" class="side-cards"></ul>
+        <ul id="alerts-list"></ul>
+      </details>
       <details id="left-fold" class="fold">
-        <summary><h2>Left</h2> <span class="count"></span></summary>
+        <summary><h2>Left</h2> <span class="sign"></span> <span class="count"></span></summary>
         <ul id="left-list"></ul>
       </details>
     </div>
-    <div id="side-equipment"></div>
-    <div id="side-circle" class="side-part"></div>
   </section>
 
   <section id="plain" aria-label="Your people, groups and channels">
@@ -370,10 +389,9 @@
       <button id="leave-home" class="icon" aria-label="Back to the list">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
       </button>
-      <h2>My equipment</h2>
+      <h2 id="home-title">My equipment</h2>
     </header>
     <div id="home-page">
-      <div id="radio-list"></div>
       <section id="chosen-device" aria-live="off" hidden></section>
       <section id="active-radio" aria-label="How the radio is doing">
         <header><div><h3 id="active-title" hidden></h3><p id="facts" class="quiet"></p></div><div class="active-do"><button id="announce" type="button" class="secondary" title="Tells radios in reach that yours is here, so that others can add you. Once in a while is enough.">Announce my radio</button><button id="check-everything" type="button" class="secondary">Check everything</button></div></header>
@@ -402,7 +420,6 @@
         <div id="more-tiles" class="tiles"></div>
         <div id="radio-stored"></div>
       </section>
-      <div id="device-panels"></div>
     </div>
   </section>
 

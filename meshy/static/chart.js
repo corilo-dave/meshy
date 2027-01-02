@@ -2,8 +2,7 @@
 
 // One's circle on the advanced screen, as a chart (the owner's wish): who answered, and how far away each
 // one is. Every group or person is an arc around it, with its people inside. The further from the
-// middle, the more repeaters are between. The basic screen has the plainer ring (circle.js). And what the
-// side panel shows for each of the three cards at its top. Loaded before app.js.
+// middle, the more repeaters are between. The basic screen has the plainer ring (circle.js). Loaded before app.js.
 
 const CHART = 150; // the middle, in the units of the drawing
 const HOP_RINGS = [[0, 52], [2, 74], [Infinity, 96]]; // at most so many repeaters, and how far out
@@ -80,21 +79,4 @@ function chartParts() {
   return [circleChart(),
     make("ul", { className: "chart-key" }, ...(sent ? [sign("answered", "Got it"), sign("arrived", "Arrived"), sign("waits", "No answer yet")] : [sign("idle", "Nothing sent lately")])),
     quiet("The further out, the more repeaters are between: direct, up to 2, and more or not known.")];
-}
-
-// The side panel of each card: what one looks at. What one does is on the page beside it (the owner's wish). Beside
-// Me it is the chats, as it is from the start and beside a chat.
-
-/** Called when a page opens or closes, and when something in it is new. */
-function drawSides() {
-  if (!ADVANCED || !state || !emergency) return;
-  const fill = (id, open, parts) => {
-    const box = $(id);
-    if (!open) return box.replaceChildren();
-    const focused = focusedIn(box);
-    box.replaceChildren(...parts());
-    refocus(box, focused);
-  };
-  const beside = roomForHome.matches;
-  fill("side-circle", beside && isAt("circle") && !sheetsInclude(...Object.values(ME_TABS)), () => [make("h3", { textContent: "Who responded" }), ...(myNodes.length ? chartParts() : [quiet("Once somebody is in your circle, you see here who answered.")])]);
 }

@@ -84,13 +84,6 @@
 [data-level=advanced] #finder { padding-right: .5rem; }
 
 /* The side panel (side.js) */
-#cards { flex: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .4rem; padding: .7rem .7rem 0; }
-#cards .top-card { gap: 0; padding: .55rem .25rem .5rem; border-width: 1px; }
-#cards .top-card b { font-size: .8125rem; letter-spacing: .04em; }
-#cards .top-card small { font-size: .8125rem; letter-spacing: 0; text-transform: none; white-space: nowrap; }
-#cards .top-card .face { width: 2.1rem; height: 2.1rem; margin-bottom: .25rem; font-size: .9rem; }
-#cards .ring { width: auto; height: auto; margin: 0; }
-#cards .ring svg { display: none; }
 #list-news { flex: none; display: grid; gap: .4rem; padding: .7rem .7rem 0; }
 #list-news:empty, .offline #list-news, .no-radio #list-news { display: none; }
 @media (min-width: 48rem) { #list-news { display: none; } }
@@ -119,10 +112,19 @@
 #silent-fold > summary { padding: .5rem 1rem; color: var(--quiet); font-size: .875rem; cursor: pointer; }
 [data-level=advanced] #plain-foot { padding: .5rem .7rem calc(.5rem + env(safe-area-inset-bottom)); }
 [data-level=advanced] #plain-foot button { min-height: 2.4rem; }
-#side-equipment { padding: .9rem .8rem; }
-#side-equipment > * + * { margin-top: 1.2rem; }
-#device-panels { display: grid; gap: 1.2rem; }
-#device-panels ul { display: grid; gap: .6rem; }
+/* Cards in a row: the equipment, me, my circle, rooms and sensors */
+#radio-list, .side-cards:not(:empty) { display: grid; gap: .6rem; padding: .6rem .7rem; }
+#radio-list + .side-cards { padding-top: 0; }
+#side-list .radio-card { padding-block: .8rem; }
+[data-level=advanced] #list .device-card > .face { width: 3.4rem; height: 3.4rem; font-size: 1.2rem; }
+.device-card > .ring { width: 2.3rem; height: 2.3rem; margin: .55rem; } /* with the circle around it, as large as a photo */
+[data-level=advanced] #list .device-card > .ring .face { width: 1.7rem; height: 1.7rem; font-size: .8rem; }
+.sign:empty, .fold[open] > summary .sign { display: none; } /* then its card says it */
+.quiet-sign { overflow: hidden; color: var(--quiet); font-size: .8125rem; text-overflow: ellipsis; white-space: nowrap; }
+#side-list > .fold > summary h2 { flex: 1 0 auto; }
+.device-card .fresh-sign { display: block; margin-top: .2rem; }
+.fresh-sign { color: var(--rose); font: 700 .8125rem/1.3 system-ui, sans-serif; white-space: nowrap; }
+#me-fold .count, #equipment-fold .count, #circle-fold .count { display: none; }
 
 /* A light for each person: lit once they got it */
 .lights { display: flex; flex-wrap: wrap; align-items: center; gap: .28rem; }
@@ -132,26 +134,16 @@
 .lights .lit { border-color: var(--good); background: var(--good); box-shadow: 0 0 .45rem var(--good); }
 .lights small { margin-left: .2rem; color: var(--quiet); font-size: .75rem; }
 
-/* The equipment: each part folds on its own (equipmentFold in radio.js) */
-.equipment-fold > summary { display: flex; align-items: center; gap: .55rem; min-height: var(--tap); cursor: pointer; list-style: none; }
-.equipment-fold > summary::-webkit-details-marker { display: none; }
-.equipment-fold > summary::before { content: ""; flex: none; width: .45rem; height: .45rem; margin-left: .15rem; border: solid var(--accent); border-width: 2px 2px 0 0; transform: rotate(45deg); }
-.equipment-fold[open] > summary::before { transform: rotate(135deg); }
-.equipment-fold > summary h3 { margin: 0; }
-.equipment-fold > summary .count { color: var(--quiet); font-size: .875rem; }
-.equipment-fold > summary .tool { margin-left: auto; }
-.equipment-fold > div { display: grid; gap: .6rem; padding-top: .3rem; }
 .needs-you { padding: .15rem .5rem; border-radius: 99px; background: #f08a24; color: #17130a; font: 700 .75rem/1.3 system-ui, sans-serif; }
 
 /* A repeater: whether it repeats comes first (devices.js) */
-.equipment-fold[open] > summary .needs-you { display: none; } /* then its card says it */
 
 .needs-you { white-space: nowrap; }
 :is(.device-card, .radio-card) .needs-you { display: block; width: fit-content; margin-top: .3rem; }
 :is(.radio-card, .device-card) .link { display: block; color: var(--ink); text-decoration: none; }
 :is(.radio-card, .device-card):hover .link { text-decoration: underline; text-decoration-color: var(--accent); }
-#home :is(.radio-card, .device-card) { cursor: pointer; }
-#home #radio-list .chosen, #list .radio-card.chosen, .device-card.chosen { border-color: var(--accent); box-shadow: inset 4px 0 0 var(--accent); }
+#side-list :is(.radio-card, .device-card) { cursor: pointer; }
+#list .radio-card.chosen, .device-card.chosen { border-color: var(--accent); box-shadow: inset 4px 0 0 var(--accent); }
 .radio-card .link { min-height: 0; padding: 0; text-align: left; font: 700 1.1rem/1.25 var(--label); overflow-wrap: anywhere; }
 #chosen-device form label { display: grid; gap: .3rem; font-weight: 600; }
 #chosen-device:not([hidden]) { display: grid; gap: 1rem; max-width: 46rem; }
@@ -185,19 +177,6 @@
 .heard-way i.level-1 { border-top: 3px dotted var(--bad); }
 .heard-way i.unknown { border-top: 3px dashed var(--edge); }
 .more-figures > summary { cursor: pointer; margin-bottom: .5rem; font-weight: 600; color: var(--accent); }
-
-/* The side panel of each card (drawSides in chart.js) */
-.side-part { display: none; }
-@media (min-width: 48rem) {
-  [data-level=advanced] [data-at=circle]:not(.on-me) #side-circle { display: grid; align-content: start; gap: .8rem; flex: 1; min-height: 0; overflow-y: auto; padding: .8rem .8rem 1.2rem; }
-  [data-level=advanced] [data-at=circle]:not(.on-me) :is(#side-list, #finder, #results) { display: none; }
-  /* Beside Me are the chats, also when it was opened on top of another page */
-  [data-level=advanced] .on-me #side-equipment { display: none; }
-  [data-level=advanced] .on-me #list:not(.searching) #side-list { display: block; }
-  [data-level=advanced] .on-me #finder { display: flex; }
-  [data-level=advanced] .on-me #results:not([hidden]) { display: block; }
-}
-
 
 /* One's circle as a chart (chart.js) */
 .circle-chart { display: block; width: 100%; max-width: 26rem; margin: 0 auto; fill: none; stroke: none; overflow: visible; font-family: var(--label); }

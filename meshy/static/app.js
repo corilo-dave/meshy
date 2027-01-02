@@ -318,6 +318,10 @@ function drawRadio() {
   drawRadioBar();
   drawListening();
   drawFacts();
+  if (ADVANCED) {
+    drawRadios();
+    signEquipment();
+  }
   drawStatusPanels();
 }
 setInterval(() => {
@@ -429,18 +433,16 @@ $("alarm").oncancel = (event) => {
 };
 for (const button of document.querySelectorAll("[data-manage]")) button.onclick = (event) => {
   event.preventDefault(); // it is in the heading that folds
-  showManage(button.dataset.manage);
+  const kind = button.dataset.manage;
+  if (kind === "equipment") addEquipment();
+  else if (kind === "rooms" || kind === "sensors") chooseDevice(kind.slice(0, -1));
+  else showManage(kind);
 };
 $("sheet-help").onclick = showAboutBulletins;
 
-// The parts of the list open and close. Each device remembers which are open.
-for (const fold of document.querySelectorAll(".fold")) {
-  const key = `part ${fold.id}`;
-  fold.open = (localStorage.getItem(key) ?? (fold.id === "left-fold" ? "closed" : "open")) === "open";
-  fold.ontoggle = () => localStorage.setItem(key, fold.open ? "open" : "closed");
-}
+startRows();
 
-// My equipment: a page of the advanced level, with its list in the side panel
+// My equipment: a page of the advanced level. Its cards are in the side panel
 
 /** Its figures and charts change with every transmission, so they are only drawn while in sight. */
 const equipmentOpen = () => isAt("home");
@@ -465,7 +467,6 @@ function drawRadioStored() {
 function drawFacts() {
   if (!equipmentOpen()) return;
   const { radio, simulated } = state;
-  drawRadios();
   drawChosen();
   $("announce").hidden = radio.status !== "connected";
   $("active-radio").dataset.colour = state.radios.length > 1 ? state.radios.find((r) => r.now).colour : "";

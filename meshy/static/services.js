@@ -518,7 +518,7 @@ function servicesBlock() {
 /** The list is beside the page on a wide screen, and takes its place on a small one. */
 function openBulletins() {
   if (!roomForHome.matches || equipmentOpen()) goHome();
-  $("bulletins-fold").open = true;
+  openRow("bulletins");
   $("bulletins-fold").scrollIntoView({ block: "nearest" });
   $("bulletins-fold").querySelector("summary").focus();
 }

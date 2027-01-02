@@ -10,16 +10,9 @@ let everyoneShown = false;
 /** On a phone it is all one page. Beside the list there is room for a home page. */
 function placeButtons() {
   if (ADVANCED) {
-    // The list of the equipment is beside its page, and on a phone at the top of it.
-    const parts = [$("radio-list"), $("device-panels")];
-    if (roomForHome.matches) $("side-equipment").append(...parts);
-    else {
-      $("home-page").prepend(parts[0]);
-      $("home-page").append(parts[1]);
-    }
     $("list").append($("plain-foot"));
-    $("cards").after($("offline-box"));
-    drawSides();
+    $("finder").before($("offline-box"));
+    drawRows();
     return drawHome();
   }
   // Without a radio there is only one thing to do, and it goes where one looks first.
@@ -140,33 +133,32 @@ function drawPlain() {
   refreshGuide();
 }
 
-/** Me and my circle: whom one thinks of first. The advanced level also has the equipment. Each
- *  opens its own page. */
-function drawTopCards() {
+/** What one's circle looks like, and what matters most there just now: what is new comes first, and then
+ *  who counts on us. */
+function circleNews() {
   const { practice, people } = emergency ?? {};
   const chosen_ = myCircle();
   const circle = wholeCircle();
   const words = circle ? middleWords(circle)[1].replace(" have", "").replace("Nobody has answered yet", "No answer yet") : "";
-  const helping = people?.some((p) => p.help);
-  // The words say what the colour means: what is new comes first, and then who counts on us.
-  const news = helping ? "Somebody needs help" : !chosen_.length ? "Not chosen yet" : circle?.mentioned_at ? "You were mentioned" : circle?.unread ? `${circle.unread} new` : asks.length ? "Somebody counts on you" : circle?.message ? words : practice.due ? "Time to practise" : "Ready";
+  const urgent = Boolean(people?.some((p) => p.help));
+  const news = urgent ? "Somebody needs help" : !chosen_.length ? "Not chosen yet" : circle?.mentioned_at ? "You were mentioned" : circle?.unread ? `${circle.unread} new` : asks.length ? "Somebody counts on you" : circle?.message ? words : practice?.due ? "Time to practise" : "Ready";
+  const mine = chosen_.length > 1 ? make("span", { className: "face tint1", textContent: chosen_.length, ariaHidden: "true" }) : !chosen_.length ? make("span", { className: "face", textContent: "?", ariaHidden: "true" }) : chosen_[0].id.startsWith("dm-") ? badgeFor("people", chosen_[0].title, chosen_[0].id.slice(3, 19)) : groupFace(chosen_[0].id);
+  return { news, urgent, fresh: urgent || Boolean(circle?.mentioned_at || circle?.unread), picture: make("div", { className: "ring" }, ...(circle || ADVANCED ? [ringOf(circle ?? { people: [] })] : []), mine) };
+}
+
+/** Me and my circle on the basic screen: whom one thinks of first. Each opens its own page. The advanced one has
+ *  them in its side panel (side.js). */
+function drawTopCards() {
+  if (ADVANCED) return drawOwnCards();
+  const { news, fresh, picture } = circleNews();
   // A title and one line: what matters most just now. The rest is on the page that it opens.
   const card = (className, picture_, title, line, onclick, more = "") => make("button", { type: "button", className: `top-card ${className}`, title: more, data: { focus: `card ${title}` }, onclick }, picture_, make("b", { textContent: title }), make("small", { textContent: line }));
-  const mine = chosen_.length > 1 ? make("span", { className: "face tint1", textContent: chosen_.length, ariaHidden: "true" }) : !chosen_.length ? make("span", { className: "face", textContent: "?", ariaHidden: "true" }) : chosen_[0].id.startsWith("dm-") ? badgeFor("people", chosen_[0].title, chosen_[0].id.slice(3, 19)) : groupFace(chosen_[0].id);
-  const { stats, status } = state.radio;
-  const low = stats?.battery_mv < 3500;
-  const lost = state.people.devices.some((d) => d.problem);
-  const equipment = () => card(`equipment-card${status !== "connected" || low || lost ? " due" : ""}`, lineIconFace("M12 9v12M8 21h8M8.5 10.5a4.5 4.5 0 0 1 0-6M15.5 4.5a4.5 4.5 0 0 1 0 6M5.5 13a8.5 8.5 0 0 1 0-11M18.5 2a8.5 8.5 0 0 1 0 11"), "Equipment", status !== "connected" ? RADIO[status] : low ? "Battery low" : lost ? "One does not answer" : stats ? `${(stats.battery_mv / 1000).toFixed(2)} V` : RADIO[status], () => openPage("home"));
-  // In Advanced, the chats are beside Me. So its card says what is new there, also while another panel is open.
-  const fresh = ADVANCED ? freshChats().length : 0;
-  const focused = focusedIn($(ADVANCED ? "cards" : "plain-cards"));
-  $(ADVANCED ? "cards" : "plain-cards").replaceChildren(
-    card("me-row", badgeFor("people", myName() || "Me", "me"), ADVANCED ? "Me & chats" : "Me", fresh ? `${fresh} new` : myName() || "Add your name", chooseMe),
-    card(`circle-card${helping || circle?.mentioned_at || circle?.unread ? " new" : ""}`, make("div", { className: "ring" }, ...(circle ? [ringOf(circle)] : []), mine), "My circle", news, showCircle, chosen_.length ? circleNames() : ""),
-    ...(ADVANCED ? [equipment()] : []));
-  refocus($(ADVANCED ? "cards" : "plain-cards"), focused);
+  const focused = focusedIn($("plain-cards"));
+  $("plain-cards").replaceChildren(
+    card("me-row", badgeFor("people", myName() || "Me", "me"), "Me", myName() || "Add your name", chooseMe),
+    card(`circle-card${fresh ? " new" : ""}`, picture, "My circle", news, showCircle, circleNames()));
+  refocus($("plain-cards"), focused);
 }
-const lineIconFace = (d) => make("span", { className: "face device" }, lineIcon(d));
 
 /** On a phone a page of its own. On a wide screen it is what the main area shows by itself. */
 function showCircle() {

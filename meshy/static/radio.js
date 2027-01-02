@@ -283,21 +283,6 @@ function swatches(r) {
 const GEAR = "M12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8zM10.3 3h3.4l.5 2.6 1.7.9 2.5-.9 1.7 2.9-2 1.8v1.9l2 1.8-1.7 2.9-2.5-.9-1.7.9-.5 2.6h-3.4l-.5-2.6-1.7-.9-2.5.9-1.7-2.9 2-1.8v-1.9l-2-1.8 1.7-2.9 2.5.9 1.7-.9z";
 const AGAIN = "M19.5 12a7.5 7.5 0 1 1-2.3-5.4M19.5 3.5v4.5h-4.5";
 const gearButton = (name, onclick) => make("button", { type: "button", className: "icon gear", title: "Set up", ariaLabel: `Set up ${name}`, data: { focus: `gear ${name}` }, onclick }, lineIcon(GEAR));
-/** One part of the equipment, which folds on its own and stays as it was left on this device (the owner's wish).
- *  What needs somebody shows also while it is folded. */
-function equipmentFold(key, title, count, add, onclick, warning, ...content) {
-  const saved = localStorage.getItem(`equipment ${key}`);
-  const fold = make("details", { className: "equipment-fold", open: saved ? saved === "open" : count > 0 || key === "radios" },
-    make("summary", { data: { focus: `equipment ${key}` } }, make("h3", { textContent: title }), ...(count && add ? [make("span", { className: "count", textContent: count })] : []), ...(warning ? [make("span", { className: "needs-you", textContent: warning })] : []),
-      ...(state.looking_around || !add ? [] : [make("button", { type: "button", className: "icon tool", title: add, ariaLabel: add, onclick: (event) => {
-        event.preventDefault(); // it is in the line that folds
-        onclick();
-      } }, lineIcon("M12 5v14M5 12h14"))])),
-    make("div", {}, ...content));
-  fold.querySelector("summary").addEventListener("click", (event) => event.target.closest(".tool") || localStorage.setItem(`equipment ${key}`, fold.open ? "closed" : "open"));
-  return fold;
-}
-
 const CONNECTED_BY = { usb: "USB", bluetooth: "Bluetooth" }; // how the computer talks to it
 
 /** One card for each radio: what it looks like, its name, whether it is active, how it is connected, and one button. With `show`, pressing
@@ -321,22 +306,36 @@ const radioCards = (show) => [...state.radios].sort((a, b) => b.now - a.now || a
 
 let radiosDrawn = ""; // so that the cards, and the focus on them, stay until something changes
 
-/** At the top of My equipment. */
+/** In the row of the equipment. Below them are the repeaters (devices.js). */
 function drawRadios() {
-  const key = JSON.stringify([state.radios, state.radio.status, regionDoubt(), state.photos, picking, theChosen(), roomForHome.matches]);
+  if (!ADVANCED) return;
+  const key = JSON.stringify([state.radios, state.radio.status, noRadio(), regionDoubt(), state.photos, picking, theChosen(), where.page, roomForHome.matches]);
   if (key === radiosDrawn) return;
   radiosDrawn = key;
-  const cards = radioCards((r) => {
-    if (roomForHome.matches) return chooseEquipment(`radio ${r.id}`);
-    return r.now ? $("active-radio").scrollIntoView({ block: "start" }) : visitRadio(r);
-  });
+  const cards = radioCards((r) => (roomForHome.matches || r.now ? chooseEquipment(`radio ${r.id}`) : visitRadio(r)));
   const focused = focusedIn($("radio-list"));
   $("radio-list").replaceChildren(
-    equipmentFold("radios", state.radios.length > 1 ? "Your radios" : "Your radio", state.radios.length > 1 ? state.radios.length : 0, "Add a radio", () => showGuide("radio"), "",
     make("div", { className: "radio-cards" }, ...(noRadio() ? [make("button", { type: "button", className: "secondary add-radio", textContent: "Connect your radio", onclick: () => showGuide("radio") })] : cards)),
-    ...(state.radios.length > 1 ? [quiet("You see the messages, people and groups of the active one. For the others, new messages wait on the radio itself.")] : [])));
+    ...(state.radios.length > 1 ? [quiet("You see the messages, people and groups of the active one. For the others, new messages wait on the radio itself.")] : []));
   refocus($("radio-list"), focused);
 }
+
+/** What the row of the equipment says while it is closed, the worst first. */
+function signEquipment() {
+  const { status, stats } = state.radio;
+  const off = state.people.devices.filter((d) => repeating(d) === "off").length;
+  const wrong = noRadio() ? "None yet" : status !== "connected" ? RADIO[status] : regionDoubt() ? "Check its region" : stats?.battery_mv < 3500 ? "Battery low" : off ? "Not repeating" : "";
+  signRow("equipment", wrong || (stats ? `${(stats.battery_mv / 1000).toFixed(2)} V` : RADIO[status]), wrong ? "needs-you" : "quiet-sign");
+  countFold("equipment", state.radios.length + state.people.devices.filter((d) => d.kind === "repeater").length, true, "");
+}
+
+const addEquipment = () => openSheet("Add equipment",
+  choice("A radio", "Another one that you write with", () => {
+    closeSheet();
+    showGuide("radio");
+  }),
+  choice("A repeater", "One that you look after, or a new one to put up", chooseRepeater),
+  quiet("Rooms and sensors have rows of their own."));
 
 /** So that others can add you. Silent radios are unknown to everyone. */
 async function announceRadio() {

@@ -320,28 +320,109 @@ def test_holding_the_pigeon_changes_the_screen(screen, size):
     assert page.evaluate("LEVEL") == "simple"
 
 
-def test_one_side_panel_at_a_time(screen):
-    one = screen(WIDE, "advanced")
+ROWS = [
+    "equipment",
+    "me",
+    "circle",
+    "bulletins",
+    "people",
+    "groups",
+    "channels",
+    "rooms",
+    "sensors",
+]
+
+
+def open_rows(one):
+    rows = "() => [...document.querySelectorAll('#side-list > .fold[open]')].map(f => f.id)"
+    return [id.removesuffix("-fold") for id in one.page.evaluate(rows)]
+
+
+@BOTH
+def test_the_rows_of_the_sidebar(screen, size):
+    """In this order, one open at a time, and the last one comes back."""
+    one = screen(size, "advanced")
     page = one.page
-    panels = ("side-list", "side-circle", "side-equipment")
-    assert one.shown(*panels) == ["side-list"]
-    cards = {
-        "circle-card": "side-circle",
-        "me-row": "side-list",
-        "equipment-card": "side-equipment",
-    }
-    for _ in range(2):  # from each to each of the others
-        for card, panel in cards.items():
-            page.locator(f"#cards .{card}").click()
-            expect(page.locator(f"#{panel}")).to_be_visible()
-            assert one.shown(*panels) == [panel]
-    page.locator("#cards .me-row").click()
-    page.locator("#find").fill("Ali")
-    expect(page.locator("#results")).to_contain_text("Alice")
-    assert one.shown(*panels) == []
-    page.locator("#find").fill("")
+    ids = "() => [...document.querySelectorAll('#side-list > .fold')].map(f => f.id)"
+    assert page.evaluate(ids) == [f"{name}-fold" for name in [*ROWS, "left"]]
+    assert open_rows(one) == ["equipment"]  # the first time
+    for name in ("me", "circle", "bulletins", "people", "channels", "rooms", "sensors"):
+        page.locator(f"#{name}-fold > summary h2").click()
+        assert open_rows(one) == [name]
+        one.fits()
+    page.locator("#people-fold > summary h2").click()
+    page.reload()
+    one.ready()
+    page.wait_for_timeout(300)
+    assert open_rows(one) == ["people"]
     page.locator("#people-list .conversation").first.click()
-    assert one.shown(*panels, "text") == ["side-list", "text"]
+    expect(page.locator("#text")).to_be_visible()
+    # One that has nothing in it by now cannot be the open one
+    page.evaluate("() => { localStorage.setItem('side row', 'groups'); }")
+    page.evaluate("() => goHome()")
+    page.reload()
+    one.ready()
+    page.wait_for_timeout(300)
+    assert open_rows(one) == ["equipment"]
+
+
+@BOTH
+def test_the_cards_of_the_sidebar(screen, size):
+    """Pressing one opens what it is about, and its gear the settings."""
+    one = screen(size, "advanced")
+    page = one.page
+    title = page.locator("#sheet-title")
+
+    def row(name):
+        page.evaluate("name => { goHome(); openRow(name); }", name)
+        return page.locator(f"#{name}-fold")
+
+    row("me").locator(".link").click()
+    expect(title).to_have_text("Me")
+    row("me").locator(".gear").click()
+    at(one, "settings")
+    assert row("circle").locator(".ring svg").count() == 1
+    row("circle").locator(".link").click()
+    at(one, "circle")
+    row("circle").locator(".gear").click()
+    expect(title).to_have_text("Who is in your circle?")
+    radio = row("equipment").locator(".radio-card")
+    expect(radio).to_have_count(1)
+    radio.locator(".link").click()
+    at(one, "home")
+    expect(page.locator("#active-radio")).to_be_visible()
+    row("equipment").locator(".radio-card .gear").click()
+    expect(title).to_have_text("Settings of Demo radio")
+    # With a repeater, there is a card for each
+    login(one)
+    repeater = row("equipment").locator(".device-card")
+    expect(repeater).to_have_count(1)
+    repeater.locator(".link").click()
+    place = "#sheet-title" if size == PHONE else ".chosen-name"
+    expect(page.locator(place)).to_have_text("Hilltop repeater")
+    row("equipment").locator(".device-card .gear").click()
+    expect(title).to_have_text("Settings of Hilltop repeater")
+    # Rooms and sensors are no equipment
+    expect(page.locator("#equipment-fold")).not_to_contain_text("Ridge room")
+    for name, device in (("rooms", "Ridge room"), ("sensors", "Creek sensor")):
+        row(name).locator(".link", has_text=device).click()
+        expect(page.locator(place)).to_have_text(device)
+
+
+@BOTH
+def test_a_room_is_a_place_to_talk(screen, size):
+    """Once one is logged in, its card opens what is said there."""
+    one = screen(size, "advanced")
+    page = one.page
+    page.evaluate("() => showDevice(state.people.devices.find(d => d.kind === 'room').public_key)")
+    page.locator("input[type=password]:visible").fill("hello")
+    one.button("Log in").click()
+    page.wait_for_function("() => state.conversations.some(c => c.device === 'room')")
+    page.evaluate("() => { goHome(); openRow('rooms'); }")
+    page.locator("#rooms-list .link").click()
+    expect(page.locator("#chat-title")).to_have_text("Ridge room")
+    expect(page.locator("#messages")).to_contain_text("Trail is clear")
+    expect(page.locator("#channels-list")).not_to_contain_text("Ridge room")
 
 
 def test_the_header_is_pressed_only_for_a_call_for_help(screen):
@@ -394,12 +475,13 @@ def test_a_repeater_that_does_not_repeat_says_so(screen, size):
     expect(panel).to_have_css("background-color", ORANGE)
     if size == PHONE:
         page.locator("#close-sheet").click()
-    pill = page.locator(".device-card .needs-you")
+    pill = page.locator("#repeaters-list .needs-you")
     expect(pill).to_have_text("Not repeating")
-    heading = page.locator("summary", has=page.get_by_text("Repeaters", exact=True))
-    expect(heading.locator(".needs-you")).to_be_hidden()
-    heading.click()
-    expect(heading.locator(".needs-you")).to_be_visible()
+    sign = page.locator("#equipment-fold > summary .sign")
+    page.evaluate("() => { goHome(); openRow('equipment'); }")
+    expect(sign).to_be_hidden()
+    page.evaluate("() => openRow('me')")
+    expect(sign).to_have_text("Not repeating")
 
 
 @BOTH
@@ -433,8 +515,9 @@ def test_settings_are_one_step_deeper_than_the_page(screen, size):
 def test_the_last_choice_of_the_equipment_comes_back(screen):
     one = screen(WIDE, "advanced")
     page = one.page
-    page.locator("#cards .equipment-card").click()
+    page.evaluate("() => openPage('home')")
     expect(page.locator("#active-radio")).to_be_visible()
+    page.evaluate("() => openRow('rooms')")
     page.locator(".device-card", has_text="Ridge room").click()
     expect(page.locator(".chosen-name")).to_have_text("Ridge room")
     page.reload()
