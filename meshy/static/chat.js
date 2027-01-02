@@ -55,7 +55,7 @@ async function loadChat() {
   if (!conversation()) {
     // An unknown sender's chat moves when they become a known person.
     const moved = state.conversations.find((c) => id.length === 15 && c.id.startsWith(id));
-    history.replaceState(history.state, "", moved ? `#${moved.id}` : "/");
+    changeEntry({}, moved ? `#${moved.id}` : "/");
     return followAddress();
   }
   drawChatFrame();
@@ -404,7 +404,7 @@ const conversation = () => chatBy(current);
 const draftKey = (id) => `draft ${id}`;
 
 function openChat(id) {
-  $("sheet").close();
+  closeSheet();
   uncover();
   if (id === current) return;
   openPage(id);
@@ -418,12 +418,12 @@ $("open-channel").onclick = () => {
   if (c.device) return showDevice(c.public_key);
   const rows = [];
   if (c.kind === "channel" && !c.active) {
-    return openSheet(`Delete ${c.title}?`, sheetForm("Delete its history", [quiet("You left it, so nothing new arrives. This deletes its messages from Meshy for everyone at home, and can’t be undone.")], () => api("DELETE", `/conversations/${encodeURIComponent(c.id)}`), () => $("sheet").close()));
+    return openSheet(`Delete ${c.title}?`, sheetForm("Delete its history", [quiet("You left it, so nothing new arrives. This deletes its messages from Meshy for everyone at home, and can’t be undone.")], () => api("DELETE", `/conversations/${encodeURIComponent(c.id)}`), closeSheet));
   }
   if (c.kind === "dm") {
     const remove = removeContact(c);
     const rename = choice("Change name", "Your own name for them, which only you see", () => {
-      $("sheet").close();
+      closeSheet();
       editChatName();
     });
     const person = contactBy(c.public_key);
@@ -438,6 +438,6 @@ $("open-channel").onclick = () => {
 
 function showLeave(c) {
   const warning = c.channel_kind === "private" ? "You need its key to come back. Save the key first if you might want to." : "You can join again at any time.";
-  const form = sheetForm(`Leave ${groupWord(c)}`, [quiet(warning)], () => api("DELETE", `/channels/${c.id}`), () => $("sheet").close());
+  const form = sheetForm(`Leave ${groupWord(c)}`, [quiet(warning)], () => api("DELETE", `/channels/${c.id}`), closeSheet);
   openSheet(`Leave ${c.title}?`, form);
 }

@@ -67,7 +67,7 @@ function showCard(person) {
 
 const removeContact = (c) => holdChoice("Remove from contacts", "Your messages stay. You can’t write to each other until you add them again.", async () => {
   await api("DELETE", `/contacts/${c.public_key}`);
-  $("sheet").close();
+  closeSheet();
   toast(`${c.title} is removed.`);
   reload().catch(() => {});
 });
@@ -86,10 +86,9 @@ const removeDevice = (d) => holdChoice(`Remove this ${d.kind}`, "Your radio and 
   state.people.devices = state.people.devices.filter((one) => one.public_key !== d.public_key);
   toast(`${d.name} is removed.`);
   if (!box.isConnected) return; // another page was opened meanwhile
-  if (ADVANCED && roomForHome.matches) return $("sheet").close();
+  if (ADVANCED && roomForHome.matches) return closeSheet();
   chooseDevice(d.kind);
-  sheetsBelow = sheetsBelow.filter((page) => page.title !== d.name);
-  sheetButtons();
+  forgetBelow(d.name);
 });
 
 
@@ -102,14 +101,14 @@ function startDirect(person) {
       can_send: true, limit: 160, unread: 0, last_message: null, unsaved: true,
     });
   }
-  if ($("sheet").open) $("sheet").close();
+  closeSheet();
   openChat(id);
   $("text").focus();
 }
 
 function joined(channel, region) {
   onUpdate.conversation(channel);
-  $("sheet").close();
+  closeSheet();
   openChat(channel.id);
   if (region) toast(REGION);
 }

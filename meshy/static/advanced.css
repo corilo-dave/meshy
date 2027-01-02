@@ -184,8 +184,8 @@
 /* The side panel of each card (drawSides in chart.js) */
 .side-part { display: none; }
 @media (min-width: 48rem) {
-  [data-level=advanced] .circling:not(.on-me) #side-circle { display: grid; align-content: start; gap: .8rem; flex: 1; min-height: 0; overflow-y: auto; padding: .8rem .8rem 1.2rem; }
-  [data-level=advanced] .circling:not(.on-me) :is(#side-list, #finder, #results) { display: none; }
+  [data-level=advanced] [data-at=circle]:not(.on-me) #side-circle { display: grid; align-content: start; gap: .8rem; flex: 1; min-height: 0; overflow-y: auto; padding: .8rem .8rem 1.2rem; }
+  [data-level=advanced] [data-at=circle]:not(.on-me) :is(#side-list, #finder, #results) { display: none; }
   /* Beside Me are the chats, also when it was opened on top of another page */
   [data-level=advanced] .on-me #side-equipment { display: none; }
   [data-level=advanced] .on-me #list:not(.searching) #side-list { display: block; }

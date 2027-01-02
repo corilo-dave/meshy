@@ -6,7 +6,6 @@
 
 const FEW = 6; // more people than this wait behind "Show everyone"
 let everyoneShown = false;
-const roomForHome = matchMedia("(min-width: 48rem)"); // as in simple.css
 
 /** On a phone it is all one page. Beside the list there is room for a home page. */
 function placeButtons() {
@@ -103,7 +102,7 @@ function drawPlain() {
   if (ADVANCED || !state) return;
   if (noRadio() && !asked && emergency) {
     asked = true;
-    if (!location.hash) beginSetup();
+    if (isAt("")) beginSetup();
   }
   drawStatusPanels();
   drawStart();
@@ -174,7 +173,6 @@ function showCircle() {
   if (roomForHome.matches && !ADVANCED) return goHome();
   openPage("circle");
 }
-$("leave-circle").onclick = leaveHome;
 $("circle-help").onclick = showCircleHelp;
 
 const plainLine = (title, detail, className, onclick) => make("button", { type: "button", className: `line ${className}`, data: { focus: `line ${title}` }, onclick }, make("b", { textContent: title }), make("span", { textContent: detail }));

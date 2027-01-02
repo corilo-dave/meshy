@@ -162,8 +162,7 @@ const WHY_AREA = "Meshy has a simple map of the whole world. Say about where you
 function showArea(choosing = !state.area) {
   if (choosing) return openSheet("About where do you live?", say(WHY_AREA), areaChooser(() => {
     showArea(false);
-    sheetsBelow = []; // back leads out, and not to the question again
-    sheetButtons();
+    forgetBelow(); // back leads out, and not to the question again
   }));
   openSheet("Your area and maps",
     make("div", { className: "area-row" }, make("div", {}, make("small", { textContent: "Your area" }), bold(state.area.name)), other("Change", () => showArea(true))),

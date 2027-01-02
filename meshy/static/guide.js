@@ -60,19 +60,17 @@ function markEgg(part, whole) {
 
 function showGuide(step = "start", data = {}, walk = false) {
   guide = { step, data, walk, trail: [] };
-  if (location.hash !== "#guide") openPage("guide"); // this draws it
+  if (!isAt("guide")) openPage("guide"); // this draws it
   else drawGuide();
 }
 
 /** Leaves the guide, for the list or for whatever comes next. */
 function closeGuide() {
-  // Not history.back(): that takes a moment, and what comes next would be undone.
-  if (location.hash === "#guide") goHome();
+  if (isAt("guide")) goHome();
 }
 
 /** Called when the address changes. */
 function showGuidePane(open) {
-  $("app").classList.toggle("guiding", open);
   if (!open) {
     guide = null;
     $("guide-body").replaceChildren();
@@ -87,12 +85,12 @@ function showGuidePane(open) {
 function guideTo(step, data = {}) {
   guide.trail.push({ step: guide.step, data: guide.data });
   // One entry in the history for all steps, so that going back is noticed (goneBack).
-  if (!history.state?.step) history.pushState({ ...history.state, step: true, sheet: false, spare: false }, "");
+  if (!entry().step) addEntry({ step: true, sheet: false });
   Object.assign(guide, { step, data });
   drawGuide();
 }
 
-const guideBack = () => (history.state?.step ? history.back() : goneBack());
+const guideBack = () => (entry().step ? history.back() : goneBack());
 
 /** One step back, by the arrow or the phone's gesture. False if there is none. */
 function goneBack() {
@@ -105,7 +103,7 @@ function goneBack() {
   }
   if (!guide.trail.length) return false;
   Object.assign(guide, guide.trail.pop());
-  if (guide.trail.length) history.pushState({ ...history.state, step: true }, "");
+  if (guide.trail.length) addEntry({ step: true });
   drawGuide();
   return true;
 }

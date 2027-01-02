@@ -108,7 +108,7 @@ function peopleBlock(people) {
 }
 
 function openTarget(id, draft) {
-  if ($("sheet").open) $("sheet").close();
+  closeSheet();
   // Never throw away something that was already being written.
   if (draft && !localStorage.getItem(draftKey(id))) saveDraft(id, draft);
   if (state.conversations.some((c) => c.id === id)) return openChat(id);
@@ -143,13 +143,13 @@ function daysAgo(seconds) {
 function showTargets() {
   if (offline) return toast(OFFLINE_WORDS);
   if (!isDone.people()) { // there is nobody to choose yet
-    $("sheet").close();
+    closeSheet();
     return showGuide("checkins");
   }
   const help = make("button", { type: "button", className: "plain", textContent: "How circles work", onclick: showCircleHelp });
   openSheet("Who is in your circle?",
     quiet("The people you check in with first: groups, single people, or some of each. Your check-ins go to all of them, and they can play a sound in your home."),
-    help, circlePicker(), big("Done", () => $("sheet").close()));
+    help, circlePicker(), big("Done", closeSheet));
 }
 
 // An icon on the phone. Browsers only install by themselves from HTTPS sites, so this shows
@@ -178,13 +178,8 @@ async function showInstall() {
     make("ol", { className: "steps" }, ...steps.map((textContent) => make("li", { textContent }))),
     quiet(`The icon opens ${location.host} and signs in by itself. It works on this home’s Wi-Fi, while Meshy is running on the computer. Open it once here at home, and it can later show the help and your circle without the computer, too. If the computer’s address changes, scan its code and add the icon again.`),
   );
-  history.replaceState(history.state, "", `#code=${encodeURIComponent(code)}`);
+  changeEntry({}, `#code=${encodeURIComponent(code)}`);
   $("sheet").addEventListener("close", () => {
-    if (location.hash.startsWith("#code=")) history.replaceState(history.state, "", before);
+    if (location.hash.startsWith("#code=")) changeEntry({}, before);
   }, { once: true });
-}
-
-function leaveHome() {
-  history.pushState(null, "", "/");
-  followAddress();
 }

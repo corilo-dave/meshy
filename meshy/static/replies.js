@@ -37,7 +37,7 @@ function quoteOf(m) {
 /** Shows a message of the open chat, wherever it is in its history. */
 async function goToMessage(id) {
   const chat = current;
-  if ($("sheet").open) $("sheet").close();
+  closeSheet();
   if (filter) closeFilter();
   try {
     for (let page = 0; !shown.has(id) && page < 10; page++) {
@@ -59,7 +59,7 @@ async function goToMessage(id) {
 }
 
 function highlight(name) {
-  if ($("sheet").open) $("sheet").close();
+  closeSheet();
   spotlight = name;
   drawSpotlight();
   drawMessages();

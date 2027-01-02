@@ -135,7 +135,8 @@ meshy/
   service.py       chat rules: queue, retries, dedupe, unread
   web.py           HTTP routes, WebSocket, access code
   static/          index.html and its scripts, which share one set of names (tests/test_app.py)
-    theme.js, base.js    first: the look, and what all the others use (elements, times, sheets)
+    theme.js, base.js    first: the look, and what all the others use (elements, times)
+    nav.js               where one is, and how one gets somewhere: pages, sheets, the map beside them
     chat.js, filter.js, pinned.js, receipts.js, replies.js, telemetry.js, links.js    a chat
     people.js, adding.js, groups.js, me.js, tell.js                                   people
     world.js, area.js, placemap.js                 the map of the world, and the maps to download
@@ -150,7 +151,7 @@ README.md
 
 **News goes to the page whole** (2 January 2027). What is sent over the WebSocket has all that the page needs to show it, so it never asks for the whole state again because of it. News about people comes in bursts on a busy mesh, so the service waits a moment and says it once (`people_changed`). A list must not ask the database once for each person (a test counts that).
 
-**The pages are tested by clicking through them** (`tests/test_pages.py`): the program runs with the simulated radio, in Edge or Chrome. Next in tidying up, each on its own and with these tests green: one place that says which page, side panel and overlay is open; then the styles, one area at a time, because rules in three files override each other; and the large files only when something in them changes anyway. No framework and no build step.
+**The pages are tested by clicking through them** (`tests/test_pages.py`): the program runs with the simulated radio, in Edge or Chrome. **One file knows where one is** (`nav.js`, 2 January 2027): `where` is the page, from the address, and the styles show it by one attribute (`data-at`), so never two at once. On top of it are sheets, and beside it the map. `openPage`, `openSheet`, `showGuide` and `openChat` go somewhere; `leavePage` is for a button that leads back, `goHome` and `closeSheet` for code that opens something else next. No other file touches the browser’s history (a test sees to it). Every entry there knows how deep it is, so that leaving really goes back: before, each of five pages did it in its own way, and after its button the phone’s back gesture opened it again. Next in tidying up, each on its own and with these tests green: the styles, one area at a time, because rules in three files override each other; and the large files only when something in them changes anyway. No framework and no build step.
 
 Only `radio.py` may import `meshcore`. `service.py` talks to the `Radio` interface, so `FakeRadio` can replace the hardware.
 

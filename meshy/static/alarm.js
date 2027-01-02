@@ -88,7 +88,7 @@ function drawAlarm() {
 
 function openCall(call) {
   stopAlarm();
-  if ($("sheet").open) $("sheet").close();
+  closeSheet();
   openChat(call.conversation_id);
 }
 

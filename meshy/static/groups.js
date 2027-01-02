@@ -271,7 +271,7 @@ function invitedRow(c, p) {
 }
 
 function showOnMap(key) {
-  $("sheet").close();
+  closeSheet();
   if (!mapOpen()) showPanel("map");
   if (!view) fitMap();
   choosePlace(key, true);
@@ -336,7 +336,7 @@ function groupsOfPerson(person) {
     const others = groups.filter((g) => !g.state);
     const chat = (id) => chatBy(id);
     const open = (g) => () => {
-      $("sheet").close();
+      closeSheet();
       openChat(g.id);
     };
     box.replaceChildren(

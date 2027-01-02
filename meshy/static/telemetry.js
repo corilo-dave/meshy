@@ -97,7 +97,7 @@ function showTelemetry(m) {
     () => api("POST", `/messages/${m.id}/telemetry`, { ...wanted(), client_id: clientId }),
     () => {
       localStorage.setItem("my area", place.input.value.trim());
-      $("sheet").close();
+      closeSheet();
       refreshServices(0);
       toast("Sent. It shows them how their message arrived.");
     });

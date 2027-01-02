@@ -273,7 +273,7 @@ async function showGot(s, chat) {
     const { text } = (await api("POST", `/services/${s.id}/got`, {})).message;
     openSheet("Tell them you got this?", gotPreview(text, chat, "their bulletin", `${state.radio.name} got this`), reportButton(s, "Send", "primary", async () => {
       await api("POST", `/services/${s.id}/got`, { client_id: clientId });
-      $("sheet").close();
+      closeSheet();
     }, "Your answer is on its way."));
   } catch (error) {
     toastFailed(error);
@@ -377,12 +377,12 @@ function drawOne() {
   const box = $("sheet").open && $("sheet-body").querySelector(".one-bulletin");
   if (!box) return;
   const s = [...services, ...removed].find((one) => String(one.id) === box.dataset.id || one.first === box.first);
-  if (!s) return $("sheet").close();
+  if (!s) return closeSheet();
   box.dataset.id = s.id;
   box.first = s.first;
   const chat = chatOf(s);
   box.replaceChildren(reportRow(s), ...(chat && chat.id !== current ? [make("li", {}, other("Open the chat", () => {
-    $("sheet").close();
+    closeSheet();
     openChat(chat.id);
   }))] : []));
 }
@@ -432,7 +432,7 @@ function reportRow(s, open = null) {
 /** Your own report goes for everyone, with a message. Someone else's only goes from here. */
 function showRemoveReport(s, chat) {
   const done = () => {
-    $("sheet").close();
+    closeSheet();
     refreshServices(0);
   };
   const clientId = uuid();
@@ -511,7 +511,7 @@ function servicesBlock() {
 
 /** The list is beside the page on a wide screen, and takes its place on a small one. */
 function openBulletins() {
-  if (!roomForHome.matches || equipmentOpen()) leaveHome();
+  if (!roomForHome.matches || equipmentOpen()) goHome();
   $("bulletins-fold").open = true;
   $("bulletins-fold").scrollIntoView({ block: "nearest" });
   $("bulletins-fold").querySelector("summary").focus();
@@ -541,7 +541,7 @@ function showAutomatic(device, before = {}) {
     say(`Meshy asks ${device.name} for its temperature and humidity, and sends them as a weather report.`),
     quiet("Every report uses airtime that everyone nearby shares, so choose the longest time that is still useful. It works while Meshy is running, and you can stop it under Bulletins."),
     sheetForm("Start", [place.row, every.row, to.row], () => api("POST", "/automatic", { public_key: device.public_key, conversation_id: to.input.value, place: place.input.value, every: Number(every.input.value), position }), () => {
-      $("sheet").close();
+      closeSheet();
       refreshServices(0);
       toast("Started. The first report goes out within a minute or two.");
     }),
@@ -588,7 +588,7 @@ const layerOf = (s) => (isBlip(s) ? "telemetry" : s.conversation_id);
 const onMap = () => mappable().filter((s) => !hiddenChats.has(layerOf(s)));
 
 function showReportOnMap({ kind, place, position: [lat, lon] }) {
-  if ($("sheet").open) $("sheet").close();
+  closeSheet();
   if (!mapOpen()) showPanel("map");
   centreOnReport(mappable().find((s) => s.kind === kind && s.place === place && s.position[0] === lat && s.position[1] === lon), true);
 }

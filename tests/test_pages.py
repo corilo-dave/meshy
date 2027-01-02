@@ -361,7 +361,7 @@ def test_sharing(screen, size):
         page.evaluate("() => chooseMe()")
         one.button("My code", ".sheet-tabs").click()
         expect(page.locator("#sheet-body")).to_contain_text("They scan it in the MeshCore app")
-        page.evaluate("() => { $('sheet').close(); showGuide(); }")
+        page.evaluate("() => { closeSheet(); showGuide(); }")
         one.button("Share Meshy", "#guide-body").click()
         expect(page.locator("#sheet-body textarea")).to_have_value(re.compile("github.io/meshy"))
 
@@ -672,3 +672,155 @@ def test_adding_and_removing_several_people(screen, size):
     page.mouse.down()
     page.wait_for_function("n => state.people.contacts.length === n", arg=sum(before) - 2)
     page.mouse.up()
+
+
+# Moving between pages (nav.js)
+
+SHOWN = """() => {
+    const seen = id => document.getElementById(id).offsetParent !== null;
+    const sheet = document.getElementById('sheet');
+    if (sheet.open) return document.getElementById('sheet-title').textContent;
+    const pages = ['guide', 'settings', 'home', 'bulletin'];
+    const open = pages.find(seen) ?? (seen('open-chat') ? 'chat' : '');
+    return open || (location.hash === '#circle' ? 'circle' : 'list');
+}"""
+
+
+def at(one, place):
+    """Which page one sees. Going back takes the browser a moment."""
+    expect.set_options(timeout=5_000)
+    one.page.wait_for_function(f"place => ({SHOWN})() === place", arg=place)
+    one.fits()
+
+
+WAYS = {
+    # where one goes, and the button there that leads back to the list
+    "settings": ("openPage('settings')", "#close-settings"),
+    "guide": ("showGuide('silence')", "#close-guide"),
+    "home": ("openPage('home')", "#leave-home"),
+    "circle": ("openPage('circle')", "#leave-circle"),
+    "chat": ("startDirect(state.people.contacts.find(p => p.name === 'Bob'))", "#back"),
+}
+
+
+@pytest.mark.parametrize("name", WAYS)
+def test_every_page_leads_back_to_the_list(screen, name):
+    """By its button and by the phone's gesture, and then one is really there: the next time back
+    leaves Meshy, and does not open the page again."""
+    one = screen(PHONE, "advanced")
+    page = one.page
+    open_, button = WAYS[name]
+    before = page.evaluate("history.length")
+    for leave in (lambda: page.locator(button).click(), page.go_back):
+        page.evaluate(f"() => {{ {open_} }}")
+        at(one, name)
+        leave()
+        at(one, "list")
+        assert page.evaluate("location.hash") == ""
+        assert page.evaluate("history.length") <= before + 1  # it does not grow each time
+        assert not page.evaluate("history.state?.deep")
+
+
+def test_a_page_on_top_goes_back_to_what_was_below(screen):
+    one = screen(PHONE, "advanced")
+    page = one.page
+    page.evaluate("() => openPage('settings')")
+    page.evaluate("() => showManage('people')")
+    page.evaluate("() => showPerson(state.people.contacts[0])")
+    at(one, "About this person")
+    page.go_back()
+    at(one, "People")
+    page.go_back()
+    at(one, "settings")
+    page.evaluate("() => showManage('people')")
+    page.locator("#close-sheet").click()
+    at(one, "settings")
+    page.locator("#close-settings").click()
+    at(one, "list")
+
+
+def test_the_steps_of_the_guide_go_back_one_by_one(screen):
+    one = screen(PHONE)
+    page = one.page
+    page.evaluate("() => showGuide('silence')")
+    title = page.locator("#guide-title")
+    page.evaluate("() => guideTo('card')")
+    page.evaluate("() => guideTo('unheard')")
+    expect(title).to_have_text("When you hear nobody")
+    page.go_back()
+    expect(title).not_to_have_text("When you hear nobody")
+    page.go_back()
+    expect(title).to_have_text("When nobody answers")
+    page.locator("#close-guide").click()
+    at(one, "list")
+    # And from another page, back to that one
+    page.evaluate("() => showGuide('silence', { from: () => openPage('settings') })")
+    page.locator("#guide-back").click()
+    at(one, "settings")
+
+
+def test_from_page_to_page_and_back_to_the_list(screen):
+    """One page takes the place of the other, so that going back is never a long way."""
+    one = screen(PHONE, "advanced")
+    page = one.page
+    for name in ("settings", "circle", "home", "chat"):
+        page.evaluate(f"() => {{ {WAYS[name][0]} }}")
+        at(one, name)
+    page.go_back()
+    at(one, "list")
+
+
+@BOTH
+def test_only_one_page_is_open(screen, size):
+    one = screen(size, "advanced")
+    page = one.page
+    pages = ["guide", "settings", "home", "bulletin", "plain-home", "open-chat"]
+    for name in [*WAYS, *reversed(WAYS)]:
+        page.evaluate(f"() => {{ {WAYS[name][0]} }}")
+        at(one, name)
+        assert len(one.shown(*pages)) == 1, name
+
+
+def test_a_page_opened_by_its_address(screen):
+    one = screen(PHONE, "advanced")
+    page = one.page
+    for address, name in (("#settings", "settings"), ("#home", "home"), ("#map", "home")):
+        page.evaluate("address => { location.hash = address; }", address)
+        at(one, name)
+        page.reload()
+        one.ready()
+        at(one, name)
+    page.evaluate("() => { location.hash = '#nobody-has-this'; }")
+    at(one, "list")
+
+
+def test_sheets_leave_nothing_behind(screen):
+    """One that closes for something else cannot go back in the history at once. What it
+    leaves is used again."""
+    one = screen(PHONE, "advanced")
+    page = one.page
+    before = page.evaluate("history.length")
+    for _ in range(3):
+        page.evaluate("() => { showManage('people'); closeSheet(); }")
+    page.evaluate("() => { showManage('people'); openPage('settings'); }")
+    at(one, "settings")
+    assert page.evaluate("history.length") <= before + 1
+    page.evaluate(
+        "() => { showManage('people'); closeSheet(); openPage('circle'); showManage('people'); }"
+    )
+    page.go_back()
+    at(one, "circle")
+    page.locator("#leave-circle").click()
+    at(one, "list")
+    # And what is covered can be reached again
+    assert page.evaluate("() => [...document.getElementById('app').children].every(p => !p.inert)")
+
+
+def test_escape_closes_what_is_on_top(screen):
+    one = screen(WIDE, "advanced")
+    page = one.page
+    page.evaluate("() => { openPage('settings'); showManage('people'); }")
+    page.keyboard.press("Escape")
+    at(one, "settings")
+    page.evaluate("() => showPanel('map')")  # which the settings have no room for
+    assert page.evaluate("() => [where.page, mapOpen()]") == ["", True]

@@ -32,7 +32,7 @@ function wayBack() {
   const body = $("sheet").open ? $("sheet-body") : null;
   if (body?.querySelector(".radio-cards")) return showRadios;
   const device = deviceBoxes()[0]?.dataset.key;
-  return device ? () => showDevice(device) : () => $("sheet").close();
+  return device ? () => showDevice(device) : closeSheet;
 }
 
 function showPhoto(key, name, back = wayBack()) {

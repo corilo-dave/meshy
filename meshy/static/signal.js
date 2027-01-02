@@ -113,7 +113,7 @@ function routeButton(title, stops, id) {
   const item = { route: { title, stops, id } };
   const on = isSelected(item);
   return [make("button", { type: "button", className: on ? "secondary" : "primary", textContent: on ? "Take it off the map" : "Show on the map", onclick: () => {
-    $("sheet").close();
+    closeSheet();
     on ? selectOnMap(item) : routeOnMap(title, stops, id);
   } })];
 }

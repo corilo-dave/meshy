@@ -277,7 +277,7 @@ function showLogin() {
     socket.close();
     socket = null;
   }
-  if ($("sheet").open) $("sheet").close();
+  closeSheet();
   $("app").hidden = true;
   $("login").hidden = false;
 }
@@ -372,95 +372,8 @@ function drawList() {
   document.title = state.alert.calls.length ? "Alert! Meshy" : unread ? `(${unread}) Meshy` : "Meshy";
 }
 
-// The tools of the advanced level. The map is a panel beside the chat, or over it on a small
-// screen. The equipment and the settings are pages.
-
-const wide = matchMedia("(min-width: 72rem)");
-const PANELS = ["map"];
-const isOpen = (name) => $("app").classList.contains(`${name}-open`);
-let panel = null; // the one that this device wants open
-let cover = null; // the one that covers a small screen
-
-function drawPanels() {
-  // The settings take its place for as long as they are open.
-  const open = $("app").classList.contains("setting") ? null : wide.matches ? panel : cover;
-  for (const name of PANELS) {
-    $("app").classList.toggle(`${name}-open`, name === open);
-    $(`open-${name}`).ariaPressed = String(name === open);
-  }
-  if (open !== "map") {
-    growMap(false);
-  }
-}
-
-/** Without a name, it closes whichever is open. */
-function setPanel(name = null) {
-  if (wide.matches) {
-    panel = name;
-    localStorage.setItem("panel", panel ?? "none");
-  } else cover = name;
-  drawPanels();
-}
-
-function showPanel(name) {
-  if (!ADVANCED) return;
-  if ($("app").classList.contains("setting")) goHome();
-  setPanel(name);
-  if (!wide.matches) $(`close-${name}`).focus(); // it covers the button that opened it
-  if (name === "map") openMap();
-}
-
-function closePanel(name) {
-  setPanel();
-  $(`open-${name}`).focus();
-}
-
-function growMap(on) {
-  $("app").classList.toggle("map-wide", on);
-  const words = on ? "Make the map smaller" : "Make the map larger";
-  $("map-grow").ariaPressed = String(on);
-  $("map-grow").ariaLabel = $("map-grow").title = words;
-}
-
-/** What was just opened must be seen: a panel or a large map would cover it. */
-function uncover() {
-  growMap(false);
-  cover = null;
-  drawPanels();
-}
-
-function followAddress() {
-  $("sheet").close();
-  let id = decodeURIComponent(location.hash.slice(1)) || null;
-  if (id === "map") { // where the map was before it was a panel
-    id = ADVANCED ? "home" : null;
-    history.replaceState(history.state, "", id ? "#home" : "/");
-  }
-  if (!ADVANCED && id === "home") id = null; // the equipment is for the advanced level
-  if (id === "people") id = null; // it was a page once
-  uncover();
-  const homing = id === "home";
-  const circling = id === "circle";
-  const guiding = id === "guide";
-  const setting = id === "settings";
-  reading = ADVANCED && id?.startsWith("bulletin-") ? { id: Number(id.slice(9)) } : null;
-  if (homing || circling || setting || guiding || id?.startsWith("bulletin-")) id = null;
-  for (const [name, open] of [["setting", setting], ["homing", homing], ["circling", circling], ["reading", Boolean(reading)], ["chatting", Boolean(id)]]) $("app").classList.toggle(name, open);
-  showGuidePane(guiding);
-  drawPanels();
-  drawSettings();
-  drawSides();
-  if (homing || circling || !id) {
-    drawHome();
-    refreshHome(0);
-  }
-  if (homing && state) {
-    drawFacts();
-    drawSignals();
-    reload().catch(() => {}); // the last check for messages is not sent live
-  }
-  drawBulletins();
-  if (reading) centreOnReport(readingNow());
+/** Called when the address changes. Without an id, none is open. */
+function changeChat(id) {
   if (id === current) return;
   if (current) leaveChat();
   current = id;
@@ -482,20 +395,6 @@ function followAddress() {
   if (id) loadChat().catch(() => {});
 }
 
-$("back").onclick = () => {
-  if (history.state?.fromList) return history.go(history.state.spare ? -2 : -1); // see openSheet
-  backToList();
-};
-addEventListener("popstate", () => {
-  if ($("sheet").open && !history.state?.sheet && sheetBack()) return;
-  if (location.hash === "#guide" && !$("sheet").open) {
-    if (!guide) return history.back(); // left behind by a guide that something else took the place of
-    if (!history.state?.step && goneBack()) return;
-  }
-  followAddress();
-});
-addEventListener("hashchange", followAddress);
-
 // The primer: what MeshCore's words mean. Its text is in index.html.
 
 const showAboutBulletins = () => openSheet("How bulletins work", $("about-bulletins").content.cloneNode(true));
@@ -508,37 +407,13 @@ function primerParts() {
 /** In the guide it is one more step, so the arrow leads back to where one was. */
 const showPrimer = () => (guide ? guideTo("primer") : openSheet("How MeshCore works", ...primerParts()));
 
-function backToList() {
-  history.replaceState(null, "", "/");
-  followAddress();
-}
-
-function goHome() {
-  $("sheet").close();
-  if (!location.hash) return;
-  backToList();
-}
-
-/** Opens a page or a chat. It is in the address, so that the phone's back gesture works. */
-function openPage(name) {
-  $("sheet").close();
-  if (location.hash === `#${name}`) return;
-  if (location.hash) history.replaceState(history.state, "", `#${name}`);
-  else history.pushState({ fromList: true }, "", `#${name}`);
-  followAddress();
-}
-
 // The lists, and what the buttons do
 
-$("leave-home").onclick = leaveHome;
 $("announce").onclick = announceRadio;
 $("check-everything").onclick = () => showGuide("checkup");
 startTell();
 $("open-guide").onclick = () => showGuide();
-$("open-settings").onclick = () => openPage("settings");
-$("close-guide").onclick = closeGuide;
 $("guide-back").onclick = guideBack;
-$("close-settings").onclick = goHome;
 placeButtons();
 $("send-picked").onclick = sendPicked;
 $("radio-bar").onclick = showRadios;
@@ -558,13 +433,6 @@ for (const button of document.querySelectorAll("[data-manage]")) button.onclick 
   showManage(button.dataset.manage);
 };
 $("sheet-help").onclick = showAboutBulletins;
-$("leave-bulletin").onclick = () => $("back").onclick();
-for (const name of PANELS) {
-  $(`open-${name}`).onclick = () => (isOpen(name) ? closePanel(name) : showPanel(name));
-  $(`close-${name}`).onclick = () => closePanel(name);
-}
-$("chat-map").onclick = () => showPanel("map");
-$("map-grow").onclick = () => growMap(!$("app").classList.contains("map-wide"));
 
 // The parts of the list open and close. Each device remembers which are open.
 for (const fold of document.querySelectorAll(".fold")) {
@@ -576,7 +444,7 @@ for (const fold of document.querySelectorAll(".fold")) {
 // My equipment: a page of the advanced level, with its list in the side panel
 
 /** Its figures and charts change with every transmission, so they are only drawn while in sight. */
-const equipmentOpen = () => $("app").classList.contains("homing");
+const equipmentOpen = () => isAt("home");
 
 function duration(seconds) {
   if (seconds < 3600) return `${Math.floor(seconds / 60)} min`;
@@ -630,18 +498,6 @@ function drawFacts() {
   ].filter(Boolean).join(" · ");
 }
 
-// A wide screen shows the panel until it is closed, and remembers that. A smaller one
-// shows it only when asked. The width matches app.css.
-// Each device remembers its panel. On a small screen they start closed.
-if (ADVANCED) {
-  const saved = localStorage.getItem("panel") ?? "none";
-  panel = PANELS.find((name) => saved.split(" ").includes(name)) ?? null;
-  drawPanels();
-  wide.onchange = () => {
-    drawPanels();
-    if (isOpen("map")) openMap();
-  };
-}
 addEventListener("keydown", (event) => {
   if (event.key !== "Escape" || event.defaultPrevented) return;
   if ($("sheet").open) return leaveSheet();
@@ -704,7 +560,7 @@ startMap();
 // by itself, and it is taken out of the address at once.
 const given = location.hash.startsWith("#code=") ? decodeURIComponent(location.hash.slice(6)) : "";
 if (given || !location.hash) history.replaceState(null, "", "/");
-followAddress();
+startPages();
 /** Never loads the page again to try: without the PC, that would leave nothing. */
 function begin() {
   api("GET", "/state", undefined, true).then(connect, (error) => {

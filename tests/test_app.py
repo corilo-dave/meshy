@@ -222,3 +222,21 @@ def test_every_part_that_a_script_names_is_there():
     there = set(re.findall(r'\bid="([\w-]+)"', index))
     there |= set(re.findall(r'\bid: "([\w-]+)"', scripts))
     assert not set(re.findall(r'\$\("([\w-]+)"\)', scripts)) - there
+
+
+def test_only_one_file_knows_where_one_is():
+    """Each part did it in its own way once, and the phone's back gesture opened old pages."""
+    own = re.compile(
+        r"history\.(push|replace)State|history\.go|onpopstate|sheetsBelow|dataset\.at\b"
+        r"|\$\(\"sheet\"\)\.(close|show)\(|toggle\(\"(on-me|on-page|map-wide)\""
+    )
+    index = (STATIC / "index.html").read_text(encoding="utf-8")
+    for name in re.findall(r'src="/static/(\w+)\.js"', index):
+        if name in ("nav", "theme"):  # the theme is there before anything else
+            continue
+        script = (STATIC / f"{name}.js").read_text(encoding="utf-8")
+        if name == "app":  # the access code goes out of the address
+            script = script.replace(
+                'if (given || !location.hash) history.replaceState(null, "", "/");', ""
+            )
+        assert not own.search(script), name

@@ -18,7 +18,7 @@ function fromService(s) {
 
 /** A page of its own, with the place on a small map (the owner's wish). Only the advanced level has this.
  *  `near` is {lat, lon, size}: where that map begins. */
-const addBulletin = (before = {}) => openSheet(before.replaces ? "Change this bulletin" : "Add a bulletin", ...bulletinForm(before, () => $("sheet").close()));
+const addBulletin = (before = {}) => openSheet(before.replaces ? "Change this bulletin" : "Add a bulletin", ...bulletinForm(before, closeSheet));
 
 /** "Where is it?": folded until it is wanted, because a bulletin needs no place. `changed` gets the
  *  place, or null. `look` gives the bulletin as it is now, for its pin (the owner's wish). */

@@ -32,7 +32,6 @@ const hiddenChats = new Set();
 let showReaches = true;
 
 const places = () => state.people.places.filter((p) => KINDS[p.type] && !hiddenKinds.has(p.type));
-const mapOpen = () => $("app").classList.contains("map-open");
 
 function me() {
   const position = state.radio.position;

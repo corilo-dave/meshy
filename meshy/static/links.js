@@ -80,7 +80,7 @@ function showMention(name) {
 
 /** Puts a name in the message box, the way other MeshCore apps show it. */
 function mention(name) {
-  if ($("sheet").open) $("sheet").close();
+  closeSheet();
   const box = $("text");
   box.value = `${box.value.trimEnd()}${box.value.trim() ? " " : ""}@[${name}] `;
   box.dispatchEvent(new Event("input"));
@@ -99,7 +99,7 @@ function showSpot(spot) {
     ...mapAppLink(spot),
     ...linkRows(`${spot.lat}, ${spot.lon}`),
     ...(ADVANCED ? [make("button", { type: "button", className: "primary", textContent: "Show on the map", onclick: () => {
-      $("sheet").close();
+      closeSheet();
       selectOnMap({ spot });
     } })] : []));
 }

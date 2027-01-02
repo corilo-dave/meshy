@@ -76,7 +76,7 @@ function drawDevices() {
     // Logging in changes the whole page. Beside the cards, drawChosen sees to that.
     if (d && Boolean(d.logged_in_at) !== box.loggedIn) box.again();
     else if (d) box.draw(d);
-    else if (!box.repeater && !box.leaving && $("sheet-body").contains(box)) $("sheet").close();
+    else if (!box.repeater && !box.leaving && $("sheet-body").contains(box)) closeSheet();
   }
   drawChosen();
 }
@@ -99,7 +99,7 @@ const isChosen = (what) => ADVANCED && roomForHome.matches && (theChosen().devic
 function chooseEquipment(what) {
   chosenThing = what;
   localStorage.setItem("equipment chosen", what);
-  $("sheet").close();
+  closeSheet();
   if (!equipmentOpen()) openPage("home");
   drawRadios();
   drawDevices();
@@ -169,10 +169,10 @@ function chooseDevice(kind) {
     make("div", {},
       choice("I have its link", "Its owner can send you one", () => {
         const link = field("The link", { required: true, placeholder: "meshcore://contact/add?…" });
-        openSheet(`Add a ${kind} from its link`, sheetForm("Add it", [link.row], () => api("POST", "/contacts", { link: link.input.value }), (result) => (result.person ? added(result.person) : $("sheet").close())));
+        openSheet(`Add a ${kind} from its link`, sheetForm("Add it", [link.row], () => api("POST", "/contacts", { link: link.input.value }), (result) => (result.person ? added(result.person) : closeSheet())));
       }),
       ...(room ? [choice("Make a room of my own", "On a second radio, which then does only that", () => {
-        $("sheet").close();
+        closeSheet();
         showGuide("ownRoom", { from: () => chooseDevice("room") });
       })] : [])));
 }
@@ -190,7 +190,7 @@ function chooseRepeater() {
   find.input.oninput = draw;
   draw();
   openSheet("Add a repeater", quiet("For a repeater that you look after. You need its admin password."), find.row, list, choice("Put up a repeater of my own", "On a second radio, which then does only that", () => {
-    $("sheet").close();
+    closeSheet();
     showGuide("ownRepeater", { from: chooseRepeater });
   }));
 }
@@ -387,7 +387,7 @@ function showDeviceSettings(key) {
   const { kind } = d;
   const draw_ = (one) => box.replaceChildren(...storedOn(one));
   const box = make("div", { className: "device-now settings-of", data: { key }, loggedIn: Boolean(d.logged_in_at), repeater: kind === "repeater", draw: draw_, again: () => showDeviceSettings(key) });
-  const leave = () => api("DELETE", `/devices/${key}/login`).then(() => $("sheet").close(), (error) => toastFailed(error));
+  const leave = () => api("DELETE", `/devices/${key}/login`).then(closeSheet, (error) => toastFailed(error));
   draw_(d);
   openSheet(`Settings of ${d.name}`, box, make("h3", { textContent: d.logged_in_at ? "Its password here" : "Log in" }), ...loginPart(d),
     make("div", {},
@@ -443,7 +443,7 @@ async function drawDeviceNow(box, d) {
   const ask = make("button", { type: "button", className: "primary", textContent: "Get readings", disabled: talking });
   ask.onclick = () => api("POST", `/devices/${d.public_key}/readings`).catch((error) => toastFailed(error));
   const open = make("button", { type: "button", className: "primary", textContent: "Open the room", onclick: () => {
-    $("sheet").close();
+    closeSheet();
     openChat(`dm-${d.public_key}`);
   } });
   const parts = [news];

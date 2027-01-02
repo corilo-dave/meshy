@@ -8,7 +8,7 @@
 [data-level=simple] #chat-title.only-heard { display: block; }
 
 #plain { grid-row: 2; grid-column: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--page); }
-.chatting #plain { display: none; }
+[data-at=chat] #plain { display: none; }
 /* The panel at the top of both screens. In pixels, because the advanced one has smaller text,
    and nothing may jump when one changes over. */
 #app .status-panel { flex: none; position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 5px 8px; min-height: 0; padding: calc(var(--top, env(safe-area-inset-top)) + 9px) 18px 9px; border: 0; background: var(--honey); }
@@ -130,8 +130,8 @@
 #my-circle section { display: grid; gap: .6rem; }
 #my-circle :is([hidden], :empty:is(div)) { display: none; }
 @media (max-width: 47.99rem) {
-  .circling :is(#plain, #list) { display: none; }
-  .circling #plain-home { display: block; grid-row: 2; grid-column: 1; min-width: 0; min-height: 0; overflow-y: auto; background: var(--page); }
+  [data-at=circle] :is(#plain, #list) { display: none; }
+  [data-at=circle] #plain-home { display: block; grid-row: 2; grid-column: 1; min-width: 0; min-height: 0; overflow-y: auto; background: var(--page); }
   #plain-home > div { padding: 1rem 1rem calc(1.5rem + env(safe-area-inset-bottom)); }
 }
 .home-card { display: grid; justify-items: start; align-content: start; min-width: 0; padding: .7rem .85rem .85rem; border-radius: var(--round-large); background: var(--sky); text-align: left; }
@@ -172,9 +172,9 @@
 
 /* The guide, where a chat would be */
 #guide { display: none; grid-row: 2; grid-column: 1; min-width: 0; min-height: 0; flex-direction: column; background: var(--page); }
-.guiding #guide { display: flex; }
-.guiding #chat { display: none; }
-@media (max-width: 47.99rem) { .guiding :is(#plain, #list) { display: none; } }
+[data-at=guide] #guide { display: flex; }
+[data-at=guide] #chat { display: none; }
+@media (max-width: 47.99rem) { [data-at=guide] :is(#plain, #list) { display: none; } }
 #guide h2 { flex: 1; min-width: 0; font-size: 1.5rem; line-height: 1.15; }
 #guide-body { flex: 1; min-height: 0; overflow-y: auto; padding: 1.1rem max(1rem, env(safe-area-inset-right)) calc(1.5rem + env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left)); }
 #guide-body > .guide { max-width: 34rem; margin: 0 auto; }
@@ -187,9 +187,9 @@
 
 /* The settings page, at both levels */
 #settings { display: none; grid-row: 2; grid-column: 1; min-width: 0; min-height: 0; flex-direction: column; background: var(--page); }
-.setting #settings { display: flex; }
-.setting #chat { display: none; }
-@media (max-width: 47.99rem) { .setting :is(#plain, #list) { display: none; } }
+[data-at=settings] #settings { display: flex; }
+[data-at=settings] #chat { display: none; }
+@media (max-width: 47.99rem) { [data-at=settings] :is(#plain, #list) { display: none; } }
 #settings h2 { flex: 1; font-size: 1.5rem; line-height: 1.15; }
 #settings-body { flex: 1; min-height: 0; overflow-y: auto; padding: 1.1rem max(1rem, env(safe-area-inset-right)) calc(1.5rem + env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left)); }
 #settings-body > div { display: grid; gap: 1.5rem; max-width: 34rem; margin: 0 auto; }
@@ -325,16 +325,16 @@
 /* Last, so that it wins over the rules above */
 @media (min-width: 48rem) {
   [data-level=simple] #app { grid-template-columns: var(--list) minmax(0, 1fr); }
-  :is(.chatting, .guiding) #plain { display: flex; }
+  :is([data-at=chat], [data-at=guide]) #plain { display: flex; }
   #guide, #settings { grid-column: 2; }
   /* The main area holds the home page, a chat or the guide. */
-  #app:not(.chatting) #chat { display: none; }
-  #app:not(.chatting, .guiding, .setting, .homing, .reading, .map-wide) #plain-home { display: grid; grid-row: 2; grid-column: 2; align-content: start; min-height: 0; overflow-y: auto; }
+  #app:not([data-at=chat]) #chat { display: none; }
+  #app:not([data-at=chat], [data-at=guide], [data-at=settings], [data-at=home], [data-at=bulletin], .map-wide) #plain-home { display: grid; grid-row: 2; grid-column: 2; align-content: start; min-height: 0; overflow-y: auto; }
   #plain-home > div { display: grid; gap: 1.6rem; width: 100%; max-width: 60rem; margin: 0 auto; padding: 1.5rem 1.5rem 2rem; container-type: inline-size; }
   #plain-home > header { padding-left: 1.25rem; }
   #leave-circle { display: none; }
   #app .top-card.me-row { box-shadow: none; }
-  :is(.on-me .top-card.me-row, .homing:not(.on-me) .top-card.equipment-card, [data-level=advanced] .circling:not(.on-me) .top-card.circle-card) { border-color: var(--accent); background: var(--raised); }
+  :is(.on-me .top-card.me-row, [data-at=home]:not(.on-me) .top-card.equipment-card, [data-level=advanced] [data-at=circle]:not(.on-me) .top-card.circle-card) { border-color: var(--accent); background: var(--raised); }
   #guide-body { padding-top: 1.8rem; }
   #plain { border-right: 1px solid var(--line); }
 }

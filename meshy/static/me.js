@@ -56,18 +56,10 @@ function asRead(radioName, text) {
 
 const ME_TABS = { me: "Me", code: "My code" };
 
-/** While its page is open, Me is the one that is chosen in the list, and no chat is (app.css). */
-function markMe() {
-  const titles = [$("sheet-title").textContent, ...sheetsBelow.map((page) => page.title)];
-  $("app").classList.toggle("on-page", $("sheet").open);
-  $("app").classList.toggle("on-me", $("sheet").open && titles.some((title) => Object.values(ME_TABS).includes(title)));
-}
-
 /** From the list, as one chooses a chat: whatever page was open makes way. */
 function chooseMe() {
   showMe();
-  sheetsBelow = [];
-  sheetButtons();
+  forgetBelow();
 }
 
 /** Who I am, and how to reach me. */
@@ -190,7 +182,7 @@ function showShareMe() {
   const form = sheetForm("Send it", [make("label", {}, "With whom?", to), note, make("div", {}, quiet("They will see a card, or in other apps:"), text)],
     () => api("POST", `/conversations/${encodeURIComponent(to.value)}/messages`, { client_id: clientId, text: text.textContent }),
     () => {
-      $("sheet").close();
+      closeSheet();
       openChat(to.value);
     });
   to.onchange = draw;

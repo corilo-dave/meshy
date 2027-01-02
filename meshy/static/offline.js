@@ -106,7 +106,7 @@ function goOffline() {
   offline = true;
   offlineCopy = copy;
   sessionStorage.setItem("offline", "yes");
-  if ($("sheet").open) $("sheet").close();
+  closeSheet();
   ({ state, emergency } = copy);
   ({ groups: circles, mine: myNodes, asks } = copy.circles);
   services = [];
@@ -115,7 +115,7 @@ function goOffline() {
   $("login").hidden = true;
   $("app").hidden = false;
   $("banner").hidden = true;
-  if (!["", "#circle", "#guide"].includes(location.hash) && !chatBy(decodeURIComponent(location.hash.slice(1)))) backToList();
+  if (!["", "circle", "guide"].includes(where.page) && !(isAt("chat") && chatBy(where.id))) goHome();
   drawOffline();
   drawRadio();
   drawAlarm();

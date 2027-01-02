@@ -45,7 +45,7 @@ function placeFields() {
 
 const WHY_PLACE = "When phones are down, neighbours are the ones who can help. Name your neighbourhood, not your address.";
 
-function showPlace(done = () => $("sheet").close()) {
+function showPlace(done = closeSheet) {
   const { hood, city, towns: found, save } = placeFields();
   openSheet("Your neighbourhood", say(WHY_PLACE), sheetForm("Save", [hood.row, city.row, found, quiet("It goes along when you say hello, and with a message when you choose it under Place. It is the same for everyone at home.")], save, () => {
     toast("Saved.");
@@ -105,7 +105,7 @@ const HELLO_STEP = {
       make("p", {}, bold(MESHY_CHANNEL), " is an open channel for people who use Meshy. Say hello there, ask something, and see who else is around. We recommend it."),
       make("p", { className: "warning", textContent: "Anyone nearby can read it. So never give your address there." }),
       ...(placeInWords() ? [] : [other("Add my neighbourhood first", () => showPlace(() => {
-        $("sheet").close();
+        closeSheet();
         drawGuide();
       }))]),
       note.row, make("div", {}, quiet("They will read:"), seen),

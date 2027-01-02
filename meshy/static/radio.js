@@ -60,7 +60,7 @@ function radioChoices(radio) {
   return [
     ...radioStored(radio).map(([key, title, value]) => choice(title, value, () => changeRadio(radio, key))),
     choice("Backup", "Save it to a file, or restore one", () => {
-      $("sheet").close();
+      closeSheet();
       showGuide("backup", { radio, from: () => showRadioSettings(radio) });
     }),
   ];
@@ -85,17 +85,16 @@ async function showRadioSettings(radio = activeRadio()) {
 
 async function changeRadio(radio, what) {
   const [usual] = await Promise.all([what === "region" ? regionsHere() : [], loadRegions()]);
-  const fromMe = sheetsBelow.some((page) => page.title === ME_TABS.me) || $("sheet-title").textContent === ME_TABS.me;
+  const fromMe = sheetsInclude(ME_TABS.me);
   const done = (words) => async () => {
     toast(words);
-    const below = sheetsBelow.find((page) => page.title === SETTINGS_OF(radio));
-    if (isActive(radio) && below) { // one step back, to the settings with what is new
+    if (isActive(radio) && sheetsInclude(SETTINGS_OF(radio))) { // one step back, to the settings with what is new
       await reload().catch(() => {});
-      below.title = SETTINGS_OF(activeRadio()); // it may have another name now
+      renameBelow(SETTINGS_OF(radio), SETTINGS_OF(activeRadio())); // it may have another name now
       return showRadioSettings();
     }
     if (fromMe) return reload().then(() => showMe());
-    if (isActive(radio)) $("sheet").close();
+    if (isActive(radio)) closeSheet();
     else visitRadio(radio); // there may be more to set
   };
   const save = (path, body) => () => api("PUT", `/radios/${radio.id}/${path}`, body());
@@ -146,7 +145,7 @@ async function changeRadio(radio, what) {
       form,
       ...(doubt ? [doing(other("It is right as it is"), async () => {
         await api("POST", "/radio/region/keep");
-        $("sheet").close();
+        closeSheet();
       })] : []));
     return draw();
   }
@@ -212,7 +211,7 @@ function showRadios() {
   openSheet(state.radios.length > 1 ? "Your radios" : "Your radio", make("div", { className: "radio-cards" }, ...radioCards()),
     ...(state.radios.length > 1 ? [quiet("You see the messages, people and groups of the active one.")] : []),
     make("button", { type: "button", className: "secondary", textContent: "Add a radio", onclick: () => {
-      $("sheet").close();
+      closeSheet();
       showGuide("radio", { from: showRadios });
     } }));
 }
@@ -333,7 +332,7 @@ function removeRadio(r) {
     list("Your own name, your neighbourhood, the access code and your settings", ...(state.radios.length > 1 ? ["Your other radios, with all that is theirs"] : [])),
     make("p", { className: "warning", textContent: "This is for everyone at home, and can’t be undone. If you connect the radio again, its contacts and groups come back, but not the messages." }),
     other("Save a backup first", () => {
-      $("sheet").close();
+      closeSheet();
       showGuide("backup", { radio: r, from: () => removeRadio(state.radios.find((one) => one.id === r.id)) });
     }),
     quiet("A backup keeps its key, contacts, groups, photos and the names you gave people, but no messages."),
@@ -350,7 +349,6 @@ function removeRadio(r) {
       toast(`${radioName(r)} is removed.`);
       await reload();
       showRadios();
-      sheetsBelow = [];
-      sheetButtons();
+      forgetBelow();
     }));
 }

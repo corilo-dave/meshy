@@ -88,7 +88,6 @@ function chartParts() {
 /** Called when a page opens or closes, and when something in it is new. */
 function drawSides() {
   if (!ADVANCED || !state || !emergency) return;
-  const on = (name) => $("app").classList.contains(name);
   const fill = (id, open, parts) => {
     const box = $(id);
     if (!open) return box.replaceChildren();
@@ -97,5 +96,5 @@ function drawSides() {
     refocus(box, focused);
   };
   const beside = roomForHome.matches;
-  fill("side-circle", beside && on("circling") && !on("on-me"), () => [make("h3", { textContent: "Who responded" }), ...(myNodes.length ? chartParts() : [quiet("Once somebody is in your circle, you see here who answered.")])]);
+  fill("side-circle", beside && isAt("circle") && !sheetsInclude(...Object.values(ME_TABS)), () => [make("h3", { textContent: "Who responded" }), ...(myNodes.length ? chartParts() : [quiet("Once somebody is in your circle, you see here who answered.")])]);
 }

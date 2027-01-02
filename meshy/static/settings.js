@@ -6,14 +6,14 @@
  *  was. Drafts are saved. */
 function changeView(key, value) {
   localStorage.setItem(key, value);
-  // These pages are only there at one level.
-  if (key === "level" && ["#home", "#map"].includes(location.hash)) history.replaceState(null, "", "/");
+  // This page is only there at one level.
+  if (key === "level" && isAt("home")) changeEntry({}, "/");
   location.reload();
 }
 
 /** Everything that is set once, for everyone at home. */
 function drawSettings() {
-  if (!$("app").classList.contains("setting") || !state || !emergency) return;
+  if (!isAt("settings") || !state || !emergency) return;
   if ($("settings-body").contains(document.activeElement) && document.activeElement.tagName === "SELECT") return;
   const { radio } = state;
   const none = noRadio();
