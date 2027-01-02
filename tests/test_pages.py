@@ -1103,6 +1103,7 @@ def test_the_radio_is_first_in_the_settings(screen, size):
         one.button(re.compile("^New contacts"), "#sheet-body").click()
         expect(page.locator("#sheet-body")).to_contain_text("you choose whom to add")
         page.go_back()
+        expect(page.locator("#sheet-title")).to_have_text("Settings of Demo radio")
         page.go_back()
         expect(page.locator("#settings-body")).to_be_visible()
 
