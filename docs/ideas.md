@@ -32,6 +32,17 @@ their network.
 
 ## Phones
 
+- **Everything on one Raspberry Pi**, without a radio of its own: a LoRa board on the Pi, MeshCore on the Pi,
+  and Meshy beside it (the owner, 2 January 2027).
+    - Agent: openHop (github.com/openhop-dev, MIT, formerly pyMC) runs MeshCore on a Pi with an SX1262 board. It
+      repeats, and it can also be a companion over the network, in the same protocol that Meshy speaks over USB.
+      Read in its source, not tried: it knows the commands that Meshy uses, except taking over another key (a
+      backup would not restore into it), and it reports no battery.
+    - Agent: what Meshy needs is a third way to connect, over the network. The library has it. openHop can run
+      without a radio, so it can be tried before anybody buys a board.
+    - Agent: the board has to be SPI and for 915 MHz, with a stable clock (TCXO) for the narrow setting. The
+      radio then has no battery, and no phone can use it when the Pi is off. So it does not replace a radio with
+      a battery in an emergency.
 - **An app for phones**, whose alarm works on a locked phone, and away from home. What is known is in
   spec.md, under “Later: an app for phones”.
 
