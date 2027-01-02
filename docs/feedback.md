@@ -57,6 +57,9 @@ The owner’s feedback reaches the coding agent here, and the agent answers here
 14. In the side panel, *Bulletins* and *Sensors* looked out of place.
     - **Status:** done
     - **Reply:** They were empty, and an empty row had a look of its own. Now it looks and opens like the others, and says “none yet” where the number is.
+15. What one holds for a while, because it removes something, should look rounder and like a button, and say “Press and hold to” and what it does.
+    - **Status:** done
+    - **Reply:** In both screens, with a red edge, and what it means below the button.
 
 ## 1 January 2027: the first setup on a real Raspberry Pi
 

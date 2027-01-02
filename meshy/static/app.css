@@ -622,11 +622,12 @@ dialog h2 { flex: 1; font-size: 1.4rem; overflow-wrap: anywhere; }
 .choice:last-child { border-bottom: 0; }
 /* Filled from left to right for as long as it is held: HOLD_FOR in base.js. This is how one sees
    how far it is, so it also moves where less motion is wanted. */
-.hold { position: relative; isolation: isolate; overflow: hidden; margin-top: .7rem; padding: .7rem 1rem; border: 1.5px solid var(--edge) !important; border-radius: var(--round); touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+/* What cannot happen by accident (holdChoice in base.js): round and like a button, at both levels (the owner's wish) */
+.hold-box { display: grid; gap: .4rem; margin-top: .7rem; }
+.hold { position: relative; isolation: isolate; overflow: hidden; width: 100%; min-height: 3.25rem; padding: .6rem 1.4rem; border: 2px solid var(--bad); border-radius: 1.75rem; background: var(--panel); color: var(--ink); font: 700 1.0625rem/1.25 var(--label); text-align: center; overflow-wrap: anywhere; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .hold::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--held); transform: scaleX(0); transform-origin: left; transition: transform .25s ease-out; }
 .hold.holding::before { transform: none; transition: transform 3s linear; }
-.hold.holding { border-color: var(--rose) !important; }
-.hold.holding small { color: var(--ink); }
+.hold-box small { padding: 0 .6rem; color: var(--quiet); font-size: .875rem; text-align: center; overflow-wrap: anywhere; }
 .read-by { display: grid; gap: .4rem; margin-top: .3rem; }
 .read-by .key { padding: .5rem .8rem; font-size: .9375rem; line-height: 1.45; }
 .points { display: grid; gap: .3rem; padding-left: 1.2rem; list-style: disc; }

@@ -65,7 +65,7 @@ function showCard(person) {
   openSheet(`${person.name} is added`, ...parts);
 }
 
-const removeContact = (c) => holdChoice("Remove from contacts", "Your messages stay. You can’t write to each other until you add them again.", async () => {
+const removeContact = (c) => holdChoice(`remove ${c.title}`, "Your messages stay. You can’t write to each other until you add them again.", async () => {
   await api("DELETE", `/contacts/${c.public_key}`);
   closeSheet();
   toast(`${c.title} is removed.`);
@@ -73,7 +73,7 @@ const removeContact = (c) => holdChoice("Remove from contacts", "Your messages s
 });
 
 /** A room or a sensor, from its own page. Afterwards one is back in the list of them. */
-const removeDevice = (d) => holdChoice(`Remove this ${d.kind}`, "Your radio and Meshy forget it, with its password. Its messages stay here, and you can add it again.", async () => {
+const removeDevice = (d) => holdChoice(`remove this ${d.kind}`, "Your radio and Meshy forget it, with its password. Its messages stay here, and you can add it again.", async () => {
   const box = $("sheet-body").querySelector(".device-now");
   box.leaving = true; // or else its page closes as soon as the radio has forgotten it
   try {

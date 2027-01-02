@@ -373,7 +373,7 @@ function removeRadio(r) {
       showGuide("backup", { radio: r, from: () => removeRadio(state.radios.find((one) => one.id === r.id)) });
     }),
     quiet("A backup keeps its key, contacts, groups, photos and the names you gave people, but no messages."),
-    holdChoice("Remove this radio", !r.now ? `${radioName(next)} stays active.` : next ? `${radioName(next)} becomes the active radio.` : "Then Meshy has no radio, until you connect one.", async () => {
+    holdChoice("remove this radio", !r.now ? `${radioName(next)} stays active.` : next ? `${radioName(next)} becomes the active radio.` : "Then Meshy has no radio, until you connect one.", async () => {
       sessionStorage.setItem("say", `${radioName(r)} is removed.`);
       try {
         await api("DELETE", `/radios/${r.id}`);

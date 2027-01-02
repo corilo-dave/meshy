@@ -761,7 +761,7 @@ def test_adding_and_removing_several_people(screen, size):
     assert "Alice" not in "".join(people.all_inner_texts())
     people.nth(0).click()
     people.nth(1).click()
-    hold = one.button(re.compile("^Hold to remove 2"), "#sheet-body")
+    hold = one.button(re.compile("^Press and hold to remove 2 contacts"), "#sheet-body")
     hold.scroll_into_view_if_needed()
     box = hold.bounding_box()
     page.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)

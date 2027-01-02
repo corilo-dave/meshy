@@ -484,7 +484,7 @@ Build order: (1) reports by hand (built); (2) summaries, and weather from a sens
 
 ### Rooms and sensors
 
-**Hold to remove** (`holdChoice` in `base.js`; the owner’s idea, 31 December 2026). Removing a room, a sensor or a contact on its page has no second page that asks. The button fills with colour while it is held for 3 seconds, and then it is done. A short press says how it works. The space bar and Enter can be held too. After a room or sensor, one is back in the list of them.
+**Hold to remove** (`holdChoice` in `base.js`; the owner’s idea, 31 December 2026). Removing a room, a sensor or a contact on its page has no second page that asks. It is a round button that says “Press and hold to remove Ann”, with what that means below it (the owner’s wish, 2 January 2027; before, it looked like a row of a list). It fills with colour while it is held for 3 seconds, and then it is done. A short press says how it works. The space bar and Enter can be held too. After a room or sensor, one is back in the list of them.
 
 Added 30 December 2026, for the advanced level only (`devices.py`, `devices.js`). Never show them at the simple level, or count them there.
 

@@ -30,7 +30,7 @@ function drawManaged() {
   if (!managing?.list.isConnected) return;
   drawFound();
   const { kind, list } = managing;
-  if (list.querySelector(".hold")) return;
+  if (list.querySelector(".hold-box")) return;
   const rows = { people: state.people.contacts.map(personToManage), groups: privateGroups().map(chatToManage), channels: state.conversations.filter((c) => c.active && isOpenChannel(c)).map(chatToManage) }[kind];
   list.replaceChildren(...(kind === "people" && canRemove().length > 1 ? [make("li", {}, other("Remove several", removeSeveral))] : []), ...(rows.length ? rows : [make("li", {}, quiet("None yet."))]));
 }
@@ -40,14 +40,14 @@ function managedRow({ face, name, about, card }, verb, consequence, action, ...t
   const row = make("li");
   const remove = make("button", { type: "button", className: "plain", textContent: verb, ariaLabel: `${verb} ${name}` });
   remove.onclick = () => {
-    const open = row.querySelector(".hold");
+    const open = row.querySelector(".hold-box");
     if (open) {
       open.remove();
       return drawManaged();
     }
-    row.append(holdChoice(`Hold to ${verb.toLowerCase()} ${name}`, consequence, async () => {
+    row.append(holdChoice(`${verb.toLowerCase()} ${name}`, consequence, async () => {
       await action();
-      row.querySelector(".hold").remove();
+      row.querySelector(".hold-box").remove();
       await reload().catch(() => {});
       drawManaged();
       toast(verb === "Leave" ? `You left ${name}.` : `${name} is removed.`);
@@ -147,7 +147,7 @@ function removeSeveral() {
   const people = canRemove();
   const kept = state.people.contacts.length - people.length;
   pickSeveral("Remove several", kept ? [quiet(`${kept} of your people ${kept === 1 ? "is" : "are"} not on this list, because you have a chat or they are in your circle.`)] : [], people, heardWords,
-    (keys) => holdChoice(`Hold to remove ${keys.length}`, "You can’t write to each other until you add them again.", async () => severalDone(await api("POST", "/contacts/remove", { public_keys: keys }), "removed")));
+    (keys) => holdChoice(`remove ${countWords(keys.length, "contact", "contacts")}`, "You can’t write to each other until you add them again.", async () => severalDone(await api("POST", "/contacts/remove", { public_keys: keys }), "removed")));
 }
 
 /** Something more that one can open: a bar with an arrow, which looks like it can be pressed. */

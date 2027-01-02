@@ -145,13 +145,14 @@ function choice(title, about, onclick) {
 
 const HOLD_FOR = 3000; // as long as the colour takes to fill it (app.css)
 
-/** Like choice(), for what should not happen by accident: it fills with colour while it is held,
+/** A button for what should not happen by accident. It says “Press and hold to …” and then `what`, such as
+ *  “remove Ann”, and below it `about` has what that means (the owner’s wish). It fills with colour while it is held,
  *  and acts once it is full. Letting go stops it, and a short press says how it works. The space
  *  bar or Enter can be held as well. It takes the place of a page that asks "Are you sure?". */
-function holdChoice(title, about, action) {
+function holdChoice(what, about, action) {
   const words = make("small", { textContent: about });
   words.setAttribute("role", "status");
-  const button = make("button", { type: "button", className: "choice hold" }, title, words);
+  const button = make("button", { type: "button", className: "hold", textContent: `Press and hold to ${what}` });
   let timer = 0;
   const stop = () => {
     if (!timer) return;
@@ -162,7 +163,7 @@ function holdChoice(title, about, action) {
   };
   const start = () => {
     if (timer || button.disabled) return;
-    button.style.minHeight = `${button.offsetHeight}px`; // it must not shrink below the finger
+    words.style.minHeight = `${words.offsetHeight}px`; // or the page moves, and the button with it from under the finger
     button.classList.add("holding");
     words.textContent = "Keep holding…";
     timer = setTimeout(async () => {
@@ -191,7 +192,7 @@ function holdChoice(title, about, action) {
     start();
   };
   button.onkeyup = stop;
-  return button;
+  return make("div", { className: "hold-box" }, button, words);
 }
 
 /** While the computer or the radio works on it, the button says so, and after some seconds that it can
