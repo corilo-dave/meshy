@@ -320,20 +320,34 @@ function act(label, action) {
   return button;
 }
 
+const toastFailed = (error) => toast(error.message, null, null, "failed");
+
+/** A short message below the title bar. What went wrong looks different from good news, and stays longer.
+ *  In Basic it is a small card with a sign. In Advanced it is a readout: the time, a pulse that runs
+ *  along it once, and a line that says how long it stays (the owner's wish). Those are only to look
+ *  at: a screen reader gets the words alone. */
 let toastTimer = 0;
-function toast(text, label, action) {
+function toast(text, label, action, kind = text.startsWith("Saved") ? "saved" : "news") {
   clearTimeout(toastTimer);
   const box = $("toast");
-  const saved = text.startsWith("Saved"); // with a tick, because nobody pressed a button for it
-  box.classList.toggle("saved", saved);
+  const stay = label ? 10000 : kind === "failed" ? 8000 : 4000;
   box.hidden = true; // so that a second one is seen to come
-  box.replaceChildren(...(saved ? [lineIcon("M5 12.5l4.5 4.5L19 7")] : []), make("span", { textContent: text }));
+  box.className = kind;
+  box.style.setProperty("--stay", `${stay}ms`);
+  const sign = kind === "saved" ? lineIcon("M5 12.5l4.5 4.5L19 7") : kind === "failed" ? lineIcon(ADVANCED ? "M12 4l9 16H3zM12 10v4.5M12 17.3v.01" : "M12 6v7.5M12 18v.01") : ADVANCED ? lineIcon(MAST) : draw("svg", { viewBox: "0 0 132 100", class: "bird", "aria-hidden": "true" }, draw("use", { href: "#pigeon" }));
+  const shown_ = (className, ...content) => make("i", { className, ariaHidden: "true" }, ...content);
+  box.replaceChildren(shown_("toast-sign", sign), make("span", { textContent: text }));
   if (label) {
     const button = make("button", { type: "button", className: "plain", textContent: label });
-    button.onclick = () => action().catch((error) => toast(error.message));
+    button.onclick = () => action().catch(toastFailed);
     box.append(button);
   }
+  if (ADVANCED) box.append(shown_("toast-time", new Date().toLocaleTimeString("sv")), shown_("toast-stay"), // as 22:41:07
+    draw("svg", { class: "toast-pulse", viewBox: "0 0 200 40", preserveAspectRatio: "none", "aria-hidden": "true" }, draw("path", { pathLength: 100, d: "M0 38H34l3-6 3 6h6l5-34 5 34h3l3-14 3 14h40l3-6 3 6h6l5-34 5 34h3l3-14 3 14H200" })));
   void box.offsetWidth;
   box.hidden = false;
-  toastTimer = setTimeout(() => (box.hidden = true), label ? 10000 : 4000);
+  toastTimer = setTimeout(() => {
+    box.classList.add("leaving");
+    toastTimer = setTimeout(() => (box.hidden = true), 200); // as long as it takes to fade (app.css)
+  }, stay);
 }

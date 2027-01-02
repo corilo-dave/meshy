@@ -94,9 +94,9 @@ function drawSigns() {
   if (!box) return;
   const { set, labels, pins, sets, words, all_pins: every } = state.signs;
   const focused = focusedIn(box);
-  const save = (change) => saveSigns({ set: "own", labels, pins, ...change }).catch((error) => toast(error.message));
+  const save = (change) => saveSigns({ set: "own", labels, pins, ...change }).catch((error) => toastFailed(error));
   const choose = (key) => {
-    if (key !== "own") saveSigns({ set: key, ...sets[key] }).catch((error) => toast(error.message));
+    if (key !== "own") saveSigns({ set: key, ...sets[key] }).catch((error) => toastFailed(error));
   };
   const list = (title, about, options, chosen, name, fixed = []) => make("section", {}, make("h3", { textContent: `${title} (${chosen.length})` }), quiet(about),
     make("ul", {}, ...options.map((key) => {

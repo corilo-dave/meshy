@@ -52,6 +52,7 @@ function markMe() {
   const before = $("app").classList.contains("on-me");
   const on = $("sheet").open && titles.some((title) => Object.values(ME_TABS).includes(title));
   $("app").classList.toggle("on-me", on);
+  if (on !== before) $("app").classList.remove("side-chats");
   if (on !== before) drawSides();
 }
 
@@ -112,7 +113,7 @@ function aboutMe() {
       fitText();
       toast("Saved.");
     } catch (error) {
-      toast(error.message);
+      toastFailed(error);
     }
   }));
   for (const { input } of [name, hood, city]) input.onchange = keep;

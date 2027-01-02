@@ -256,7 +256,7 @@ function invitedRow(c, p) {
       await api("PUT", path, { marked: tick.checked });
     } catch (error) {
       tick.checked = !tick.checked;
-      toast(error.message);
+      toastFailed(error);
     } finally {
       tick.disabled = false;
     }
@@ -385,7 +385,7 @@ function openInvites() {
     make("small", { textContent: `${invite.kind === "private" ? "A private group" : "An open channel, which strangers can read"} · ${ago(invite.at)}` }),
     make("div", { className: "report-actions" },
       doing(make("button", { type: "button", className: "primary", textContent: "Join" }), () => acceptInvite(invite.message)),
-      make("button", { type: "button", className: "secondary", textContent: "Not now", onclick: () => api("POST", `/messages/${invite.message}/decline`).then(() => toast("It stays in the chat, if you change your mind."), (error) => toast(error.message)) }))));
+      make("button", { type: "button", className: "secondary", textContent: "Not now", onclick: () => api("POST", `/messages/${invite.message}/decline`).then(() => toast("It stays in the chat, if you change your mind."), (error) => toastFailed(error)) }))));
 }
 
 function drawInvites() {

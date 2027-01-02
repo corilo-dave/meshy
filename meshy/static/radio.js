@@ -159,7 +159,7 @@ const lookAround = (on) => {
   else sessionStorage.removeItem("tour");
   return api("PUT", "/look-around", { marked: on });
 };
-const lookChoice = () => choice("Try it with pretend people", "Three short steps, and then look around. Nothing is sent, and you can leave at any time", () => lookAround(true).catch((error) => toast(error.message)));
+const lookChoice = () => choice("Try it with pretend people", "Three short steps, and then look around. Nothing is sent, and you can leave at any time", () => lookAround(true).catch((error) => toastFailed(error)));
 
 function showRadios() {
   openSheet(state.radios.length > 1 ? "Your radios" : "Your radio", make("div", { className: "radio-cards" }, ...radioCards()),
@@ -190,7 +190,7 @@ function swatches(r) {
       drawRadios();
       redrawCards();
     } catch (error) {
-      toast(error.message);
+      toastFailed(error);
     }
   };
   return make("div", { className: "swatches", role: "group", ariaLabel: `Colour of ${radioName(r)}` }, ...Object.entries(RADIO_COLOURS).map(([colour, words]) => make("button", { type: "button", title: words, ariaLabel: words, ariaPressed: String(colour === r.colour), data: { colour }, onclick: pick(colour) })));
@@ -260,7 +260,7 @@ async function announceRadio() {
     toast("Your radio’s name is on its way, so others can add you.");
     await reload();
   } catch (error) {
-    toast(error.message);
+    toastFailed(error);
   }
   $("announce").disabled = false;
 }

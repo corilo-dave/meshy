@@ -73,7 +73,7 @@ function retryButton(message, several = false) {
   const button = make("button", { type: "button", className: "secondary", textContent: several ? `Send it to ${message.to} again` : "Send it again", data: { focus: `retry ${message.id}` } });
   button.onclick = async () => {
     button.disabled = true;
-    await api("POST", `/messages/${message.id}/retry`).catch((error) => toast(error.message));
+    await api("POST", `/messages/${message.id}/retry`).catch((error) => toastFailed(error));
     refreshHome(0);
   };
   return button;
@@ -124,7 +124,7 @@ function practicePeriod() {
       emergency = await api("PUT", "/emergency", { days: Number(period.value) });
     } catch (error) {
       period.value = emergency.practice.days;
-      toast(error.message);
+      toastFailed(error);
     }
     drawHome();
   };
@@ -165,7 +165,7 @@ async function showInstall() {
   try {
     code = (await api("GET", "/card")).access_code;
   } catch (error) {
-    return toast(error.message);
+    return toastFailed(error);
   }
   const steps = isApple
     ? ["Tap the Share button: a square with an arrow pointing up. If you don’t see it, tap ••• first.", "Scroll down and tap Add to Home Screen.", "Tap Add."]

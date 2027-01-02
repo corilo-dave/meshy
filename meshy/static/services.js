@@ -240,7 +240,7 @@ function reportButton(s, words, className, action, done) {
       await action();
       if (done) toast(done);
     } catch (error) {
-      toast(error.message);
+      toastFailed(error);
       button.disabled = false;
     }
     refreshServices(0);
@@ -276,7 +276,7 @@ async function showGot(s, chat) {
       $("sheet").close();
     }, "Your answer is on its way."));
   } catch (error) {
-    toast(error.message);
+    toastFailed(error);
   }
 }
 
@@ -328,7 +328,7 @@ function removedPart(row) {
   // One that others may not have heard of yet stays: it is still on their screens.
   const ids = removed_.filter((s) => !s.removal).map((s) => s.id);
   const put = (cleared) => api("PUT", "/services/cleared", { ids, cleared }).then(() => refreshServices(0));
-  const clear = make("button", { type: "button", className: "plain", textContent: "Clear all", title: "Take them off this list for good", data: { focus: "clear removed" }, onclick: () => put(true).then(() => toast(`${countWords(ids.length, "bulletin", "bulletins")} cleared.`, "Undo", () => put(false)), (error) => toast(error.message)) });
+  const clear = make("button", { type: "button", className: "plain", textContent: "Clear all", title: "Take them off this list for good", data: { focus: "clear removed" }, onclick: () => put(true).then(() => toast(`${countWords(ids.length, "bulletin", "bulletins")} cleared.`, "Undo", () => put(false)), (error) => toastFailed(error)) });
   return [make("li", { className: "show-removed" }, show, ...(on && ids.length ? [clear] : [])), ...rows];
 }
 
@@ -524,7 +524,7 @@ function automaticRow(job) {
   const stop = make("button", { type: "button", className: "secondary", textContent: "Stop", ariaLabel: `Stop sharing from ${job.sensor}`, data: { focus: `stop ${job.id}` } });
   stop.onclick = async () => {
     stop.disabled = true;
-    await api("DELETE", `/automatic/${job.id}`).catch((error) => toast(error.message));
+    await api("DELETE", `/automatic/${job.id}`).catch((error) => toastFailed(error));
     refreshServices(0);
   };
   const news = job.problem ? `Last time: ${job.problem}` : `Next about ${when(job.next_at)}`;

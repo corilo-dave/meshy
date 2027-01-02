@@ -65,7 +65,7 @@ The owner’s points, summed up by the coding agent.
     - **Reply:** As asked, with the chart beside *My circle*. *All chats* leads back to the list. A phone has no room beside the page, so it keeps the tabs.
 14. The end of holding the pigeon is jarring: it flutters, jumps and changes.
     - **Status:** done
-    - **Reply:** It is still before the headset changes, keeps the new look while the page starts again, and the yellow disc then goes on the other side.
+    - **Reply:** It is still before the headset changes, keeps the new look while the page starts again, and the yellow disc then goes on the other side. Going back had stopped shrinking the disc right after one got there; now both ways mirror each other, and the headset changes when the disc is full, or gone.
 
 15. *Not repeating* on the heading only while that part is folded, and the same small label on the card, in place of the large orange one. A card shows its page on the right, the gear has the settings that are stored on the radio, and the same for the cards of radios: the active one is chosen at first, or whatever was chosen last.
     - **Status:** done
@@ -74,6 +74,14 @@ The owner’s points, summed up by the coding agent.
 16. The gear slightly lighter. Settings are one step deeper than the page: the page shows them with a button to edit, and the settings page has an arrow back. The same for radios, repeaters, rooms and sensors. And the switch for repeating to the right of the photo.
     - **Status:** done
     - **Reply:** As asked, for all four. After saving one setting you are back in the list of them. Frequency and power moved from the figures of a radio to its settings, so that nothing is there twice.
+
+17. The short messages more refined in *Basic*, and creatively advanced in *Advanced*.
+    - **Status:** done
+    - **Reply:** In *Basic* a soft card with a sign: a tick, the pigeon, or an orange mark. In *Advanced* a readout of an instrument: the time, a radio pulse that runs through it once, and a line that drains while it stays. What failed looked like good news before; now it is orange and stays for eight seconds.
+
+18. *All chats* should stand out more, like a button: it changes the side panel as the cards do, but not the page.
+    - **Status:** done
+    - **Reply:** A button as wide as the three cards. Before, it also closed the page; now the page stays, and pressing its card brings its panel back.
 
 ## 1 January 2027: a short film for the Help page
 

@@ -36,7 +36,7 @@ function deviceCard(d) {
   const status = d.facts?.status;
   const quietNow = looksAfter && !d.doing && !d.problem && !d.news;
   const words = quietNow ? (status ? `Checked ${daysAgo(status.at).split(",")[0]}` : "Not checked yet") : d.latest.length ? d.latest.slice(0, 3).map(readingWords).join(" · ") : deviceWords(d);
-  const check = make("button", { type: "button", className: "icon check-on", title: "Check on it", ariaLabel: `Check on ${d.name}`, disabled: Boolean(d.doing), data: { focus: `check ${d.public_key}` }, onclick: () => manage(d, "status").catch((error) => toast(error.message)) }, lineIcon(AGAIN));
+  const check = make("button", { type: "button", className: "icon check-on", title: "Check on it", ariaLabel: `Check on ${d.name}`, disabled: Boolean(d.doing), data: { focus: `check ${d.public_key}` }, onclick: () => manage(d, "status").catch((error) => toastFailed(error)) }, lineIcon(AGAIN));
   const show = () => showDevice(d.public_key);
   return make("li", { className: `device-card${isChosen(d.public_key) ? " chosen" : ""}`, onclick: (event) => event.target.closest("button") || show() },
     d.kind === "repeater" ? avatar(d.public_key, d.name) : make("span", { className: "avatar", title: DEVICE_FACES[d.kind][0] }, lineIcon(DEVICE_FACES[d.kind][1])),
@@ -207,7 +207,7 @@ function repeatPanel(d) {
   const input = make("input", { type: "checkbox", role: "switch", checked: now_ === "on", disabled: Boolean(d.doing), ariaLabel: "Pass messages on", data: { focus: "repeating" } });
   input.onchange = () => {
     manage(d, "repeat", input.checked ? "on" : "off").catch((error) => {
-      toast(error.message);
+      toastFailed(error);
       input.checked = !input.checked;
     });
   };
@@ -235,7 +235,7 @@ function hearsPart(d) {
       ...(messages ? [make("small", {}, bold(countWords(messages, "message", "messages")), " came to you this way in a week")] : []),
       make("small", { textContent: [`Heard ${ago(at)}`, far].filter(Boolean).join(" · ") }));
   };
-  const ask = other(d.doing === "neighbours" ? "Asking it…" : neighbours ? "Ask again" : "Ask it", () => manage(d, "neighbours").catch((error) => toast(error.message)));
+  const ask = other(d.doing === "neighbours" ? "Asking it…" : neighbours ? "Ask again" : "Ask it", () => manage(d, "neighbours").catch((error) => toastFailed(error)));
   ask.disabled = Boolean(d.doing);
   return [make("h3", { textContent: "Whom does it hear?" }),
     cards.length ? make("ul", { className: "heard-cards" }, ...cards.slice(0, 12).map(card)) : quiet(neighbours ? "Nothing known yet. It only names repeaters that announced themselves since it started, which they do rarely. So this can take many hours, also if it hears them well." : "Other repeaters in its reach. The more it hears, the further your messages get."),
@@ -249,7 +249,7 @@ function repeaterParts(d) {
   const admin = d.role === ADMIN;
   const room = d.kind === "room";
   const talking = Boolean(d.doing);
-  const act_ = (job) => () => manage(d, job).catch((error) => toast(error.message));
+  const act_ = (job) => () => manage(d, job).catch((error) => toastFailed(error));
   const tile = (name, value, note = "") => make("div", { className: "tile" }, make("span", { textContent: name }), make("b", { textContent: value }), make("small", { textContent: note }));
   const parts = room ? [] : [make("div", { className: "repeat-row" }, avatar(d.public_key, d.name, "large"), repeatPanel(d))]; // side by side (the owner's wish)
   const check = make("button", { type: "button", className: status || room ? "secondary" : "primary", textContent: d.doing === "status" ? "Asking it…" : status ? "Check again" : "Check on it", disabled: talking, onclick: act_("status") });
@@ -386,7 +386,7 @@ function showDeviceSettings(key) {
   const { kind } = d;
   const draw_ = (one) => box.replaceChildren(...storedOn(one));
   const box = make("div", { className: "device-now settings-of", data: { key }, loggedIn: Boolean(d.logged_in_at), repeater: kind === "repeater", draw: draw_, again: () => showDeviceSettings(key) });
-  const leave = () => api("DELETE", `/devices/${key}/login`).then(() => $("sheet").close(), (error) => toast(error.message));
+  const leave = () => api("DELETE", `/devices/${key}/login`).then(() => $("sheet").close(), (error) => toastFailed(error));
   draw_(d);
   openSheet(`Settings of ${d.name}`, box, make("h3", { textContent: d.logged_in_at ? "Its password here" : "Log in" }), ...loginPart(d),
     make("div", {},
@@ -394,7 +394,7 @@ function showDeviceSettings(key) {
       ...(kind === "room" && d.logged_in_at ? [choice("Log out", "Meshy forgets the password. The room stays in your list.", leave)] : []),
       ...(kind === "repeater" ? [] : [removeDevice(d)])));
   // They are kept on it, so it has to be asked. Not again each time: that takes a minute, and goes over the air.
-  if (kind !== "sensor" && d.role === ADMIN && !d.facts.settings && !d.doing && state.radio.status === "connected") manage(d, "settings").catch((error) => toast(error.message));
+  if (kind !== "sensor" && d.role === ADMIN && !d.facts.settings && !d.doing && state.radio.status === "connected") manage(d, "settings").catch((error) => toastFailed(error));
 }
 
 /** What is stored on it, as far as it was read: [which, what it is called, what it is now]. */
@@ -425,7 +425,7 @@ function storedOn(d) {
     button.disabled = Boolean(d.doing);
     return button;
   };
-  const read = other(d.doing === "settings" ? "Reading them…" : settings ? "Read them again" : "Read its settings", () => manage(d, "settings").catch((error) => toast(error.message)));
+  const read = other(d.doing === "settings" ? "Reading them…" : settings ? "Read them again" : "Read its settings", () => manage(d, "settings").catch((error) => toastFailed(error)));
   read.disabled = Boolean(d.doing);
   return [
     ...(d.problem && !d.doing ? [make("p", { className: "warning", role: "status", textContent: d.problem })] : d.doing ? [make("p", { className: "looking", role: "status", textContent: d.doing === "settings" ? "Reading them from it. This can take a minute…" : "Telling it. This can take a minute…" })] : d.news ? [make("p", { role: "status", textContent: d.news })] : []),
@@ -440,7 +440,7 @@ async function drawDeviceNow(box, d) {
   const news = make("p", { className: d.problem && !talking ? "warning" : "", textContent: deviceWords(d) + (talking ? " This can take a minute." : "") });
   news.setAttribute("role", "status");
   const ask = make("button", { type: "button", className: "primary", textContent: "Get readings", disabled: talking });
-  ask.onclick = () => api("POST", `/devices/${d.public_key}/readings`).catch((error) => toast(error.message));
+  ask.onclick = () => api("POST", `/devices/${d.public_key}/readings`).catch((error) => toastFailed(error));
   const open = make("button", { type: "button", className: "primary", textContent: "Open the room", onclick: () => {
     $("sheet").close();
     openChat(`dm-${d.public_key}`);

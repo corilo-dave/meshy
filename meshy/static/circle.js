@@ -166,7 +166,7 @@ function letThemCheck() {
       await api("PUT", "/circle/checks", { marked: input.checked });
       toast(input.checked ? "Saved. Your circle can check your radio now." : "Saved. Nobody can check your radio now.");
     } catch (error) {
-      toast(error.message);
+      toastFailed(error);
     }
     document.activeElement?.blur();
     await reload().catch(() => {});
@@ -193,7 +193,7 @@ function groupCards() {
           try {
             emergency = await api("PUT", "/emergency", { circle: [group.id, ...ids] });
           } catch (error) {
-            return toast(error.message);
+            return toastFailed(error);
           }
           toast(`Your circle now reaches ${names} in ${group.title}.`);
           drawHome();
@@ -217,7 +217,7 @@ function askCards() {
       make("div", { className: "node-tools" },
         make("button", { type: "button", className: "secondary", textContent: `Add ${ask.title} to my circle`, data: { focus: `add ${ask.id}` }, onclick: () => changeCircle(ask.id, true) }),
         make("button", { type: "button", className: "plain", textContent: "No, leave it", data: { focus: `decline ${ask.id}` }, onclick: async () => {
-          await api("PUT", "/emergency", { decline: ask.id }).catch((error) => toast(error.message));
+          await api("PUT", "/emergency", { decline: ask.id }).catch((error) => toastFailed(error));
           refreshCircles(0);
         } })));
   });
@@ -230,7 +230,7 @@ async function changeCircle(id, on) {
   try {
     emergency = await api("PUT", "/emergency", { circle: on ? [...ids, id] : ids });
   } catch (error) {
-    toast(error.message);
+    toastFailed(error);
     return false;
   }
   toast(on ? `${myCircle().find((one) => one.id === id)?.title} is in your circle now.` : `${title} is no longer in your circle.`);

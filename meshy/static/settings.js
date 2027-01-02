@@ -40,13 +40,13 @@ function drawSettings() {
       ...(state.looking_around ? [] : [choice("Your area and maps", areaWords(), () => showArea())]),
       ...(canInstall ? [choice("Install as an app", "An icon on this phone’s home screen, which also opens without the computer", showInstall)] : []),
       choice("Connect a phone", "Shows a code for its camera", showConnectPhone),
-      ...(state.awake.can ? [settingSwitch("Keep the computer awake", awakeWords(), state.awake.wanted, (on) => api("PUT", "/awake", { marked: on }).catch((error) => toast(error.message)))] : [])),
+      ...(state.awake.can ? [settingSwitch("Keep the computer awake", awakeWords(), state.awake.wanted, (on) => api("PUT", "/awake", { marked: on }).catch((error) => toastFailed(error)))] : [])),
     quiet(ADVANCED ? "The sun or moon changes the colours, and holding the pigeon leads back to the basic screen. Both only on this device." : "The sun or moon changes the colours, and holding the pigeon leads to the advanced screen. Both only on this device."),
     ...(state.update.can ? [card("New versions",
       ...(state.update.new ? [choice("A new version is ready", `${state.update.new}. Press to install it`, showUpdate)] : []),
       checkRow(),
-      settingSwitch("Look by itself", "Asks GitHub once a day, when there is internet. Nothing is installed by itself", state.update.wanted, (on) => api("PUT", "/update", { marked: on }).catch((error) => toast(error.message))),
-      settingSwitch("Include previews", "New things sooner, to try them out. They can be half finished, so not for a home that counts on Meshy", state.update.previews, (on) => api("PUT", "/update/previews", { marked: on }).catch((error) => toast(error.message))),
+      settingSwitch("Look by itself", "Asks GitHub once a day, when there is internet. Nothing is installed by itself", state.update.wanted, (on) => api("PUT", "/update", { marked: on }).catch((error) => toastFailed(error))),
+      settingSwitch("Include previews", "New things sooner, to try them out. They can be half finished, so not for a home that counts on Meshy", state.update.previews, (on) => api("PUT", "/update/previews", { marked: on }).catch((error) => toastFailed(error))),
       ...(state.update.on_preview && !state.update.previews && !state.update.new ? [quiet("You still have a preview. The next release takes its place, and that is the best way back."),
         ...(state.update.back ? [choice("Go back now instead", `To ${state.update.back}, the latest release`, () => showUpdate(true))] : [])] : []))] : []),
     make("p", { className: "version", textContent: /^\d/.test(state.version) ? `Meshy ${state.version}` : `Meshy · ${state.version}` }),
@@ -73,7 +73,7 @@ function checkRow() {
     : !at ? (wanted ? "Not checked yet. Meshy looks soon after it starts" : "Not checked yet")
     : !answered ? `Could not reach GitHub ${ago(at)}. Is there internet?`
     : `${version ? "Found a new one" : state.update.on_preview && !state.update.previews ? "No newer release yet" : "You have the latest"}. Checked ${ago(at)}`;
-  const row = choice("Check now", words, () => api("POST", "/update/look").catch((error) => toast(error.message)));
+  const row = choice("Check now", words, () => api("POST", "/update/look").catch((error) => toastFailed(error)));
   row.disabled = busy;
   row.querySelector("small").setAttribute("role", "status");
   return row;

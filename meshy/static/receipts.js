@@ -139,7 +139,7 @@ async function sendPicked() {
     clearPicked();
     if (id === current) await loadChat();
   } catch (error) {
-    toast(error.message);
+    toastFailed(error);
   } finally {
     $("send-picked").disabled = false;
   }

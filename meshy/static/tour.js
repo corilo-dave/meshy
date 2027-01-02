@@ -60,7 +60,7 @@ function drawTour() {
     make("p", { role: "status", textContent: words }),
     make("div", {},
       ...(ready ? [make("button", { type: "button", className: "primary", textContent: "Next", onclick: () => tourTo(at + 1) })] : []),
-      ...(step.last ? [make("button", { type: "button", className: "primary", textContent: own ? "Back to my own radio" : "Set up my two-way radio", onclick: () => lookAround(false).catch((error) => toast(error.message)) })] : []),
+      ...(step.last ? [make("button", { type: "button", className: "primary", textContent: own ? "Back to my own radio" : "Set up my two-way radio", onclick: () => lookAround(false).catch((error) => toastFailed(error)) })] : []),
       make("button", { type: "button", className: "plain", textContent: step.last ? "Keep looking" : "Skip", onclick: () => tourTo(null) })));
 }
 setInterval(() => document.hidden || drawTour(), 700);

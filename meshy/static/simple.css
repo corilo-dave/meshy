@@ -39,18 +39,19 @@
 [data-level=advanced] .pigeon-button.holding::before { animation: disc-away 1.5s linear forwards; }
 .pigeon-button.holding .pigeon:not(.double) { animation: one-goes 1.5s linear forwards; }
 .pigeon-button.holding .double { animation: other-comes 1.5s linear forwards; }
-@keyframes disc-away { from { transform: none; } to { transform: scale(0); } }
-@keyframes one-goes { 0%, 66% { visibility: visible; } 67%, to { visibility: hidden; } }
-@keyframes other-comes { 0%, 66% { visibility: hidden; } 67%, to { visibility: visible; } }
+@keyframes disc-away { from { transform: scale(.8); opacity: 0; } 8% { transform: none; opacity: 1; } to { transform: scale(0); } }
+@keyframes disc-fade { to { transform: none; opacity: 0; } from { transform: none; } }
+@keyframes one-goes { 0%, 93% { visibility: visible; } 94%, to { visibility: hidden; } }
+@keyframes other-comes { 0%, 93% { visibility: hidden; } 94%, to { visibility: visible; } }
 /* Held long enough: it stays like this until the other screen is there, and there the disc goes */
 .pigeon-button.held .double { visibility: visible; }
 .pigeon-button.held .pigeon:not(.double) { visibility: hidden; }
 [data-level=simple] .pigeon-button.held::before { transform: none; transition: none; }
-[data-level=advanced] .pigeon-button.arrived::before { animation: disc-away .6s .15s ease-in both; }
+[data-level=advanced] .pigeon-button.arrived::before { animation: disc-fade .5s .1s ease-out both; }
 @media (prefers-reduced-motion: no-preference) {
   /* It is still again before the headset changes, so that nothing jumps */
   .pigeon-button.holding { animation: eager 1.5s ease-in-out; }
-  @keyframes eager { 0%, 62%, to { transform: none; } 9% { transform: rotate(-4deg); } 20% { transform: rotate(4deg) translateY(-3px); } 31% { transform: rotate(-4deg); } 42% { transform: rotate(3deg) translateY(-2px); } 53% { transform: rotate(-2deg); } }
+  @keyframes eager { 0%, 88%, to { transform: none; } 12% { transform: rotate(-4deg); } 27% { transform: rotate(4deg) translateY(-3px); } 42% { transform: rotate(-4deg); } 57% { transform: rotate(3deg) translateY(-2px); } 72% { transform: rotate(-2deg); } }
 }
 .sky-button { position: absolute; top: 0; right: 0; display: grid; place-items: start end; width: 40px; height: 40px; min-height: 0; padding: 3px 3px 0 0; }
 .sky-button svg { width: 27px; height: 27px; stroke: var(--due); fill: var(--due); fill-opacity: .35; }

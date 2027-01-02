@@ -129,7 +129,7 @@ async function refreshNearby(known) {
       try {
         joined(await api("POST", "/channels", { kind: "hashtag", name: c.name }));
       } catch (error) {
-        toast(error.message);
+        toastFailed(error);
         join.disabled = false;
       }
     };

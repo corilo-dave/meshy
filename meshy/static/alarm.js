@@ -91,7 +91,7 @@ function openCall(call) {
 
 /** Tells the sender, and stops the alarm at home. */
 function answerAlert(call) {
-  api("POST", `/services/${call.id}/got`, { client_id: uuid() }).then(() => toast("They will see that you got it."), (error) => toast(error.message));
+  api("POST", `/services/${call.id}/got`, { client_id: uuid() }).then(() => toast("They will see that you got it."), (error) => toastFailed(error));
   openCall(call);
 }
 
@@ -101,7 +101,7 @@ function stopAlarm() {
   $("alarm").close();
   alarmShown = "";
   state.alert.calls = [];
-  api("POST", "/alert/seen").catch((error) => toast(error.message));
+  api("POST", "/alert/seen").catch((error) => toastFailed(error));
 }
 
 function settingSwitch(words, about, checked, change) {
@@ -116,10 +116,10 @@ function alarmSettings() {
   minutes.value = alert.minutes;
   minutes.onchange = () => api("PUT", "/alert/minutes", { minutes: Number(minutes.value) }).catch((error) => {
     minutes.value = state.alert.minutes;
-    toast(error.message);
+    toastFailed(error);
   });
   return [
-    ...(alert.can_sound ? [settingSwitch("Sound on the computer", "When somebody in your circle plays one with a message. It is loud, also when no page is open. Turn the volume up", alert.sound, (on) => api("PUT", "/alert/sound", { marked: on }).catch((error) => toast(error.message)))] : []),
+    ...(alert.can_sound ? [settingSwitch("Sound on the computer", "When somebody in your circle plays one with a message. It is loud, also when no page is open. Turn the volume up", alert.sound, (on) => api("PUT", "/alert/sound", { marked: on }).catch((error) => toastFailed(error)))] : []),
     ...(here && alert.can_sound ? [] : [settingSwitch("Sound on this device", "When somebody in your circle plays one with a message. It is loud, and only while Meshy is open and the screen is on", soundHere(), (on) => localStorage.setItem("alarm", on ? "on" : "off"))]),
     ...(here && window.isSecureContext && window.Notification && Notification.permission === "default" ? [choice("Show a Windows notification too", "When Meshy is behind other windows", () => Notification.requestPermission().then(drawSettings))] : []),
     make("label", { className: "period" }, "Play it for ", minutes),
@@ -128,7 +128,7 @@ function alarmSettings() {
 }
 
 function tryAlarm() {
-  if (state.on_pc && state.alert.can_sound) return api("POST", "/alert/try").catch((error) => toast(error.message));
+  if (state.on_pc && state.alert.can_sound) return api("POST", "/alert/try").catch((error) => toastFailed(error));
   soundAlarm(true);
   setTimeout(() => $("alarm").open || soundAlarm(false), 4000);
 }

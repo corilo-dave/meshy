@@ -45,7 +45,7 @@ const MORE_WORDS = "Want to be even better prepared? Put more eggs in your nest.
 const markPlan = (part, marked = true) => {
   if (state.plan.includes(part) === marked) return;
   state.plan = marked ? [...state.plan, part] : state.plan.filter((one) => one !== part);
-  api("PUT", `/plan/${part}`, { marked }).catch((error) => toast(error.message));
+  api("PUT", `/plan/${part}`, { marked }).catch((error) => toastFailed(error));
 };
 /** By hand, in both directions (the owner's wish): Meshy can't know whether a sheet hangs on the wall.
  *  Of a backup it does know, so taking that back is a mark of its own, until the next one is saved. */

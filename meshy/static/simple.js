@@ -152,7 +152,7 @@ function drawTopCards() {
   // The words say what the colour means: what is new comes first, and then who counts on us.
   const news = helping ? "Somebody needs help" : !chosen_.length ? "Not chosen yet" : circle?.mentioned_at ? "You were mentioned" : circle?.unread ? `${circle.unread} new` : asks.length ? "Somebody counts on you" : circle?.message ? words : practice.due ? "Time to practise" : "Ready";
   // A title and one line: what matters most just now. The rest is on the page that it opens.
-  const card = (className, picture_, title, line, onclick, more = "") => make("button", { type: "button", className: `top-card ${className}`, title: more, data: { focus: `card ${title}` }, onclick }, picture_, make("b", { textContent: title }), make("small", { textContent: line }));
+  const card = (className, picture_, title, line, onclick, more = "") => make("button", { type: "button", className: `top-card ${className}`, title: more, data: { focus: `card ${title}` }, onclick: () => panelBack(className) || onclick() }, picture_, make("b", { textContent: title }), make("small", { textContent: line }));
   const mine = chosen_.length > 1 ? make("span", { className: "face tint1", textContent: chosen_.length, ariaHidden: "true" }) : !chosen_.length ? make("span", { className: "face", textContent: "?", ariaHidden: "true" }) : chosen_[0].id.startsWith("dm-") ? badgeFor("people", chosen_[0].title, chosen_[0].id.slice(3, 19)) : groupFace(chosen_[0].id);
   const { stats, status } = state.radio;
   const low = stats?.battery_mv < 3500;
@@ -237,17 +237,18 @@ const switchLevel = () => {
   sessionStorage.setItem("changed over", "yes");
   changeView("level", ADVANCED ? "simple" : "advanced");
 };
-// The page starts again, and goes on where the last one stopped: the disc is still there, and then goes.
+// The page starts again, and goes on where the last one stopped: the disc is still there, and then fades.
 let justChanged = sessionStorage.getItem("changed over") !== null;
 sessionStorage.removeItem("changed over");
 setTimeout(() => (justChanged = false), 2000);
 
-/** While it is held, a disc grows behind the pigeon, and it puts its headset on. On the way back the disc shrinks, and
- *  the headset comes off. A short press says how it works.
+/** While it is held, a disc grows behind the pigeon, and once it is full the headset is on. On the way back the disc
+ *  shrinks, and once it is gone the headset is off. A short press says how it works.
  *  A keyboard or a screen reader sends a click without a pointer, which changes at once. */
 function holdPigeon(bird) {
   const start = (down) => {
     if (down.button !== 0 || bird.classList.contains("holding")) return;
+    bird.classList.remove("arrived"); // or its animation would go on in place of this one
     bird.classList.add("holding");
     const ends = ["pointerup", "pointercancel", "blur"];
     const end = () => {

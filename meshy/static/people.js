@@ -86,7 +86,7 @@ async function showNames(person, box) {
       const row = make("li", {}, make("div", {}, text, make("small", { textContent: when })));
       if (change.changed_by === "you" && change.old !== person.nickname) {
         const back = make("button", { type: "button", className: "secondary", textContent: "Restore", ariaLabel: `Go back to ${names(change.old)}` });
-        back.onclick = () => rename(person, change.old).then(() => reopenPerson(person.public_key)).catch((error) => toast(error.message));
+        back.onclick = () => rename(person, change.old).then(() => reopenPerson(person.public_key)).catch((error) => toastFailed(error));
         row.append(back);
       }
       return row;

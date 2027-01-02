@@ -48,7 +48,7 @@ async function goToMessage(id) {
       if (!hasOlder) break;
     }
   } catch (error) {
-    return toast(error.message);
+    return toastFailed(error);
   }
   drawMessages();
   const row = $("messages").querySelector(`[data-id="${id}"]`);

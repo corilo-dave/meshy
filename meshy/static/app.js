@@ -411,6 +411,7 @@ function uncover() {
 
 function followAddress() {
   $("sheet").close();
+  $("app").classList.remove("side-chats"); // another page, and its own panel (chart.js)
   let id = decodeURIComponent(location.hash.slice(1)) || null;
   if (id === "map") { // where the map was before it was a panel
     id = ADVANCED ? "home" : null;
@@ -522,7 +523,7 @@ $("close-settings").onclick = goHome;
 placeButtons();
 $("send-picked").onclick = sendPicked;
 $("radio-bar").onclick = showRadios;
-$("leave-simulation").onclick = () => lookAround(false).catch((error) => toast(error.message));
+$("leave-simulation").onclick = () => lookAround(false).catch((error) => toastFailed(error));
 $("clear-spotlight").onclick = () => highlight(null);
 $("clear-picked").onclick = () => {
   clearPicked();
