@@ -93,13 +93,13 @@ function showTelemetry(m) {
     room.classList.toggle("error", left < 0);
   };
   const open = isOpenChannel(conversation());
-  const form = sheetForm("Send telemetry", [make("div", { className: "telemetry-choices" }, hops.row, signal.row, route_.row, reach.row, spot.row), make("div", { className: "two" }, place.row, note.row), ...(open ? [make("p", { className: "warning", textContent: "Strangers can read this. Give your area, not your address." })] : []), make("div", {}, quiet("They will see:"), text, room)],
+  const form = sheetForm("Send it", [make("div", { className: "telemetry-choices" }, hops.row, signal.row, route_.row, reach.row, spot.row), make("div", { className: "two" }, place.row, note.row), ...(open ? [make("p", { className: "warning", textContent: "Strangers can read this. Give your area, not your address." })] : []), make("div", {}, quiet("They will see:"), text, room)],
     () => api("POST", `/messages/${m.id}/telemetry`, { ...wanted(), client_id: clientId }),
     () => {
       localStorage.setItem("my area", place.input.value.trim());
       $("sheet").close();
       refreshServices(0);
-      toast("Your telemetry is on its way.");
+      toast("Sent. It shows them how their message arrived.");
     });
   form.oninput = preview;
   openSheet(`How ${who(m.sender_name) || conversation()?.title || "their"}${m.sender_name || conversation() ? "’s" : ""} message arrived`, form);

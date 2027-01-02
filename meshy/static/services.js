@@ -65,7 +65,7 @@ const REPORTS = {
   exit: { title: "Way out", icon: SYMBOLS.exit[1] },
   medic: { title: "Medic", icon: SYMBOLS.medical[1] },
   air: { title: "Air", icon: SYMBOLS.air[1] },
-  telemetry: { title: "Telemetry", icon: "M12 13v8M12 10h.01M8.5 13.5a5 5 0 1 1 7 0M5.6 16.4a9 9 0 1 1 12.8 0" },
+  telemetry: { title: "How a message arrived", icon: "M12 13v8M12 10h.01M8.5 13.5a5 5 0 1 1 7 0M5.6 16.4a9 9 0 1 1 12.8 0" },
   weather: { title: "Weather" },
   notice: { title: "Bulletin" },
 };
@@ -109,7 +109,7 @@ function weatherFacts(v) {
 
 /** One line, such as "Weather in Hope: 8°C, rain". */
 function reportWords({ kind, place, values, withdrawn, receipt, to }) {
-  if (kind === "telemetry" && !receipt) return withdrawn ? `Telemetry from ${place}: no longer applies` : `${telemetryTitle({ values })} in ${place}${values.hops === undefined ? "" : `: ${hopWords(values.hops).toLowerCase()}`}`;
+  if (kind === "telemetry" && !receipt) return withdrawn ? `How a message arrived in ${place}: no longer applies` : `${telemetryTitle({ values })} in ${place}${values.hops === undefined ? "" : `: ${hopWords(values.hops).toLowerCase()}`}`;
   const bare = place.replace(/^(Map pin|Somewhere), /, ""); // "Map pin, Road closed"
   if (receipt && inWords(kind)) return `Got the ${kind === "alert" ? "alert" : "bulletin"}: ${bare}${to ? `. Thanks, ${to}` : ""}`;
   if (receipt) return `Got the ${kind} report for ${place}${to ? `. Thanks, ${to}` : ""}`;

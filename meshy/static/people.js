@@ -135,6 +135,34 @@ function personRow(p) {
   return item;
 }
 
+/** Asking their radio, which answers by itself (checks.py). No answer says nothing about them, and the
+ *  page has to say so: it may be off, too far away, or not allowed to answer us. */
+function drawCheck(box) {
+  const p = contactBy(box.dataset.check);
+  if (!p) return;
+  const { asking, silent_at: silent, at, battery, position } = p.check;
+  const ask = doing(other(at || silent ? "Check again" : "Check their radio", null), () => api("POST", `/contacts/${p.public_key}/check`));
+  const volts = battery === null ? "" : `Battery ${battery.toFixed(2)} V${battery < 3.5 ? ", nearly empty" : battery < 3.7 ? ", getting low" : ""}`;
+  const where = position ? (me() ? capital(spotWords({ lat: position[0], lon: position[1] })) : position.map((n) => n.toFixed(4)).join(", ")) : "";
+  const askThem = other("Ask them to allow it", () => {
+    saveDraft(`dm-${p.public_key}`, "May I check your radio? In Meshy, open My circle and turn on “My circle can check my radio”.");
+    startDirect(p);
+  });
+  const focused = focusedIn(box);
+  box.replaceChildren(
+    ...(asking ? [make("p", { className: "looking", role: "status", textContent: "Asking their radio. This can take a minute…" })]
+      : silent ? [make("p", { role: "status" }, bold(`No answer ${ago(silent)}.`), " Their radio may be off or out of reach, or it doesn’t let you check it. That says nothing about them.")] : []),
+    ...(at ? [make("div", { className: "radio-answer" }, bold(`Their radio answered ${ago(at)}`), make("small", { textContent: [volts, where].filter(Boolean).join(" · ") }))] : []),
+    ...(asking ? [] : [ask, ...(silent && !at ? [askThem] : [])]));
+  refocus(box, focused);
+}
+const refreshCheck = () => document.querySelectorAll("[data-check]").forEach(drawCheck);
+function checkPart(p) {
+  const box = make("div", { className: "radio-check", data: { check: p.public_key } });
+  drawCheck(box);
+  return box;
+}
+
 function showPerson(p) {
   const home = me();
   const facts = [
@@ -163,8 +191,9 @@ function showPerson(p) {
     quiet(why),
     make("h3", { textContent: "Are they there now?" }),
     quiet(p.last_heard
-      ? "Nobody can tell for sure. Radios say nothing while they are idle. Send a message: Delivered means their radio is on and in reach."
+      ? "Radios say nothing while they are idle. But you can ask theirs: it answers by itself, and nobody has to press anything."
       : "Your radio has never heard them. They may be out of reach, or have not announced or written yet."),
+    checkPart(p),
     list,
     make("button", { type: "button", className: "primary", textContent: "Message", onclick: () => startDirect(p) }),
     make("h3", { textContent: "Your circle" }),

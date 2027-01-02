@@ -649,3 +649,10 @@ li:has(> .circle-mark) { position: relative; }
 .change-circle { justify-self: start; width: auto; padding-left: 0; }
 .bulletins-page { display: grid; gap: 1.2rem; }
 #sheet-help { color: var(--quiet); }
+
+/* Asking somebody's radio (people.js), and letting the circle ask ours (circle.js) */
+.radio-check { display: grid; gap: .6rem; }
+.radio-check p { margin: 0; }
+.radio-answer { display: grid; gap: .1rem; padding: .7rem 1rem; border-left: 4px solid var(--good); border-radius: var(--round); background: var(--raised); }
+.radio-answer small { font-size: 1rem; color: var(--ink); }
+.let-check { margin-top: .6rem; padding-top: .9rem; border-top: 1px solid var(--line); }

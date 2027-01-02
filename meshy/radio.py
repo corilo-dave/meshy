@@ -68,6 +68,10 @@ class RadioInfo:
     power: int = 0  # dBm
     max_power: int = 0
     shares_position: bool = False  # in its announcements
+    answers: int = 0  # who may ask for its battery: 0 nobody, 1 whoever is marked, 2 everyone
+
+
+MAY_CHECK = 2  # in the flags of a contact: this one may ask for our battery
 
 
 @dataclass(frozen=True)
@@ -186,6 +190,8 @@ class Radio(Protocol):
     async def contacts(self) -> list[Contact]: ...
     async def add_contact(self, contact: Contact) -> None: ...
     async def remove_contact(self, key: str) -> None: ...
+    async def set_answers(self, on: bool) -> None: ...
+    async def mark_contact(self, key: str, on: bool) -> None: ...
     async def get_channel(self, slot: int) -> tuple[str, bytes]: ...
     async def set_channel(self, slot: int, name: str, secret: bytes) -> None: ...
     async def next_message(self) -> Incoming | None: ...
@@ -428,6 +434,7 @@ class MeshCoreRadio:
             power=info.get("tx_power", 0),
             max_power=info.get("max_tx_power", 0),
             shares_position=bool(info.get("adv_loc_policy")),
+            answers=info.get("telemetry_mode_base", 0),
         )
 
     async def read_info(self) -> RadioInfo:
@@ -523,6 +530,20 @@ class MeshCoreRadio:
             "adv_lon": lon,
         }
         await self._ask(self._device.commands.add_contact(details))
+
+    async def set_answers(self, on: bool) -> None:
+        """Whoever is marked may ask for the battery, or nobody. If everyone could ask where it
+        is, that ends, too: then only those whom the owner marked for it in the MeshCore app."""
+        commands = self._device.commands
+        await self._ask(commands.set_telemetry_mode_base(int(on)))
+        if (self._device.self_info or {}).get("telemetry_mode_loc") == 2:
+            await self._ask(commands.set_telemetry_mode_loc(1))
+
+    async def mark_contact(self, key: str, on: bool) -> None:
+        """Reads the contact first, because this writes all of it, with its present route."""
+        contact = await self._ask(self._device.commands.get_contact_by_key(bytes.fromhex(key)))
+        flags = contact["flags"] | MAY_CHECK if on else contact["flags"] & ~MAY_CHECK
+        await self._ask(self._device.commands.change_contact_flags(contact, flags))
 
     async def remove_contact(self, key: str) -> None:
         await self._ask(self._device.commands.remove_contact(key))

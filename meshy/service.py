@@ -14,6 +14,7 @@ from dataclasses import asdict
 from . import bulletins, circle, receipts, regions, replies
 from .automatic import Automatic
 from .cards import LINK, BadLink, ChannelLink, channel_link, read_link, short_name
+from .checks import Checks
 from .db import Database
 from .devices import KINDS, REPEATER, ROOM, ROOM_TEXT_BYTES, SENSOR, Devices
 from .errors import Refused
@@ -137,7 +138,9 @@ class ChatService:
         self.is_known_elsewhere: Callable[[str], bool] = lambda key: False
         self.alarm: Callable[[dict, dict], None] = lambda *_: None
         self._wake = asyncio.Event()
+        self.contacts: list[Contact] = []  # as the radio last gave them
         self.devices = Devices(self)
+        self.checks = Checks(self)
         self.automatic = Automatic(self)
         self._radio: Radio | None = None
         self._lock = asyncio.Lock()  # one radio command at a time
@@ -185,6 +188,8 @@ class ChatService:
             "power": self.info.power if self.info else 0,
             "max_power": self.info.max_power if self.info else 0,
             "shares_position": bool(self.info and self.info.shares_position),
+            "circle_checks": self.checks.allowed,
+            "answers": self.info.answers if self.info else 0,
             "backed_up": self.db.get("backup") is not None,
             "last_delivery": self.db.last_delivery(),
             "stats": self.stats,
@@ -276,7 +281,7 @@ class ChatService:
 
     def people(self) -> dict:
         return {
-            "contacts": self.db.people(),
+            "contacts": [{**p, "check": self.checks.of(p["public_key"])} for p in self.db.people()],
             "found": self.db.found(),
             "devices": self.devices.overview(),
             "others": self.db.other_contacts(),
@@ -350,12 +355,13 @@ class ChatService:
                 await self.command("set_time", int(time.time()))
             except RadioError:
                 log.info("The radio's clock is ahead of this PC. Left as it is.")
-            await self._refresh_contacts()
+            await self.refresh_contacts()
             await self._read_channels()
             await self._pump()
             async with asyncio.TaskGroup() as self.tasks:
                 self.set_status("connected")
                 log.info("Connected to %s.", info.name)
+                self.checks.soon()
                 for conversation in self.db.queued_conversations():
                     self._start_sender(conversation)
                 self.tasks.create_task(self._watch_connection())
@@ -516,16 +522,18 @@ class ChatService:
             if sender:
                 self.publish("group", {"id": conversation})  # a name was heard there
 
-    async def _refresh_contacts(self) -> None:
+    async def refresh_contacts(self) -> None:
         self._contacts_changed.clear()
-        self.db.save_contacts(await self.command("contacts"))
+        self.contacts = await self.command("contacts")
+        self.db.save_contacts(self.contacts)
         self.publish("contacts", self.people())
 
     async def _keep_contacts(self) -> None:
         while True:
             await self._contacts_changed.wait()
             try:
-                await self._refresh_contacts()
+                await self.refresh_contacts()
+                self.checks.soon()
             except RadioError:
                 log.warning("Could not refresh contacts")
             await asyncio.sleep(self.contacts_interval)
@@ -650,7 +658,7 @@ class ChatService:
 
     async def _reload_contacts(self) -> None:
         try:
-            await self._refresh_contacts()
+            await self.refresh_contacts()
         except (RadioError, RadioLost):
             message = "The radio did not confirm the change. Look again in a moment."
             raise Refused("radio_error", message, 502) from None

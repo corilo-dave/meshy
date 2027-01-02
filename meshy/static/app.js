@@ -243,6 +243,7 @@ async function reload() {
   refreshHome(0);
   refreshServices(0);
   refreshCircles(0);
+  refreshCheck();
   if (current) await loadChat();
 }
 

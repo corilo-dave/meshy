@@ -161,7 +161,7 @@ function repeaterParts(d) {
   if (neighbours) {
     const nameOf = (key) => [...state.people.repeaters.map((r) => [r.key, r.name]), ...state.people.contacts.map((p) => [p.public_key.slice(0, 8), p.name])].find(([start]) => start === key)?.[1] ?? `Unknown, key ${key}`;
     const rows = (neighbours.neighbours ?? []).map((n) => make("li", {}, make("b", { textContent: nameOf(n.pubkey) }), make("small", { textContent: `${strength(n.snr)[1]} ${decibels(n.snr)} · ${ago(neighbours.at - n.secs_ago)}` })));
-    parts.push(quiet(`Asked ${ago(neighbours.at)}. Only what it hears directly${neighbours.neighbours_count > rows.length ? `, the latest ${rows.length} of ${neighbours.neighbours_count}` : ""}.`), rows.length ? make("ul", { className: "neighbours" }, ...rows) : quiet("It has heard no other repeater directly."));
+    parts.push(quiet(`Asked ${ago(neighbours.at)}. Only what it hears directly${neighbours.neighbours_count > rows.length ? `, the latest ${rows.length} of ${neighbours.neighbours_count}` : ""}.`), rows.length ? make("ul", { className: "neighbours" }, ...rows) : quiet("No other repeater has announced itself to it directly since it started. They do that rarely, so it can take many hours, also when it hears them well."));
   }
   if (!admin) return parts;
   parts.push(make("div", { className: "report-actions" }, button("Announce it", "announce"), button("Set its clock", "clock")));

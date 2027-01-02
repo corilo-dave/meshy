@@ -43,6 +43,10 @@ The owner’s points, summed up by the coding agent.
     - **Status:** done
     - **Reply:** One holds the pigeon for a second and a half: a yellow disc grows behind it, and it puts its headset on. On the way back the disc shrinks, and the headset comes off. A short press says how. In Advanced the pigeon carries the word *Advanced*, and the first time a card says where you are, with *Back to Basic* and *Stay here*. A keyboard or a screen reader still changes with one press.
 
+8. Ask the radio of a contact for telemetry, and help the circle to allow it. “Send telemetry” is confusing: keep it, but only inside the details of a message.
+    - **Status:** done
+    - **Reply:** *Check their radio* on a person’s page shows that it is on, and its battery. *My circle can check my radio*, on the page of the circle, lets yours do the same for you; it is off until you turn it on, and never gives your place. After no answer there is *Ask them to allow it*. The word telemetry is gone from the screen: what you send about a message is now *Tell them how it arrived*, under its signal.
+
 ## 1 January 2027: a short film for the Help page
 
 The story from the slideshow is now a film: `meshy/static/story.mp4`, 90 seconds, 1280 × 720,

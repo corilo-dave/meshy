@@ -279,7 +279,8 @@ class Database:
             " AND m.conversation_id = 'dm-' || c.public_key) AS last_message_at,"
             " (SELECT max(coalesce(delivered_at, created_at)) FROM messages m WHERE"
             " m.status = 'delivered' AND m.conversation_id = 'dm-' || c.public_key)"
-            " AS last_delivered_at"
+            " AS last_delivered_at, (SELECT max(at) FROM readings r"
+            " WHERE r.public_key = c.public_key) AS answered_at"
             " FROM contacts c WHERE type = 1 ORDER BY name"
         )
         for row in rows:
@@ -288,6 +289,7 @@ class Database:
                 row["heard_at"] or min(row["last_advert"], now),
                 row["last_message_at"] or 0,
                 row["last_delivered_at"] or 0,
+                row["answered_at"] or 0,
             )
             row["added_at"] = int(row["added_at"]) if row["added_at"] else None
         return self._named(sorted(rows, key=lambda row: -row["last_heard"]))
@@ -386,7 +388,7 @@ class Database:
             " OR (c.type = 2 AND l.at IS NOT NULL) ORDER BY c.type, c.name"
         )
         for row in rows:
-            row["latest"] = self._latest_readings(row["public_key"])
+            row["latest"] = self.latest_readings(row["public_key"])
             row["facts"] = self.repeater_facts(row["public_key"]) if row["type"] in (2, 3) else {}
         return rows
 
@@ -472,7 +474,7 @@ class Database:
     def delete_automatic(self, id: int) -> None:
         self.sql.execute("DELETE FROM automatic WHERE id = ?", (id,))
 
-    def _latest_readings(self, key: str) -> list[dict]:
+    def latest_readings(self, key: str) -> list[dict]:
         rows = self._all(
             "SELECT at, channel, type, value FROM readings WHERE public_key = ? AND at ="
             " (SELECT max(at) FROM readings WHERE public_key = ?) ORDER BY id",

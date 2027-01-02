@@ -744,7 +744,16 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
     @api.put("/emergency")
     async def configure(body: EmergencySettings) -> dict:
         emergency().configure(body.circle, body.days, body.decline)
+        chat().checks.soon()
         return emergency().overview()
+
+    @api.put("/circle/checks", status_code=204)
+    async def let_circle_check(body: Marked) -> None:
+        await chat().checks.allow(body.marked)
+
+    @api.post("/contacts/{key}/check", status_code=202)
+    async def check_radio(key: str) -> None:
+        chat().checks.ask(key)
 
     @api.post("/emergency/check-in", status_code=202)
     async def check_in(body: CheckIn) -> dict:

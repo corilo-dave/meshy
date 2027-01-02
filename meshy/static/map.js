@@ -876,7 +876,7 @@ function drawLayers() {
     const title = chatBy(id)?.title ?? "A chat you left";
     return row(`chat ${id}`, title, reports.filter((s) => layerOf(s) === id).length, !hiddenChats.has(id), flip(hiddenChats, id));
   });
-  if (telemetry) chats.push(row("chat telemetry", "Telemetry", telemetry, !hiddenChats.has("telemetry"), flip(hiddenChats, "telemetry")));
+  if (telemetry) chats.push(row("chat telemetry", "How messages arrived", telemetry, !hiddenChats.has("telemetry"), flip(hiddenChats, "telemetry")));
   const reaches = reports.some((s) => s.values.within) ? [row("reaches", "How far they reach", null, showReaches, (on) => (showReaches = on))] : [];
   const part = (title, rows) => (rows.length ? [make("h3", { textContent: title }), ...rows] : []);
   const off = [...radios, ...chats, ...reaches].filter((label) => !label.querySelector("input").checked).length;

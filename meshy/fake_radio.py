@@ -13,6 +13,7 @@ from . import bulletins, receipts
 from .cards import channel_link
 from .nearby import each_block, hashtag_secret
 from .radio import (
+    MAY_CHECK,
     Answer,
     Contact,
     Echo,
@@ -157,6 +158,19 @@ class FakeRadio:
         if len(self.people) >= self.max_contacts:
             raise RadioFull("The radio is full.")
         self.people.append(contact)
+
+    async def set_answers(self, on: bool) -> None:
+        await self._command("set_answers", on)
+        self.info = replace(self.info, answers=int(on))
+
+    async def mark_contact(self, key: str, on: bool) -> None:
+        await self._command("mark_contact", key, on)
+        self.people = [
+            replace(c, flags=c.flags | MAY_CHECK if on else c.flags & ~MAY_CHECK)
+            if c.public_key == key
+            else c
+            for c in self.people
+        ]
 
     async def remove_contact(self, key: str) -> None:
         await self._command("remove_contact", key)
@@ -409,6 +423,13 @@ class DemoRadio(FakeRadio):
 
     async def request_telemetry(self, key: str) -> Sent:
         some = self.random.uniform
+        person = next((c for c in self.people if c.public_key == key and c.type == 1), None)
+        if person:
+            volts = {"channel": 1, "type": "voltage", "value": round(some(3.7, 4.1), 2)}
+            self.readings[key] = (volts,)
+            if person.name == self.OUT_OF_RANGE:
+                del self.readings[key]
+            return await super().request_telemetry(key)
         self.readings[key] = (
             {"channel": 1, "type": "voltage", "value": round(some(3.7, 4.1), 2)},
             {"channel": 2, "type": "temperature", "value": round(some(2, 9), 1)},

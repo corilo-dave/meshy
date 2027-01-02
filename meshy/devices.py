@@ -130,7 +130,7 @@ class Devices:
         self._start(key, job, self._change(device, *change(job, value)))
 
     async def _status(self, device: dict) -> None:
-        answer = await self._ask(device, "request_status")
+        answer = await self.request(device, "request_status")
         facts = answer.facts
         if device["type"] == ROOM:
             # The library reads it as a repeater's, whose time of listening is where a room has
@@ -139,7 +139,7 @@ class Devices:
         self.db.save_repeater_facts(device["public_key"], "status", facts)
 
     async def _neighbours(self, device: dict) -> None:
-        answer = await self._ask(device, "request_neighbours")
+        answer = await self.request(device, "request_neighbours")
         facts = {k: answer.facts.get(k) for k in ("neighbours_count", "neighbours")}
         self.db.save_repeater_facts(device["public_key"], "neighbours", facts)
 
@@ -180,7 +180,7 @@ class Devices:
         mark = f"{secrets.token_hex(1)}|"
         tag = f"reply {device['public_key']} {mark}"
         text = mark + command
-        return await self._ask(device, "send_command", text, self._next_stamp, tag=tag, extra=5)
+        return await self.request(device, "send_command", text, self._next_stamp, tag=tag, extra=5)
 
     async def measure(self, key: str) -> list[dict]:
         """Ask for readings and wait for them. For a report that is shared by itself."""
@@ -224,7 +224,7 @@ class Devices:
             self._doing.pop(key, None)
             self._changed()
 
-    async def _ask(self, device: dict, command: str, *values, tag: str = "", extra: float = 0):
+    async def request(self, device: dict, command: str, *values, tag: str = "", extra: float = 0):
         """Send, and wait without holding up other commands. If a known route brings no
         answer, it may be out of date, so the second try goes everywhere."""
         key = device["public_key"]
@@ -249,7 +249,7 @@ class Devices:
 
     async def _login(self, device: dict, password: str) -> None:
         key = device["public_key"]
-        answer = await self._ask(device, "login", password, tag=f"login {key[:12]}")
+        answer = await self.request(device, "login", password, tag=f"login {key[:12]}")
         if answer.role is None:
             raise Refused("refused", "It did not accept that password.")
         self.db.save_login(key, password, answer.role)
@@ -259,7 +259,7 @@ class Devices:
         self.chat.conversation_changed(f"dm-{key}")
 
     async def _read(self, device: dict) -> list[dict]:
-        answer = await self._ask(device, "request_telemetry")
+        answer = await self.request(device, "request_telemetry")
         if not answer.readings:
             raise Refused("nothing", "It answered, but shares no readings with you.")
         self.db.save_readings(device["public_key"], answer.readings)

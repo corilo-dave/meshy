@@ -279,7 +279,10 @@ two numbers such as `49.2827, -123.1207` show how far that is, and a pin on the 
 addresses, email addresses, phone numbers and MeshCore links do what they say. Web links need the
 internet.
 
-**What was really sent.** Meshy draws some messages in another way than they were sent: labels, hellos, invitations, telemetry, the name in front. A small pigeon below a message says so. Press it to see the exact words, as other apps show them. Where only a name was taken from the front, the pigeon shows under the mouse, or on a phone once you press the message.
+**What was really sent.** Meshy draws some messages in another way than they were sent: labels, hellos, invitations, how a message arrived, the name in front. A small pigeon below a message says so. Press it to see the exact words, as other apps show them. Where only a name was taken from the front, the pigeon shows under the mouse, or on a phone once you press the message.
+
+**Is their radio on?** On the page of a person, *Check their radio* asks it. It answers by itself, with its battery, and with its place if its owner shares that (MeshCore calls it a telemetry request). Radios only answer whom their owner allows. So no answer can mean that it is off, out of reach, or not allowed to answer you: it says nothing about the person.
+To let yours answer, open *My circle* and turn on **My circle can check my radio**. It is off at first. It tells your circle that the radio is on, and its battery, and never where you are. Somebody who leaves your circle can no longer ask.
 
 **People in a group.** The button with a number above a group lists everyone you invited and every name
 heard there. Press one for their messages in the group and what is known about them. MeshCore has no
@@ -337,7 +340,7 @@ It is for private messages and groups. In an open channel everyone shares the ai
 *I got this* and *Ask them to confirm* are not offered there, unless you turn them on under All
 settings; and then not after three answers. An alert can always be answered. Nothing is ever sent by itself.
 
-**How it arrived** (*Advanced*). One line below a message has its time, the signal and the hops. Press those for the whole way: signal, route, distance, and the map. *Tell them how it arrived* there sends its sender **telemetry**: hops, signal,
+**How it arrived** (*Advanced*). One line below a message has its time, the signal and the hops. Press those for the whole way: signal, route, distance, and the map. *Tell them how it arrived* there sends its sender hops, signal,
 repeaters, distance, and your place if you choose so. In Meshy it is a card, a sign on the map with
 the way drawn, and a line below the message that it is about. Others read:
 

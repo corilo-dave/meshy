@@ -141,6 +141,29 @@ def test_rooms_and_sensors(monkeypatch):
     ]
 
 
+def test_who_may_ask_for_our_battery(monkeypatch):
+    async def script(radio, device):
+        device.self_info = {**INFO, "telemetry_mode_loc": 2}
+        await radio.set_answers(True)
+        # Nobody gets to know where it is because of this.
+        assert [c[:2] for c in device.called[-2:]] == [
+            ("set_telemetry_mode_base", (1,)),
+            ("set_telemetry_mode_loc", (1,)),
+        ]
+        contact = {"public_key": KEY, "flags": 5, "out_path": "8ea1", "out_path_len": 2}
+        device.answer = Event(EventType.NEXT_CONTACT, contact)
+        await radio.mark_contact(KEY, True)
+        assert device.called[-2:] == [
+            ("get_contact_by_key", (bytes.fromhex(KEY),), {}),
+            ("change_contact_flags", (contact, 7), {}),
+        ]
+        contact["flags"] = 7
+        await radio.mark_contact(KEY, False)
+        assert device.called[-1][1] == (contact, 5)
+
+    use(monkeypatch, script)
+
+
 def test_silence_is_not_a_refusal(monkeypatch):
     async def script(radio, device):
         device.answer = Event(EventType.ERROR, {"reason": "no_event_received"})
