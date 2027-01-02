@@ -113,6 +113,7 @@ CREATE TABLE IF NOT EXISTS group_names (
 CREATE UNIQUE INDEX IF NOT EXISTS one_copy ON messages
     (conversation_id, sender_name, sender_ts, text) WHERE direction = 'in';
 CREATE INDEX IF NOT EXISTS by_conversation ON messages (conversation_id, id);
+CREATE INDEX IF NOT EXISTS by_time ON messages (created_at);
 CREATE TABLE IF NOT EXISTS ack_codes (
     code TEXT PRIMARY KEY, message_id INTEGER NOT NULL, created_at INTEGER NOT NULL
 );
@@ -398,10 +399,10 @@ class Database:
         messages took: proof of what it hears. Ways name a repeater by the start of its key, in
         one to three bytes. One byte fits too many to say that it was this one."""
         rows = self._all(
-            "SELECT path, created_at FROM messages WHERE direction = 'in' AND path LIKE ?"
-            " AND created_at > ? ORDER BY id DESC LIMIT 2000",
-            f"%{key[:4]}%",
+            "SELECT path, created_at FROM messages WHERE created_at > ? AND direction = 'in'"
+            " AND path LIKE ? ORDER BY created_at DESC LIMIT 2000",
             int(time.time()) - 7 * 86400,
+            f"%{key[:4]}%",
         )
         found: dict[str, dict] = {}
         for row in rows:
@@ -498,6 +499,19 @@ class Database:
 
     def delete_automatic(self, id: int) -> None:
         self.sql.execute("DELETE FROM automatic WHERE id = ?", (id,))
+
+    def latest_of_all(self) -> dict[str, list[dict]]:
+        """The latest readings of everything that ever gave some, at once: there can be hundreds
+        of people, and asking for each took longest of all."""
+        found: dict[str, list[dict]] = {}
+        for row in self._all(
+            "SELECT r.public_key, r.at, r.channel, r.type, r.value FROM readings r JOIN"
+            " (SELECT public_key, max(at) AS at FROM readings GROUP BY public_key) latest"
+            " ON latest.public_key = r.public_key AND latest.at = r.at ORDER BY r.id"
+        ):
+            key = row.pop("public_key")
+            found.setdefault(key, []).append({**row, "value": json.loads(row["value"])})
+        return found
 
     def latest_readings(self, key: str) -> list[dict]:
         rows = self._all(

@@ -485,3 +485,29 @@ def test_what_failed_looks_different_and_is_read_aloud(screen):
         expect(toast).to_have_class(re.compile("failed"))
         aloud = "box => [...box.children].filter(c => c.getAttribute('aria-hidden') !== 'true')"
         assert toast.evaluate(f"{aloud}.map(c => c.textContent)") == ["The radio was silent."]
+
+
+def test_news_about_people_asks_for_nothing_again(screen):
+    """The news has all that it takes. Before, every page asked for everything, each time."""
+    one = screen(WIDE, "advanced")
+    page = one.page
+    page.wait_for_timeout(1500)  # what comes with the start
+    asked = []
+    page.on("request", lambda request: asked.append(request.url.split("/api/")[-1]))
+    page.evaluate(
+        "() => { const p = state.people.contacts.find(p => p.name === 'Alice');"
+        " return api('POST', `/contacts/${p.public_key}/check`); }"
+    )
+    page.wait_for_function(
+        "() => state.people.contacts.find(p => p.name === 'Alice').check.battery !== null"
+    )
+    page.wait_for_timeout(500)
+    assert "state" not in asked
+    # Another name is news for the chats, too.
+    page.evaluate(
+        "() => { const p = state.people.contacts.find(p => p.name === 'Alice');"
+        " return api('PUT', `/contacts/${p.public_key}/nickname`, { name: 'Ally' }); }"
+    )
+    expect(page.locator("#people-list")).to_contain_text("Ally")
+    page.wait_for_function("() => state.conversations.some(c => c.title === 'Ally')")
+    assert "state" not in asked

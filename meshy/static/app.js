@@ -208,15 +208,40 @@ const onUpdate = {
     }, () => {});
   },
   // A name may have changed, or an unknown sender may now be a known person.
-  // On a busy mesh these come in bursts.
-  contacts() {
-    clearTimeout(reloadTimer);
-    reloadTimer = setTimeout(() => reload().catch(() => {}), 400);
+  /** Everything about people, and the chats, whose titles are their names. Nothing else is asked for, unless
+   *  somebody came, went, or has another name: then groups and circles say so, too. */
+  people({ people, conversations }) {
+    if (!state) return;
+    const who_ = () => JSON.stringify(state.people.contacts.map((p) => [p.public_key, p.name]).sort());
+    const before = who_();
+    state.people = people;
+    takeConversations(conversations);
+    drawPeopleNews();
+    if (who_() === before) return;
+    refreshGroup();
+    refreshHome(0);
+    refreshCircles(0);
   },
 };
 
+/** What the lists, the map and an open page show about people. */
+function drawPeopleNews() {
+  drawList();
+  drawPeople();
+  drawDevices();
+  drawResults();
+  updateMap();
+  refreshCheck();
+  refreshGuide();
+}
+
+/** Keeps a chat that was opened but has no messages yet: the PC has not heard of it. */
+function takeConversations(fresh) {
+  const known = new Set(fresh.map((c) => c.id));
+  state.conversations = [...fresh, ...state.conversations.filter((c) => c.unsaved && c.id === current && !known.has(c.id))];
+}
+
 let reloads = 0;
-let reloadTimer = 0;
 async function reload() {
   const turn = ++reloads;
   const fresh = await api("GET", "/state");
@@ -224,26 +249,19 @@ async function reload() {
   // Meshy was updated while this page was open. Drafts are saved, so start afresh.
   if (newerPage(fresh.page)) return;
   keepPages().catch(() => {});
-  // Keep a chat that was opened but has no messages yet: the PC has not heard of it.
-  const fresher = new Set(fresh.conversations.map((c) => c.id));
-  const unsent = state?.conversations.filter((c) => c.unsaved && c.id === current && !fresher.has(c.id)) ?? [];
-  fresh.conversations.push(...unsent);
-  state = fresh;
+  const before = state?.conversations ?? [];
+  state = { ...fresh, conversations: before };
+  takeConversations(fresh.conversations);
   $("login").hidden = true;
   $("app").hidden = false;
   setRadio(state.radio);
   drawAlarm();
-  drawList();
-  drawPeople();
-  drawDevices();
-  drawResults();
+  drawPeopleNews();
   drawSignals();
-  updateMap();
   refreshGroup();
   refreshHome(0);
   refreshServices(0);
   refreshCircles(0);
-  refreshCheck();
   if (current) await loadChat();
 }
 

@@ -118,6 +118,7 @@ class ChatService:
     pump_interval = 30.0
     battery_interval = 60.0
     contacts_interval = 10.0
+    people_delay = 0.4  # so that a burst of news about people is told once
     read_retry_delay = 0.5
     report_interval = 60.0
 
@@ -139,6 +140,7 @@ class ChatService:
         self.alarm: Callable[[dict, dict], None] = lambda *_: None
         self._wake = asyncio.Event()
         self.contacts: list[Contact] = []  # as the radio last gave them
+        self._telling: asyncio.TimerHandle | None = None
         self.devices = Devices(self)
         self.checks = Checks(self)
         self.automatic = Automatic(self)
@@ -272,17 +274,34 @@ class ChatService:
     def _on_found(self, person: Contact) -> None:
         if person.type == 1 and short_name(person.name):
             self.db.save_found(person)
-            self.publish("contacts", self.people())
+            self.people_changed()
             return
         if person.type in (ROOM, SENSOR) and short_name(person.name):
             self.db.save_found(person)
-            self.publish("contacts", self.people())
+            self.people_changed()
         if person.type in (2, 3):
             self.db.save_repeater(person)
 
+    def people_changed(self) -> None:
+        """Tells every page, with all that it needs, so that none has to ask. On a busy mesh this
+        comes in bursts, so it waits a moment and then says it once."""
+        if self._telling is None:
+            loop = asyncio.get_running_loop()
+            self._telling = loop.call_later(self.people_delay, self._tell_people)
+
+    def _tell_people(self) -> None:
+        self._telling = None
+        if not self.stopping:  # or its database may be closed already
+            news = {"people": self.people(), "conversations": self.conversations()}
+            self.publish("people", news)
+
     def people(self) -> dict:
+        readings = self.db.latest_of_all()
         return {
-            "contacts": [{**p, "check": self.checks.of(p["public_key"])} for p in self.db.people()],
+            "contacts": [
+                {**p, "check": self.checks.of(p["public_key"], readings.get(p["public_key"], []))}
+                for p in self.db.people()
+            ],
             "found": self.db.found(),
             "devices": self.devices.overview(),
             "others": self.db.other_contacts(),
@@ -527,7 +546,7 @@ class ChatService:
         self._contacts_changed.clear()
         self.contacts = await self.command("contacts")
         self.db.save_contacts(self.contacts)
-        self.publish("contacts", self.people())
+        self.people_changed()
 
     async def _keep_contacts(self) -> None:
         while True:
@@ -637,7 +656,7 @@ class ChatService:
         self._known(key)
         name = "".join(c for c in name if c.isprintable()).strip()[:60]
         self.db.set_nickname(key, name)
-        self.publish("contacts", self.people())
+        self.people_changed()
         return self._known(key)
 
     async def _add(self, person: Contact) -> dict:
@@ -955,7 +974,7 @@ class ChatService:
         if message["status"] != "delivered":
             self._set(message["id"], "delivered")
             self.publish("radio", self.radio_state())
-            self.publish("contacts", self.people())
+            self.people_changed()
         if message["id"] in self._ack_waiters:
             self._ack_waiters[message["id"]].set()
 

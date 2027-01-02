@@ -59,11 +59,13 @@ class Checks:
             self._changed()
 
     def _changed(self) -> None:
-        self.chat.publish("contacts", self.chat.people())
+        self.chat.people_changed()
 
-    def of(self, key: str) -> dict:
+    def of(self, key: str, readings: list[dict] | None = None) -> dict:
         """What is known of one radio: the last answer, and whether a later try got none."""
-        found = {r["type"]: r for r in self.db.latest_readings(key)}
+        if readings is None:
+            readings = self.db.latest_readings(key)
+        found = {r["type"]: r for r in readings}
         last = next(iter(found.values()), None)
         place = found["gps"]["value"] if "gps" in found else {}
         where = [place.get("latitude"), place.get("longitude")]

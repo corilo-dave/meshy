@@ -173,7 +173,10 @@ async def test_no_confirmation_then_a_late_one(chat):
         assert chat.statuses(id) == ["sending", "sent", "failed"]
         steps = [e for e in chat.radio.log if e[0] in ("send_direct", "reset_path")]
         assert [(e[0], e[-1]) for e in steps] == [
-            ("send_direct", 0), ("send_direct", 1), ("reset_path", ALICE), ("send_direct", 2)
+            ("send_direct", 0),
+            ("send_direct", 1),
+            ("reset_path", ALICE),
+            ("send_direct", 2),
         ]
         assert len({e[3] for e in steps if e[0] == "send_direct"}) == 1
         chat.radio.emit("ack", chat.radio.sent_codes[0])
@@ -401,7 +404,6 @@ async def test_places_are_only_those_shared(chat):
 
 
 # Finding and adding people
-
 
 
 def link(name="Bob", key=BOB, kind=1):
@@ -825,6 +827,7 @@ async def test_the_settings_of_our_radio(chat):
 async def test_when_a_repeater_was_heard_is_told_by_this_pc(chat):
     """The clock of a repeater is often wrong."""
     async with chat.running():
+
         def ridge(stamp):
             return [Contact(BOB, "Ridge", 2, stamp, position=(49.3, -123.1))]
 
@@ -837,3 +840,28 @@ async def test_when_a_repeater_was_heard_is_told_by_this_pc(chat):
         assert abs(heard - time.time()) < 60
         chat.db.save_contacts(ridge(1_700_000_000))
         assert chat.db.places()[0]["heard_at"] == heard
+
+
+@scenario
+async def test_news_about_people_is_told_once_and_cheaply(chat):
+    async with chat.running():
+        chat.radio.people += [Contact(fake_key(f"p{n}"), f"p{n}", 1, n) for n in range(200)]
+        await chat.service.refresh_contacts()
+        for n in range(50):
+            chat.db.save_readings(
+                fake_key(f"p{n}"), [{"channel": 1, "type": "voltage", "value": n}]
+            )
+        asked = []
+        chat.db.sql.set_trace_callback(asked.append)
+        people = chat.service.people()
+        chat.db.sql.set_trace_callback(None)
+        assert len(people["contacts"]) == 201 and len(asked) < 30  # and not one or more for each
+        found = {p["name"]: p["check"]["battery"] for p in people["contacts"]}
+        assert (found["p49"], found["p50"]) == (49, None)
+        await until(lambda: chat.service._telling is None)
+        chat.events.clear()
+        for _ in range(20):
+            chat.service.people_changed()
+        await until(lambda: chat.service._telling is None)
+        ((kind, body),) = [e for e in chat.events if e[0] == "people"]
+        assert len(body["people"]["contacts"]) == 201 and body["conversations"]
