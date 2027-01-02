@@ -32,8 +32,8 @@ The owner’s points, summed up by the coding agent.
     - **Status:** done
     - **Reply:** When setting up, under *Me* and in *Your neighbourhood*. A town from the list is also where the maps begin, so its map comes next. The browser asks before it gives the location. The limit of point 2 holds here, too.
 5. Saving the radio's settings failed with “The radio did not do that”. Show better that it is saving, and say what is wrong.
-    - **Status:** question
-    - **Reply:** The button now says *Saving…*, and after five seconds that it can take a minute. The message says whether the radio was silent, refused (with its own words) or dropped off, and the log has it too. After a silence, a setting is sent once more by itself. **Why it failed is not known yet:** the old version threw the reason away. Please try again with the new one on the Pi.
+    - **Status:** done
+    - **Reply:** The button now says *Saving…*, and after five seconds that it can take a minute. The message says whether the radio was silent, refused (with its own words) or dropped off, and the log has it too. After a silence, a setting is sent once more by itself. **Why it failed is not known yet:** the old version threw the reason away. With the new version it saved on the same Pi. If it comes back, the message and the log say why.
 
 6. On the page of the nest, choosing the circle needs a stronger call to action. With a new radio there is nobody to choose yet: “Maybe the nest has three eggs? Add a person or group, create a circle, practise.”
     - **Status:** done
