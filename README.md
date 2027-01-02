@@ -116,7 +116,11 @@ circle should use the group, so that nobody gets everything twice. Then comes a 
 whoever wants to be better prepared: a backup, your phones and the printed sheet. Tick or untick each of these yourself, or press its name to be led through it. Below them, **bring others in**: invite someone, give a neighbour Meshy, help them choose a radio, find people nearby, and in
 *Advanced* put up a repeater or make a room. *Settings* only has how Meshy behaves.
 
-**Your radio.** You can start Meshy without one. *Try it with pretend people* leads you through three short steps and then lets you look around, with a simulated radio and pretend people, clearly marked, and sends nothing. With a radio of your own, it is under *Add a radio*, *A simulated radio*: five groups full of people who answer, open channels, repeaters, a room and a sensor. **Meanwhile your own radio is not connected**, for everyone at home, so it ends by itself after an hour, when you press *Leave*, or when Meshy restarts. Meshy leads you through all of it: what to look for, putting
+**Your radio.** You can start Meshy without one. *Try it with pretend people* leads you through three short steps and then lets you look around, with a simulated radio and pretend people, clearly marked, and sends nothing. It is also under *Help*.
+
+**A simulated radio** can stay in your list, to learn and to try things with: choose it where you add a radio. It has five groups full of people who answer, open channels, repeaters, a room and a sensor, and keeps what you do there apart from your own people and messages. Without a radio of your own, it is all you need to look around. Beside one, press *Activate* on its card. **Meanwhile your own radio is not connected**, for everyone at home, so your own comes back after an hour, when you press *Leave*, or when Meshy restarts.
+
+**Setting up your own.** Meshy leads you through all of it: what to look for, putting
 MeshCore on a new radio, connecting it, its name and region, your people, a group and a first practice.
 Later, press *Add a radio*. Only one part needs the internet: MeshCore's own
 [flasher](https://flasher.meshcore.io) puts the *companion* firmware on the radio, over a USB cable, in Chrome or Edge.
@@ -136,12 +140,12 @@ second radio. What is on that radio already stays. *Check everything* tells you 
 not in it. The file has the shape that other projects describe for the MeshCore app's own, but that app itself was not tried.
 
 **A photo of each radio and repeater** helps anyone at home to recognise it. Meshy offers it on the page of a radio, with the printed sheet, and when you log in
-to a repeater. Press the round picture on its card, in *My equipment* (*Advanced*) or, for
-radios, in *Settings*, your radio (*Basic*). Move and zoom the photo until it fits the circle. On a phone you can take it right there. Photos are made smaller, and lose what a phone
+to a repeater. For a radio, it is at the top of its settings: press the gear on its card, or its name at the top of the first page. For a
+repeater, press the round picture on its card. Move and zoom the photo until it fits the circle. On a phone you can take it right there. Photos are made smaller, and lose what a phone
 hides in them, such as the place. They stay in `data` on your PC, and are never sent over the mesh. A new radio that takes
 the place of a broken one keeps its own photo. The one photo from before now belongs to your first radio.
 
-**More than one radio.** Press the plus beside *Your radio* in *My equipment* (*Advanced*), or *Add a radio* in *Settings*, your radio (*Basic*). One is in
+**More than one radio.** Press the plus beside *Your radio* in *My equipment* (*Advanced*), or *Add another radio* at the end of the radio's settings (*Basic*). For most homes, one is enough. One is in
 active at a time, and is marked so: with two radios or more, a bar on top of every page has its name and its colour. Press it
 to see your radios. Press the coloured edge of its card to change the colour. *Activate* changes over, and every open page follows. Each
 radio keeps its own messages, people and groups, in a file of its own in `data`. For a radio that is

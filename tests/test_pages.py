@@ -429,6 +429,61 @@ def test_the_header_is_pressed_only_for_a_call_for_help(screen):
 
 
 @BOTH
+def test_the_name_of_the_radio_leads_to_its_settings(screen, size):
+    for level in ("simple", "advanced"):
+        one = screen(size, level)
+        one.button("Demo radio", "#list .status-panel, #plain .status-panel").first.click()
+        expect(one.page.locator("#sheet-title")).to_have_text("Settings of Demo radio")
+
+
+@BOTH
+def test_a_simulated_radio_beside_ones_own(screen, size):
+    one = screen(size)
+    page = one.page
+    there = "() => typeof state !== 'undefined' && state?.radio?.status === 'connected'"
+    page.evaluate("() => showRadioSettings()")
+    one.button("Add another radio").click()
+    one.button(re.compile("^A simulated radio"), "#guide-body").click()
+    one.button("Add it", "#guide-body").click()
+    expect(page.locator("#sheet-body .warning")).to_contain_text("your own radio is not connected")
+    page.evaluate("() => { closeSheet(); openPage('settings'); }")
+    cards = page.locator("#settings-body .radio-card")
+    expect(cards).to_have_count(2)
+    one.fits()
+    cards.last.get_by_role("button", name="Activate").click()
+    one.button("Activate", "#sheet-body").click()
+    page.wait_for_function(f"{there} && state.looking_around")
+    page.evaluate("() => openPage('settings')")
+    expect(cards.first).to_contain_text("Simulated radio")
+    one.fits()
+    cards.last.get_by_role("button", name="Activate").click()
+    page.wait_for_function(f"{there} && !state.looking_around")
+    assert page.evaluate("() => state.radios.map(r => r.simulated)") == [False, True]
+
+
+def test_news_that_comes_while_the_page_loads_is_not_lost(screen):
+    """The answer with everything can be older than the news that overtook it."""
+    page = screen(WIDE).page
+    page.evaluate(
+        """async () => {
+          const ask = window.fetch;
+          window.fetch = async (...all) => {
+            const answer = await ask(...all);
+            if (!String(all[0]).endsWith("/state")) return answer;
+            const old = await answer.json();
+            old.radio.status = "connecting";
+            const news = { type: "radio", data: { ...old.radio, status: "connected" } };
+            socket.onmessage({ data: JSON.stringify(news) });
+            return new Response(JSON.stringify(old));
+          };
+          await reload();
+          window.fetch = ask;
+        }"""
+    )
+    assert page.evaluate("() => state.radio.status") == "connected"
+
+
+@BOTH
 def test_sharing(screen, size):
     """My code is beside Me, and Meshy itself in Help."""
     for level in ("simple", "advanced"):
@@ -1027,9 +1082,18 @@ def test_the_radio_is_first_in_the_settings(screen, size):
         page.evaluate("() => openPage('settings')")
         first = page.locator("#settings-body section").first
         expect(first).to_contain_text("Demo radio")
-        expect(first.get_by_role("button", name="Add a radio")).to_be_visible()
+        # One is enough for most homes, so Basic only has it at the end of its settings
+        expect(first.get_by_role("button", name="Add a radio")).to_have_count(
+            int(level == "advanced")
+        )
+        expect(first.get_by_role("button", name=re.compile("photo"))).to_have_count(0)
         one.fits()
         first.get_by_role("button", name=re.compile("^Set up")).click()
+        expect(page.locator(".radio-facts")).to_contain_text("Battery")
+        expect(page.locator(".radio-facts .avatar")).to_be_visible()
+        another = page.get_by_role("button", name="Add another radio")
+        expect(another).to_have_count(int(level == "simple"))
+        one.fits()
         one.button(re.compile("^New contacts"), "#sheet-body").click()
         expect(page.locator("#sheet-body")).to_contain_text("you choose whom to add")
         page.go_back()

@@ -7,6 +7,8 @@ let regionList = []; // from the PC, which has them in regions.py
 
 /** The radio in use, as the functions below take one: its number in the list and its facts. */
 const activeRadio = () => ({ ...state.radio, id: state.radios.find((r) => r.now).id });
+/** Without the simulated one, which is never counted, coloured or backed up. */
+const ownRadios = () => state.radios.filter((r) => !r.simulated);
 const isActive = (radio) => state.radios.some((r) => r.now && r.id === radio.id);
 
 const inRegion = (radio) => (r) => ["frequency", "bandwidth", "spreading", "coding"].every((key) => Math.abs(r[key] - radio[key]) < 0.01);
@@ -113,12 +115,38 @@ function settingsToRead(rows, edit, note = "") {
 function radioChoices(radio) {
   return [
     ...radioStored(radio).map(([key, title, value]) => choice(title, value, () => changeRadio(radio, key))),
-    choice("Backup", "Save it to a file, or restore one", () => {
+    ...(state.looking_around ? [] : [choice("Backup", "Save it to a file, or restore one", () => {
       closeSheet();
       showGuide("backup", { radio, from: () => showRadioSettings(radio) });
-    }),
+    })]),
   ];
 }
+
+/** How the radio is, above its settings: its photo, which is changed here and nowhere else, and what tells
+ *  whether it works (the owner's wish). Of one that is only visited, less is known. */
+function radioFacts(radio) {
+  const entry = state.radios.find((r) => r.id === radio.id);
+  const active = isActive(radio);
+  const { status, stats, heard_at: heard } = state.radio;
+  const volts = active && stats ? stats.battery_mv / 1000 : null;
+  const facts = make("dl");
+  const fact = (title, ...value) => facts.append(make("dt", { textContent: title }), make("dd", {}, ...value));
+  if (volts !== null) fact("Battery", batteryIcon(volts), `${volts.toFixed(2)} V, ${batteryWords(volts)}`);
+  if (active) fact("Connection", [RADIO[status], CONNECTED_BY[entry.link] && `${CONNECTED_BY[entry.link]}${entry.port ? ` (${entry.port})` : ""}`].filter(Boolean).join(", "));
+  else if (entry.link) fact("Connection", `${CONNECTED_BY[entry.link]}, not active`);
+  if (active) fact("Last heard", heard ? `Somebody, ${ago(heard)}` : "Nobody yet");
+  if (active && ADVANCED && stats) fact("Switched on for", duration(stats.uptime));
+  if (radio.model) fact("Model", radio.model);
+  if (radio.version) fact("Firmware", radio.version);
+  const name = radioName(entry);
+  return make("section", { className: "radio-facts" }, ...(entry.simulated ? [] : photoPart(entry.key, name, () => (isActive(entry) ? showRadioSettings() : showRadioSettings(radio)))), facts);
+}
+
+/** One is enough for most homes, so in Basic it is down here (the owner's wish). */
+const anotherRadio = () => (ADVANCED || state.looking_around ? [] : [make("button", { type: "button", className: "plain another-radio", textContent: "Add another radio", onclick: () => {
+  closeSheet();
+  showGuide("radio", { from: showRadioSettings });
+} })]);
 
 async function loadRegions() {
   if (!regionList.length) regionList = (await api("GET", "/radio/regions").catch(() => ({ regions: [] }))).regions;
@@ -128,13 +156,14 @@ const SETTINGS_OF = (one) => `Settings of ${one.name || "your radio"}`;
 
 async function showRadioSettings(radio = activeRadio()) {
   await loadRegions();
-  if (isActive(radio) && state.radio.status !== "connected") return openSheet(SETTINGS_OF(radio), make("p", { className: "settings-of quiet", textContent: "Your radio has to be connected first." }), ...removeChoice(state.radios.find((r) => r.now)));
+  if (isActive(radio) && state.radio.status !== "connected") return openSheet(SETTINGS_OF(radio), make("p", { className: "settings-of quiet", textContent: "Your radio has to be connected first." }), radioFacts(radio), ...removeChoice(state.radios.find((r) => r.now)), ...anotherRadio());
   openSheet(SETTINGS_OF(radio),
     ...(isActive(radio) ? [] : [quiet(`${state.radio.name || "The other one"} stays active. Meshy only visits this one, and leaves its messages where they are.`)]),
+    radioFacts(radio),
     make("div", { className: "settings-of" }, ...radioChoices(radio)),
-    quiet("The settings are kept on the radio itself, so they also hold in the MeshCore app."),
+    ...(state.looking_around && isActive(radio) ? [] : [quiet("The settings are kept on the radio itself, so they also hold in the MeshCore app.")]),
     ...(isActive(radio) ? [] : [activateButton(radio)]),
-    ...removeChoice(state.radios.find((r) => r.id === radio.id)));
+    ...removeChoice(state.radios.find((r) => r.id === radio.id)), ...(isActive(radio) ? anotherRadio() : []));
 }
 
 async function changeRadio(radio, what) {
@@ -203,8 +232,28 @@ const activateButton = (r, className = "primary") => doing(make("button", { type
   await api("POST", `/radios/${r.id}/use`);
 });
 
+/** Before it takes the place of one's own radio, which is then not connected for anybody at home. */
+function showSimulated(r) {
+  const own = ownRadios().find((one) => one.key);
+  openSheet(radioName(r),
+    say("Pretend people to learn and try things with. Nothing is sent. What you do there stays on this radio, and apart from your own."),
+    ...(own ? [make("p", { className: "warning", textContent: `Meanwhile your own radio is not connected, for everyone at home. New messages wait on it, and nothing makes a sound, not even a call for help. After an hour it comes back by itself.` })] : []),
+    activateButton(r), ...removeChoice(r));
+}
+
+function removeSimulated(r) {
+  openSheet(`Remove ${radioName(r)}?`, holdChoice("remove this radio", "Its pretend people go, with all that you tried there. Your own radio, people and messages stay.", async () => {
+    await api("DELETE", `/radios/${r.id}`);
+    if (r.now) return; // every open page starts again
+    closeSheet();
+    toast(`${radioName(r)} is removed.`);
+    await reload();
+  }));
+}
+
 /** Connects to a radio that is not active, to see and change its settings. */
 async function visitRadio(r) {
+  if (r.simulated) return showSimulated(r);
   const close = $("sheet");
   openSheet(SETTINGS_OF(r), make("p", { className: "looking settings-of", role: "status", textContent: "Connecting to it. This can take a minute…" }), ...removeChoice(r)); // without waiting: it may be gone
   const waiting = $("sheet-body").firstChild;
@@ -224,7 +273,7 @@ const RADIO_COLOURS = { rose: "Dusty pink", cyan: "Sky blue", blue: "Blue", teal
 
 function drawRadioBar() {
   const active = state.radios.find((r) => r.now);
-  const colour = noRadio() || state.radios.length < 2 ? "" : active.colour;
+  const colour = noRadio() || ownRadios().length < 2 ? "" : active.colour;
   const { status } = state.radio;
   document.documentElement.dataset.radio = colour;
   $("simulation").hidden = !state.looking_around;
@@ -288,21 +337,21 @@ const CONNECTED_BY = { usb: "USB", bluetooth: "Bluetooth" }; // how the computer
 /** One card for each radio: what it looks like, its name, whether it is active, how it is connected, and one button. With `show`, pressing
  *  it shows its page beside it. */
 function radioCard(r, show = null) {
-  const status = [r.now ? "Active" : "Not active", ...(r.now && state.radio.status !== "connected" ? [RADIO[state.radio.status].toLowerCase()] : []), CONNECTED_BY[r.link]].filter(Boolean).join(" · ");
-  const several = state.radios.length > 1;
+  const status = [r.now ? "Active" : "Not active", ...(r.simulated ? ["pretend"] : []), ...(r.now && state.radio.status !== "connected" ? [RADIO[state.radio.status].toLowerCase()] : []), CONNECTED_BY[r.link]].filter(Boolean).join(" · ");
+  const several = ownRadios().length > 1 && !r.simulated;
   return make("section", { className: `radio-card${r.now ? " active" : ""}${several ? "" : " single"}${show && isChosen(`radio ${r.id}`) ? " chosen" : ""}`, data: { colour: several ? r.colour : "" }, onclick: (event) => show && !event.target.closest("button") && show(r) },
     ...(several ? [colourEdge(r)] : []),
-    avatar(r.key, radioName(r)),
+    radioPicture(r),
     make("div", { className: "radio-words" }, show ? make("button", { type: "button", className: "link", textContent: radioName(r), ariaCurrent: String(isChosen(`radio ${r.id}`)), data: { focus: `open radio ${r.id}` }, onclick: () => show(r) }) : bold(radioName(r)), make("small", { textContent: status }), ...(r.now && regionDoubt() ? [make("span", { className: "needs-you", textContent: "Check its region" })] : [])),
     gearButton(radioName(r), () => {
       if (show) chooseEquipment(`radio ${r.id}`); // so that its page is below
       return r.now ? showRadioSettings() : visitRadio(r);
     }),
-    ...(r.now ? [] : [make("div", { className: "radio-more" }, activateButton(r))]),
+    ...(r.now ? [] : [make("div", { className: "radio-more" }, r.simulated ? other("Activate", () => showSimulated(r)) : activateButton(r))]),
     ...(several && picking === r.id ? [swatches(r)] : []));
 }
 
-const radioCards = (show) => [...state.radios].sort((a, b) => b.now - a.now || a.id - b.id).map((r) => radioCard(r, show));
+const radioCards = (show) => [...state.radios].sort((a, b) => b.now - a.now || a.simulated - b.simulated || a.id - b.id).map((r) => radioCard(r, show));
 
 let radiosDrawn = ""; // so that the cards, and the focus on them, stay until something changes
 
@@ -351,10 +400,10 @@ async function announceRadio() {
 }
 
 /** At the end of its settings, also when it cannot be reached: it may be broken or gone. */
-const removeChoice = (r) => (state.looking_around || (r.now && noRadio()) ? [] : [make("div", {}, choice("Remove this radio", "Shows first what stays on it, and what is deleted here", () => removeRadio(r)))]);
+const removeChoice = (r) => (r.simulated ? [make("div", {}, choice("Remove this radio", "With its pretend people", () => removeSimulated(r)))] : state.looking_around || (r.now && noRadio()) ? [] : [make("div", {}, choice("Remove this radio", "Shows first what stays on it, and what is deleted here", () => removeRadio(r)))]);
 
 function removeRadio(r) {
-  const next = state.radios.find((one) => (r.now ? !one.now : one.now));
+  const next = ownRadios().find((one) => (r.now ? !one.now : one.now));
   const list = (...items) => make("ul", { className: "points" }, ...items.map((words) => make("li", { textContent: words })));
   const { contacts } = state.people;
   const groups = state.conversations.filter((c) => c.kind === "channel" && c.active).length;

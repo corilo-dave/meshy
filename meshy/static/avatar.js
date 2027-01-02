@@ -8,23 +8,30 @@ const photoOf = (key) => state.photos[key];
 const RECOGNIZE = "Add a photo, so anyone at home can recognize it.";
 
 /** Pressing it adds a photo, or shows the one there is. */
-function avatar(key, name, size = "") {
+function avatar(key, name, size = "", back = undefined) {
   const stamp = photoOf(key);
   const inside = stamp
     ? [make("img", { src: photoAddress(key, stamp), alt: "", decoding: "sync" })]
     : [lineIcon(CAMERA), ...(state.looking_around || !key ? [] : [make("span", { textContent: "Add photo" })])];
   if (state.looking_around || !key) return make("span", { className: `avatar ${size}`, ariaHidden: "true" }, ...inside);
   const words = stamp ? `Photo of ${name}. Show or change it` : `Add a photo of ${name}`;
-  return make("button", { type: "button", className: `avatar ${size}${stamp ? "" : " wanted"}`, title: words, ariaLabel: words, data: { focus: `photo ${key}` }, onclick: () => (stamp ? showPhoto(key, name) : addPhoto(key, name)) }, ...inside);
+  return make("button", { type: "button", className: `avatar ${size}${stamp ? "" : " wanted"}`, title: words, ariaLabel: words, data: { focus: `photo ${key}` }, onclick: () => (stamp ? showPhoto(key, name, back) : addPhoto(key, name, back)) }, ...inside);
+}
+
+const RADIO_FACE = "M7 9h10v12H7zM15 9V3M10 13h4M10 16.5h4";
+/** On the card of a radio, only to look at. It is changed on the page with its settings (the owner's wish). */
+function radioPicture(r) {
+  const stamp = photoOf(r.key);
+  return make("span", { className: "avatar", ariaHidden: "true" }, stamp ? make("img", { src: photoAddress(r.key, stamp), alt: "", decoding: "sync" }) : lineIcon(RADIO_FACE));
 }
 
 /** Why one would, for where there is none yet. */
-const photoWanted = (key, name) => (!key || photoOf(key) || state.looking_around ? [] : [make("button", { type: "button", className: "plain photo-why", textContent: RECOGNIZE, onclick: () => addPhoto(key, name) })]);
+const photoWanted = (key, name, back) => (!key || photoOf(key) || state.looking_around ? [] : [make("button", { type: "button", className: "plain photo-why", textContent: RECOGNIZE, onclick: () => addPhoto(key, name, back) })]);
 
 /** The round photo with a word beside it, for a page about one radio. */
-function photoPart(key, name) {
+function photoPart(key, name, back = undefined) {
   if (!key || state.looking_around) return [];
-  return [make("div", { className: "photo-row" }, avatar(key, name, "large"), ...(photoOf(key) ? [quiet("Press the photo to change it.")] : photoWanted(key, name)))];
+  return [make("div", { className: "photo-row" }, avatar(key, name, "large", back), ...(photoOf(key) ? [quiet("Press the photo to change it.")] : photoWanted(key, name, back)))];
 }
 
 /** Leads back to the page that is open now, or closes the one that comes on top. */

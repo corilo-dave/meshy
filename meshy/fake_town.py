@@ -5,10 +5,12 @@ and now and then write by themselves, so that every screen has something to show
 
 import asyncio
 import itertools
+import json
 import time
-from dataclasses import replace
+from dataclasses import asdict, replace
 
 from . import bulletins, receipts
+from .db import Database
 from .fake_radio import DemoRadio, fake_key
 from .nearby import hashtag_secret
 from .radio import Contact, EventHandler, Incoming, RadioInfo, Sent, Telemetry
@@ -123,8 +125,12 @@ def group_secret(name: str) -> bytes:
 
 
 class TownRadio(DemoRadio):
-    def __init__(self, name: str = "Simulated radio"):
+    """With a database, it is the same radio the next time: its name, settings, people and
+    channels are kept there, as a real one keeps them in itself."""
+
+    def __init__(self, name: str = "Simulated radio", memory: Database | None = None):
         super().__init__(name)
+        self.memory = memory
         self.delay = 0.01
         now = int(time.time())
         devices = [
@@ -148,6 +154,37 @@ class TownRadio(DemoRadio):
         for i, (who, text) in enumerate(IN_PRIVATE):
             sender = fake_key(who)[:12]
             self.inbox.append(Incoming("dm", text, now - 50 + i, sender=sender, snr=8, hops=0))
+        if memory and (saved := memory.get("town")):
+            self._recall(json.loads(saved))
+
+    def _remember(self) -> None:
+        if self.memory:
+            town = {
+                "info": asdict(self.info),
+                "people": [asdict(person) for person in self.people],
+                "channels": [(name, secret.hex()) for name, secret in self.channels],
+            }
+            self.memory.set("town", json.dumps(town))
+
+    def _recall(self, town: dict) -> None:
+        def spot(of: dict) -> tuple | None:
+            return tuple(of["position"]) if of["position"] else None
+
+        self.info = RadioInfo(**{**town["info"], "position": spot(town["info"])})
+        heard = {person.public_key: person.last_advert for person in self.people}  # lately again
+        self.people = [
+            Contact(
+                **{
+                    **person,
+                    "position": spot(person),
+                    "path": tuple(person["path"]),
+                    "last_advert": heard.get(person["public_key"], person["last_advert"]),
+                }
+            )
+            for person in town["people"]
+        ]
+        self.channels = [(name, bytes.fromhex(secret)) for name, secret in town["channels"]]
+        self.inbox.clear()  # all of it was read the first time
 
     def _said(self, where: str, who: str, text: str, when: int) -> Incoming:
         hops = next(person[3] for person in PEOPLE if person[0] == who)
@@ -162,16 +199,19 @@ class TownRadio(DemoRadio):
     async def connect(self, on_event: EventHandler) -> RadioInfo:
         info = await super().connect(on_event)
         self._talk = asyncio.create_task(self._keep_talking())
+        self._remember()
         return info
 
     async def close(self) -> None:
         self._talk.cancel()
+        self._remember()
         await super().close()
 
     async def _keep_talking(self) -> None:
         for where, who, text in SMALL_TALK * 20:
             await asyncio.sleep(self.random.uniform(60, 150))
-            self.deliver(self._said(where, who, text, int(time.time())))
+            if self.channels[self.slots[where]][0] == where:  # or one left it
+                self.deliver(self._said(where, who, text, int(time.time())))
 
     async def request_telemetry(self, key: str) -> Sent:
         """Slow enough to be watched, and not everybody answers."""

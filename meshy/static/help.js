@@ -114,7 +114,7 @@ function helpPage() {
       ["Add or remove people", "The plus beside People."],
       ["Join or leave a group or channel", "The three dots beside Groups or Channels."],
       ["Who is in my circle", "My circle, then Choose my circle."],
-      ["The radio: its name, region, photo, or another one", ADVANCED ? "Equipment." : "Settings, under Your radio."],
+      ["The radio: its name, region, photo, or another one", "Press its name at the top of the first page."],
       ["Light or dark, Basic or Advanced", "The sun or moon at the top. For the other screen, hold the pigeon beside it."],
     ].flatMap(([what, where]) => [make("dt", { textContent: what }), make("dd", { textContent: where })])))]))];
 }

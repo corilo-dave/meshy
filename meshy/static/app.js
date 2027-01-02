@@ -45,8 +45,11 @@ function connect() {
     }
   };
   ws.onmessage = (event) => {
-    const { type, data } = JSON.parse(event.data);
-    onUpdate[type]?.(data);
+    const news = JSON.parse(event.data);
+    // What comes while everything is being read can be newer than what is read. It waits for its turn, or
+    // the older would win: a radio then stayed "connecting" on a page. A single bar of the traffic may go.
+    if (loadsOpen && !["heard", "switched"].includes(news.type)) heldBack.push(news);
+    else onUpdate[news.type]?.(news.data);
   };
   ws.onclose = async () => {
     socket = null;
@@ -243,7 +246,19 @@ function takeConversations(fresh) {
 }
 
 let reloads = 0;
+let loadsOpen = 0; // how many times everything is being read just now
+let heldBack = []; // the news that came meanwhile
 async function reload() {
+  loadsOpen++;
+  try {
+    await readState();
+  } finally {
+    if (!--loadsOpen) for (const { type, data } of heldBack.splice(0)) onUpdate[type]?.(data);
+  }
+  if (state && current) await loadChat();
+}
+
+async function readState() {
   const turn = ++reloads;
   const fresh = await api("GET", "/state");
   if (turn !== reloads) return;
@@ -263,7 +278,6 @@ async function reload() {
   refreshHome(0);
   refreshServices(0);
   refreshCircles(0);
-  if (current) await loadChat();
 }
 
 // Login
@@ -470,7 +484,7 @@ function drawFacts() {
   const { radio, simulated } = state;
   drawChosen();
   $("announce").hidden = radio.status !== "connected";
-  $("active-radio").dataset.colour = state.radios.length > 1 ? state.radios.find((r) => r.now).colour : "";
+  $("active-radio").dataset.colour = ownRadios().length > 1 ? state.radios.find((r) => r.now).colour : "";
   $("active-title").hidden = state.radios.length < 2; // the colour alone would not do for everyone
   $("active-title").textContent = radio.name;
   const { stats } = radio;

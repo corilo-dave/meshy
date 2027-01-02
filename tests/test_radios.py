@@ -11,6 +11,7 @@ from meshy.errors import Refused
 from meshy.fake_radio import FakeRadio
 from meshy.radio import Incoming, RadioLost, RadioSilent
 from meshy.radios import PRETEND, Radios
+from meshy.web import make_radio_factory
 
 ONE, TWO, THREE = (f"AA:BB:CC:DD:EE:0{n}" for n in (1, 2, 3))
 
@@ -277,6 +278,77 @@ def test_looking_around(tmp_path, monkeypatch):
         assert not real.online
         await using(radios, "Real")
         assert not radios.looking_around and not list(tmp_path.glob("*radio0*"))
+        await radios.close()
+
+    asyncio.run(script())
+
+
+def test_a_simulated_radio_stays_in_the_list(tmp_path, monkeypatch):
+    real = FakeRadio("Real")
+    config = RadioConfig(transport="ask")
+
+    def start():
+        def factory(setup, id):
+            return make_radio_factory(setup, id) if setup.fake else lambda: real_one(setup)
+
+        radios = Radios(config, tmp_path / "m.db", lambda *event: None, factory)
+        radios.start()
+        return radios
+
+    def real_one(setup):
+        if setup.current() is None:
+            raise RadioLost("No radio was chosen yet.")
+        return real
+
+    def listed(radios):
+        return [(r["id"], r["now"], r["simulated"]) for r in radios.overview()]
+
+    async def script():
+        # Without a radio of one's own, it is all there is, also after a start.
+        radios = start()
+        await radios.add_simulated()
+        await radios.use(PRETEND)
+        await using(radios, "Simulated radio")
+        assert listed(radios) == [(PRETEND, True, True)]
+        await until(lambda: radios.db.has_messages())
+        await radios.configure(PRETEND, "name", name="Trial")
+        people = len(radios.service.contacts)
+        await radios.service.ask("remove_contact", radios.service.contacts[-1].public_key)
+        await radios.close()
+        radios = start()
+        await using(radios, "Trial")
+        assert len(radios.service.contacts) == people - 1
+        messages = radios.db.sql.execute("SELECT count(*) FROM messages").fetchone()[0]
+
+        # A real one comes first, and is never mixed with it.
+        await radios.look_around(False)
+        await radios.choose("ble", ONE)
+        await using(radios, "Real")
+        assert listed(radios) == [(1, True, False), (PRETEND, False, True)]
+        with pytest.raises(Refused, match="Activate"):
+            await radios.settings(PRETEND)
+        monkeypatch.setattr("meshy.radios.LOOK_SECONDS", 2)
+        await radios.use(PRETEND)
+        await using(radios, "Trial")
+        # What was said before is there, and was not said again
+        assert radios.db.sql.execute("SELECT count(*) FROM messages").fetchone()[0] == messages
+        await using(radios, "Real")  # by itself
+        assert listed(radios)[1] == (PRETEND, False, True)
+        await radios.use(PRETEND)
+        await radios.close()
+        radios = start()  # and after a start
+        await using(radios, "Real")
+        await radios.use(PRETEND)
+        await radios.use(1)
+        await using(radios, "Real")
+
+        # Without the real one, the simulated one does not take its place by itself.
+        await radios.forget(1)
+        assert radios.now == 1 and [r["id"] for r in radios.overview()] == [1, PRETEND]
+        await radios.use(PRETEND)
+        await radios.forget(PRETEND)
+        assert radios.now == 1 and [r["id"] for r in radios.overview()] == [1]
+        assert not list(tmp_path.glob("*radio0*"))
         await radios.close()
 
     asyncio.run(script())

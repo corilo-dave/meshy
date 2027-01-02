@@ -12,7 +12,7 @@ const trip = ({ then, fresh, restore }) => ({ then, fresh, restore });
 
 /** The first radio is used at once. Any other is only added to the list. */
 async function takeRadio(transport, where, data, found) {
-  if (!state.radios.some((r) => r.key)) {
+  if (!ownRadios().some((r) => r.key)) {
     await api("PUT", "/radio", { transport, where });
     state.radio.chosen = true;
     return guideTo("connecting", { ...trip(data), radio: found });
@@ -106,8 +106,28 @@ const RADIO_STEPS = {
         choice("My two-way radio is new, or ran something else", "Meshy leads you through it. This part needs the internet", () => guideTo("flash", { ...trip(data), fresh: true })),
         choice("I have no two-way radio yet", "What to look for", () => guideTo("buy", trip(data))),
         ...(data.restore ? [] : [choice("My radio broke, or is lost", "A new one can take its place", () => guideTo("broken", trip(data)))]),
-        ...(state.looking_around ? [] : state.radios.some((r) => r.key) ? [choice("Try it with pretend people", "A pretend neighbourhood with groups and channels, in place of your radio for a while", () => guideTo("pretend"))] : [lookChoice()])),
+        ...(state.looking_around || state.radios.some((r) => r.simulated) ? [] : [choice("A simulated radio", "Pretend people, to learn and try things with. Nothing is sent", () => guideTo("simulated"))])),
     ],
+  },
+  /** One that stays in the list (the owner's wish), beside a real one or without any. */
+  simulated: {
+    part: "radio",
+    title: "A simulated radio",
+    draw: () => {
+      const own = ownRadios().some((r) => r.key);
+      return [
+        say("It has a whole pretend neighbourhood: groups, channels, bulletins, repeaters, and people who answer. Nothing is really sent."),
+        say(own ? "It gets a card beside your own radio. Activate it there when you want to try something. One radio is active at a time." : "It is for learning. To reach real people, you need a two-way radio later."),
+        doing(big(own ? "Add it" : "Add it and start"), async () => {
+          const { radio } = await api("POST", "/radios/simulated");
+          if (!own) return lookAround(true);
+          await reload();
+          closeGuide();
+          showSimulated(radio);
+        }),
+        quiet("What you do there is kept, apart from your own people and messages. You can remove it at any time."),
+      ];
+    },
   },
   /** With a real radio it takes that one's place for a while, for everyone. So it asks first. */
   pretend: {
@@ -118,7 +138,7 @@ const RADIO_STEPS = {
       say("Nothing is really sent. Afterwards you can look around: there are groups, channels and bulletins, and everybody answers."),
       ...(noRadio() ? [] : [make("p", { className: "warning", textContent: `Meanwhile ${state.radio.name || "your own radio"} is not connected, for everyone at home. Its new messages wait on the radio, and nothing makes a sound, not even a call for help.` })]),
       doing(big("Start"), () => lookAround(true)),
-      quiet("Press Leave at the top to go back. It also ends by itself after an hour, or when Meshy restarts. Nothing of it is kept."),
+      quiet(`Press Leave at the top to go back. It also ends by itself after an hour, or when Meshy restarts. ${state.radios.some((r) => r.simulated) ? "What you do there stays on your simulated radio." : "Nothing of it is kept."}`),
     ],
   },
   buy: {
@@ -505,8 +525,8 @@ const RADIO_STEPS = {
     title: "Back up your radio",
     draw(data) {
       if (noRadio()) return [say("Connect your radio first."), big("Set up a radio", () => guideTo("radio")), other("I want to restore a backup", () => guideTo("radio", { restore: true }))];
-      const which = select("Which radio?", state.radios.map((r) => [r.id, radioName(r)]), data.radio?.id ?? activeRadio().id);
-      which.row.hidden = state.radios.length < 2;
+      const which = select("Which radio?", ownRadios().map((r) => [r.id, radioName(r)]), data.radio?.id ?? activeRadio().id);
+      which.row.hidden = ownRadios().length < 2;
       const save = doing(big("Save it to a file", () => {}), async () => {
         data.saved = null;
         result.replaceChildren(looking("Reading it from the radio…"));
@@ -608,7 +628,7 @@ function backupCard({ name, made_at, region, groups, contacts, photos }) {
 function restoreForm(data) {
   const { about, text } = data;
   const known = state.radios.find((r) => r.id === about.known);
-  const which = select("On which radio?", state.radios.filter((r) => r.key).map((r) => [r.id, r.now ? `${radioName(r)}, the active one` : radioName(r)]), data.radio?.id ?? activeRadio().id);
+  const which = select("On which radio?", ownRadios().filter((r) => r.key).map((r) => [r.id, r.now ? `${radioName(r)}, the active one` : radioName(r)]), data.radio?.id ?? activeRadio().id);
   which.row.hidden = which.input.options.length < 2;
   const old = about.name || "the old one";
   const way = (value, title, words) => make("label", { className: "way" }, make("input", { type: "radio", name: "way", value, checked: value === (about.has_identity ? "whole" : "part") }), make("span", {}, bold(title), make("small", { textContent: words })));

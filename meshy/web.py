@@ -365,10 +365,10 @@ def make_radio_factory(setup: RadioSetup, id: int = 1, demos: dict | None = None
     if setup.fake:
         demos = {} if demos is None else demos
         name = {PRETEND: "Simulated radio", 1: "Demo radio"}.get(id, f"Demo radio {id}")
-        if id == PRETEND:  # new each time
+        if id == PRETEND:  # new each time, with what its database remembers of it
             demos.pop(id, None)
         if id not in demos:
-            demos[id] = TownRadio(name) if id == PRETEND else DemoRadio(name)
+            demos[id] = TownRadio(name, setup.db) if id == PRETEND else DemoRadio(name)
 
         def pretend() -> radio.Radio:
             if setup.current() is None:
@@ -1031,6 +1031,10 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
     @api.post("/radios")
     async def add_radio(body: RadioChoice) -> dict:
         return {"radio": await app.state.radios.add(body.transport, body.where)}
+
+    @api.post("/radios/simulated")
+    async def add_simulated_radio() -> dict:
+        return {"radio": await app.state.radios.add_simulated()}
 
     @api.get("/radios/{id}/settings")
     async def radio_settings(id: int) -> dict:

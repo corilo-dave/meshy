@@ -533,7 +533,6 @@ nav button:focus-visible { outline-offset: -3px; }
 .check-on:disabled svg { animation: turning 1s linear infinite; }
 @keyframes turning { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .check-on:disabled svg { animation: none; opacity: .5; } }
-.radio-card.active { border: 2px solid var(--good); background: var(--sky); }
 .radio-words b { display: block; font: 700 1.1rem/1.25 var(--label); overflow-wrap: anywhere; }
 .radio-card small { display: inline-flex; align-items: center; gap: .4rem; color: var(--quiet); font-size: .875rem; }
 .radio-card small::before { content: ""; width: .6rem; height: .6rem; border: 1.5px solid var(--quiet); border-radius: 50%; }

@@ -31,7 +31,9 @@ from .service import ChatService, channel_id, radio_change
 log = logging.getLogger("meshy")
 
 FIRST = 1
-PRETEND = 0  # the simulated radio of "Just look around", which is never saved in the list
+# The simulated radio. To look around for a moment, it comes and goes without a trace. Once it was
+# added as a radio, it stays in the list and keeps what one tried with it.
+PRETEND = 0
 # To tell radios apart at a glance. The page has the shades. No red: that is for help.
 BRIGHT = ("rose", "cyan", "orange", "purple", "yellow", "green", "magenta")  # in this order
 COLOURS = (*BRIGHT, "blue", "teal", "violet", "rust", "grey")
@@ -79,7 +81,13 @@ class Radios:
             self.photos.adopt(self._old_photo, self.known[FIRST]["key"])
         now = int(self.home.get("radio_now") or FIRST)
         self._real = now if now in self.known else min(self.known)  # after looking around
+        kept = json.loads(self.home.get("simulated") or "null")
+        if kept:
+            self.known[PRETEND] = {"id": PRETEND, "name": kept["name"], "key": kept["key"]}
         self._open(self._real)
+        # A real radio comes first after a start. Without one, it goes on where it was.
+        if kept and kept["active"] and self.setup.current() is None:
+            self._open(PRETEND)
 
     def _file(self, id: int) -> Path:
         extra = "" if id == FIRST else f"-radio{id}"
@@ -123,28 +131,39 @@ class Radios:
         self.home.close()
 
     def overview(self) -> list[dict]:
-        return [self._entry(id) for id in ([PRETEND] if self.looking_around else self.known)]
+        """Without the place of a first radio that is not there yet, unless it is waited for."""
+        entries = [self._entry(id) for id in self.known]
+        return [e for e in entries if e["now"] or e["key"] or e["link"] or e["simulated"]]
 
     def _colour(self, id: int) -> str:
         """The one that was chosen, or else the first that is free."""
+        if id == PRETEND:  # it has stripes
+            return ""
         chosen = {i: entry["colour"] for i, entry in self.known.items() if "colour" in entry}
         if id in chosen:
             return chosen[id]
         free = [colour for colour in COLOURS if colour not in chosen.values()] or COLOURS
-        waiting = [i for i in self.known if i not in chosen]
+        waiting = [i for i in self._ours() if i not in chosen]
         return free[waiting.index(id) % len(free)]
 
     def paint(self, id: int, colour: str) -> None:
         """An empty colour means none."""
         self._must_know(id)
-        for other in self.known:  # so that the others keep the one that they have now
+        for other in self._ours():  # so that the others keep the one that they have now
             self.known[other] = {**self.known[other], "colour": self._colour(other)}
         self.known[id] = {**self.known[id], "colour": colour}
         self._save()
         self._tell("radios", {"radios": self.overview()})
 
+    def _ours(self) -> list[int]:
+        return [id for id in self.known if id != PRETEND]
+
     def _save(self) -> None:
-        real = [entry for id, entry in self.known.items() if id != PRETEND]
+        real = [self.known[id] for id in self._ours()]
+        if self.keeps_simulated:
+            entry = self.known[PRETEND]
+            kept = {"name": entry["name"], "key": entry["key"], "active": self.looking_around}
+            self.home.set("simulated", json.dumps(kept))
         self.home.set("radios", json.dumps(real))
         self.home.set("radio_now", str(self._real if self.looking_around else self.now))
 
@@ -532,6 +551,7 @@ class Radios:
     def _entry(self, id: int) -> dict:
         link, port = self._link(id)
         facts = {"now": id == self.now, "colour": self._colour(id), "link": link, "port": port}
+        facts["simulated"] = id == PRETEND
         return {**self.known[id], **facts}
 
     def _link(self, id: int) -> tuple[str | None, str]:
@@ -564,6 +584,8 @@ class Radios:
 
     async def _visit(self, id: int, setup: RadioSetup | None = None) -> radio.RadioInfo:
         """Connects beside the radio in use, or keeps the connection of a moment ago."""
+        if id == PRETEND:
+            raise Refused("simulation", "Activate the simulated radio first.", 409)
         if self._visited and self._visited[0] != id:
             await self._leave()
         if not self._visited:
@@ -628,7 +650,7 @@ class Radios:
         is shows for certain once it is connected and says its key."""
         self._must_be_real()
         async with self._lock:
-            for id in self.known:
+            for id in self._ours():
                 if self._where(id) == (transport, where):
                     if id != self.now:
                         await self._switch(id)
@@ -651,6 +673,33 @@ class Radios:
     def looking_around(self) -> bool:
         return self.now == PRETEND
 
+    @property
+    def keeps_simulated(self) -> bool:
+        return bool(self.home.get("simulated"))
+
+    async def add_simulated(self) -> dict:
+        """One that stays in the list, like any other, to learn and to try things with."""
+        async with self._lock:
+            if not self.keeps_simulated:
+                if not self.looking_around:  # or else what is open now is kept
+                    self._delete(PRETEND)
+                    self.known[PRETEND] = {"id": PRETEND, "name": "Simulated radio", "key": ""}
+                self.home.set("simulated", "{}")
+                self._save()
+                self._tell("radios", {"radios": self.overview()})
+            return self._entry(PRETEND)
+
+    async def _forget_simulated(self) -> None:
+        if not self.keeps_simulated:
+            raise Refused("not_found", "Meshy does not know that radio.", 404)
+        self.home.set("simulated", "")
+        if self.looking_around:
+            return await self.look_around(False)
+        async with self._lock:
+            self.known.pop(PRETEND)
+            self._delete(PRETEND)
+        self._tell("radios", {"radios": self.overview()})
+
     def _must_be_real(self) -> None:
         if self.looking_around:
             raise Refused("simulation", "This is a simulation. Leave it first.", 409)
@@ -658,7 +707,7 @@ class Radios:
     async def look_around(self, on: bool) -> None:
         """A simulated radio with pretend people, to see what Meshy does. Everyone at home sees
         it, and a real radio is not connected meanwhile. So that one comes back by itself, after
-        a while and after a restart. Nothing of the simulation is kept."""
+        a while and after a restart. Nothing of the simulation is kept, unless it was added."""
         if on and self.restoring and self.restoring["running"]:
             raise Refused("busy", "A backup is being restored. Wait until it is done.", 409)
         async with self._lock:
@@ -666,15 +715,16 @@ class Radios:
                 return
             if on:
                 self._real = self.now
-                self._delete(PRETEND)
-                self.known[PRETEND] = {"id": PRETEND, "name": "Simulated radio", "key": ""}
+                if not self.keeps_simulated:
+                    self._delete(PRETEND)
+                    self.known[PRETEND] = {"id": PRETEND, "name": "Simulated radio", "key": ""}
                 await self._switch(PRETEND)
-                # With a circle, as in a home that is set up.
-                ids = [
-                    channel_id(group_secret(one)) if one in GROUPS else f"dm-{fake_key(one)}"
-                    for one in CIRCLE
-                ]
-                circle.save(self.service, ids)
+                if not self.db.get("town"):  # new: with a circle, as in a home that is set up
+                    ids = [
+                        channel_id(group_secret(one)) if one in GROUPS else f"dm-{fake_key(one)}"
+                        for one in CIRCLE
+                    ]
+                    circle.save(self.service, ids)
                 if self.known[self._real]["key"]:
                     self._looking = asyncio.create_task(self._look_no_longer())
             else:
@@ -682,8 +732,9 @@ class Radios:
                     self._looking.cancel()
                 self._looking = None
                 await self._switch(self._real)
-                self.known.pop(PRETEND)
-                self._delete(PRETEND)
+                if not self.keeps_simulated:
+                    self.known.pop(PRETEND)
+                    self._delete(PRETEND)
                 self._tell("radios", {"radios": self.overview()})
 
     async def _look_no_longer(self) -> None:
@@ -691,22 +742,28 @@ class Radios:
         await self.look_around(False)
 
     async def use(self, id: int) -> None:
-        self._must_be_real()
+        self._must_know(id)
+        if id == PRETEND:
+            return await self.look_around(True)
+        if self.looking_around:
+            self._real = id
+            return await self.look_around(False)
         async with self._lock:
-            if id not in self.known:
-                raise Refused("not_found", "Meshy does not know that radio.", 404)
+            self._must_know(id)
             if id != self.now:
                 await self._switch(id)
 
     async def forget(self, id: int) -> None:
         """Deletes what this PC keeps for a radio. The radio itself is not touched, and need
         not be in reach. If it is the active one, another takes over, or none is left."""
+        if id == PRETEND:
+            return await self._forget_simulated()
         self._is_idle()
         async with self._lock:
             self._must_know(id)
             await self._leave()
             photos = self._photos_of(id)
-            others = [other for other in self.known if other != id]
+            others = [other for other in self._ours() if other != id]
             for other in others:
                 photos -= self._photos_of(other)
             if id == self.now:
@@ -745,7 +802,8 @@ class Radios:
         self.home.forget_radio()
         RadioSetup(self.config, self.home).choose_none()
         if alone:
-            self.known = {FIRST: {"id": FIRST, "name": "", "key": ""}}
+            others = {id: self.known[id] for id in self.known if id == PRETEND}
+            self.known = {FIRST: {"id": FIRST, "name": "", "key": ""}, **others}
             self._open(FIRST)
             self._save()
             self.start()

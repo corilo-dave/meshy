@@ -69,6 +69,18 @@ The owner’s feedback reaches the coding agent here, and the agent answers here
 18. The coloured edge of new messages is not even from top to bottom, too thick, and hugs the curve. A thin band inside the box instead.
     - **Status:** done
     - **Reply:** A thin band inside, and both corners beside it are the same.
+19. In *Basic*, adding a radio should be less obvious: most homes need only one.
+    - **Status:** done
+    - **Reply:** A quiet line at the end of the radio’s settings. *Advanced* keeps its button.
+20. The name of the radio in the header should open its settings. Those should begin with how the radio is, such as its battery, and have the photo, which is no longer changed on the card.
+    - **Status:** done
+    - **Reply:** As asked: photo, battery, connection, when it last heard somebody, model and firmware.
+21. No green card for the active radio. The green dot is enough.
+    - **Status:** done
+    - **Reply:** Gone.
+22. Add a simulated radio to the list, in place of a simulation that replaces one’s own radio: as the only one, or as the second, to learn and experiment.
+    - **Status:** done
+    - **Reply:** *Add another radio*, *A simulated radio*. It has a card and keeps what one does there. One radio is active at a time, as with two real ones, so one’s own still comes back after an hour or a restart: a call for help must not wait behind a simulation that somebody forgot.
 
 ## 1 January 2027: the first setup on a real Raspberry Pi
 

@@ -301,7 +301,7 @@ function drawStatusPanels() {
   const missing = reachable && noRadio();
   // The basic screen has a line for this above its list.
   const helping = ADVANCED && emergency?.people.find((p) => p.help);
-  const [word, detail] = offline
+  const [word, detail, named] = offline
     ? ["Offline", `As it was ${since(offlineCopy.at).replace(", ", "\n")}`] // the time, and below it how long ago
     : helping
     ? [`${helping.name} needs help`, "Press to read it"]
@@ -312,15 +312,15 @@ function drawStatusPanels() {
     : ready && state.looking_around
       ? ["Simulation", "None of this is real"]
     : ready
-      ? [ADVANCED ? "Radio connected" : "Ready", low ? "The radio’s battery is low. Plug it in." : `${ADVANCED ? name : `Connected to ${name}`}${state.simulated ? ", which is simulated" : ""}`]
+      ? [ADVANCED ? "Radio connected" : "Ready", low ? "The radio’s battery is low. Plug it in." : ADVANCED ? "" : "Connected to ", !low]
       : [status === "connecting" ? "Looking for the radio…" : "Radio not connected", /different radio/.test(why) ? why : "Meshy keeps trying"];
-  const key = [word, detail].join("|");
+  const key = [word, detail, named && name].join("|");
   for (const box of document.querySelectorAll(".status-panel")) {
     if (box.dataset.key === key) continue; // so that it is read aloud only when it changes
     box.dataset.key = key;
     for (const [name_, on_] of [["ready", ready && !low], ["alarm", Boolean(helping)]]) box.classList.toggle(name_, on_);
-    // Only a call for help can be pressed. It led home otherwise, and the cards do that (the owner's feedback).
-    const words = make(helping ? "button" : "div", { className: "words", ...(helping ? { type: "button", title: "Read it", onclick: showCircle } : {}) }, make("span", { role: "status" }, make("b", { textContent: word }), make("small", { textContent: detail })));
+    // Only a call for help can be pressed as a whole, and else the name of the radio, for its settings (the owner's wish).
+    const words = make(helping ? "button" : "div", { className: "words", ...(helping ? { type: "button", title: "Read it", onclick: showCircle } : {}) }, make("span", { role: "status" }, make("b", { textContent: word }), make("small", {}, detail, ...(named ? [make("button", { type: "button", className: "link", title: "Settings of this radio", textContent: name, onclick: () => showRadioSettings() }), ...(state.simulated ? [", which is simulated"] : [])] : []))));
     const fix = offline ? make("button", { type: "button", className: "secondary", textContent: "Try to connect", onclick: () => {
       toast("Looking for the computer. Meshy also does that by itself.");
       connect();
