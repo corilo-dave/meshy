@@ -219,14 +219,45 @@ const [PIGEON, ITS_DOUBLE] = ADVANCED ? ["#headset-pigeon", "#pigeon"] : ["#pige
 for (const drawn of document.querySelectorAll(".pigeon use")) drawn.setAttribute("href", PIGEON);
 const pigeon = (asleep, which = PIGEON) => draw("svg", { viewBox: "0 0 132 100", class: asleep ? "pigeon asleep" : "pigeon", "aria-hidden": "true" }, draw("use", { href: which }));
 
-/** The pigeon, with the sun or the moon above it. Pressing the pigeon leads to the other screen, where its double lives. Under the mouse
- *  that one is shown. */
+/** The pigeon, with the sun or the moon above it. It leads to the other screen, where its double lives: to Advanced
+ *  by holding it, so that nobody gets there by accident, and back with one press (the owner's wish). */
 function pigeonButton(asleep) {
-  const words = ADVANCED ? "Back to the basic screen" : "Show the advanced screen";
+  const words = ADVANCED ? "Back to the basic screen" : "Hold for the advanced screen";
   const double = pigeon(asleep, ITS_DOUBLE);
   double.classList.add("double");
-  const bird = make("button", { type: "button", className: "pigeon-button", title: words, ariaLabel: words, onclick: switchLevel }, pigeon(asleep), double);
+  const bird = make("button", { type: "button", className: "pigeon-button", title: words, ariaLabel: ADVANCED ? words : "Show the advanced screen", onclick: (event) => (ADVANCED || !event.detail) && switchLevel(event) }, pigeon(asleep), double, ...(ADVANCED ? [make("b", { className: "level-name", textContent: "Advanced" })] : []));
+  if (!ADVANCED) holdPigeon(bird);
   return make("div", { className: "scene" }, bird, skyButton());
+}
+
+const PIGEON_HOLD = 1500; // as long as it takes to put on the headset (simple.css)
+
+/** While it is held, a disc grows behind the pigeon, and then it has its headset on. A short press says how it works.
+ *  A keyboard or a screen reader sends a click without a pointer, which changes at once. */
+function holdPigeon(bird) {
+  const start = (down) => {
+    if (down.button !== 0 || bird.classList.contains("holding")) return;
+    bird.classList.add("holding");
+    const ends = ["pointerup", "pointercancel", "blur"];
+    const end = () => {
+      clearTimeout(timer);
+      bird.classList.remove("holding");
+      for (const name of ends) removeEventListener(name, letGo); // of the window: the panel may be drawn again meanwhile
+    };
+    const letGo = () => {
+      end();
+      toast("Hold the pigeon until it has its headset on. That opens the advanced screen.");
+    };
+    const timer = setTimeout(() => {
+      end();
+      switchLevel({ detail: 1, screenX: down.screenX, screenY: down.screenY });
+    }, PIGEON_HOLD);
+    for (const name of ends) addEventListener(name, letGo);
+  };
+  bird.onpointerdown = start;
+  // As in holdChoice: a finger never keeps still, and a long press would bring up a menu.
+  bird.addEventListener("touchstart", (event) => event.cancelable && event.preventDefault(), { passive: false });
+  bird.oncontextmenu = (event) => event.preventDefault();
 }
 
 /** The page starts again under a mouse that is still on the pigeon. Showing the double at once
@@ -249,9 +280,28 @@ function skyButton() {
     lineIcon(night ? "M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10z" : "M12 7.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9zM12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"));
 }
 
+/** The first time on the advanced screen: where one is, and that the pigeon leads back (the owner's wish).
+ *  It stays until somebody answers it, on this device, and never beside a call for help. */
+function drawLevelNote() {
+  const box = $("level-note");
+  box.hidden = !ADVANCED || noRadio() || localStorage.getItem("knows advanced") !== null || Boolean(emergency?.people.some((p) => p.help));
+  if (box.hidden || box.children.length) return;
+  const known = () => localStorage.setItem("knows advanced", "yes");
+  box.append(make("b", { textContent: "You’re on the advanced screen" }),
+    make("p", { textContent: "It has the map, your equipment and more detail. Press the pigeon at the top to go back to Basic. There, hold it to come here again." }),
+    make("div", {}, make("button", { type: "button", className: "secondary", textContent: "Back to Basic", onclick: () => {
+      known();
+      changeView("level", "simple");
+    } }), make("button", { type: "button", className: "primary", textContent: "Stay here", onclick: () => {
+      known();
+      box.hidden = true;
+    } })));
+}
+
 /** The same panel at the top of both screens, so that nothing jumps when one changes over. */
 function drawStatusPanels() {
   if (!state) return;
+  drawLevelNote();
   const { status, name, stats, detail: why } = state.radio;
   const reachable = $("banner").hidden;
   const ready = reachable && status === "connected";

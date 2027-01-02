@@ -256,7 +256,6 @@ function holdChoice(title, about, action) {
   return button;
 }
 
-/** A form that shows what went wrong, and calls done() with the answer. */
 /** While the computer or the radio works on it, the button says so, and after some seconds that it can
  *  take longer. Returns what ends it. A quick answer changes nothing, so that nothing flickers. */
 function atWork(button) {
@@ -275,6 +274,7 @@ function atWork(button) {
   };
 }
 
+/** A form that shows what went wrong, and calls done() with the answer. */
 function sheetForm(label, fields, action, done) {
   const error = make("p", { className: "error" });
   error.setAttribute("role", "alert");

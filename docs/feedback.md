@@ -39,6 +39,10 @@ The owner’s points, summed up by the coding agent.
     - **Status:** done
     - **Reply:** Three eggs. The first person is the hardest step, because somebody else has to take part, so it counts. One large button names the next step. Whoever gets to the circle without people is led to adding somebody first, or to starting a group.
 
+7. Say so when somebody first gets to *Advanced*, with a quick way back, and explain the pigeon. Show more clearly that one is there. Getting there takes a tap and hold, with the pigeon moving meanwhile; going back is quick.
+    - **Status:** done
+    - **Reply:** One holds the pigeon for a second and a half: a yellow disc grows behind it, and it puts its headset on. A short press says how. In Advanced the pigeon carries the word *Advanced*, and the first time a card says where you are, with *Back to Basic* and *Stay here*. A keyboard or a screen reader still changes with one press.
+
 ## 1 January 2027: a short film for the Help page
 
 The story from the slideshow is now a film: `meshy/static/story.mp4`, 90 seconds, 1280 × 720,

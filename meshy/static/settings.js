@@ -41,7 +41,7 @@ function drawSettings() {
       ...(canInstall ? [choice("Install as an app", "An icon on this phone’s home screen, which also opens without the computer", showInstall)] : []),
       choice("Connect a phone", "Shows a code for its camera", showConnectPhone),
       ...(state.awake.can ? [settingSwitch("Keep the computer awake", awakeWords(), state.awake.wanted, (on) => api("PUT", "/awake", { marked: on }).catch((error) => toast(error.message)))] : [])),
-    quiet(ADVANCED ? "The sun or moon changes the colours, and the pigeon with the headset leads back to the basic screen. Both only on this device." : "The sun or moon changes the colours, and the pigeon leads to the advanced screen. Both only on this device."),
+    quiet(ADVANCED ? "The sun or moon changes the colours, and pressing the pigeon leads back to the basic screen. Both only on this device." : "The sun or moon changes the colours, and holding the pigeon leads to the advanced screen. Both only on this device."),
     ...(state.update.can ? [card("New versions",
       ...(state.update.new ? [choice("A new version is ready", `${state.update.new}. Press to install it`, showUpdate)] : []),
       checkRow(),

@@ -111,6 +111,6 @@ function helpPage() {
       ["Join or leave a group or channel", "The three dots beside Groups or Channels."],
       ["Who is in my circle", "My circle, at the end of Who gets it."],
       ["The radio: its name, region, photo, or another one", ADVANCED ? "Equipment." : "Settings, under Your radio."],
-      ["Light or dark, Basic or Advanced", "The sun or moon, and the pigeon, at the top."],
+      ["Light or dark, Basic or Advanced", ADVANCED ? "The sun or moon, and the pigeon, at the top." : "The sun or moon at the top. For Advanced, hold the pigeon beside it."],
     ].flatMap(([what, where]) => [make("dt", { textContent: what }), make("dd", { textContent: where })])))]))];
 }
