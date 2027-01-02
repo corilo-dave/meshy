@@ -46,7 +46,7 @@ def main() -> None:
         (OUT / f"{show}.html").write_text(text, "utf-8", newline="\n")
     styles = (STATIC / "slides.css").read_text("utf-8").replace('"/static/', '"')
     (OUT / "static" / "slides.css").write_text(styles, "utf-8", newline="\n")
-    for name in ("slides.js", "icon.png", "story.mp4"):
+    for name in ("slides.js", "icon.png", "icon-round.png", "story.mp4"):
         shutil.copy(STATIC / name, OUT / "static")
     for file in STATIC.glob("help-*.svg"):
         shutil.copy(file, OUT / "static")

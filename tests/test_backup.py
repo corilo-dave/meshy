@@ -139,7 +139,7 @@ def test_a_full_radio_and_a_lost_one(tmp_path):
             with pytest.raises(Refused):
                 radios.restore(two, backup.read(json.dumps(file)), True)  # one at a time
             await until(lambda: not radios.restoring["running"])
-            assert "did not do that" in radios.restoring["error"]
+            assert "broke off" in radios.restoring["error"]
             # Its key had changed already, so it is the first one from now on.
             assert [name for name, _ in names(radios)] == ["One"]
 

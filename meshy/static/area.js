@@ -18,6 +18,16 @@ const areaWords = () => {
   return state.area ? `${state.area.name} · ${maps}` : "Not chosen yet";
 };
 
+/** The device says where it is, if its browser allows that: only for a page on the computer itself, or
+ *  a secure one. So a phone, or a PC that opens Meshy on a Raspberry Pi, never sees this button. */
+function hereButton(found) {
+  if (!isSecureContext || !navigator.geolocation) return [];
+  return [doing(other("Find where I am", () => {}), async () => {
+    const at = await new Promise((done, failed) => navigator.geolocation.getCurrentPosition(done, () => failed(new Error("This device doesn’t say where it is. Type your town.")), { timeout: 15000, maximumAge: 600000 }));
+    found({ lat: at.coords.latitude, lon: at.coords.longitude });
+  })];
+}
+
 /** Search for the town, or move the map. `done` comes once it is saved. */
 function areaChooser(done, button = "This is my area") {
   const box = make("div", { className: "guide" }, looking("Opening the map…"));
@@ -61,7 +71,7 @@ function areaChooser(done, button = "This is my area") {
       const [first] = findTowns(search.input.value, 1);
       if (first) choose_(first);
     };
-    box.replaceChildren(search.row, list, quiet("Or move the map until the pin is about right."), theMap.box, chosenWords, save,
+    box.replaceChildren(search.row, list, ...hereButton((at) => choose_(townNear(at))), quiet("Or move the map until the pin is about right."), theMap.box, chosenWords, save,
       quiet("It stays in Meshy, and is never sent over the radio. A town is enough: this is not the place of your radio, which is under Me."));
     say_(state.area?.name ?? "");
     draw_();
@@ -164,9 +174,15 @@ function showArea(choosing = !state.area) {
 
 // The town, as one of the questions when setting up, and the region of the radio that follows from it
 
-/** Asked once. Without one everything works, too. */
+async function keepArea({ name, lat, lon }) {
+  await api("PUT", "/area", { name, lat, lon });
+  state.area = { name, lat, lon };
+}
+
+/** Asked once. Without one everything works, too. What is not in the list is kept as it was typed. */
 function townPart(changed) {
   let town = state.area;
+  let typed = "";
   const box = make("div", { className: "town-part" });
   const draw_ = () => {
     if (town) return box.replaceChildren(make("div", { className: "area-row" }, make("div", {}, make("small", { textContent: "Your town" }), bold(town.name), make("small", { textContent: town.country ? townWhere(town) : "" })), other("Change", () => {
@@ -183,8 +199,9 @@ function townPart(changed) {
       changed(town);
     };
     const find = () => {
-      const found = findTowns(search.input.value, 5);
-      list.replaceChildren(...found.map((one) => choice(one.name, townWhere(one), () => pick(one))), ...(!found.length && search.input.value.trim().length > 2 ? [quiet("Not in the list. Type a larger town nearby.")] : []));
+      typed = search.input.value.trim();
+      const found = findTowns(typed, 5);
+      list.replaceChildren(...found.map((one) => choice(one.name, townWhere(one), () => pick(one))), ...(!found.length && search.input.value.trim().length > 2 ? [quiet("Not in the list. You can keep it. For a map, type a larger town nearby.")] : []));
     };
     search.input.oninput = find;
     search.input.onkeydown = (event) => {
@@ -193,18 +210,20 @@ function townPart(changed) {
       const [first] = findTowns(search.input.value, 1);
       if (first) pick(first);
     };
-    box.replaceChildren(search.row, list);
+    box.replaceChildren(search.row, list, ...hereButton((at) => pick(townNear(at))));
     find();
   };
   draw_();
   return {
     box,
     async save() {
-      if (!town || town === state.area) return;
-      const area = { name: town.name, lat: town.lat, lon: town.lon };
-      await api("PUT", "/area", area);
-      state.area = area;
-      if (!state.place.city) await api("PUT", "/place", { hood: state.place.hood, city: town.name }).then(() => (state.place.city = town.name), () => {});
+      if (!town) { // typed in full, and only one town has that name
+        const same = findTowns(typed, 9).filter((one) => one.plain === plainName(typed));
+        if (same.length === 1) [town] = same;
+      }
+      const city = town?.name ?? typed.slice(0, 30);
+      if (town && town !== state.area) await keepArea(town);
+      if (city && (typed || !state.place.city)) await api("PUT", "/place", { hood: state.place.hood, city }).then(() => (state.place.city = city), () => {});
     },
   };
 }
@@ -265,7 +284,9 @@ function mapsChanged(maps) {
   state.maps = maps;
   drawMaps();
   drawSettings();
-  if (!other_) return;
+  if (!other_) return refreshGuide();
   restartStreets();
+  if (guide?.step === "place") drawGuide(); // with the streets. The pin stays
+  else refreshGuide();
   if (finished) toast("The map is here. It works without the internet.");
 }

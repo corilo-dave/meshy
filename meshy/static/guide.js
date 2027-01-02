@@ -10,11 +10,14 @@ let guide = null; // {step, data, walk, trail}
 const WHERE_REGION = ADVANCED ? "in My equipment, under Set up" : "in Settings, under your radio";
 /** What is walked through in one go. Few, because a household does this once and wants to be done.
  *  What can wait is offered later, as more eggs for the nest. */
-const SETUP = ["radio", "names", "people", "checkins", "practice"];
+const SETUP = ["radio", "names", "maps", "place", "people", "checkins", "practice"];
+const CAN_WAIT = ["maps", "place"]; // asked once on the way, and never what "Carry on" leads to
 const privateGroups = () => state.conversations.filter((c) => c.active && c.channel_kind === "private");
 const isDone = {
   radio: () => !noRadio(),
   names: () => localStorage.getItem("my name") !== null, // asked on this device: it may stay empty
+  maps: () => Boolean(state.looking_around || state.maps.areas.length || state.maps.region),
+  place: () => Boolean(state.looking_around || state.radio.position || !state.area), // without a town, one would search the whole world
   people: () => state.people.contacts.length > 0,
   checkins: () => myCircle().length > 0,
   practice: () => Boolean(emergency?.practice.last_success),
@@ -173,11 +176,13 @@ function doing(button, action) {
   button.onclick = async () => {
     button.disabled = true;
     box.querySelector(".error")?.remove();
+    const rest = atWork(button);
     try {
       await action();
     } catch (error) {
       box.append(make("p", { className: "error", role: "alert", textContent: error.message }));
     }
+    rest();
     button.disabled = false;
   };
   return box;
@@ -234,7 +239,7 @@ const STEPS = {
         return make("div", { className: "egg" }, tick_, button);
       };
       const complete = !eggsLeft().length;
-      const next = !complete && SETUP.find((part) => !isDone[part]());
+      const next = !complete && SETUP.find((part) => !CAN_WAIT.includes(part) && !isDone[part]());
       const more = eggsLeft(MORE_EGGS).length;
       const extras = make("div", {}, ...Object.keys(MORE_EGGS).map(row));
       return [

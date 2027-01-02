@@ -17,10 +17,12 @@ from meshy.radio import (
     RadioError,
     RadioFull,
     RadioLost,
+    RadioSilent,
     Sent,
     Telemetry,
     position,
     split_path,
+    trouble,
 )
 
 KEY = "a1" * 32
@@ -137,6 +139,20 @@ def test_rooms_and_sensors(monkeypatch):
         ("login", Login("", None)),
         ("telemetry", Telemetry("01020304", ({"channel": 1, "type": "voltage", "value": 3.9},))),
     ]
+
+
+def test_silence_is_not_a_refusal(monkeypatch):
+    async def script(radio, device):
+        device.answer = Event(EventType.ERROR, {"reason": "no_event_received"})
+        with pytest.raises(RadioSilent) as silence:
+            await radio.set_time(1)
+        assert "did not answer" in trouble("set_time", silence.value)
+        device.answer = Event(EventType.ERROR, {"error": "broken pipe"})
+        with pytest.raises(RadioError, match="broken pipe") as refusal:
+            await radio.set_time(1)
+        assert "refused" in trouble("set_time", refusal.value)
+
+    use(monkeypatch, script)
 
 
 def test_refusal_is_not_a_lost_connection(monkeypatch):

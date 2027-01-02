@@ -88,7 +88,7 @@ function changeForm(label, fields, inputs, action, done) {
 function aboutMe() {
   const { radio } = state;
   const name = field("My name", { value: myName(), maxLength: 30, autocapitalize: "words", placeholder: "Optional" });
-  const { hood, city, save } = placeFields();
+  const { hood, city, towns: found, save } = placeFields();
   const radioNamed = field("Name of the radio", { value: radio.name, required: true, maxLength: 31 });
   const seen = quiet("");
   const example = () => (seen.textContent = `Others read: ${asRead(radioNamed.input.value.trim() || radio.name, signed("Home by six", 160, name.input.value.trim()))}`);
@@ -109,7 +109,7 @@ function aboutMe() {
   }));
   for (const { input } of [name, hood, city]) input.onchange = keep;
   return [
-    make("div", { className: "about-me" }, ...myPigeon(name.row), make("div", { className: "two" }, hood.row, city.row)),
+    make("div", { className: "about-me" }, ...myPigeon(name.row), make("div", { className: "two" }, hood.row, city.row), found),
     ...(radio.public_key ? [onMyRadio(radioNamed, seen, example)] : [noCodeYet()]),
   ];
 }

@@ -13,6 +13,28 @@ The owner’s feedback reaches the coding agent here, and the agent answers here
 - New feedback goes on top, as a new dated section. This file is public: no names, places,
   radio names, codes or keys.
 
+## 1 January 2027: the first setup on a real Raspberry Pi
+
+A Raspberry Pi 3 Model B with the 64-bit system and a radio on USB. Installing worked, and Meshy found the radio.
+The owner’s points, summed up by the coding agent.
+
+1. “I simply skipped the next step telling it the flash completed.” No first answer fits a radio that one has just flashed oneself.
+    - **Status:** done
+    - **Reply:** The first answer now also says “or you just put it on”. Whoever takes the other way can press *MeshCore is on it already* once Meshy sees the cable. A radio that still has its first name counts as new, so its region is always asked for. The page also says to choose *Companion USB* for a computer without a screen.
+2. Offer to download the map while setting up: find the place, or type the town, and then put the radio on the map.
+    - **Status:** done
+    - **Reply:** Two short steps after the names, which can be skipped: *A map for your area*, and *Where is your radio?* One can go on while it downloads, and the streets appear by themselves. *Find where I am* only shows on the computer that runs Meshy: browsers don’t give the place to a page like Meshy’s on a phone, or from a Raspberry Pi. There one types the town.
+3. A small round picture of the pigeon as the icon of the page.
+    - **Status:** done
+    - **Reply:** `icon-round.png`, on every page. The home screen of a phone keeps the square one, because phones cut it themselves.
+
+4. The city or town field offers the same towns as the map does, and keeps anything else that one types. One’s own location, if one agrees.
+    - **Status:** done
+    - **Reply:** When setting up, under *Me* and in *Your neighbourhood*. A town from the list is also where the maps begin, so its map comes next. The browser asks before it gives the location. The limit of point 2 holds here, too.
+5. Saving the radio's settings failed with “The radio did not do that”. Show better that it is saving, and say what is wrong.
+    - **Status:** question
+    - **Reply:** The button now says *Saving…*, and after five seconds that it can take a minute. The message says whether the radio was silent, refused (with its own words) or dropped off, and the log has it too. After a silence, a setting is sent once more by itself. **Why it failed is not known yet:** the old version threw the reason away. Please try again with the new one on the Pi.
+
 ## 1 January 2027: a short film for the Help page
 
 The story from the slideshow is now a film: `meshy/static/story.mp4`, 90 seconds, 1280 × 720,

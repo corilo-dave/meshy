@@ -31,8 +31,8 @@ get *Meshy-Setup.exe* and open it. It has everything inside, and puts Meshy in
 
 **On Linux or a Raspberry Pi** (64-bit Debian, Ubuntu, Mint or Raspberry Pi OS): get the *Meshy-Linux* file for its
 processor, extract it, and run `./install.sh`. Meshy then starts with the computer, as you and not as
-root, and comes back after a crash or a power cut. [The steps](docs/download.md). So far it was tried
-on GitHub's Linux machines, for both processors and without a radio, and not yet on a real Raspberry Pi.
+root, and comes back after a crash or a power cut. [The steps](docs/download.md). It runs on a Raspberry Pi 3
+with the radio on USB. Updating was only tried on GitHub's Linux machines so far.
 
 **Share it:** *Set up and share*, *Give a neighbour Meshy* (also under *Me*) shows [the page for newcomers](https://corilo-dave.github.io/meshy/) as a code to scan. Never give anyone
 your own Meshy folder: it holds your messages and your access code.

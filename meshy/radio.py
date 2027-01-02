@@ -31,8 +31,25 @@ class RadioFull(RadioError):
     """The radio has no room for another contact."""
 
 
+class RadioSilent(RadioError):
+    """The radio did not answer in time. It may have done what was asked."""
+
+
 class RadioLost(Exception):
     """There is no connection to the radio any more."""
+
+
+def trouble(command: str, error: Exception) -> str:
+    """What went wrong, for the person who waits for it. The log gets the radio's own words."""
+    log.warning("The radio did not do %s: %s", command, error)
+    if isinstance(error, RadioLost):
+        return "The connection to the radio broke off. Try again once Meshy has it back."
+    if isinstance(error, RadioSilent):
+        return (
+            "The radio did not answer in time. Try again in a minute. If it stays silent, "
+            "turn it off and on, or unplug it and plug it in again."
+        )
+    return f"The radio refused it. {error}"
 
 
 @dataclass(frozen=True)
@@ -454,7 +471,10 @@ class MeshCoreRadio:
         if event.is_error():
             if not self._device.is_connected:
                 raise RadioLost("The connection to the radio was lost.")
-            reason = event.payload.get("code_string") or event.payload.get("reason") or "unknown"
+            said = event.payload
+            reason = said.get("code_string") or said.get("reason") or said.get("error") or "unknown"
+            if reason in ("no_event_received", "timeout"):
+                raise RadioSilent("No answer came in time.")
             if reason == "ERR_CODE_TABLE_FULL":
                 raise RadioFull("The radio is full.")
             raise RadioError(f"The radio did not accept a command ({reason}).")

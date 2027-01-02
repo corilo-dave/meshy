@@ -9,7 +9,7 @@ from helpers import until
 from meshy.config import RadioConfig
 from meshy.errors import Refused
 from meshy.fake_radio import FakeRadio
-from meshy.radio import Incoming, RadioLost
+from meshy.radio import Incoming, RadioLost, RadioSilent
 from meshy.radios import PRETEND, Radios
 
 ONE, TWO, THREE = (f"AA:BB:CC:DD:EE:0{n}" for n in (1, 2, 3))
@@ -280,3 +280,24 @@ def test_looking_around(tmp_path, monkeypatch):
         await radios.close()
 
     asyncio.run(script())
+
+
+def test_a_setting_is_sent_again_if_the_radio_is_silent(tmp_path):
+    async def script(started, found, events):
+        async with started() as radios:
+            device, silent = found[ONE], [True, False]
+            set_name = device.set_name
+
+            async def slow(name):
+                if silent.pop(0):
+                    raise RadioSilent("No answer came in time.")
+                await set_name(name)
+
+            device.set_name = slow
+            await radios.configure(1, "name", name="Oak")
+            assert radios.service.info.name == "Oak" and not silent
+            silent += [True, True]
+            with pytest.raises(Refused, match="did not answer in time"):
+                await radios.configure(1, "name", name="Elm")
+
+    run(tmp_path, script)
