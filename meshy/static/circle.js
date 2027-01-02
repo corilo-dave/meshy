@@ -236,11 +236,16 @@ function askCards() {
 }
 
 /** Adds or removes one group or person. */
-async function changeCircle(id, on) {
+let circleChange = Promise.resolve(true);
+/** One after the other: each sends the whole circle, so two at once would lose somebody. */
+const changeCircle = (id, on) => (circleChange = circleChange.then(() => saveCircle(id, on)));
+
+async function saveCircle(id, on) {
   const ids = myCircle().map((one) => one.id).filter((one) => one !== id);
   const title = myCircle().find((one) => one.id === id)?.title;
   try {
     emergency = await api("PUT", "/emergency", { circle: on ? [...ids, id] : ids });
+    homeTurn++; // what was asked for before this is old by now
   } catch (error) {
     toastFailed(error);
     return false;

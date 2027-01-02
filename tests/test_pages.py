@@ -604,3 +604,20 @@ def test_an_empty_part_of_the_list_is_one_quiet_line(screen, size):
     assert page.evaluate("() => $('groups-fold').classList.contains('none')")
     groups.get_by_role("button", name="Manage groups").click()  # still there to add one
     expect(page.locator("#sheet-title")).to_have_text("Groups")
+
+
+def test_choosing_two_people_at_once_loses_nobody(screen):
+    one = screen()
+    page = one.page
+
+    def slowly(route):
+        time.sleep(0.3)
+        route.continue_()
+
+    page.route("**/api/emergency", slowly)
+    page.evaluate("() => showGuide('checkins')")
+    page.evaluate(
+        "() => { for (const box of [...document.querySelectorAll('.pick-rows input')].slice(0, 2))"
+        " box.click(); }"
+    )
+    page.wait_for_function("() => myCircle().length === 2")

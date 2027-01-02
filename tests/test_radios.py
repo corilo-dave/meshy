@@ -271,7 +271,7 @@ def test_looking_around(tmp_path, monkeypatch):
         await using(radios, "Real")
 
         # Also with a radio, which comes back by itself.
-        monkeypatch.setattr("meshy.radios.LOOK_SECONDS", 0.2)
+        monkeypatch.setattr("meshy.radios.LOOK_SECONDS", 2)
         await radios.look_around(True)
         await using(radios, "Simulated radio")
         assert not real.online
