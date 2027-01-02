@@ -11,7 +11,7 @@ from dataclasses import replace
 from . import bulletins, receipts
 from .fake_radio import DemoRadio, fake_key
 from .nearby import hashtag_secret
-from .radio import Contact, EventHandler, Incoming, RadioInfo
+from .radio import Contact, EventHandler, Incoming, RadioInfo, Sent, Telemetry
 
 # name, latitude, longitude, hops
 PEOPLE = (
@@ -49,6 +49,8 @@ GROUPS = {  # who has written there. Our name is not in it.
 }
 CIRCLE = (FAMILY, "Oak Street", "Hiro")  # ours. And those who have us in theirs:
 COUNT_ON_US = {"Ann", "Ben", "Chloe", "Oak Street 9", "Marco", "Priya"}
+NO_CHECKS = "Walter"  # never let us check that radio
+SOMETIMES = "Grandma June"  # every second time, that radio is out of reach
 SLOW = {"Grandma June", "Walter", "Tomas"}  # they do not press "Got it"
 # Radios that several people share. They take turns to answer, and say who it is (writers.py).
 SHARED = {"Oak Street 14": ("Omar", "Lina", "Yusuf"), "Ann": ("Ann", "Leo")}
@@ -141,6 +143,7 @@ class TownRadio(DemoRadio):
         self.inbox.clear()
         for i, (where, who, text) in enumerate(TALK):
             self.inbox.append(self._said(where, who, text, now - 60 * (len(TALK) - i)))
+        self.asked: dict[str, int] = {}  # how often, by public key
         self.turns = {name: itertools.cycle(people) for name, people in SHARED.items()}
         for i, (who, text) in enumerate(IN_PRIVATE):
             sender = fake_key(who)[:12]
@@ -169,6 +172,21 @@ class TownRadio(DemoRadio):
         for where, who, text in SMALL_TALK * 20:
             await asyncio.sleep(self.random.uniform(60, 150))
             self.deliver(self._said(where, who, text, int(time.time())))
+
+    async def request_telemetry(self, key: str) -> Sent:
+        """Slow enough to be watched, and not everybody answers."""
+        who = next((name for name, *_ in PEOPLE if fake_key(name) == key), None)
+        if not who:
+            return await super().request_telemetry(key)
+        await self._command("request_telemetry", key)
+        tag = f"tag {len(self.log)}"
+        self.asked[key] = self.asked.get(key, 0) + 1
+        if who != NO_CHECKS and not (who == SOMETIMES and self.asked[key] % 2 == 0):
+            volts = round(self.random.uniform(3.45, 4.1), 2)
+            answer = Telemetry(tag, ({"channel": 1, "type": "voltage", "value": volts},))
+            wait = self.random.uniform(0.5, 1.2)
+            asyncio.get_running_loop().call_later(wait, self.emit, "telemetry", answer)
+        return Sent(tag, 1.5, flood=True)
 
     def _answer_channel(self, slot: int, text: str, timestamp: int) -> None:
         """In a group, one after the other says "Got it", and somebody writes back."""

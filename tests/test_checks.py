@@ -1,8 +1,11 @@
 """Asking whether somebody's radio is there, and letting one's circle ask ours."""
 
+from dataclasses import replace
+
 import pytest
 from helpers import DM, scenario, until
 
+from meshy.checks import Checks
 from meshy.emergency import Emergency
 from meshy.fake_radio import fake_key
 from meshy.radio import MAY_CHECK, Contact
@@ -64,3 +67,69 @@ async def test_the_circle_may_ask_ours(chat):
         await checks.allow(False)
         await until(lambda: marked(chat) == {"Cy"})
         assert not checks.allowed and chat.service.info.answers == 0
+
+
+VOLTS = ({"channel": 1, "type": "voltage", "value": 3.92},)
+
+
+@scenario
+async def test_asking_the_whole_circle(chat):
+    chat.radio.people += [Contact(BOB, "Bob", 1), Contact(fake_key("Cy"), "Cy", 1)]
+    async with chat.running():
+        checks = chat.service.checks
+        with pytest.raises(Refused, match="Nobody"):
+            checks.ask_circle()
+        Emergency(chat.service).configure([DM, f"dm-{BOB}"])
+        chat.radio.readings[ALICE] = VOLTS
+        checks.ask_circle()
+        assert checks.circle()["doing"] == {"done": 0, "of": 2}
+        assert checks.of(ALICE)["waiting"] and checks.of(BOB)["waiting"]
+        with pytest.raises(Refused, match="already"):
+            checks.ask_circle()
+        await until(lambda: not checks.circle()["doing"])
+        # One after the other, and Cy is not in the circle
+        assert [c[1] for c in chat.radio.calls("request_telemetry")] == [ALICE, BOB]
+        last = checks.circle()["last"]
+        assert (last["answered"], last["of"]) == (1, 2)
+        assert checks.of(ALICE)["battery"] == 3.92 and checks.of(BOB)["silent_at"]
+        # What failed does not hide when it last worked, and is still known after a start
+        chat.radio.readings.clear()
+        checks.ask_circle()
+        await until(lambda: not checks.circle()["doing"])
+        again = Checks(chat.service)
+        assert again.of(ALICE)["at"] and again.of(ALICE)["silent_at"]
+        assert again.circle()["last"]["answered"] == 0
+
+
+@scenario
+async def test_checking_the_circle_can_be_stopped(chat):
+    chat.radio.people += [Contact(BOB, "Bob", 1)]
+    async with chat.running():
+        checks = chat.service.checks
+        Emergency(chat.service).configure([DM, f"dm-{BOB}"])
+        checks.ask_circle()
+        await until(lambda: checks.of(ALICE)["asking"])
+        checks.stop()
+        await until(lambda: not checks.circle()["doing"])
+        assert checks.circle()["last"]["of"] == 1 and checks.of(BOB)["silent_at"] is None
+
+
+@scenario
+async def test_checking_the_circle_keeps_the_way_to_who_never_answered(chat):
+    """A second try forgets it, and most of them only never allowed it."""
+    ask = chat.radio.request_telemetry
+
+    async def along_a_route(key):
+        return replace(await ask(key), flood=False)
+
+    chat.radio.request_telemetry = along_a_route
+    async with chat.running():
+        checks = chat.service.checks
+        Emergency(chat.service).configure([DM])
+        checks.ask_circle()
+        await until(lambda: not checks.circle()["doing"])
+        assert not chat.radio.calls("reset_path")
+        chat.db.save_readings(ALICE, VOLTS)
+        checks.ask_circle()
+        await until(lambda: not checks.circle()["doing"])
+        assert len(chat.radio.calls("reset_path")) == 1

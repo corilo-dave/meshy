@@ -31,7 +31,7 @@ function drawSettings() {
       ...(none || state.looking_around ? [] : [other("Add a radio", () => showGuide("radio", back))])),
     // What is done once is under "Set up and share" (the plan, in guide.js), and only there.
     card("Set up", choice("Set up and share", "Your nest, and bringing others in", () => showGuide("plan", back))),
-    card("Check-ins", gets, practicePeriod(), ...(ADVANCED ? [choice("Labels and bulletins", `The ${SET_TITLES[state.signs.set].toLowerCase()} set: ${countWords(state.signs.labels.length, "label", "labels")}, ${countWords(state.signs.pins.length, "pin", "pins")}`, showSigns)] : [])),
+    card("Check-ins", gets, ...(none || !myCircle().length ? [] : [letCheckSwitch()]), practicePeriod(), ...(ADVANCED ? [choice("Labels and bulletins", `The ${SET_TITLES[state.signs.set].toLowerCase()} set: ${countWords(state.signs.labels.length, "label", "labels")}, ${countWords(state.signs.pins.length, "pin", "pins")}`, showSigns)] : [])),
     ...(ADVANCED ? [] : [card("People", avatarChoice())]),
     card("Alerts", ...alarmSettings(), ...(ADVANCED ? [gotIt] : [])),
     card("At home",

@@ -226,63 +226,136 @@ function nodeWords(node) {
   return heardCount(node) ? `${gotCount(node)} of ${heardCount(node)} got it` : "Nobody heard yet";
 }
 
+/** Lines about somebody's radio: how asking it went the last time, and when it last answered, if that was
+ *  before (checks.py). Advanced adds when it was heard, if that was later, and how far away it is. */
+function radioLines(contact) {
+  if (!contact) return [];
+  const { asking, waiting, silent_at: silent, at } = contact.check;
+  const lines = [];
+  const add = (textContent, className = "") => lines.push(make("small", { className, textContent }));
+  if (!offline && asking) add("Asking their radio…", "looking");
+  else if (!offline && waiting) add("Waiting…");
+  else if (silent) {
+    add(`No answer ${ago(silent)}`, "silent");
+    add(at ? `Last answered ${ago(at)}` : "Never answered yet");
+  } else if (at) add(`Radio answered ${ago(at)}`);
+  if (ADVANCED) {
+    const far = contact.hops === null ? "" : contact.hops ? `${countWords(contact.hops, "repeater", "repeaters")} away` : "direct";
+    const words = [at && contact.last_heard <= at ? "" : heardWords(contact), far].filter(Boolean).join(", ");
+    if (words) add(capital(words));
+  }
+  return lines;
+}
+
+/** Asks the radios of the whole circle, one after the other, and says how far it is or how it went. */
+function checkAll() {
+  const { doing: now_, last } = state.people.checked ?? {}; // what a device saved for offline may be older
+  const run = make("button", { type: "button", className: "secondary", textContent: now_ ? "Stop" : "Check all radios", data: { focus: "check all" }, onclick: async () => {
+    run.disabled = true;
+    await api(now_ ? "DELETE" : "POST", "/circle/check").catch((error) => {
+      run.disabled = false;
+      toastFailed(error);
+    });
+  } });
+  const words = now_ ? [make("p", { className: "looking", role: "status", textContent: `Checked ${now_.done} of ${now_.of}. This can take a few minutes…` })]
+    : last ? [make("p", { role: "status" }, bold(`${last.answered} of ${last.of} radios answered`), make("small", { textContent: ago(last.at) })),
+      ...(last.answered < last.of ? [quiet("No answer says nothing about the person. Their radio may be off, out of reach, or not allowed to answer you.")] : [])] : [];
+  return [make("div", { className: "circle-tools" }, run, make("button", { type: "button", className: "secondary", textContent: "Choose my circle", data: { focus: "change circle" }, onclick: showTargets })),
+    ...(words.length ? [make("div", { className: "checked" }, ...words)] : [])];
+}
+
 /** Everybody that a message to the circle goes to, in one list below the ring (the owner's wish: nothing
- *  to press on the ring). One line for each: who, and how far it is. The advanced level adds when their
- *  radio was heard, and over how many repeaters. */
+ *  to press on the ring). One row for each: who, whether they got the message, and below it what is known
+ *  of their radio. Those two never share a line: a radio that answers is not a person who did. */
 function recipients() {
   const line = (node, p) => {
     const contact = p.public_key && contactBy(p.public_key);
-    const status = !p.in ? "Not heard here yet" : !node.message ? "" : p.got ? "Got it" : "No answer yet";
-    const far = ADVANCED && contact ? `${heardWords(contact)}${contact.hops === null ? "" : contact.hops ? `, ${countWords(contact.hops, "repeater", "repeaters")} away` : ", directly"}` : "";
-    return make("li", {}, make("i", { className: !p.in ? "faint" : node.message && p.got ? "lit" : "" }),
-      contact ? make("button", { type: "button", className: "link", textContent: p.name, title: "About them", onclick: () => showPerson(contact) }) : make("span", { textContent: p.name }),
-      ...(p.counts_at ? [make("span", { className: "counts", title: `Has you in their circle (${ago(p.counts_at)})`, role: "img", ariaLabel: "Has you in their circle" }, lineIcon(RING))] : []),
-      ...batteryOf(contact), make("small", { textContent: [status, far].filter(Boolean).join(" · ") }));
+    const status = !p.in ? "Not heard here yet" : !node.message ? "" : p.got ? "Got it" : "Not yet"; // "no answer" is about radios
+    const parts = [
+      make("i", { className: !p.in ? "faint" : node.message && p.got ? "lit" : "" }),
+      make("span", { className: "row-words" }, make("b", {}, p.name, ...(p.counts_at ? [make("span", { className: "counts", title: `Has you in their circle (${ago(p.counts_at)})`, role: "img", ariaLabel: "Has you in their circle" }, lineIcon(RING))] : [])), ...radioLines(contact)),
+      ...batteryOf(contact), ...(status ? [make("small", { className: "got-words", textContent: status })] : [])];
+    return make("li", { className: contact?.check.silent_at ? "old-battery" : "" }, contact ? make("button", { type: "button", title: "About them", data: { focus: `who ${node.id} ${p.public_key}` }, onclick: () => showPerson(contact) }, ...parts) : make("div", {}, ...parts));
   };
   const part = (node) => {
     const person = isPerson(node);
     const contact = person && contactIn(node.id);
     const icon = (title, d, onclick) => make("button", { type: "button", className: "icon", title, ariaLabel: `${title}: ${node.title}`, data: { focus: `${title} ${node.id}` }, onclick }, lineIcon(d));
+    const words = person && !node.message ? [] : [make("small", { textContent: nodeWords(node) })]; // one person is no news
     return make("section", {},
-      make("header", {}, badgeFor(person ? "people" : "groups", node.title, person ? node.id.slice(3, 19) : node.id, node.people), make("div", {}, bold(node.title), make("small", { textContent: nodeWords(node) })), ...(contact ? batteryOf(contact) : []),
+      make("header", {}, badgeFor(person ? "people" : "groups", node.title, person ? node.id.slice(3, 19) : node.id, node.people), make("div", { className: "row-words" }, make("span", {}, bold(node.title), ...words), ...radioLines(contact)), ...(contact ? batteryOf(contact) : []),
         icon("Open the chat", "M4 5h16v11.5H10L5.5 20v-3.5H4z", () => writeTo(node.id)),
         ...(offline ? [] : person ? (contact ? [icon("About them", SYMBOLS.info[1], () => showPerson(contact))] : []) : chatBy(node.id) ? [icon("About this group", SYMBOLS.info[1], () => showGroup(chatBy(node.id)))] : [])),
-      ...(person || !node.people.length ? [] : [make("ul", {}, ...node.people.map((p) => line(node, p)))]));
+      ...(person || !node.people.length ? [] : [make("ul", { className: node.message ? "" : "unsent" }, ...node.people.map((p) => line(node, p)))]));
   };
-  const saved = localStorage.getItem("recipients");
-  const box = make("details", { className: "reveal recipients", open: saved ? saved === "open" : ADVANCED }, make("summary", { textContent: "Who gets it", data: { focus: "recipients" } }), make("div", {}, ...myNodes.map(part), ...(offline ? [] : [make("button", { type: "button", className: "plain change-circle", textContent: "Change who is in it", data: { focus: "change circle" }, onclick: showTargets })])));
+  const everyone = new Set(myNodes.flatMap((node) => node.people.filter((p) => p.in).map((p) => p.public_key ?? p.name)));
+  const box = make("details", { className: "reveal recipients", open: localStorage.getItem("recipients") !== "closed" },
+    make("summary", { data: { focus: "recipients" } }, make("span", {}, "Who gets it", make("small", { textContent: countWords(everyone.size, "person", "people") }))),
+    make("div", {}, ...(offline ? [] : checkAll()), ...myNodes.map(part)));
   box.ontoggle = () => localStorage.setItem("recipients", box.open ? "open" : "closed");
   return box;
 }
 
+/** While radios are asked, only this list changes, and not the page around it. */
+function refreshRecipients() {
+  const box = $("main-circle").querySelector(".recipients");
+  if (!box) return;
+  const focused = focusedIn(box);
+  box.replaceWith(recipients());
+  refocus($("main-circle"), focused);
+}
+
 /** What our own radio tells the circle when theirs asks (checks.py). Advanced calls it what MeshCore does. */
 const LET_CHECK = ADVANCED ? "Allow telemetry requests from my circle" : "Allow my circle to check my radio";
-const WHAT_CHECK = ADVANCED ? "Battery and status, not location" : "The radio can report its battery and status, not its location";
-/** Asked once, where one chooses the circle, and ticked already (the owner's wish): one sees it, because it
- *  changes what the radio tells others. Returns what to show, and what to do when one goes on. */
+const WHAT_CHECK = ADVANCED ? "Battery and status, not location" : "They see that it is on, and its battery. Never where you are";
+/** Said once, where one chooses the circle, because it changes what the radio tells others. Basic only says
+ *  it (the owner's wish), and Advanced has a box, ticked already. Returns what to show, and what to do when
+ *  one goes on. */
 function offerCheck() {
   if (state.radio.circle_checks_chosen || state.radio.status !== "connected") return { parts: [], save() {} };
   const input = make("input", { type: "checkbox", checked: true });
   return {
-    parts: [make("label", { className: "switch let-check" }, input, make("span", {}, bold(LET_CHECK), make("small", { textContent: WHAT_CHECK })))],
+    parts: [ADVANCED ? make("label", { className: "switch let-check" }, input, make("span", {}, bold(LET_CHECK), make("small", { textContent: WHAT_CHECK })))
+      : make("div", { className: "let-check" }, quiet("Your circle will be able to check your radio status: that it is on, and its battery. Never where you are. You can turn this off in Settings."))],
     save: () => void api("PUT", "/circle/checks", { marked: input.checked }).catch(toastFailed), // it can take a while, and nobody has to wait for it
   };
 }
+async function saveLetCheck(on) {
+  try {
+    await api("PUT", "/circle/checks", { marked: on });
+    toast(on ? "Saved. Your circle can check your radio now." : "Saved. Your circle can’t see any more whether your radio works.");
+  } catch (error) {
+    toastFailed(error);
+  }
+  document.activeElement?.blur();
+  await reload().catch(() => {});
+}
+/** On the page of the circle. Basic only says how it is: the switch is in the settings, and turning it off is
+ *  nothing to suggest (the owner's wish). It never says that they can while they can't. */
 function letThemCheck() {
   const { circle_checks: on, answers, status } = state.radio;
+  if (ADVANCED) return letCheckSwitch();
+  const allow = make("button", { type: "button", className: "secondary", textContent: answers === 2 ? "Only let my circle" : "Allow it", disabled: status !== "connected", data: { focus: "let them check" }, onclick: () => {
+    allow.disabled = true;
+    allow.textContent = "Saving it on your radio…";
+    return saveLetCheck(true);
+  } });
+  return make("div", { className: "let-check" }, ...(on
+    ? [make("p", { className: "quiet" }, "People in your circle can check your radio status. ", make("button", { type: "button", className: "link", textContent: "Turn this off in Settings", data: { focus: "to the switch" }, onclick: () => {
+      openPage("settings");
+      $("settings-body").querySelector(".let-check")?.scrollIntoView({ block: "center" });
+    } }))]
+    : [quiet(answers === 2 ? "All your contacts can check your radio status." : "People in your circle can’t check your radio status yet. In an emergency, it shows them that your radio works. It never says where you are."), allow]));
+}
+/** The switch itself, in the settings of both levels. */
+function letCheckSwitch() {
+  const { circle_checks: on, answers, status } = state.radio;
   const input = make("input", { type: "checkbox", checked: on, disabled: status !== "connected", data: { focus: "circle checks" } });
-  const words = make("small", { textContent: answers === 2 ? "Now everybody you have as a contact can. Turn this on to let only your circle" : WHAT_CHECK });
-  input.onchange = async () => {
+  const words = make("small", { textContent: answers === 2 ? "Now everybody you have as a contact can. Turn this on to let only your circle" : ADVANCED ? WHAT_CHECK : `${WHAT_CHECK}. Best left on: in an emergency, it shows them that your radio works` });
+  input.onchange = () => {
     input.disabled = true;
     words.textContent = "Saving it on your radio…";
-    try {
-      await api("PUT", "/circle/checks", { marked: input.checked });
-      toast(input.checked ? "Saved. Your circle can check your radio now." : "Saved. Nobody can check your radio now.");
-    } catch (error) {
-      toastFailed(error);
-    }
-    document.activeElement?.blur();
-    await reload().catch(() => {});
+    return saveLetCheck(input.checked);
   };
   return make("label", { className: "switch let-check" }, input, make("span", {}, bold(LET_CHECK), words));
 }
@@ -428,7 +501,7 @@ function showCircleHelp() {
     ...part("When you check in", "Your message goes to each group and person in your circle, one after the other. You write it once."),
     ...part("Who got it", "A person’s radio confirms by itself that a message arrived. That does not mean that anybody has read it.", "In a group, nothing is confirmed until somebody presses “Got it”. The list below the ring says who did.", "On the ring, grey means no sign yet. Dotted green means that there is a sign of somebody, but not everyone has answered. Solid green means that everyone Meshy knows of there pressed “Got it”."),
     ...part("Playing a sound", "Somebody can play a sound together with a message, so that you notice it. It is loud. Only people in your circle can do that in your home: a person you added, or anybody in a group you added.", "Yours plays in the homes that have you in their circle. That is their choice, so ask them. It is no warning system: they may not hear it."),
-    ...part("Checking a radio", "On the page of a person you can ask whether their radio is on, and how full its battery is. It answers by itself, if its owner allows that. No answer does not mean that something is wrong.", `“${LET_CHECK}” lets everybody in your circle ask yours. It never says where you are.`),
+    ...part("Checking a radio", "“Check all radios” asks everyone in your circle, one after the other, whether their radio is on and how full its battery is. On the page of a person you can ask only theirs. It answers by itself, if its owner allows that. No answer does not mean that something is wrong.", `“${LET_CHECK}”, in Settings, lets everybody in your circle ask yours. It never says where you are.`),
     ...part("Who has you in theirs", "Nobody is told whom you chose. But a practice only goes to one’s own circle, so when Ann practises with you, Meshy knows that you are in hers. And when you press “Got it” in a chat of your circle, your answer says so.", "Meshy shows this beside each name, with how long ago it was. If nothing is shown, that does not mean no: they may have an older Meshy, or not have answered yet."),
     ...part("Who is in a group", "The radio network keeps no list of members. Meshy shows who wrote there, and whom you invited. Somebody who only listens may be missing."),
     ...part("What to agree on", "Ask the people in your group to add it to their circles too, and practise once in a while."),

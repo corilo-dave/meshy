@@ -190,9 +190,9 @@ def test_telling_the_circle_that_one_is_ok(screen, size):
     page.locator("#guide-body").get_by_label(re.compile("Alice")).check()
     page.locator("#guide-body").get_by_label(re.compile("Bob")).check()
     expect(page.locator(".picked-circle")).to_contain_text("Alice and Bob")
-    # Asked once, ticked already, and it goes to the radio when one goes on.
-    allow = page.locator("#guide-body").get_by_label(re.compile("Allow my circle to check"))
-    expect(allow).to_be_checked()
+    # Said once, and it goes to the radio when one goes on.
+    allow = page.locator("#guide-body .let-check")
+    expect(allow).to_contain_text("You can turn this off in Settings")
     one.button("Continue", "#guide-body").click()
     page.wait_for_function("() => state.radio.circle_checks")
     page.evaluate("() => { showGuide('checkins'); }")
@@ -537,6 +537,45 @@ def test_checking_somebodys_radio(screen, size):
     expect(page.locator(".radio-check")).to_contain_text("That says nothing about them.")
     one.button("Ask them to allow it").click()
     expect(page.locator("#text")).to_have_value(re.compile("May I check your radio"))
+
+
+@BOTH
+def test_checking_the_radios_of_the_circle(screen, size):
+    """In the simulation: one of its people never lets us."""
+    one = screen(size)
+    page = one.page
+    page.evaluate("() => void api('PUT', '/look-around', { marked: true })")
+    page.wait_for_function("() => typeof myNodes !== 'undefined' && myNodes.length === 3")
+    page.evaluate("() => showCircle()")
+    everybody = page.locator(".recipients")
+    expect(everybody.locator("summary")).to_contain_text("12 people")
+    # Basic says how it is, and the switch is in the settings
+    note = page.locator("#main-circle .let-check")
+    expect(note).to_contain_text("can’t check")
+    expect(note.locator("input")).to_have_count(0)
+    one.button("Allow it", "#main-circle").click()
+    expect(note).to_contain_text("People in your circle can check your radio status.")
+    one.button("Check all radios", ".recipients").click()
+    expect(everybody).to_contain_text("Asking their radio…")
+    expect(everybody).to_contain_text("Waiting…")
+    expect(everybody.locator(".checked")).to_contain_text(
+        "11 of 12 radios answered", timeout=60_000
+    )
+    walter = everybody.get_by_role("button", name=re.compile("^Walter"))
+    expect(walter).to_contain_text("No answer")
+    expect(walter).to_contain_text("Never answered yet")
+    one.fits()
+    # It can be stopped
+    one.button("Check all radios", ".recipients").click()
+    one.button("Stop", ".recipients").click()
+    expect(one.button("Check all radios", ".recipients")).to_be_visible()
+    one.button("Choose my circle", ".recipients").click()
+    expect(page.locator("#sheet-title")).to_have_text("Who is in your circle?")
+    page.evaluate("() => closeSheet()")
+    one.button("Turn this off in Settings").click()
+    expect(page.get_by_label(re.compile("Allow my circle to check"))).to_be_checked()
+    page.get_by_label(re.compile("Allow my circle to check")).uncheck()
+    page.wait_for_function("() => !state.radio.circle_checks")
 
 
 @BOTH

@@ -28,7 +28,10 @@ class Checks:
         self.chat = chat
         self.db = chat.db
         self._asking: set[str] = set()
-        self._silent: dict[str, int] = {}  # when it last gave no answer, by public key
+        # When it last gave no answer, by public key
+        self._silent: dict[str, int] = json.loads(self.db.get("checks_silent") or "{}")
+        self._waiting: list[str] = []  # whom to ask next, while the whole circle is asked
+        self._round: dict | None = None  # how far that is
         self._marking = asyncio.Lock()
 
     # Asking theirs
@@ -42,21 +45,72 @@ class Checks:
         if key in self._asking:
             raise Refused("busy", "Still waiting for its last answer.", 409)
         self._asking.add(key)
-        self._silent.pop(key, None)
         self._changed()
         self.chat.tasks.create_task(self._ask(person))
 
-    async def _ask(self, person: dict) -> None:
+    async def _ask(self, person: dict, insist: bool = True) -> bool:
         key = person["public_key"]
         try:
-            answer = await self.chat.devices.request(person, "request_telemetry")
+            answer = await self.chat.devices.request(person, "request_telemetry", insist=insist)
             own = [r for r in answer.readings if r["channel"] == OWN_CHANNEL]
             self.db.save_readings(key, [r for r in own if r["type"] in ("voltage", "gps")])
+            self._silent.pop(key, None)
+            return True
         except (TimeoutError, RadioError):
             self._silent[key] = int(time.time())
+            return False
         finally:
             self._asking.discard(key)
+            self.db.set("checks_silent", json.dumps(self._silent))
             self._changed()
+
+    def ask_circle(self) -> None:
+        """Everybody in the circle whom the radio knows, each once and one after the other: all at
+        the same time would talk over each other."""
+        if not self.chat.connected or not self.chat.tasks:
+            raise Refused("offline", "The radio is offline. Try again when it is back.", 503)
+        if self._round:
+            raise Refused("busy", "Your circle is being checked already.", 409)
+        known = {p["public_key"]: p["name"] for p in self.db.people() if p["type"] == 1}
+        keys = sorted(self._circle() & known.keys(), key=lambda key: known[key].casefold())
+        if not keys:
+            raise Refused("nobody", "Nobody in your circle is among your contacts yet.", 409)
+        self._waiting = keys
+        self._round = {"done": 0, "of": len(keys)}
+        self._changed()
+        self.chat.tasks.create_task(self._ask_all())
+
+    def stop(self) -> None:
+        """Whoever is being asked may still answer."""
+        self._waiting = []
+        self._changed()
+
+    async def _ask_all(self) -> None:
+        answered = asked = 0
+        try:
+            while self._waiting and self.chat.connected:
+                key = self._waiting.pop(0)
+                person = self.db.contact(key)
+                if not person or key in self._asking:  # removed, or asked on their page just now
+                    self._round["of"] -= 1
+                    continue
+                self._asking.add(key)
+                self._changed()
+                # Many may not answer us at all, and a second try forgets the way to them.
+                before = bool(self.db.latest_readings(key))
+                answered += await self._ask(person, insist=before)
+                asked += 1
+                self._round["done"] = asked
+        finally:
+            self._waiting, self._round = [], None
+            if asked:
+                last = {"at": int(time.time()), "answered": answered, "of": asked}
+                self.db.set("circle_checked", json.dumps(last))
+            self._changed()
+
+    def circle(self) -> dict:
+        """How far asking everybody is, and how the last time went."""
+        return {"doing": self._round, "last": json.loads(self.db.get("circle_checked") or "null")}
 
     def _changed(self) -> None:
         self.chat.people_changed()
@@ -71,6 +125,7 @@ class Checks:
         where = [place.get("latitude"), place.get("longitude")]
         return {
             "asking": key in self._asking,
+            "waiting": key in self._waiting,
             "silent_at": self._silent.get(key),
             "at": last["at"] if last else None,
             "battery": found["voltage"]["value"] if "voltage" in found else None,

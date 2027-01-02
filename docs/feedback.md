@@ -60,6 +60,15 @@ The owner’s feedback reaches the coding agent here, and the agent answers here
 15. What one holds for a while, because it removes something, should look rounder and like a button, and say “Press and hold to” and what it does.
     - **Status:** done
     - **Reply:** In both screens, with a red edge, and what it means below the button.
+16. Check all radios of the circle at once, with the progress in *Who gets it*, and then the result: what it found, or that it failed and when it last worked. Look at that list with a critical eye, in both screens. “Change who is in it” should be more active.
+    - **Status:** done
+    - **Reply:** *Check all radios* and *Choose my circle* are at the top of the list. The radios are asked one after the other. Each row says “Radio answered 5 min ago” with the battery, or “No answer” and when it last answered. The names are no longer underlined, a row is large enough for a thumb, the empty dots are only there after a message, and “Not yet” is about the message, so that “No answer” is only about the radio.
+17. In *Basic*, no box for letting the circle check one’s radio. Only say that they can, and that one can turn it off in the settings, without encouraging that.
+    - **Status:** done
+    - **Reply:** As asked. Where it is off from before, the page says so and has *Allow it*: Meshy never says that they can while they can’t.
+18. The coloured edge of new messages is not even from top to bottom, too thick, and hugs the curve. A thin band inside the box instead.
+    - **Status:** done
+    - **Reply:** A thin band inside, and both corners beside it are the same.
 
 ## 1 January 2027: the first setup on a real Raspberry Pi
 

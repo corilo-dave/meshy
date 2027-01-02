@@ -334,6 +334,7 @@ class ChatService:
             p["writers"] = writers.get(key, [])
         return {
             "contacts": contacts,
+            "checked": self.checks.circle(),
             "found": self.db.found(),
             "devices": self.devices.overview(),
             "others": self.db.other_contacts(),

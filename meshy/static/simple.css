@@ -462,23 +462,38 @@
 .last-told small { margin-left: .5rem; color: var(--quiet); }
 .ask-card { display: grid; gap: .5rem; padding: .8rem .9rem .3rem; border: 1px solid var(--line); border-radius: var(--round, 1rem); background: var(--panel); }
 .ask-card .quiet { color: var(--quiet); font-size: .875rem; }
-/* Who gets it: one line for each (recipients) */
-.recipients > div { display: grid; gap: .2rem; }
-.recipients section + section { padding-top: .2rem; border-top: 1px solid var(--line); }
-#my-circle .recipients header { position: static; display: flex; align-items: center; gap: .6rem; min-height: 2.75rem; margin: 0; padding: 0; border: 0; background: none; }
-.recipients header div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.recipients header small { margin-left: .5rem; }
+/* Who gets it: one row for each (recipients) */
+.recipients > div { gap: .2rem; }
+.recipients > summary small { margin-left: .6rem; }
 .recipients small { color: var(--quiet); font-size: .8125rem; font-weight: 400; }
+.circle-tools { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; }
+.circle-tools button { width: auto; min-width: 0; padding: 0 .5rem; font-size: .9375rem; }
+.checked { display: grid; gap: .2rem; padding: .6rem 0 .2rem; }
+.checked p { margin: 0; }
+.checked small { margin-left: .5rem; }
+.checked .quiet { font-size: .8125rem; }
+.recipients section { padding-top: .4rem; }
+.recipients section + section { margin-top: .2rem; border-top: 1px solid var(--line); }
+#my-circle .recipients header { position: static; display: flex; align-items: center; gap: .6rem; min-height: 2.75rem; margin: 0; padding: 0; border: 0; background: none; }
+.recipients .row-words { display: grid; flex: 1; min-width: 0; text-align: left; overflow-wrap: anywhere; }
+.recipients header .row-words small { margin: 0; }
+.recipients header .row-words span small { margin-left: .5rem; }
 .recipients header .face { flex: none; width: 1.9rem; height: 1.9rem; font-size: .75rem; }
 .recipients header .icon { flex: none; width: 2.4rem; height: 2.4rem; min-height: 0; color: var(--quiet); }
 .recipients header .icon svg { width: 1.15rem; height: 1.15rem; }
-.recipients ul { display: grid; margin: 0 0 .4rem 2.5rem; padding: 0; list-style: none; }
-.recipients li { display: flex; align-items: center; gap: .5rem; min-height: 1.8rem; font-size: .9375rem; }
-.recipients li small { margin-left: auto; text-align: right; }
-.recipients li .link { min-height: 0; padding: 0; text-align: left; overflow-wrap: anywhere; }
-.recipients li i { flex: none; width: .6rem; height: .6rem; border: 1.5px solid var(--edge); border-radius: 50%; }
-.recipients li .faint { opacity: .45; border-style: dotted; }
-.recipients li .lit { border-color: var(--good); background: var(--good); }
+.recipients ul { display: grid; margin: 0 0 .3rem; padding: 0; list-style: none; }
+.recipients li > * { display: flex; align-items: center; gap: .6rem; width: 100%; min-height: 2.75rem; padding: .25rem .6rem .25rem 2.5rem; border: 0; border-radius: .5rem; background: none; color: var(--ink); font-size: .9375rem; font-weight: 400; text-align: left; }
+.recipients li > button:hover { background: var(--raised); }
+.recipients li b { display: flex; align-items: center; gap: .4rem; font-weight: 500; }
+.recipients li .battery, .recipients .got-words { flex: none; }
+.recipients li > * > i { flex: none; width: .6rem; height: .6rem; border: 1.5px solid var(--edge); border-radius: 50%; }
+.recipients .unsent li > * > i { visibility: hidden; } /* without a message there is nothing to have */
+.recipients li > * > .faint { opacity: .45; border-style: dotted; }
+.recipients li > * > .lit { border-color: var(--good); background: var(--good); }
+.recipients .looking { color: var(--accent); }
+.recipients .looking::before { width: .7rem; height: .7rem; margin-right: .35rem; border-width: 2px; vertical-align: -.1rem; }
+.old-battery .battery { opacity: .45; } /* it did not answer since */
+.recipients .silent { color: var(--ink); }
 .counts { display: inline-flex; color: var(--good); }
 .counts svg { width: 1rem; height: 1rem; }
 .node-tools { display: flex; flex-wrap: wrap; gap: 0 1.2rem; }
@@ -660,7 +675,6 @@ li:has(> .circle-mark) { position: relative; }
 .film .cover { width: 100%; }
 .film video { display: block; width: 100%; aspect-ratio: 16 / 9; border-radius: var(--round-large); background: #17211c; }
 .film .plain { justify-self: start; width: auto; padding-left: 0; }
-.change-circle { justify-self: start; width: auto; padding-left: 0; }
 .bulletins-page { display: grid; gap: 1.2rem; }
 #sheet-help { color: var(--quiet); }
 
@@ -670,6 +684,10 @@ li:has(> .circle-mark) { position: relative; }
 .radio-answer { display: grid; gap: .1rem; padding: .7rem 1rem; border-left: 4px solid var(--good); border-radius: var(--round); background: var(--raised); }
 .radio-answer small { font-size: 1rem; color: var(--ink); }
 .let-check { margin-top: .6rem; padding-top: .9rem; border-top: 1px solid var(--line); }
+.settings-card .let-check { margin-top: 0; padding-top: .75rem; border-top: 0; }
+div.let-check { display: grid; gap: .6rem; justify-items: start; }
+.let-check p { margin: 0; }
+.let-check .secondary { width: auto; }
 
 /* What the circle wrote, to read and to answer (circle.js) */
 .wrote-here, .wrote-all { display: grid; gap: .6rem; }

@@ -763,6 +763,14 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
     async def let_circle_check(body: Marked) -> None:
         await chat().checks.allow(body.marked)
 
+    @api.post("/circle/check", status_code=202)
+    async def check_circle() -> None:
+        chat().checks.ask_circle()
+
+    @api.delete("/circle/check", status_code=204)
+    async def stop_checking() -> None:
+        chat().checks.stop()
+
     @api.post("/contacts/{key}/check", status_code=202)
     async def check_radio(key: str) -> None:
         chat().checks.ask(key)

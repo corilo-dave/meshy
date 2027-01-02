@@ -145,7 +145,7 @@ function drawCheck(box) {
   const volts = battery === null ? "" : `${battery.toFixed(2)} V, ${batteryWords(battery)}`;
   const where = position ? (me() ? capital(spotWords({ lat: position[0], lon: position[1] })) : position.map((n) => n.toFixed(4)).join(", ")) : "";
   const askThem = other("Ask them to allow it", () => {
-    saveDraft(`dm-${p.public_key}`, "May I check your radio? In Meshy, open My circle and turn on “Allow my circle to check my radio”.");
+    saveDraft(`dm-${p.public_key}`, "May I check your radio? In Meshy, open My circle. You can allow it at the bottom of that page.");
     startDirect(p);
   });
   const focused = focusedIn(box);

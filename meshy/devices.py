@@ -251,9 +251,18 @@ class Devices:
             self._doing.pop(key, None)
             self._changed()
 
-    async def request(self, device: dict, command: str, *values, tag: str = "", extra: float = 0):
+    async def request(
+        self,
+        device: dict,
+        command: str,
+        *values,
+        tag: str = "",
+        extra: float = 0,
+        insist: bool = True,
+    ):
         """Send, and wait without holding up other commands. If a known route brings no
-        answer, it may be out of date, so the second try goes everywhere."""
+        answer, it may be out of date, so the second try goes everywhere. That forgets the route:
+        whoever does not `insist` has one try."""
         key = device["public_key"]
         for attempt in range(2):
             waiter = asyncio.get_running_loop().create_future()
@@ -268,7 +277,7 @@ class Devices:
             try:
                 return await asyncio.wait_for(waiter, sent.timeout * 1.5 + extra)
             except TimeoutError:
-                if sent.flood or attempt:
+                if sent.flood or attempt or not insist:
                     raise
                 await self.chat.command("reset_path", key)
             finally:

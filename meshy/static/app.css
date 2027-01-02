@@ -50,6 +50,7 @@
   --round-pill: 999px;
   --round-bubble: 1.15rem 1.15rem 1.15rem .3rem;
   --round-mine: 1.15rem 1.15rem .3rem;
+  --round-fresh: 1.15rem; /* the corner beside the band of a new message */
   --tap: 2.75rem;
   --label: Gabarito, "Arial Rounded MT Bold", system-ui, sans-serif;
   --panel-font: Gabarito, "Arial Rounded MT Bold", system-ui, sans-serif;
@@ -342,7 +343,8 @@ nav button:focus-visible { outline-offset: -3px; }
 #messages { display: flex; flex-direction: column; gap: .8rem; }
 .new-line { display: flex; align-items: center; gap: .7rem; padding-top: .5rem; color: var(--rose); font-size: .875rem; font-weight: 700; }
 .new-line::before, .new-line::after { content: ""; flex: 1; border-top: 2px solid var(--rose); }
-.fresh .bubble { box-shadow: -4px 0 0 var(--rose); }
+/* A thin band inside the edge. Both corners beside it are the same, so that it is even from top to bottom. */
+.fresh .bubble { border-bottom-left-radius: var(--round-fresh); background-image: linear-gradient(to right, var(--rose) 3px, transparent 3px); }
 #automatic-list { display: grid; }
 #automatic-list .automatic { border-radius: 0; border-bottom: 1px solid var(--line); }
 #change-topic { padding: .7rem 1rem; border-top: 1px solid var(--line); font-weight: 600; }

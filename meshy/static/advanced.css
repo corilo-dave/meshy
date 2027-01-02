@@ -1,7 +1,7 @@
 /* The advanced level: compact, square and full of data. Colours come from the theme, so this
    sets none. The simple level is in simple.css. */
 [data-level=advanced] {
-  --round: 2px; --round-large: 2px; --round-pill: 2px; --round-bubble: 2px; --round-mine: 2px;
+  --round: 2px; --round-large: 2px; --round-pill: 2px; --round-bubble: 2px; --round-mine: 2px; --round-fresh: 2px;
   --tap: 44px;
   --label: "DIN Alternate", Bahnschrift, "Roboto Condensed", "Arial Narrow", system-ui, sans-serif;
   font-size: 87.5%;
@@ -204,9 +204,6 @@
 .chart-key li { display: inline-flex; align-items: center; gap: .35rem; }
 .chart-key svg { width: 1rem; height: 1rem; }
 .chart-page { display: grid; gap: .6rem; }
-/* Advanced says more about each person, so that goes below the name */
-[data-level=advanced] .recipients li { display: grid; grid-template-columns: auto auto 1fr; justify-content: start; align-items: center; gap: 0 .5rem; }
-[data-level=advanced] .recipients li small { grid-column: 2 / -1; margin: 0; text-align: left; }
 
 /* A radio's or a device's settings on its own page, to read (settingsToRead in radio.js) */
 .settings-to-read { display: grid; gap: .6rem; }

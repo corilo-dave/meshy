@@ -232,6 +232,7 @@ function drawPeopleNews() {
   drawResults();
   updateMap();
   refreshCheck();
+  refreshRecipients();
   refreshGuide();
 }
 
