@@ -398,7 +398,7 @@ def test_the_cards_of_the_sidebar(screen, size):
     repeater = row("equipment").locator(".device-card")
     expect(repeater).to_have_count(1)
     repeater.locator(".link").click()
-    place = "#sheet-title" if size == PHONE else ".chosen-name"
+    place = ".chosen-name"
     expect(page.locator(place)).to_have_text("Hilltop repeater")
     row("equipment").locator(".device-card .gear").click()
     expect(title).to_have_text("Settings of Hilltop repeater")
@@ -473,8 +473,7 @@ def test_a_repeater_that_does_not_repeat_says_so(screen, size):
     panel = page.locator(".repeat-panel")
     expect(panel.locator("b")).to_have_text("Not repeating")
     expect(panel).to_have_css("background-color", ORANGE)
-    if size == PHONE:
-        page.locator("#close-sheet").click()
+    page.evaluate("() => { goHome(); openRow('equipment'); }")
     pill = page.locator("#repeaters-list .needs-you")
     expect(pill).to_have_text("Not repeating")
     sign = page.locator("#equipment-fold > summary .sign")
@@ -500,7 +499,7 @@ def test_settings_are_one_step_deeper_than_the_page(screen, size):
     expect(page.locator("#sheet")).to_be_hidden()
     expect(page.locator("#radio-stored dd").first).to_have_text("Oak")
     login(one)
-    its_page = "#sheet-body" if size == PHONE else "#chosen-device"
+    its_page = "#chosen-device"
     one.button("Edit settings", its_page).click()
     expect(title).to_have_text("Settings of Hilltop repeater")
     page.locator("#sheet-body .choice", has_text="Transmit power").click()
@@ -994,3 +993,28 @@ def test_the_radio_is_first_in_the_settings(screen, size):
         page.go_back()
         page.go_back()
         expect(page.locator("#settings-body")).to_be_visible()
+
+
+@BOTH
+def test_a_radio_and_a_repeater_open_in_the_same_way(screen, size):
+    """On a phone, a repeater had a cross where a radio had an arrow."""
+    one = screen(size, "advanced")
+    page = one.page
+    buttons = ["leave-home", "sheet-back", "close-sheet"]
+    login(one)
+    ways = []
+    for card in ("#radio-list", "#repeaters-list"):
+        page.evaluate("() => { goHome(); openRow('equipment'); }")
+        page.locator(f"{card} .link").click()
+        at(one, "home")
+        way = [one.shown(*buttons)]
+        one.button("Edit settings", "#home-page").click()
+        expect(page.locator("#sheet")).to_be_visible()
+        way.append(one.shown(*buttons[1:]))  # the page is still below it
+        page.locator("#sheet-back").click()
+        at(one, "home")
+        if size == PHONE:
+            page.locator("#leave-home").click()
+            at(one, "list")
+        ways.append(way)
+    assert ways[0] == ways[1] == [["leave-home"] if size == PHONE else [], ["sheet-back"]]

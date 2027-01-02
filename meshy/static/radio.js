@@ -295,7 +295,7 @@ function radioCard(r, show = null) {
     avatar(r.key, radioName(r)),
     make("div", { className: "radio-words" }, show ? make("button", { type: "button", className: "link", textContent: radioName(r), ariaCurrent: String(isChosen(`radio ${r.id}`)), data: { focus: `open radio ${r.id}` }, onclick: () => show(r) }) : bold(radioName(r)), make("small", { textContent: status }), ...(r.now && regionDoubt() ? [make("span", { className: "needs-you", textContent: "Check its region" })] : [])),
     gearButton(radioName(r), () => {
-      if (show && roomForHome.matches) chooseEquipment(`radio ${r.id}`); // so that its page is below
+      if (show) chooseEquipment(`radio ${r.id}`); // so that its page is below
       return r.now ? showRadioSettings() : visitRadio(r);
     }),
     ...(r.now ? [] : [make("div", { className: "radio-more" }, activateButton(r))]),
@@ -312,7 +312,7 @@ function drawRadios() {
   const key = JSON.stringify([state.radios, state.radio.status, noRadio(), regionDoubt(), state.photos, picking, theChosen(), where.page, roomForHome.matches]);
   if (key === radiosDrawn) return;
   radiosDrawn = key;
-  const cards = radioCards((r) => (roomForHome.matches || r.now ? chooseEquipment(`radio ${r.id}`) : visitRadio(r)));
+  const cards = radioCards((r) => chooseEquipment(`radio ${r.id}`));
   const focused = focusedIn($("radio-list"));
   $("radio-list").replaceChildren(
     make("div", { className: "radio-cards" }, ...(noRadio() ? [make("button", { type: "button", className: "secondary add-radio", textContent: "Connect your radio", onclick: () => showGuide("radio") })] : cards)),

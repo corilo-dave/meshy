@@ -86,9 +86,7 @@ const removeDevice = (d) => holdChoice(`Remove this ${d.kind}`, "Your radio and 
   state.people.devices = state.people.devices.filter((one) => one.public_key !== d.public_key);
   toast(`${d.name} is removed.`);
   if (!box.isConnected) return; // another page was opened meanwhile
-  if (ADVANCED && roomForHome.matches) return closeSheet();
-  chooseDevice(d.kind);
-  forgetBelow(d.name);
+  goHome(); // its page is gone
 });
 
 

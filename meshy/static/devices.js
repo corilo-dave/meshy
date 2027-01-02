@@ -97,7 +97,7 @@ function drawDevices() {
 const deviceBoxes = () => [...($("sheet").open ? $("sheet-body").querySelectorAll("[data-key].device-now") : []), ...$("chosen-device").querySelectorAll("[data-key].device-now")];
 
 // The equipment: a card chooses what the page beside it shows, and it is the same one next time (the owner's
-// wish). On a phone there is no room beside it, so a device opens as a page of its own.
+// wish). On a phone that page takes the place of the list, with an arrow back.
 
 let chosenThing = localStorage.getItem("equipment chosen"); // "radio 2", or the key of a device
 
@@ -121,9 +121,9 @@ function chooseEquipment(what) {
 function drawChosen() {
   const box = $("chosen-device");
   const { radio, device } = theChosen();
-  const kind = device && roomForHome.matches ? knownDevice(device).kind : "";
+  const kind = device ? knownDevice(device).kind : "";
   $("home-title").textContent = { room: "Room", sensor: "Sensor" }[kind] ?? "My equipment";
-  const own = !roomForHome.matches || (!device && (!radio || radio.now));
+  const own = (!device && (!radio || radio.now));
   $("active-radio").hidden = !own || noRadio();
   box.hidden = own;
   if (own) return box.replaceChildren();
@@ -335,12 +335,11 @@ function knownDevice(key) {
   return deviceBy(key) ?? (fresh && { ...fresh, kind: "repeater", latest: [], facts: {}, role: null, logged_in_at: null });
 }
 
-/** Beside its card, or on a small screen as a page of its own. */
+/** The same page for all of them, and as that of a radio, at every width (the owner found two kinds). */
 function showDevice(key) {
   const d = knownDevice(key);
   if (!d) return;
-  if (ADVANCED && roomForHome.matches) return chooseEquipment(key);
-  openSheet(d.name, ...devicePage(d));
+  if (ADVANCED) chooseEquipment(key);
 }
 
 function loginPart(d) {
