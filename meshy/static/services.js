@@ -298,7 +298,7 @@ function drawBulletins() {
   drawReading();
   const listed_ = services.filter((s) => !isBlip(s));
   const current = listed_.filter((s) => !s.ended || unsent(s));
-  countFold("bulletins", current.length, true);
+  countFold("bulletins", current.length, true, listed_.length || automatic.length || removedPart(bulletinRow).length ? "" : "none now");
   const focused = focusedIn($("bulletins-list"));
   const ended = listed_.filter((s) => !current.includes(s));
   $("bulletins-list").replaceChildren(...current.map(bulletinRow), ...ended.map((s) => {
@@ -307,7 +307,6 @@ function drawBulletins() {
     return row;
   }), ...removedPart(bulletinRow));
   $("automatic-list").replaceChildren(...automatic.map(automaticRow));
-  $("bulletins-note").textContent = listed_.length ? "" : "Nothing is reported now. Power out? Road closed? Tell others.";
   refocus($("bulletins-list"), focused);
 }
 

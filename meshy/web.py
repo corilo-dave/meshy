@@ -210,6 +210,10 @@ class Marked(BaseModel):
     marked: bool
 
 
+class Adding(BaseModel):
+    manual: bool
+
+
 # What somebody says about the nest. "unsaved" takes back a backup that Meshy knows of.
 PlanPart = Literal["phones", "paper", "backup", "unsaved", "rest", "hello"]
 
@@ -1027,6 +1031,20 @@ def create_app(config: Config, make_radio=None, welcome: tuple[str, int] | None 
     @api.put("/radios/{id}/region", status_code=204)
     async def set_radio_region(id: int, body: Nickname) -> None:
         await app.state.radios.configure(id, "region", region=body.name)
+
+    @api.put("/radios/{id}/adding", status_code=204)
+    async def set_radio_adding(id: int, body: Adding) -> None:
+        """Whether it adds everyone it hears as a contact, or only whom somebody chooses."""
+        await app.state.radios.configure(id, "adding", manual=body.manual)
+
+    @api.post("/radio/adding/keep", status_code=204)
+    async def keep_adding() -> None:
+        app.state.radios.service.keep_adding()
+
+    @api.post("/radio/region/keep", status_code=204)
+    async def keep_region() -> None:
+        """Somebody says that the region of the radio is right, though it looks wrong to us."""
+        app.state.radios.service.keep_region()
 
     # A POST, though it changes nothing on the radio: the answer has its keys.
     @api.post("/radios/{id}/backup")

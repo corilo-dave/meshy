@@ -366,16 +366,22 @@ const RADIO_STEPS = {
           region.suggest(found);
           button.textContent = region.button();
         });
+        if (state.area && towns && !state.looking_around) region.suggest({ ...townNear(state.area), name: state.area.name }); // said before
+        const adds = !now_.manual_add_contacts && !state.looking_around && !state.radio.adding_kept;
+        const mine = make("input", { type: "checkbox", checked: true }); // one sees it, and can say no
         const seen = make("div", { className: "read-by" });
         const example = () => {
           seen.replaceChildren(readBy(name.input.value.trim() || "Oak Street 12", person.input.value.trim()));
           button.textContent = region.button();
         };
         const all = sheetForm("Continue", [name.row, person.row, make("div", {}, quiet("In a group, others read:"), seen),
-          ...(state.looking_around ? [] : [town.box]), region.box], async () => {
+          ...(state.looking_around ? [] : [town.box]), region.box, ...(adds ? [make("label", { className: "switch" }, mine, make("span", {}, bold("I choose whom to add"), make("small", { textContent: "Now this radio adds every stranger it hears" })))] : [])], async () => {
           if (name.input.value.trim() !== now_.name) await api("PUT", `/radios/${now_.id}/name`, { name: name.input.value });
           const chosen_ = region.chosen();
           if (chosen_ && !inRegion(now_)(chosen_)) await api("PUT", `/radios/${now_.id}/region`, { name: chosen_.title });
+          if (adds && mine.checked) await api("PUT", `/radios/${now_.id}/adding`, { manual: true });
+          else if (adds && isActive(now_)) await api("POST", "/radio/adding/keep");
+          if (region.kept() && isActive(now_)) await api("POST", "/radio/region/keep");
           localStorage.setItem("my name", person.input.value.trim());
           await town.save();
         }, () => {

@@ -6,7 +6,10 @@ each other if all four numbers are the same. There is no way to type others: a m
 radio deaf, and may be against the law.
 """
 
+import json
 from dataclasses import dataclass
+from math import cos, radians
+from pathlib import Path
 
 
 @dataclass(frozen=True)
@@ -49,3 +52,44 @@ REGIONS = (
 
 def find(title: str) -> Region | None:
     return next((region for region in REGIONS if region.title == title), None)
+
+
+# A radio that is set for another part of the world hears nobody, and nothing says why. So Meshy
+# says it, but only where it is certain: a wrong warning is worse than none.
+
+AROUND_869 = frozenset(
+    "AT BE BG HR CY CZ DK EE FI FR DE GR HU IE IT LV LT LU MT NL PL PT RO SK SI ES SE"
+    " GB NO IS LI CH MC SM AD VA".split()
+)
+AROUND_915 = frozenset("CA US AU NZ BR CR TH VN".split())
+
+
+def country_of(lat: float, lon: float) -> str:
+    """That of the nearest town, such as "CA". It reads the whole list, so keep the answer."""
+    towns = json.loads((Path(__file__).parent / "static/cities.json").read_text("utf-8"))
+    narrow = cos(radians(lat))
+
+    def far(town: list) -> float:
+        across = abs(town[4] - lon)
+        return (town[3] - lat) ** 2 + (min(across, 360 - across) * narrow) ** 2
+
+    return min(towns, key=far)[2]
+
+
+def doubt(frequency: float, bandwidth: float, spreading: int, coding: int, country: str) -> str:
+    """Why these numbers look wrong: "elsewhere" if nobody in that country uses such a frequency,
+    "unknown" if they are in no list, or nothing. Another region of the same kind is no reason:
+    neighbours may have agreed on it. Nor is 433 MHz, which some use in many countries."""
+    if not frequency:
+        return ""
+    if country in AROUND_915 and 868 <= frequency <= 870:
+        return "elsewhere"
+    if country in AROUND_869 and 902 <= frequency <= 928:
+        return "elsewhere"
+    listed = any(
+        abs(r.frequency - frequency) < 0.01
+        and abs(r.bandwidth - bandwidth) < 0.01
+        and (r.spreading, r.coding) == (spreading, coding)
+        for r in REGIONS
+    )
+    return "" if listed else "unknown"

@@ -35,7 +35,9 @@ function drawHome() {
   const { mine, people } = emergency;
   const helping = people.some((p) => p.help);
   // On the overview, first what cannot wait: an alert, or a bulletin that did not get out.
-  $("home-news").replaceChildren(...updateNews(), ...(services.some((s) => (s.kind === "alert" && !s.ended) || unsent(s)) ? [servicesBlock()] : []));
+  const news = () => [...regionNews(), ...addingNews(), ...updateNews()];
+  $("list-news").replaceChildren(...news()); // a phone begins with the list, and not with this page
+  $("home-news").replaceChildren(...news(), ...(services.some((s) => (s.kind === "alert" && !s.ended) || unsent(s)) ? [servicesBlock()] : []));
   drawOverview();
   drawCircles(); // and the cards
   const focused = focusedIn($("home-body"));

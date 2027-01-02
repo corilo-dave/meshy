@@ -14,7 +14,28 @@ const inRegion = (radio) => (r) => ["frequency", "bandwidth", "spreading", "codi
 function regionWords(radio) {
   const names = regionList.filter(inRegion(radio)).map((r) => r.title);
   if (!radio.frequency) return "Not known yet";
-  return names.length ? names.join(", or ") : `Its own: ${radio.frequency} MHz`;
+  return names.length ? names.join(", or ") : `No known region: ${radio.frequency} MHz`;
+}
+
+/** Why the region looks wrong (regions.py): "unknown", "elsewhere" or nothing. Numbers that are in no list
+ *  are fine once the radio hears somebody: then the neighbours use them, too. */
+function regionDoubt() {
+  const { status, region_doubt, heard_at } = state.radio;
+  return status !== "connected" || (region_doubt === "unknown" && heard_at) ? "" : region_doubt ?? "";
+}
+const DOUBT_WORDS = () => (regionDoubt() === "elsewhere" ? `Your radio’s region doesn’t fit ${state.area.name}` : "Your radio has no region yet");
+const fixRegion = () => changeRadio(activeRadio(), "region");
+const regionNews = () => (regionDoubt() && !emergency?.people.some((p) => p.help) ? [plainLine(DOUBT_WORDS(), "It may hear nobody. Choose its region", "due", fixRegion)] : []);
+
+/** Once, for a radio that fills the list with strangers (the owner's wish). Whoever wants that says so there. */
+const addingNews = () => (state.radio.status === "connected" && !state.radio.manual_add_contacts && !state.radio.adding_kept && !state.looking_around && !noRadio() && !emergency?.people.some((p) => p.help) ? [plainLine("Your radio adds everyone it hears", "Choose yourself whom to add", "next-step", () => changeRadio(activeRadio(), "adding"))] : []);
+
+/** What people use around the town of this home, once the list of towns is there. */
+async function regionsHere() {
+  if (!state.area || state.looking_around) return [];
+  await loadWorld().catch(() => {});
+  const near = towns && townNear(state.area);
+  return near ? regionsOf(near) : [];
 }
 
 /** What is stored on it: [which, what it is called, what it is now]. */
@@ -22,6 +43,7 @@ const radioStored = (radio) => [
   ["name", "Name", radio.name || "Not known yet"],
   ["region", "Region", `${regionWords(radio)}${radio.frequency && ADVANCED ? ` · ${radio.frequency} MHz, ${radio.bandwidth} kHz, SF${radio.spreading}` : ""}`],
   ["position", "Place", radio.position ? `${radio.position.map((n) => n.toFixed(4)).join(", ")} · ${radio.shares_position ? "shared when it announces" : "only you see it"}` : "Not set"],
+  ["adding", "New people", radio.manual_add_contacts ? "You choose whom to add" : "It adds everyone it hears"],
   ...(ADVANCED ? [["power", "Transmit power", radio.power ? `${radio.power} of at most ${radio.max_power} dBm` : "Not known yet"]] : []),
 ];
 
@@ -62,7 +84,7 @@ async function showRadioSettings(radio = activeRadio()) {
 }
 
 async function changeRadio(radio, what) {
-  await loadRegions();
+  const [usual] = await Promise.all([what === "region" ? regionsHere() : [], loadRegions()]);
   const fromMe = sheetsBelow.some((page) => page.title === ME_TABS.me) || $("sheet-title").textContent === ME_TABS.me;
   const done = (words) => async () => {
     toast(words);
@@ -85,9 +107,28 @@ async function changeRadio(radio, what) {
     const power = field(`Power, 1 to ${radio.max_power || 22} dBm`, { type: "number", min: 1, max: radio.max_power || 22, step: 1, required: true, value: radio.power });
     return openSheet("Transmit power", quiet("More reaches further, and uses more battery. Never send without the antenna. Some places have a legal limit."), sheetForm("Change the power", [power.row], save("power", () => ({ power: Number(power.input.value) })), done("Changed.")));
   }
+  if (what === "adding") {
+    const choose_ = doing(big("I choose whom to add", () => {}), async () => {
+      await save("adding", () => ({ manual: true }))();
+      await done("You choose now. Whoever it hears waits under People, until you add them.")();
+    });
+    const everyone = doing(other("Add everyone it hears", () => {}), async () => {
+      if (radio.manual_add_contacts) await save("adding", () => ({ manual: false }))();
+      if (isActive(radio)) await api("POST", "/radio/adding/keep");
+      await done("It adds everyone it hears.")();
+    });
+    return openSheet(`New people on ${radio.name}`,
+      make("p", {}, "Now: ", bold(radio.manual_add_contacts ? "you choose whom to add" : "it adds everyone it hears"), "."),
+      say("A radio can add everyone who announces themselves. Soon the list is full of strangers, and your own people are hard to find."),
+      say("If you choose, Meshy still shows whom it heard, and you add those you know."),
+      ...(radio.manual_add_contacts ? [] : [quiet("Those it added already stay, until you remove them.")]),
+      radio.manual_add_contacts ? everyone : choose_, ...(radio.manual_add_contacts ? [] : [everyone]));
+  }
   if (what === "region") {
     const now = regionList.find(inRegion(radio));
     const list = select("Region", [...(now ? [] : [["", regionWords(radio)]]), ...regionList.map((r) => [r.title, r.title])], now?.title ?? "");
+    const doubt = isActive(radio) ? regionDoubt() : "";
+    if (doubt && usual.length === 1) list.input.value = usual[0]; // not saved until the button is pressed
     const words = quiet("");
     const button = () => form.querySelector("button");
     const draw = () => {
@@ -98,9 +139,15 @@ async function changeRadio(radio, what) {
     const form = sheetForm("Use this region", [list.row, words], save("region", () => ({ name: list.input.value })), done("Changed. It can take a while until you hear someone."));
     form.addEventListener("change", draw);
     openSheet(`Region of ${radio.name}`,
+      ...(doubt ? [make("p", { className: "warning", textContent: `${DOUBT_WORDS()}. It is set to ${now ? now.title : `${radio.frequency} MHz, which is in no list that Meshy knows`}, so it may hear nobody.` })] : []),
+      ...(usual.length ? [make("p", {}, `Around ${state.area.name}, people use `, bold(oneOf(usual)), ".")] : []),
       make("p", { textContent: "Radios only hear each other with the same region setting. Ask your neighbours or your local MeshCore group which one they use." }),
-      make("p", { className: "warning", textContent: "After a change you no longer hear anyone who uses the old one. Only choose a region where you are: the law sets which frequencies are allowed." }),
-      form);
+      make("p", { className: doubt ? "quiet" : "warning", textContent: "After a change you no longer hear anyone who uses the old one. Only choose a region where you are: the law sets which frequencies are allowed." }),
+      form,
+      ...(doubt ? [doing(other("It is right as it is"), async () => {
+        await api("POST", "/radio/region/keep");
+        $("sheet").close();
+      })] : []));
     return draw();
   }
   const place = placePart(radio);
@@ -224,7 +271,7 @@ function radioCard(r, show = null) {
   return make("section", { className: `radio-card${r.now ? " active" : ""}${several ? "" : " single"}${show && isChosen(`radio ${r.id}`) ? " chosen" : ""}`, data: { colour: several ? r.colour : "" }, onclick: (event) => show && !event.target.closest("button") && show(r) },
     ...(several ? [colourEdge(r)] : []),
     avatar(r.key, radioName(r)),
-    make("div", { className: "radio-words" }, show ? make("button", { type: "button", className: "link", textContent: radioName(r), ariaCurrent: String(isChosen(`radio ${r.id}`)), data: { focus: `open radio ${r.id}` }, onclick: () => show(r) }) : bold(radioName(r)), make("small", { textContent: status })),
+    make("div", { className: "radio-words" }, show ? make("button", { type: "button", className: "link", textContent: radioName(r), ariaCurrent: String(isChosen(`radio ${r.id}`)), data: { focus: `open radio ${r.id}` }, onclick: () => show(r) }) : bold(radioName(r)), make("small", { textContent: status }), ...(r.now && regionDoubt() ? [make("span", { className: "needs-you", textContent: "Check its region" })] : [])),
     gearButton(radioName(r), () => {
       if (show && roomForHome.matches) chooseEquipment(`radio ${r.id}`); // so that its page is below
       return r.now ? showRadioSettings() : visitRadio(r);
@@ -239,7 +286,7 @@ let radiosDrawn = ""; // so that the cards, and the focus on them, stay until so
 
 /** At the top of My equipment. */
 function drawRadios() {
-  const key = JSON.stringify([state.radios, state.radio.status, state.photos, picking, theChosen(), roomForHome.matches]);
+  const key = JSON.stringify([state.radios, state.radio.status, regionDoubt(), state.photos, picking, theChosen(), roomForHome.matches]);
   if (key === radiosDrawn) return;
   radiosDrawn = key;
   const cards = radioCards((r) => {

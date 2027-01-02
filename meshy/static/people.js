@@ -225,26 +225,26 @@ function foundRow(p) {
   return make("li", { className: "found" }, face, make("div", {}, make("b", { textContent: p.name }), about), button);
 }
 
-function countFold(name, count, always = false) {
+/** A part with nothing in it is one faint line that does not open (the owner's wish). `none` is what it says. */
+function countFold(name, count, always = false, none = count ? "" : "none yet") {
   const fold = $(`${name}-fold`);
   fold.hidden = !count && !always;
-  fold.querySelector(".count").textContent = count;
+  fold.classList.toggle("none", Boolean(none));
+  fold.querySelector(".count").textContent = none || count;
 }
 
 function drawPeople() {
   // News from the mesh must not throw away a name that is being typed.
   if ($("people-list").querySelector(".name-editor")) return;
   drawMe();
-  const { contacts, found, others } = state.people;
+  const { contacts, found } = state.people;
   // Anyone silent for over a month goes under a heading of their own.
   const silent = contacts.filter((p) => now() - p.last_heard > 30 * DAY);
   $("people-list").replaceChildren(...contacts.filter((p) => !silent.includes(p)).map(personRow));
   $("silent-list").replaceChildren(...silent.map(personRow));
-  countFold("people", contacts.length, true);
+  countFold("people", contacts.length, true, contacts.length ? "" : found.length ? `none yet · ${found.length} heard` : "none yet");
   countFold("silent", silent.length);
-  const count = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
-  $("people-note").textContent =
-    (!contacts.length ? "Nobody yet. " : silent.length === contacts.length ? "Nobody heard in the past month. " : "") + (others.repeaters ? `Your radio also knows ${count(others.repeaters, "repeater")}, shown on the map. ` : "") + (found.length ? `${found.length} heard, and not added yet.` : "");
+  $("people-note").textContent = found.length ? `${found.length} heard, and not added` : "";
 }
 
 // Finding: one box for chats, people and links

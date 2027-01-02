@@ -72,6 +72,8 @@ def radio_change(change: str, values: dict, info: RadioInfo | None) -> tuple[str
         if not 1 <= values["power"] <= most:
             raise Refused("bad_power", f"This radio takes 1 to {most} dBm.")
         return "set_power", (values["power"],)
+    if change == "adding":
+        return "set_manual_add", (values["manual"],)
     region = regions.find(values["region"])
     if not region:
         raise Refused("bad_region", "Meshy does not know that region.")
@@ -137,6 +139,7 @@ class ChatService:
         self.nearby = Nearby(db)
         self.radio_chosen: Callable[[], bool] = lambda: True
         self.is_known_elsewhere: Callable[[str], bool] = lambda key: False
+        self.country: Callable[[], str] = lambda: ""  # where the home is, such as "CA"
         self.alarm: Callable[[dict, dict], None] = lambda *_: None
         self._wake = asyncio.Event()
         self.contacts: list[Contact] = []  # as the radio last gave them
@@ -178,6 +181,7 @@ class ChatService:
             "model": self.info.model if self.info else "",
             "version": self.info.version if self.info else "",
             "manual_add_contacts": bool(self.info and self.info.manual_add_contacts),
+            "adding_kept": self.db.get("adding_kept") is not None,
             "now": int(time.time()),  # a phone's clock can differ from this PC's
             "heard_at": self.heard_at,
             "heard_count": self.heard_count,
@@ -187,6 +191,7 @@ class ChatService:
             "bandwidth": self.info.bandwidth if self.info else 0,
             "spreading": self.info.spreading if self.info else 0,
             "coding": self.info.coding if self.info else 0,
+            "region_doubt": self.region_doubt(),
             "power": self.info.power if self.info else 0,
             "max_power": self.info.max_power if self.info else 0,
             "shares_position": bool(self.info and self.info.shares_position),
@@ -198,6 +203,26 @@ class ChatService:
             "stats": self.stats,
             "position": self.info.position if self.info else None,
         }
+
+    def _region_numbers(self) -> tuple:
+        info = self.info
+        return (info.frequency, info.bandwidth, info.spreading, info.coding) if info else (0,) * 4
+
+    def region_doubt(self) -> str:
+        """Why the region of the radio looks wrong (regions.py), until somebody says it is right."""
+        numbers = self._region_numbers()
+        if self.db.get("region_kept") == str(numbers):
+            return ""
+        return regions.doubt(*numbers, self.country())
+
+    def keep_region(self) -> None:
+        self.db.set("region_kept", str(self._region_numbers()))
+        self.publish("radio", self.radio_state())
+
+    def keep_adding(self) -> None:
+        """Somebody wants the radio to add everyone it hears, so do not suggest otherwise."""
+        self.db.set("adding_kept", "yes")
+        self.publish("radio", self.radio_state())
 
     def _on_heard(self, heard: Heard) -> None:
         self.heard_at = int(time.time())
@@ -941,9 +966,7 @@ class ChatService:
                     if flooded:
                         break  # the earlier tries already went everywhere
                     await self.command("reset_path", key)
-                sent = await self.command(
-                    "send_direct", key, text, message["sender_ts"], attempt
-                )
+                sent = await self.command("send_direct", key, text, message["sender_ts"], attempt)
                 flooded = sent.flood
                 self.db.add_ack_code(sent.ack, id)
                 if self._recent_acks.pop(sent.ack, None) is not None:

@@ -152,6 +152,7 @@
     <header class="status-panel"></header>
     <div id="level-note" role="status" hidden></div>
     <nav id="cards" aria-label="Me, my circle and my equipment"></nav>
+    <div id="list-news"></div>
     <div id="finder">
       <input id="find" type="search" aria-label="Find a person or channel, or paste a link" placeholder="Find a name" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
       <button id="open-map" class="icon" title="Map" aria-label="Map" aria-pressed="false">
@@ -169,7 +170,6 @@
         <summary><h2>Bulletins</h2> <span class="count"></span> <button type="button" class="icon tool" data-manage="bulletins" title="Add or set up bulletins" aria-label="Add or set up bulletins"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12v.01M12 12v.01M19 12v.01"/></svg></button></summary>
         <div id="automatic-list"></div>
         <ul id="bulletins-list"></ul>
-        <p id="bulletins-note" class="note"></p>
       </details>
       <details id="groups-fold" class="fold">
         <summary><h2>Groups</h2> <span class="count"></span> <button type="button" class="icon tool" data-manage="groups" title="Manage groups" aria-label="Manage groups"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12v.01M12 12v.01M19 12v.01"/></svg></button></summary>
@@ -274,6 +274,7 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20a6.5 6.5 0 0 1 13 0M16 4.3a3.5 3.5 0 0 1 0 6.4M18 14a6.5 6.5 0 0 1 3.5 6"/></svg>
           <span id="group-count"></span>
         </button>
+        <button id="as-text" type="button" class="icon" aria-pressed="false">Aa</button>
         <button id="open-filter" class="icon" title="Filter messages" aria-label="Filter messages" aria-pressed="false">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16l-6.5 7.5V19l-3 1.5v-8z"/></svg>
         </button>

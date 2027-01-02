@@ -207,7 +207,7 @@ def test_only_this_pc_hears_which_copy_runs():
 
 def test_the_regions_that_a_town_suggests_exist():
     script = (STATIC / "area.js").read_text(encoding="utf-8")
-    part = script[script.index("const REGIONS_OF") : script.index("/** It is never set without")]
+    part = script[script.index("const REGIONS_OF") : script.index("const oneOf")]
     # Not the states that it compares with
     part = re.sub(r'=== "[^"]+"|\["South Australia", "Western Australia"\]', "", part)
     named = set(re.findall(r'"([^"]+)"', part))

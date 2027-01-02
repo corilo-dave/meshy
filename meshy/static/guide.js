@@ -312,7 +312,7 @@ const STEPS = {
       const all = checks(data.health);
       const wrong = [...all.filter((c) => c.level === "bad"), ...all.filter((c) => c.level === "poor")];
       const fine = all.filter((c) => c.level === "good");
-      const row = (c) => make("li", { className: "check" }, make("i", { className: c.level, ariaHidden: "true" }), make("div", {}, make("b", { textContent: c.title }), make("p", { textContent: c.words })), ...(c.step ? [other(c.button ?? "Show me", () => guideTo(c.step))] : []));
+      const row = (c) => make("li", { className: "check" }, make("i", { className: c.level, ariaHidden: "true" }), make("div", {}, make("b", { textContent: c.title }), make("p", { textContent: c.words })), ...(c.step ? [other(c.button ?? "Show me", () => (typeof c.step === "function" ? c.step() : guideTo(c.step)))] : []));
       return [
         wrong.length ? make("p", { className: "count", textContent: wrong.length === 1 ? "One thing needs you:" : `${wrong.length} things need you, the most important first:` }) : make("div", { className: "worked" }, pigeon(), make("div", {}, make("b", { textContent: "All is well!" }), say("Practise now and then, so that it stays that way."))),
         ...(wrong.length ? [make("ul", { className: "checks" }, ...wrong.map(row))] : []),
@@ -681,6 +681,7 @@ const STEPS = {
     title: "When you hear nobody",
     draw: () => [
       ...(state.radio.heard_at ? [make("p", { className: "warning", textContent: `Your radio did hear something, ${ago(state.radio.heard_at)}. So it works, and others are out there.` })] : []),
+      ...(regionDoubt() ? [make("p", { className: "warning", textContent: `${DOUBT_WORDS()}. That is the likely reason.` }), big("Choose its region", fixRegion)] : []),
       say("Try these in order. Wait ten minutes after each one: the mesh can be quiet for a while."),
       make("ol", { className: "steps" },
         make("li", { textContent: "Is the antenna screwed on tightly? Never use the radio without it: that can break it." }),
@@ -782,6 +783,8 @@ function checks(health) {
   if (noRadio()) add("bad", "Your radio", "None is connected yet.", "radio", "Connect it");
   else if (!connected) add("bad", "Your radio", "It is not connected.", "fix", "Fix it");
   else add("good", "Your radio", `${radio.name} is connected.`);
+
+  if (regionDoubt()) add("bad", "The region of the radio", `${DOUBT_WORDS()}. It may hear nobody.`, fixRegion, "Choose it");
 
   const volts = radio.stats?.battery_mv / 1000;
   if (connected && volts) {

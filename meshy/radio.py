@@ -71,6 +71,10 @@ class RadioInfo:
     answers: int = 0  # who may ask for its battery: 0 nobody, 1 whoever is marked, 2 everyone
 
 
+# What a radio still adds by itself although one chooses: one bit for each kind of contact
+# (AUTO_ADD_... in MeshCore's companion_radio). The lowest is about something else.
+ADDS_PEOPLE, ADDS_ANY = 0x02, 0x1E
+
 MAY_CHECK = 2  # in the flags of a contact: this one may ask for our battery
 
 
@@ -423,7 +427,8 @@ class MeshCoreRadio:
             name=info["name"],
             public_key=info["public_key"],
             max_channels=details.get("max_channels", 0),
-            manual_add_contacts=info.get("manual_add_contacts", False),
+            manual_add_contacts=bool(info.get("manual_add_contacts"))
+            and not await self._still_adds() & ADDS_PEOPLE,
             model=details.get("model", ""),
             version=details.get("ver", ""),
             frequency=info.get("radio_freq", 0),
@@ -454,8 +459,16 @@ class MeshCoreRadio:
         values = (region.frequency, region.bandwidth, region.spreading, region.coding)
         await self._ask(self._device.commands.set_radio(*values))
 
+    async def _still_adds(self) -> int:
+        try:
+            return (await self._ask(self._device.commands.get_autoadd_config())).get("config", 0)
+        except RadioError:  # older firmware has no such exceptions
+            return 0
+
     async def set_manual_add(self, on: bool) -> None:
         await self._ask(self._device.commands.set_manual_add_contacts(on))
+        if on and (still := await self._still_adds()) & ADDS_ANY:
+            await self._ask(self._device.commands.set_autoadd_config(still & ~ADDS_ANY))
 
     async def private_key(self) -> bytes:
         """64 bytes: with them, any radio is this one."""

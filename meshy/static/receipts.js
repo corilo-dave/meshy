@@ -40,8 +40,8 @@ function pressMessage(m, event) {
   drawPicked();
 }
 
-/** One that is shown with the messages it is about needs no line of its own. */
-const isQuietReceipt = (m) => m.receipt && !m.unknown && (m.direction === "in" || ["sent", "delivered"].includes(m.status));
+/** One that is shown with the messages it is about needs no line of its own, but as text it was sent like any other. */
+const isQuietReceipt = (m) => !isAsText() && m.receipt && !m.unknown && (m.direction === "in" || ["sent", "delivered"].includes(m.status));
 
 const receiptWords = (m) => (m.receipt.length === 1 ? "Got it" : `Got ${m.receipt.length} messages`);
 

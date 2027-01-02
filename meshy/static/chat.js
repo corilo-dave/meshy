@@ -29,6 +29,7 @@ function drawChatFrame() {
     drawChatGroups();
   }
   $("show-group").hidden = !group;
+  drawAsText();
   $("edit-name").hidden = !person || !$("name-edit").hidden;
   $("edit-name").replaceChildren(...nameWithPencil(c.title));
   $("edit-name").ariaLabel = `${c.title}. Change name`;
@@ -172,35 +173,26 @@ function messagesDrawn() {
   markShown();
 }
 
-// What Meshy draws in another way than it was sent. Everybody else reads only the words, so each of
-// these can be seen as them, too (the owner's wish).
-const asText = new Set(); // the messages that are shown as they were sent
-
-/** Whether Meshy made something of it: a card, a label, or only the name of who wrote it. */
-function drawnAs(m) {
-  if (m.invite || m.service || m.receipt || readHello(m.text) || sharedContact(m.text)) return "card";
-  const { writer, words } = writerOf(m.text);
-  const { label, loud } = labelOf(words);
-  return label || loud ? "label" : writer ? "name" : "";
-}
+// What Meshy draws in another way than it was sent. Everybody else reads only the words, so a whole
+// chat can be seen as them, too (the owner's wish). Each device remembers which.
+const asText = new Set(JSON.parse(localStorage.getItem("chats as text") ?? "[]"));
+const isAsText = () => asText.has(current);
 
 /** The words that were sent. Of an invitation Meshy does not show the key. */
 const sentText = (m) => (m.invite ? m.text.replace(/meshcore:\/\/\S+/i, "[a link with the key of the group]") : m.text);
 
-/** A small pigeon at the end of the line below a message: Meshy drew this. Pressing it shows the words.
- *  With only a name it stays out of sight until one points at the message or presses it. */
-function drawnMark(m) {
-  const how = drawnAs(m);
-  if (!how) return [];
-  const button = pigeonSwitch(asText.has(m.id), `view ${m.id}`, () => {
-    if (!asText.delete(m.id)) asText.add(m.id);
-    drawPicked(); // in place, with the focus kept
-  });
-  button.classList.toggle("hushed", how === "name" && !asText.has(m.id) && pressedMessage !== m.id);
-  return [button];
+function drawAsText() {
+  const words = isAsText() ? "These are the words as they were sent. Show them as Meshy draws them" : "Show the words as they were sent";
+  Object.assign($("as-text"), { title: words, ariaLabel: words, ariaPressed: String(isAsText()) });
 }
+$("as-text").onclick = () => {
+  if (!asText.delete(current)) asText.add(current);
+  localStorage.setItem("chats as text", JSON.stringify([...asText]));
+  drawAsText();
+  drawMessages();
+};
 
-/** From how Meshy draws something to what was sent, and back: the pigeon or the words, never both. Also for what one is writing (tell.js). */
+/** From how Meshy draws something to what was sent, and back: the pigeon or the words, never both. For what one is writing (tell.js). */
 function pigeonSwitch(text, focus, onclick) {
   const words = text ? "This is what was sent. Show it as Meshy draws it" : "Drawn by Meshy. View as text";
   return make("button", { type: "button", className: `drawn${text ? " as-sent" : ""}`, title: words, ariaLabel: words, ariaPressed: String(text), data: { focus }, onclick }, text ? "As sent" : draw("svg", { viewBox: "0 0 132 100", "aria-hidden": "true" }, draw("use", { href: "#pigeon" })));
@@ -215,7 +207,7 @@ function drawMessage(m, channel, room) {
     const name = m.sender_name;
     row.append(make("p", { className: "sender" }, ...(name && channel ? [linkButton(who(name), "Who is this?", () => showMention(name)), ...whoParts(name).slice(1)] : withRadio(name || "Unknown", m.signed))));
   }
-  const raw = asText.has(m.id);
+  const raw = isAsText();
   const plain = !raw && !m.invite && !m.service && !m.receipt;
   const { writer, words } = plain ? writerOf(m.text) : { writer: "", words: m.text };
   // Several people can write with one radio: the name is beside that of the radio.
@@ -243,10 +235,9 @@ function drawMessage(m, channel, room) {
       meta.append(" · ", act("Cancel", () => api("DELETE", `/messages/${m.id}`)));
     }
   }
-  if (canConfirm(m) || drawnAs(m) === "name") row.onclick = (event) => event.target.closest(".bubble") && pressMessage(m, event);
+  if (canConfirm(m)) row.onclick = (event) => event.target.closest(".bubble") && pressMessage(m, event);
   const [got, below] = receiptParts(m);
   meta.append(...got);
-  meta.append(...drawnMark(m));
   row.append(meta, ...(below.length ? [make("div", { className: "receipts" }, ...below)] : []));
   return row;
 }

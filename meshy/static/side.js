@@ -26,7 +26,7 @@ function chatRow(c) {
     faceOf(c),
     make("span", { className: "name" }, ...withRadio(c.title, c.kind === "dm" ? c.radio_name : null)),
     make("span", { className: "when", textContent: when }),
-    make("span", { className: "last", textContent: preview(c) }), ...unreadBadge(c), ...(circle ? [lights(circle)] : []));
+    ...(last || !c.active ? [make("span", { className: "last", textContent: preview(c) })] : []), ...unreadBadge(c), ...(circle ? [lights(circle)] : []));
   row.classList.toggle("unread", c.unread > 0);
   row.classList.toggle("current", c.id === current);
   row.classList.toggle("left", !c.active);

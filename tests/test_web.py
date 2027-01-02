@@ -183,7 +183,7 @@ def test_the_area_is_kept_and_is_a_place_on_earth(site):
         assert client.get("/api/state").json()["area"] is None
         assert client.put("/api/area", json={**area, "lat": 95}).status_code == 422
         assert client.put("/api/area", json=area).status_code == 204
-        assert client.get("/api/state").json()["area"] == {**area, "lat": 49.7}
+        assert client.get("/api/state").json()["area"] == {**area, "lat": 49.7, "country": "CA"}
 
 
 def test_page_never_builds_html_from_text():

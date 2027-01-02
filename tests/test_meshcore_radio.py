@@ -319,3 +319,21 @@ def test_the_key_of_the_radio(monkeypatch):
         assert device.called[-1] == ("import_private_key", (b"n" * 64,), {})
 
     use(monkeypatch, script)
+
+
+def test_a_radio_that_is_told_to_add_nobody_adds_nobody(monkeypatch):
+    """Newer firmware has exceptions to that, one for each kind of contact."""
+
+    async def script(radio, device):
+        device.answer = Event(EventType.AUTOADD_CONFIG, {"config": 0b00111, "max_hops": 3})
+        assert not (await radio._info(INFO)).manual_add_contacts  # it still adds people
+        device.called.clear()
+        await radio.set_manual_add(True)
+        assert ("set_autoadd_config", (1,), {}) in device.called
+        device.called.clear()
+        await radio.set_manual_add(False)
+        assert [name for name, *_ in device.called] == ["set_manual_add_contacts"]
+        device.answer = Event(EventType.ERROR, {})  # older firmware
+        assert await radio._still_adds() == 0
+
+    use(monkeypatch, script)

@@ -307,7 +307,15 @@ function setRadio(radio) {
   drawRadio();
 }
 
+let doubtDrawn = "";
+
 function drawRadio() {
+  const { manual_add_contacts, adding_kept } = state.radio;
+  const doubt = JSON.stringify([regionDoubt(), state.area?.name, manual_add_contacts, adding_kept]);
+  if (doubt !== doubtDrawn) { // it is said on the first page
+    doubtDrawn = doubt;
+    drawHome();
+  }
   drawRadioBar();
   drawListening();
   drawFacts();
@@ -317,17 +325,11 @@ setInterval(() => {
   if (state && !document.hidden) drawRadio();
 }, 5000);
 
-/** Says why the list is empty, until the first message arrives. */
+/** Only while it may be the radio. That it is not connected is at the top already. */
 function drawListening() {
-  const quietSoFar = !state.conversations.some((c) => c.last_message);
-  $("listening").hidden = !quietSoFar;
-  if (!quietSoFar) return;
   const { status, heard_at } = state.radio;
-  let text = "New messages will appear here. Older ones are only in your phone’s MeshCore app. ";
-  if (status !== "connected") text = "Your radio is offline, so no messages can arrive. Meshy keeps trying to reach it.";
-  else if (heard_at) text += "Your radio is hearing the mesh, but nobody has written to you or your channels yet.";
-  else text += "Your radio has not heard any other radio since Meshy started. If this lasts, try it near a window.";
-  if ($("listening").textContent !== text) $("listening").textContent = text;
+  $("listening").hidden = status !== "connected" || Boolean(heard_at) || state.conversations.some((c) => c.last_message);
+  $("listening").textContent = "Your radio has heard nobody yet";
 }
 
 /** A private channel is a "group" on screen. */

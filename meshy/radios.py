@@ -14,7 +14,7 @@ from collections.abc import Callable
 from dataclasses import asdict, replace
 from pathlib import Path
 
-from . import backup, circle, radio, signs
+from . import backup, circle, radio, regions, signs
 from .alerts import Alerts
 from .awake import Awake, Power
 from .config import RadioConfig
@@ -92,6 +92,8 @@ class Radios:
         self.service = ChatService(self.db, lambda kind, body: self._publish(id, kind, body))
         self.service.radio_chosen = lambda setup=self.setup: setup.current() is not None
         self.service.is_known_elsewhere = lambda key: self._is_elsewhere(id, key)
+        if id != PRETEND:
+            self.service.country = self._country
         if id != PRETEND:  # nobody may be alarmed by pretend people
             groups = Groups(self.service)
             self.service.alarm = lambda message, chat: self.alerts.hear(
@@ -258,8 +260,19 @@ class Radios:
         self._must_be_real()
         named = " ".join("".join(c if c.isprintable() else " " for c in name).split())
         area = {"name": named, "lat": round(lat, 2), "lon": round(lon, 2)}
+        area["country"] = regions.country_of(lat, lon)
         self.home.set("area", json.dumps(area))
         self._tell("area", {"area": self.area()})
+        self._tell("radio", self.service.radio_state())  # its region may not fit there
+
+    def _country(self) -> str:
+        area = self.area()
+        if not area:
+            return ""
+        if "country" not in area:  # saved by an earlier version
+            area["country"] = regions.country_of(area["lat"], area["lon"])
+            self.home.set("area", json.dumps(area))
+        return area["country"]
 
     # Which labels and pins the forms offer, for everyone at home (signs.py)
 

@@ -243,35 +243,51 @@ const REGIONS_OF = {
 };
 const regionsOf = (town) => REGIONS_OF[town.country]?.(town) ?? (EUROPE.includes(town.country) ? ["EU/UK (Narrow)"] : []);
 
-/** It is never set without somebody seeing which: the button says it, too. */
+const oneOf = (titles) => new Intl.ListFormat("en", { type: "disjunction" }).format(titles);
+/** For another part of the world. Regions near each other may be right: neighbours can agree on any. */
+const farOff = (a, b) => Math.min(a.frequency, b.frequency) > 800 && Math.abs(a.frequency - b.frequency) > 20;
+
+/** It is never set without somebody seeing which: the button says it, too. A radio that is set for
+ *  nothing that Meshy knows is not passed over in silence (the owner’s, which heard nobody): one
+ *  chooses a region, or says that its numbers are right. */
 function regionPart(radio, fresh) {
   const before = fresh ? undefined : regionList.find(inRegion(radio));
-  const list = select("The region of the radio", [["", fresh || !radio.frequency ? "Choose your region" : before ? before.title : regionWords(radio)], ...regionList.map((r) => [r.title, r.title])], before?.title ?? "");
+  const odd = !fresh && !before && Boolean(radio.frequency);
+  const list = select("The region of the radio", [["", "Choose your region"], ...regionList.map((r) => [r.title, r.title]), ...(odd ? [["own", `Keep its numbers: ${radio.frequency} MHz, ${radio.bandwidth} kHz, SF${radio.spreading}`]] : [])], before?.title ?? "");
   if (before) list.input.options[0].remove();
-  list.input.required = Boolean(fresh);
+  list.input.required = Boolean(fresh || odd);
   const words = quiet("");
-  const said = (text) => (words.textContent = text);
-  said(fresh ? "Choose your town first, and Meshy suggests one." : "It has to be the same as your neighbours’.");
+  const said = (text, warns = false) => {
+    words.textContent = text;
+    words.className = warns ? "warning" : "quiet";
+  };
+  const unset = "This radio is not set for any region that Meshy knows, so it may hear nobody.";
+  const first = () => (odd ? said(`${unset} Choose yours.`, true) : said(fresh ? "Choose your town first, and Meshy suggests one." : "It has to be the same as your neighbours’."));
+  first();
   const chosen = () => regionList.find((r) => r.title === list.input.value);
   let suggested = null;
   return {
     box: make("div", { className: "region-part" }, list.row, words),
     chosen,
+    kept: () => list.input.value === "own",
     button: () => (chosen() && !(before && inRegion(before)(chosen())) ? `Continue with ${chosen().title}` : "Continue"),
     suggest(town) {
       const titles = town ? regionsOf(town) : [];
       const where = town && countryNames.of(town.country);
       // What was suggested for another town goes. What somebody chose by hand stays.
-      if (suggested && list.input.value === suggested) list.input.value = "";
+      if (suggested && list.input.value === suggested) list.input.value = before?.title ?? "";
       suggested = null;
-      if (!town) return said("It has to be the same as your neighbours’.");
-      if (!titles.length) return said(`Meshy knows no usual region for ${where}. Ask the people near you which one they use.`);
-      const fits = before && titles.some((title) => inRegion(before)(regionList.find((r) => r.title === title)));
-      if (fits) return said(`That is usual around ${town.name}.`);
-      if (titles.length > 1) return said(`Around ${town.name}, people use ${new Intl.ListFormat("en", { type: "disjunction" }).format(titles)}. Ask your neighbours which one.`);
-      if (before) return said(`Around ${town.name}, ${titles[0]} is usual. Change it if your neighbours use that.`);
-      if (!list.input.value) list.input.value = suggested = titles[0];
-      said(`That is usual around ${town.name}. Do your neighbours use another one? Then choose theirs.`);
+      if (!town) return first();
+      if (!titles.length) return said(`${odd ? `${unset} ` : ""}Meshy knows no usual region for ${where}. Ask the people near you which one they use.`, odd);
+      const usual = titles.map((title) => regionList.find((r) => r.title === title)).filter(Boolean);
+      if (before && usual.some(inRegion(before))) return said(`That is usual around ${town.name}.`);
+      const wrong = before && usual.length && usual.every((r) => farOff(r, before));
+      const why = odd ? `${unset} ` : wrong ? `This radio is set for ${before.title}, so it would hear nobody here. ` : "";
+      const untouched = !list.input.value || list.input.value === before?.title;
+      if (titles.length > 1) return said(`${why}Around ${town.name}, people use ${oneOf(titles)}. Ask your neighbours which one.`, Boolean(why));
+      if (before && !wrong) return said(`Around ${town.name}, ${titles[0]} is usual. Change it if your neighbours use that.`);
+      if (untouched) list.input.value = suggested = titles[0];
+      said(`${why}${why ? `${titles[0]} is` : "That is"} usual around ${town.name}. Do your neighbours use another one? Then choose theirs.`, Boolean(why));
     },
   };
 }

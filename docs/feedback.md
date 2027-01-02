@@ -13,6 +13,21 @@ The owner’s feedback reaches the coding agent here, and the agent answers here
 - New feedback goes on top, as a new dated section. This file is public: no names, places,
   radio names, codes or keys.
 
+## 2 January 2027: a second radio, and a calmer list
+
+1. The second radio heard nobody, because it was set for no region, and that was easy to miss. Make it obvious, also if the region does not fit the town, but never warn without need.
+    - **Status:** done
+    - **Reply:** Setting up now asks for a region if the radio has none that Meshy knows, with the usual one for the town chosen already. Later, a line on the first page says so, and the card of the radio is marked. Meshy only warns where it is certain: a European frequency in America or the other way round, or unknown numbers while the radio has heard nobody. *It is right as it is* ends it.
+2. Show a whole chat as Meshy draws it or as plain text, and not message by message.
+    - **Status:** done
+    - **Reply:** *Aa* at the top of the chat. The small pigeons below the messages are gone. Each device remembers it for each chat.
+3. In *Advanced*, the list under *Me & chats* has too much text and no order to see. Empty parts should be subtle.
+    - **Status:** done
+    - **Reply:** The headings are larger and on a band, the lines between the rows are gone, and an empty part is one faint line: “none yet”. The sentences below the headings are gone.
+4. The radio adds everyone it hears as a contact. Show that setting, let one change it, and suggest turning it off.
+    - **Status:** done
+    - **Reply:** *New people* in the settings of a radio. Meshy suggests choosing oneself, ticked when setting up, and as a line on the first page for a radio that is in use already. Those that were added stay until somebody removes them.
+
 ## 1 January 2027: the first setup on a real Raspberry Pi
 
 A Raspberry Pi 3 Model B with the 64-bit system and a radio on USB. Installing worked, and Meshy found the radio.

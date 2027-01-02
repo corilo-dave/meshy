@@ -115,7 +115,7 @@ function drawPlain() {
   // The list starts low, on a laptop too, so say at the top who wrote. Channels can wait.
   const wrote = [...people, ...groups].filter((item) => item.unread);
   if (wrote.length) urgent.push(plainLine(`New from ${listed.format(wrote.length > 3 ? [...wrote.slice(0, 2).map((item) => item.name), `${wrote.length - 2} more`] : wrote.map((item) => item.name))}`, wrote[0].text, "", () => openChat(wrote[0].id)));
-  urgent.push(...updateNews()); // at the top: below the form, nobody found it
+  urgent.push(...regionNews(), ...addingNews(), ...updateNews()); // at the top: below the form, nobody found it
   $("plain-urgent").replaceChildren(...urgent);
   $("plain-news").replaceChildren(...news.filter((line) => !urgent.includes(line)), ...bulletinsNow());
   const parts = [];

@@ -122,8 +122,10 @@ Later, press *Add a radio*. Only one part needs the internet: MeshCore's own
 [flasher](https://flasher.meshcore.io) puts the *companion* firmware on the radio, over a USB cable, in Chrome or Edge.
 Meshy tells you what to press there, and whether the cable and the internet work. It then finds the radio, and
 pairs it with the number on its screen. If that fails, it opens the Bluetooth settings of
-Windows. Everyone you want to reach needs the same region setting. *Set up* on your
-radio changes it, in *My equipment* (*Advanced*) or in *Settings* (*Basic*). Close the MeshCore app, if you use it: a radio talks to one thing at a time.
+Windows. Everyone you want to reach needs the same region setting. Meshy
+warns you if that of your radio can’t be right where you live. *Edit settings* on your
+radio changes it, in *My equipment* (*Advanced*) or in *Settings* (*Basic*).
+*New people* there says who becomes a contact: whom you choose, or everyone your radio hears. Close the MeshCore app, if you use it: a radio talks to one thing at a time.
 
 **Back up your radio.** *Set up and share*, *A backup of the radio* saves one file with all that makes it yours: its
 identity, name, region, groups and people, and the photos of it and of your repeaters. If it breaks, put the file on a new radio, which takes its place: for
@@ -281,7 +283,7 @@ two numbers such as `49.2827, -123.1207` show how far that is, and a pin on the 
 addresses, email addresses, phone numbers and MeshCore links do what they say. Web links need the
 internet.
 
-**What was really sent.** Meshy draws some messages in another way than they were sent: labels, hellos, invitations, how a message arrived, the name in front. A small pigeon below a message says so. Press it to see the exact words, as other apps show them. Where only a name was taken from the front, the pigeon shows under the mouse, or on a phone once you press the message.
+**What was really sent.** Meshy draws some messages in another way than they were sent: labels, hellos, invitations, how a message arrived, the name in front. Press *Aa* at the top of a chat to see the exact words of all its messages, as other apps show them. Press it again to go back. Each device remembers it for each chat.
 
 **Is their radio on?** On the page of a person, *Check their radio* asks it. It answers by itself, with its battery, and with its place if its owner shares that (MeshCore calls it a telemetry request). Radios only answer whom their owner allows. So no answer can mean that it is off, out of reach, or not allowed to answer you: it says nothing about the person.
 To let yours answer, open *My circle* and turn on **Allow my circle to check my radio**. *Advanced* calls it *Allow telemetry requests from my circle*. You are asked when you first choose your circle, with the box ticked. It tells your circle that the radio is on, and its battery, and never where you are. Somebody who leaves your circle can no longer ask.
@@ -422,8 +424,8 @@ set, the *Protest* set, which also says how to stay safe, or your own. It holds 
 In any chat, *Bulletin* (*Advanced*) beside the message box sends one there. **It is pinned at the top of that chat**, so it
 does not scroll away, and always shows how things are now. Press it for the details, *I got this* or *Update*,
 and *What changed*, which lists earlier versions. The chat itself gets a line for each change, such as *Ann changed
-Road closed: moved 850 m, now reaches about 2 km*. Press that line to open the pinned bulletin. *View as text*
-below it shows the sentence that was sent. A bulletin leaves the top when it ends or is removed.
+Road closed: moved 850 m, now reaches about 2 km*. Press that line to open the pinned bulletin. *Aa*
+at the top of the chat shows the sentences that were sent. A bulletin leaves the top when it ends or is removed.
 
 Each of your reports shows where it went and what became of it: *Delivered*, *Not confirmed*
 (then press *Send again*), or who pressed *I got this*. In an open channel that button is off unless someone turns it on. A group or channel never confirms

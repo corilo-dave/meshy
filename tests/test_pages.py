@@ -511,3 +511,96 @@ def test_news_about_people_asks_for_nothing_again(screen):
     expect(page.locator("#people-list")).to_contain_text("Ally")
     page.wait_for_function("() => state.conversations.some(c => c.title === 'Ally')")
     assert "state" not in asked
+
+
+@BOTH
+def test_a_radio_that_is_set_for_another_part_of_the_world_says_so(screen, size):
+    """The owner's second radio heard nobody, and only the small print told why."""
+    for level in ("simple", "advanced"):
+        one = screen(size, level)
+        page = one.page
+        region = "name => api('PUT', `/radios/${activeRadio().id}/region`, { name })"
+        page.evaluate(region, "EU/UK (Narrow)")
+        area = {"name": "Vancouver", "lat": 49.25, "lon": -123.12}
+        page.evaluate("area => api('PUT', '/area', area)", area)
+        news = one.button(re.compile("region doesn’t fit Vancouver"))
+        news.click()
+        sheet = page.locator("#sheet-body")
+        expect(sheet.get_by_label("Region")).to_have_value("Canada")
+        one.fits()
+        one.button("Use this region", "#sheet-body").click()
+        expect(page.locator(".line", has_text="region doesn’t fit")).to_have_count(0)
+        # In the setup, it is asked again, with what is usual there
+        page.evaluate(region, "EU/UK (Narrow)")
+        page.evaluate("() => showGuide('names', {}, true)")
+        one.button("Continue with Canada", "#guide-body").wait_for()
+        expect(page.locator(".region-part .warning")).to_contain_text("hear nobody here")
+        # Somebody who knows better is asked once
+        page.evaluate("() => { goHome(); fixRegion(); }")
+        one.button("It is right as it is", "#sheet-body").click()
+        expect(page.locator(".line", has_text="region doesn’t fit")).to_have_count(0)
+        page.evaluate(region, "Canada")
+        page.evaluate("() => api('POST', '/radio/region/keep')")
+
+
+@BOTH
+def test_a_whole_chat_as_it_was_sent(screen, size):
+    one = screen(size)
+    page = one.page
+    page.evaluate("() => startDirect(state.people.contacts.find(p => p.name === 'Bob'))")
+    for words in ("[OK] All at home", "(Ann) Back by six"):
+        page.locator("#text").fill(words)
+        one.button("Send", "#chat").click()
+        expect(page.locator("#messages .out")).to_have_count(1 if "OK" in words else 2)
+    messages = page.locator("#messages")
+    expect(messages).not_to_contain_text("[OK]")
+    page.locator("#as-text").click()
+    expect(messages).to_contain_text("[OK] All at home")
+    expect(messages).to_contain_text("(Ann) Back by six")
+    page.reload()  # it stays so, in this chat
+    one.ready()
+    expect(messages).to_contain_text("[OK] All at home")
+    page.locator("#as-text").click()
+    expect(messages).not_to_contain_text("[OK]")
+
+
+@BOTH
+def test_choosing_whom_to_add(screen, size):
+    """The owner's second radio added every stranger it heard."""
+    one = screen(size)
+    page = one.page
+    adding = "manual => api('PUT', `/radios/${activeRadio().id}/adding`, { manual })"
+    news = page.locator(".line", has_text="adds everyone it hears")
+    expect(news).to_have_count(0)
+    page.evaluate(adding, False)
+    news.click()
+    one.button("I choose whom to add", "#sheet-body").click()
+    expect(news).to_have_count(0)
+    page.wait_for_function("() => state.radio.manual_add_contacts")
+    # When setting up, it is ticked already
+    page.evaluate(adding, False)
+    page.wait_for_function("() => !state.radio.manual_add_contacts")
+    page.evaluate("() => showGuide('names', {}, true)")
+    expect(page.get_by_label(re.compile("I choose whom to add"))).to_be_checked()
+    one.button("Continue", "#guide-body").click()
+    page.wait_for_function("() => state.radio.manual_add_contacts")
+    # Whoever likes it so is not asked again
+    page.evaluate(adding, False)
+    page.evaluate("() => { closeGuide(); changeRadio(activeRadio(), 'adding'); }")
+    one.button("Add everyone it hears", "#sheet-body").click()
+    page.wait_for_function("() => state.radio.adding_kept")
+    expect(news).to_have_count(0)
+
+
+@BOTH
+def test_an_empty_part_of_the_list_is_one_quiet_line(screen, size):
+    one = screen(size, "advanced")
+    page = one.page
+    if size == PHONE:
+        page.evaluate("() => goHome()")
+    groups, people = page.locator("#groups-fold"), page.locator("#people-fold")
+    expect(groups.locator("> summary")).to_contain_text("none yet")
+    expect(people.locator("> summary")).to_contain_text("3")
+    assert page.evaluate("() => $('groups-fold').classList.contains('none')")
+    groups.get_by_role("button", name="Manage groups").click()  # still there to add one
+    expect(page.locator("#sheet-title")).to_have_text("Groups")

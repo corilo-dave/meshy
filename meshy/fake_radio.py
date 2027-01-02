@@ -313,7 +313,7 @@ class DemoRadio(FakeRadio):
         self.ack_timeout = 2.0
         self.info = replace(self.info, frequency=910.525, bandwidth=62.5, spreading=7, coding=5)
         self.info = replace(self.info, power=20, max_power=22, shares_position=True)
-        self.info = replace(self.info, position=(49.2965, -123.14))
+        self.info = replace(self.info, position=(49.2965, -123.14), manual_add_contacts=True)
         self.random = random.Random(7)
         self.answers = itertools.cycle(
             ("OK, thanks for telling me", "Good to hear from you", "Got it, all fine here")
