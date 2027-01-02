@@ -420,7 +420,7 @@ going back, and the buttons on the page. Windows must go on working exactly as n
 1. *Update now* works on a Raspberry Pi as it does on Windows: pressed on a phone, with no screen or keyboard on the Pi, and the old version comes back if the new one does not start.
     - **Done when:** a real update, a broken one, and going back from a preview to a release all work on a real Pi, each started from a phone. `config.toml` and `data` are untouched. See point 7.
     - **Status:** in progress
-    - **Reply:** Works on GitHub’s own Linux machines for both processors: a real update, a broken one, and back from a preview, each over the page. Left: a real Pi, from a phone.
+    - **Reply:** Works on GitHub’s own Linux machines for both processors: a real update, a broken one, and back from a preview, each over the page. On a real Pi 3, *Update now* from a release to a preview worked on 1 January 2027. Left there: a broken update, and going back to a release.
 2. A download for the Pi, built by GitHub beside the Windows one.
     - **Now:** `tools/package.py` stops unless it runs on Windows, and fetches the `win_amd64` packages and Python’s embeddable ZIP, which python.org makes for Windows only. `package.yml` builds and publishes one file.
     - **Claude’s suggestion:** a second build job on GitHub’s own ARM64 Linux machine (`ubuntu-24.04-arm`, free for public repositories), never a self-hosted one. For Python, a relocatable build with a fixed version and SHA-256, such as `python-build-standalone`. Then an update never depends on the Python of the system, and installs nothing from the internet by itself. Build for 64-bit Raspberry Pi OS, and say plainly that 32-bit is not supported.
