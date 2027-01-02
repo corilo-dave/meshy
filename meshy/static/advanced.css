@@ -207,3 +207,9 @@
 /* Advanced says more about each person, so that goes below the name */
 [data-level=advanced] .recipients li { display: grid; grid-template-columns: auto auto 1fr; justify-content: start; align-items: center; gap: 0 .5rem; }
 [data-level=advanced] .recipients li small { grid-column: 2 / -1; margin: 0; text-align: left; }
+
+/* A radio's or a device's settings on its own page, to read (settingsToRead in radio.js) */
+.settings-to-read { display: grid; gap: .6rem; }
+.settings-to-read dl { margin: 0; }
+.settings-to-read > .secondary { justify-self: start; padding: 0 1.3rem; }
+#active-radio .settings-to-read { padding: 1rem; border: 1px solid var(--line); background: var(--panel); }

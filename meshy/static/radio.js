@@ -17,18 +17,30 @@ function regionWords(radio) {
   return names.length ? names.join(", or ") : `Its own: ${radio.frequency} MHz`;
 }
 
-/** The settings as rows, for the sheet that "Set up" opens. */
+/** What is stored on it: [which, what it is called, what it is now]. */
+const radioStored = (radio) => [
+  ["name", "Name", radio.name || "Not known yet"],
+  ["region", "Region", `${regionWords(radio)}${radio.frequency && ADVANCED ? ` · ${radio.frequency} MHz, ${radio.bandwidth} kHz, SF${radio.spreading}` : ""}`],
+  ["position", "Place", radio.position ? `${radio.position.map((n) => n.toFixed(4)).join(", ")} · ${radio.shares_position ? "shared when it announces" : "only you see it"}` : "Not set"],
+  ...(ADVANCED ? [["power", "Transmit power", radio.power ? `${radio.power} of at most ${radio.max_power} dBm` : "Not known yet"]] : []),
+];
+
+/** The same on the page of a radio or a device, to read, and a button that leads one step deeper to change them (the
+ *  owner's wish). */
+function settingsToRead(rows, edit, note = "") {
+  const list = make("dl");
+  for (const [, title, value] of rows) list.append(make("dt", { textContent: title }), make("dd", { textContent: value }));
+  return make("section", { className: "settings-to-read" }, make("h3", { textContent: "Settings" }), ...(rows.length ? [list] : []), ...(note ? [quiet(note)] : []), other("Edit settings", edit));
+}
+
+/** The settings as rows, each of which opens a page to change it. */
 function radioChoices(radio) {
-  const place = radio.position ? `${radio.position.map((n) => n.toFixed(4)).join(", ")} · ${radio.shares_position ? "shared when it announces" : "only you see it"}` : "Not set";
   return [
-    choice("Name", radio.name || "Not known yet", () => changeRadio(radio, "name")),
-    choice("Region", regionWords(radio), () => changeRadio(radio, "region")),
-    choice("Place", place, () => changeRadio(radio, "position")),
+    ...radioStored(radio).map(([key, title, value]) => choice(title, value, () => changeRadio(radio, key))),
     choice("Backup", "Save it to a file, or restore one", () => {
       $("sheet").close();
       showGuide("backup", { radio, from: () => showRadioSettings(radio) });
     }),
-    ...(ADVANCED ? [choice("Transmit power", radio.power ? `${radio.power} of at most ${radio.max_power} dBm` : "Not known yet", () => changeRadio(radio, "power"))] : []),
   ];
 }
 
@@ -36,12 +48,14 @@ async function loadRegions() {
   if (!regionList.length) regionList = (await api("GET", "/radio/regions").catch(() => ({ regions: [] }))).regions;
 }
 
+const SETTINGS_OF = (one) => `Settings of ${one.name || "your radio"}`;
+
 async function showRadioSettings(radio = activeRadio()) {
   await loadRegions();
-  if (isActive(radio) && state.radio.status !== "connected") return openSheet("Radio settings", quiet("Your radio has to be connected first."), ...removeChoice(state.radios.find((r) => r.now)));
-  openSheet(isActive(radio) ? "Radio settings" : `Set up ${radio.name}`,
+  if (isActive(radio) && state.radio.status !== "connected") return openSheet(SETTINGS_OF(radio), make("p", { className: "settings-of quiet", textContent: "Your radio has to be connected first." }), ...removeChoice(state.radios.find((r) => r.now)));
+  openSheet(SETTINGS_OF(radio),
     ...(isActive(radio) ? [] : [quiet(`${state.radio.name || "The other one"} stays active. Meshy only visits this one, and leaves its messages where they are.`)]),
-    make("div", {}, ...radioChoices(radio)),
+    make("div", { className: "settings-of" }, ...radioChoices(radio)),
     quiet("The settings are kept on the radio itself, so they also hold in the MeshCore app."),
     ...(isActive(radio) ? [] : [activateButton(radio)]),
     ...removeChoice(state.radios.find((r) => r.id === radio.id)));
@@ -50,8 +64,14 @@ async function showRadioSettings(radio = activeRadio()) {
 async function changeRadio(radio, what) {
   await loadRegions();
   const fromMe = sheetsBelow.some((page) => page.title === ME_TABS.me) || $("sheet-title").textContent === ME_TABS.me;
-  const done = (words) => () => {
+  const done = (words) => async () => {
     toast(words);
+    const below = sheetsBelow.find((page) => page.title === SETTINGS_OF(radio));
+    if (isActive(radio) && below) { // one step back, to the settings with what is new
+      await reload().catch(() => {});
+      below.title = SETTINGS_OF(activeRadio()); // it may have another name now
+      return showRadioSettings();
+    }
     if (fromMe) return reload().then(() => showMe());
     if (isActive(radio)) $("sheet").close();
     else visitRadio(radio); // there may be more to set
@@ -102,7 +122,7 @@ const activateButton = (r, className = "primary") => doing(make("button", { type
 /** Connects to a radio that is not active, to see and change its settings. */
 async function visitRadio(r) {
   const close = $("sheet");
-  openSheet(`Set up ${radioName(r)}`, make("p", { className: "looking", role: "status", textContent: "Connecting to it. This can take a minute…" }), ...removeChoice(r)); // without waiting: it may be gone
+  openSheet(SETTINGS_OF(r), make("p", { className: "looking settings-of", role: "status", textContent: "Connecting to it. This can take a minute…" }), ...removeChoice(r)); // without waiting: it may be gone
   const waiting = $("sheet-body").firstChild;
   try {
     const radio = await api("GET", `/radios/${r.id}/settings`);
@@ -203,7 +223,10 @@ function radioCard(r, show = null) {
     ...(several ? [colourEdge(r)] : []),
     avatar(r.key, radioName(r)),
     make("div", { className: "radio-words" }, show ? make("button", { type: "button", className: "link", textContent: radioName(r), ariaCurrent: String(isChosen(`radio ${r.id}`)), data: { focus: `open radio ${r.id}` }, onclick: () => show(r) }) : bold(radioName(r)), make("small", { textContent: status })),
-    gearButton(radioName(r), () => (r.now ? showRadioSettings() : visitRadio(r))),
+    gearButton(radioName(r), () => {
+      if (show && roomForHome.matches) chooseEquipment(`radio ${r.id}`); // so that its page is below
+      return r.now ? showRadioSettings() : visitRadio(r);
+    }),
     ...(r.now ? [] : [make("div", { className: "radio-more" }, activateButton(r))]),
     ...(several && picking === r.id ? [swatches(r)] : []));
 }

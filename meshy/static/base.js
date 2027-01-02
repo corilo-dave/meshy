@@ -151,9 +151,11 @@ function sheetBack() {
 }
 
 function sheetButtons() {
-  $("sheet-back").hidden = !guide && !sheetsBelow.length;
+  // The settings of a radio are one step deeper than its page, which is then below them (the owner's wish).
+  const deeper = Boolean($("sheet-body").querySelector(".settings-of"));
+  $("sheet-back").hidden = !guide && !sheetsBelow.length && !deeper;
   $("sheet-help").hidden = !$("sheet-body").querySelector(".bulletins-page");
-  $("close-sheet").hidden = Boolean(guide); // the way out is back to the guide
+  $("close-sheet").hidden = Boolean(guide) || (deeper && !sheetsBelow.length); // the way out is back to the guide
   markMe();
 }
 

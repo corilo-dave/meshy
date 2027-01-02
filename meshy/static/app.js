@@ -564,6 +564,17 @@ function duration(seconds) {
   return `${Math.floor(seconds / 86400)} d ${Math.floor((seconds % 86400) / 3600)} h`;
 }
 
+/** Only when something in it is new: the figures above change all the time. */
+function drawRadioStored() {
+  if (noRadio()) return;
+  if (!regionList.length) loadRegions().then(() => regionList.length && drawRadioStored());
+  const rows = radioStored(activeRadio());
+  const box = $("radio-stored");
+  if (box.dataset.is === JSON.stringify(rows)) return;
+  box.dataset.is = JSON.stringify(rows);
+  box.replaceChildren(settingsToRead(rows, () => showRadioSettings()));
+}
+
 function drawFacts() {
   if (!equipmentOpen()) return;
   const { radio, simulated } = state;
@@ -584,12 +595,11 @@ function drawFacts() {
     ["Background noise", stats ? `${stats.noise_floor} dBm`.replace("-", "−") : "–", "lower is better"],
     ["Received / sent", stats ? `${stats.received.toLocaleString()} / ${stats.sent.toLocaleString()}` : "–", "since it was switched on"],
     ["Radio on for", stats ? duration(stats.uptime) : "–", ""],
-    ["Frequency", radio.frequency ? `${radio.frequency} MHz` : "–", radio.frequency ? `${radio.bandwidth} kHz, SF${radio.spreading}` : ""],
-    ["Transmit power", radio.power ? `${radio.power} dBm` : "–", radio.max_power ? `of at most ${radio.max_power}` : ""],
   ];
   const drawn = tiles.map(([label, value, note]) => make("div", { className: "tile" }, make("span", { textContent: label }), make("b", { textContent: value }), make("small", { textContent: note })));
   $("tiles").replaceChildren(...drawn.slice(0, 5));
   $("more-tiles").replaceChildren(...drawn.slice(5));
+  drawRadioStored();
   $("facts").textContent = [
     RADIO[radio.status] + (radio.detail ? `. ${radio.detail}` : ""),
     simulated ? "Simulated, so nothing goes on the air" : "",

@@ -71,6 +71,10 @@ The owner’s points, summed up by the coding agent.
     - **Status:** done
     - **Reply:** As asked. The settings are rows, as for a radio, and not one form: each change goes over the air by itself and can take a minute, so one that fails does not take the others with it. On a phone a card opens its page on top.
 
+16. The gear slightly lighter. Settings are one step deeper than the page: the page shows them with a button to edit, and the settings page has an arrow back. The same for radios, repeaters, rooms and sensors. And the switch for repeating to the right of the photo.
+    - **Status:** done
+    - **Reply:** As asked, for all four. After saving one setting you are back in the list of them. Frequency and power moved from the figures of a radio to its settings, so that nothing is there twice.
+
 ## 1 January 2027: a short film for the Help page
 
 The story from the slideshow is now a film: `meshy/static/story.mp4`, 90 seconds, 1280 × 720,

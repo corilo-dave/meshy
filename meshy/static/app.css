@@ -530,6 +530,7 @@ nav button:focus-visible { outline-offset: -3px; }
 .device-card .avatar.wanted { background: none; }
 .device-card .avatar span { display: none; } /* the camera says it, and its title */
 .gear { align-self: start; margin: -.3rem -.4rem 0 0; color: var(--accent); }
+.gear svg { stroke-width: 1.6; } /* it has more lines than the others, and looked heavy (the owner's wish) */
 .check-on { display: inline-grid; place-items: center; width: 2rem; height: 2rem; min-height: 0; margin: -.5rem 0 -.5rem .1rem; vertical-align: middle; color: var(--accent); }
 .check-on svg { width: 1.05rem; height: 1.05rem; stroke-width: 2.2; }
 .check-on:disabled svg { animation: turning 1s linear infinite; }
