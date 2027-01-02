@@ -33,6 +33,8 @@ dbus-fast==5.2.0 ; sys_platform == 'linux'
     #   -c requirements.txt
     #   bleak
     #   meshcore
+execnet==2.1.2
+    # via pytest-xdist
 fastapi==0.170.4
     # via
     #   -c requirements.txt
@@ -68,7 +70,9 @@ packaging==26.4
 playwright==1.66.1
     # via -r requirements-dev.in
 pluggy==1.7.0
-    # via pytest
+    # via
+    #   pytest
+    #   pytest-xdist
 pycayennelpp==2.4.0
     # via
     #   -c requirements.txt
@@ -117,6 +121,10 @@ pyserial-asyncio-fast==0.16
     #   -c requirements.txt
     #   meshcore
 pytest==9.2.0
+    # via
+    #   -r requirements-dev.in
+    #   pytest-xdist
+pytest-xdist==3.9.0
     # via -r requirements-dev.in
 ruff==0.17.8
     # via -r requirements-dev.in

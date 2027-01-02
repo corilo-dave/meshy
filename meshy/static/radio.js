@@ -214,10 +214,12 @@ function equipmentFold(key, title, count, add, onclick, warning, ...content) {
   return fold;
 }
 
-/** One card for each radio: what it looks like, its name, whether it is active, and one button. With `show`, pressing
+const CONNECTED_BY = { usb: "USB", bluetooth: "Bluetooth" }; // how the computer talks to it
+
+/** One card for each radio: what it looks like, its name, whether it is active, how it is connected, and one button. With `show`, pressing
  *  it shows its page beside it. */
 function radioCard(r, show = null) {
-  const status = r.now ? (state.radio.status === "connected" ? "Active" : `Active · ${RADIO[state.radio.status].toLowerCase()}`) : "Not active";
+  const status = [r.now ? "Active" : "Not active", ...(r.now && state.radio.status !== "connected" ? [RADIO[state.radio.status].toLowerCase()] : []), CONNECTED_BY[r.link]].filter(Boolean).join(" · ");
   const several = state.radios.length > 1;
   return make("section", { className: `radio-card${r.now ? " active" : ""}${several ? "" : " single"}${show && isChosen(`radio ${r.id}`) ? " chosen" : ""}`, data: { colour: several ? r.colour : "" }, onclick: (event) => show && !event.target.closest("button") && show(r) },
     ...(several ? [colourEdge(r)] : []),

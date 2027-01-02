@@ -104,6 +104,10 @@ function helpPage() {
     feature(make("div", { className: "sample flock" }, flockPicture("home")), "Ready, because you practised",
       "Meshy reminds you now and then. One press sends a test to your circle, and you see who answers."),
 
+    make("h2", { textContent: "Who else should have this?" }),
+    say("The more homes around you have a radio, the further everybody’s messages reach."),
+    other("Share Meshy", showShareMeshy),
+
     ...(offline ? [] : [reveal("Where do I change this?", make("dl", { className: "where" }, ...[
       ["My name, and what others see of me", "Press Me."],
       ["What I call someone", "The plus beside People. Press their name there, and then the pencil."],

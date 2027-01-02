@@ -82,21 +82,8 @@ function chartParts() {
     quiet("The further out, the more repeaters are between: direct, up to 2, and more or not known.")];
 }
 
-// The side panel of each card: what one looks at. What one does is on the page beside it (the owner's wish).
-
-/** Only changes this panel, and not the page beside it: one can look up a chat and go on (the owner's wish). The
- *  card of that page brings its own panel back. */
-const allChats = () => make("button", { type: "button", className: "all-chats", data: { focus: "all chats" }, onclick: () => showChats(true) }, lineIcon("M4 5h16v11.5H10L5.5 20v-3.5H4z"), make("span", { textContent: "All chats" }), lineIcon("M9 6h11M9 12h11M9 18h11M4.5 6v.01M4.5 12v.01M4.5 18v.01"));
-const showChats = (on) => $("app").classList.toggle("side-chats", on);
-
-/** A card whose page is open already: it brings back its panel, and the page stays as it is. */
-function panelBack(card) {
-  const on = (name) => $("app").classList.contains(name);
-  const open = card.startsWith("me-row") ? on("on-me") : !on("on-me") && on(card.startsWith("circle-card") ? "circling" : "homing");
-  if (!open || !on("side-chats")) return false;
-  showChats(false);
-  return true;
-}
+// The side panel of each card: what one looks at. What one does is on the page beside it (the owner's wish). Beside
+// Me it is the chats, as it is from the start and beside a chat.
 
 /** Called when a page opens or closes, and when something in it is new. */
 function drawSides() {
@@ -110,6 +97,5 @@ function drawSides() {
     refocus(box, focused);
   };
   const beside = roomForHome.matches;
-  fill("side-me", beside && on("on-me"), () => [allChats(), equipmentFold("code", "My code", 1, "", null, "", ...myCode()), equipmentFold("meshy", "Share Meshy", 1, "", null, "", ...shareMeshyParts())]);
-  fill("side-circle", beside && on("circling") && !on("on-me"), () => [allChats(), make("h3", { textContent: "Who responded" }), ...(myNodes.length ? chartParts() : [quiet("Once somebody is in your circle, you see here who answered.")])]);
+  fill("side-circle", beside && on("circling") && !on("on-me"), () => [make("h3", { textContent: "Who responded" }), ...(myNodes.length ? chartParts() : [quiet("Once somebody is in your circle, you see here who answered.")])]);
 }

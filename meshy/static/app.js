@@ -411,7 +411,6 @@ function uncover() {
 
 function followAddress() {
   $("sheet").close();
-  $("app").classList.remove("side-chats"); // another page, and its own panel (chart.js)
   let id = decodeURIComponent(location.hash.slice(1)) || null;
   if (id === "map") { // where the map was before it was a panel
     id = ADVANCED ? "home" : null;
@@ -601,8 +600,9 @@ function drawFacts() {
   $("tiles").replaceChildren(...drawn.slice(0, 5));
   $("more-tiles").replaceChildren(...drawn.slice(5));
   drawRadioStored();
+  const { link, port } = state.radios.find((r) => r.now) ?? {};
   $("facts").textContent = [
-    RADIO[radio.status] + (radio.detail ? `. ${radio.detail}` : ""),
+    `${RADIO[radio.status]}${radio.status === "connected" && link ? ` over ${CONNECTED_BY[link]}${port ? ` (${port})` : ""}` : ""}${radio.detail ? `. ${radio.detail}` : ""}`,
     simulated ? "Simulated, so nothing goes on the air" : "",
     `Checked for messages ${radio.checked_at ? ago(radio.checked_at) : "not yet"}`,
     radio.model && !simulated ? radio.model : "",

@@ -43,17 +43,13 @@ function asRead(radioName, text) {
   return `${radioName}${writer ? ` (${writer})` : ""}: ${words}`;
 }
 
-const ME_TABS = { me: "Me", code: "My code", meshy: "Share Meshy" };
+const ME_TABS = { me: "Me", code: "My code" };
 
 /** While its page is open, Me is the one that is chosen in the list, and no chat is (app.css). */
 function markMe() {
   const titles = [$("sheet-title").textContent, ...sheetsBelow.map((page) => page.title)];
   $("app").classList.toggle("on-page", $("sheet").open);
-  const before = $("app").classList.contains("on-me");
-  const on = $("sheet").open && titles.some((title) => Object.values(ME_TABS).includes(title));
-  $("app").classList.toggle("on-me", on);
-  if (on !== before) $("app").classList.remove("side-chats");
-  if (on !== before) drawSides();
+  $("app").classList.toggle("on-me", $("sheet").open && titles.some((title) => Object.values(ME_TABS).includes(title)));
 }
 
 /** From the list, as one chooses a chat: whatever page was open makes way. */
@@ -63,15 +59,10 @@ function chooseMe() {
   sheetButtons();
 }
 
-/** Three things to give away: who I am, how to reach me, and Meshy itself. */
+/** Who I am, and how to reach me. */
 function showMe(tab = "me") {
-  if (ADVANCED && roomForHome.matches) { // the other two are beside it (chart.js)
-    if (tab !== "me") localStorage.setItem(`equipment ${tab}`, "open");
-    openSheet(ME_TABS.me, ...aboutMe());
-    return drawSides();
-  }
   const button = (key) => make("button", { type: "button", textContent: ME_TABS[key], ariaPressed: String(key === tab), onclick: () => showMe(key) });
-  const parts = { me: aboutMe, code: myCode, meshy: shareMeshyParts }[tab]();
+  const parts = { me: aboutMe, code: myCode }[tab]();
   openSheet(ME_TABS[tab], make("nav", { className: "sheet-tabs", ariaLabel: "About me" }, ...Object.keys(ME_TABS).map(button)), ...parts);
 }
 

@@ -189,6 +189,7 @@ class ChatService:
             "max_power": self.info.max_power if self.info else 0,
             "shares_position": bool(self.info and self.info.shares_position),
             "circle_checks": self.checks.allowed,
+            "circle_checks_chosen": self.db.get("circle_checks") is not None,
             "answers": self.info.answers if self.info else 0,
             "backed_up": self.db.get("backup") is not None,
             "last_delivery": self.db.last_delivery(),

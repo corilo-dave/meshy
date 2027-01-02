@@ -301,3 +301,15 @@ def test_a_setting_is_sent_again_if_the_radio_is_silent(tmp_path):
                 await radios.configure(1, "name", name="Elm")
 
     run(tmp_path, script)
+
+
+def test_how_each_is_connected(tmp_path):
+    async def script(started, found, events):
+        async with started() as radios:
+            assert [(e["link"], e["port"]) for e in radios.overview()] == [("bluetooth", "")]
+            two = (await radios.add("serial", "COM7"))["id"]
+            # That is the first one again, by its cable.
+            assert two == 1 and radios.overview()[0]["link"] == "usb"
+            assert radios.overview()[0]["port"] == "COM7"
+
+    run(tmp_path, script)

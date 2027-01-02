@@ -172,7 +172,7 @@ def test_every_page_opens(screen, size):
             one.page.evaluate("name => name ? openPage(name) : goHome()", name)
             one.page.wait_for_timeout(150)
             one.fits()
-        for page in ("showMe()", "showMe('code')", "showMe('meshy')", "showTargets()"):
+        for page in ("showMe()", "showMe('code')", "showShareMeshy()", "showTargets()"):
             one.page.evaluate(f"() => {{ {page} }}")
             one.page.wait_for_timeout(100)
             one.fits()
@@ -190,6 +190,13 @@ def test_telling_the_circle_that_one_is_ok(screen, size):
     page.locator("#guide-body").get_by_label(re.compile("Alice")).check()
     page.locator("#guide-body").get_by_label(re.compile("Bob")).check()
     expect(page.locator(".picked-circle")).to_contain_text("Alice and Bob")
+    # Asked once, ticked already, and it goes to the radio when one goes on.
+    allow = page.locator("#guide-body").get_by_label(re.compile("Allow my circle to check"))
+    expect(allow).to_be_checked()
+    one.button("Continue", "#guide-body").click()
+    page.wait_for_function("() => state.radio.circle_checks")
+    page.evaluate("() => { showGuide('checkins'); }")
+    expect(allow).to_have_count(0)
     page.evaluate("() => { goHome(); showCircle(); startWriting(); }")
     one.button(re.compile("I’m OK"), "#tell-box").click()
     page.locator("#tell-text").fill("All at home")
@@ -311,19 +318,49 @@ def test_holding_the_pigeon_changes_the_screen(screen, size):
 def test_one_side_panel_at_a_time(screen):
     one = screen(WIDE, "advanced")
     page = one.page
-    panels = ("side-list", "side-me", "side-circle", "side-equipment")
+    panels = ("side-list", "side-circle", "side-equipment")
     assert one.shown(*panels) == ["side-list"]
-    cards = {"me-row": "side-me", "circle-card": "side-circle", "equipment-card": "side-equipment"}
-    for card, panel in cards.items():
-        page.locator(f"#cards .{card}").click()
-        expect(page.locator(f"#{panel}")).to_be_visible()
-        assert one.shown(*panels) == [panel]
-        before = page.evaluate("location.hash + $('sheet').open")
-        one.button("All chats").click()
-        assert one.shown(*panels) == ["side-list"]
-        assert page.evaluate("location.hash + $('sheet').open") == before  # the page stays
-        page.locator(f"#cards .{card}").click()
-        assert one.shown(*panels) == [panel]
+    cards = {
+        "circle-card": "side-circle",
+        "me-row": "side-list",
+        "equipment-card": "side-equipment",
+    }
+    for _ in range(2):  # from each to each of the others
+        for card, panel in cards.items():
+            page.locator(f"#cards .{card}").click()
+            expect(page.locator(f"#{panel}")).to_be_visible()
+            assert one.shown(*panels) == [panel]
+    page.locator("#cards .me-row").click()
+    page.locator("#find").fill("Ali")
+    expect(page.locator("#results")).to_contain_text("Alice")
+    assert one.shown(*panels) == []
+    page.locator("#find").fill("")
+    page.locator("#people-list .conversation").first.click()
+    assert one.shown(*panels, "text") == ["side-list", "text"]
+
+
+def test_the_header_is_pressed_only_for_a_call_for_help(screen):
+    page = screen(WIDE, "advanced").page
+    assert page.locator(".status-panel button.words").count() == 0
+    page.evaluate(
+        "() => { emergency.people.push({ name: 'Ann', help: { text: 'Help', at: 1 } });"
+        " drawStatusPanels(); }"
+    )
+    expect(page.locator("#list .status-panel button.words")).to_contain_text("Ann needs help")
+
+
+@BOTH
+def test_sharing(screen, size):
+    """My code is beside Me, and Meshy itself in Help."""
+    for level in ("simple", "advanced"):
+        one = screen(size, level)
+        page = one.page
+        page.evaluate("() => chooseMe()")
+        one.button("My code", ".sheet-tabs").click()
+        expect(page.locator("#sheet-body")).to_contain_text("They scan it in the MeshCore app")
+        page.evaluate("() => { $('sheet').close(); showGuide(); }")
+        one.button("Share Meshy", "#guide-body").click()
+        expect(page.locator("#sheet-body textarea")).to_have_value(re.compile("github.io/meshy"))
 
 
 # The equipment

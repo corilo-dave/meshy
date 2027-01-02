@@ -503,7 +503,9 @@ const STEPS = {
       if (!isDone.people()) return [say("Your circle is made of people and groups, and there are none yet. So first add somebody who has a two-way radio, too."), big(NEXT_WORDS.people, () => guideTo("people", { then: "checkins" }))];
       const single = () => myCircle().filter((one) => one.kind === "dm").map((one) => one.id.slice(3));
       const before = single();
+      const check = offerCheck();
       const go = big("Continue", () => {
+        check.save();
         const people = single();
         const fresh_ = people.some((key) => !before.includes(key));
         if (fresh_ && people.length > 1 && !state.looking_around) return guideTo("group", { people, then: data.then });
@@ -514,6 +516,7 @@ const STEPS = {
       return [
         circlePicker(ready, true),
         other(state.people.contacts.length ? "Somebody is missing" : "Find my people", () => guideTo("people", { then: "checkins" })),
+        ...check.parts,
         go,
         reveal("Tell me more", ...circleWords(), make("button", { type: "button", className: "plain", textContent: "How circles work", onclick: showCircleHelp })),
       ];

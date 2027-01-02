@@ -141,11 +141,11 @@ function drawCheck(box) {
   const p = contactBy(box.dataset.check);
   if (!p) return;
   const { asking, silent_at: silent, at, battery, position } = p.check;
-  const ask = doing(other(at || silent ? "Check again" : "Check their radio", null), () => api("POST", `/contacts/${p.public_key}/check`));
+  const ask = doing(other(ADVANCED ? `Request telemetry${at || silent ? " again" : ""}` : at || silent ? "Check again" : "Check their radio", null), () => api("POST", `/contacts/${p.public_key}/check`));
   const volts = battery === null ? "" : `Battery ${battery.toFixed(2)} V${battery < 3.5 ? ", nearly empty" : battery < 3.7 ? ", getting low" : ""}`;
   const where = position ? (me() ? capital(spotWords({ lat: position[0], lon: position[1] })) : position.map((n) => n.toFixed(4)).join(", ")) : "";
   const askThem = other("Ask them to allow it", () => {
-    saveDraft(`dm-${p.public_key}`, "May I check your radio? In Meshy, open My circle and turn on “My circle can check my radio”.");
+    saveDraft(`dm-${p.public_key}`, "May I check your radio? In Meshy, open My circle and turn on “Allow my circle to check my radio”.");
     startDirect(p);
   });
   const focused = focusedIn(box);

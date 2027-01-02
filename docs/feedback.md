@@ -83,6 +83,14 @@ The owner’s points, summed up by the coding agent.
     - **Status:** done
     - **Reply:** A button as wide as the three cards. Before, it also closed the page; now the page stays, and pressing its card brings its panel back.
 
+19. *Me* is where the chats are, with one’s own page beside it and a link to *My code*. *Share Meshy* goes under *Help*. No value in pressing the header. Show how a radio is connected. And label a repeater only when it does not repeat.
+    - **Status:** done
+    - **Reply:** The card is called *Me & chats* in *Advanced*, and says how many chats have something new. *All chats* is gone. The header can only be pressed while somebody calls for help, and then opens that. The card of a radio says *USB* or *Bluetooth*, and the page the port, too. There is no Wi-Fi: Meshy does not connect to a radio that way.
+
+20. Letting the circle check one’s radio is easy to miss at the end of the page, and should be on by default. In *Basic*: “Allow my circle to check my radio”. In *Advanced*, call it what it is: telemetry requests.
+    - **Status:** done
+    - **Reply:** With those words. It is now asked where one chooses the circle, and ticked there, in both: the radio belongs to everybody at home, whichever screen they use. A circle that was chosen before stays as it is, because this changes what the radio tells others, and somebody should see that.
+
 ## 1 January 2027: a short film for the Help page
 
 The story from the slideshow is now a film: `meshy/static/story.mp4`, 90 seconds, 1280 × 720,

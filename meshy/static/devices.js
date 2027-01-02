@@ -25,8 +25,9 @@ function deviceWords(d) {
 /** "on", "off", or undefined as long as nobody asked it. */
 const repeating = (d) => (d.kind === "repeater" ? (d.facts?.repeat ?? d.facts?.settings)?.repeat : undefined);
 
-/** On its card, as small as the one on a folded part. One that does not repeat looks like any other (the owner's wish). */
-const repeatPill = (d) => (repeating(d) ? [make("span", { className: `needs-you${repeating(d) === "on" ? " fine" : ""}`, textContent: repeating(d) === "on" ? "Repeating" : "Not repeating" })] : []);
+/** On its card, as small as the one on a folded part. One that does not repeat looks like any other, and one that does needs no
+ *  label (the owner's wish). */
+const repeatPill = (d) => (repeating(d) === "off" ? [make("span", { className: "needs-you", textContent: "Not repeating" })] : []);
 const OFF_MAST = "M12 9v12M8 21h8M4 3l16 16";
 
 /** Like the card of a radio: what it looks like, its name with all the room there is, how it is, and a

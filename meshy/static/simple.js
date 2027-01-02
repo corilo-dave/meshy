@@ -13,7 +13,7 @@ function placeButtons() {
   if (ADVANCED) {
     // The list of the equipment is beside its page, and on a phone at the top of it.
     const parts = [$("radio-list"), $("device-panels")];
-    if (roomForHome.matches) $("side-equipment").replaceChildren(allChats(), ...parts);
+    if (roomForHome.matches) $("side-equipment").append(...parts);
     else {
       $("home-page").prepend(parts[0]);
       $("home-page").append(parts[1]);
@@ -152,15 +152,17 @@ function drawTopCards() {
   // The words say what the colour means: what is new comes first, and then who counts on us.
   const news = helping ? "Somebody needs help" : !chosen_.length ? "Not chosen yet" : circle?.mentioned_at ? "You were mentioned" : circle?.unread ? `${circle.unread} new` : asks.length ? "Somebody counts on you" : circle?.message ? words : practice.due ? "Time to practise" : "Ready";
   // A title and one line: what matters most just now. The rest is on the page that it opens.
-  const card = (className, picture_, title, line, onclick, more = "") => make("button", { type: "button", className: `top-card ${className}`, title: more, data: { focus: `card ${title}` }, onclick: () => panelBack(className) || onclick() }, picture_, make("b", { textContent: title }), make("small", { textContent: line }));
+  const card = (className, picture_, title, line, onclick, more = "") => make("button", { type: "button", className: `top-card ${className}`, title: more, data: { focus: `card ${title}` }, onclick }, picture_, make("b", { textContent: title }), make("small", { textContent: line }));
   const mine = chosen_.length > 1 ? make("span", { className: "face tint1", textContent: chosen_.length, ariaHidden: "true" }) : !chosen_.length ? make("span", { className: "face", textContent: "?", ariaHidden: "true" }) : chosen_[0].id.startsWith("dm-") ? badgeFor("people", chosen_[0].title, chosen_[0].id.slice(3, 19)) : groupFace(chosen_[0].id);
   const { stats, status } = state.radio;
   const low = stats?.battery_mv < 3500;
   const lost = state.people.devices.some((d) => d.problem);
   const equipment = () => card(`equipment-card${status !== "connected" || low || lost ? " due" : ""}`, lineIconFace("M12 9v12M8 21h8M8.5 10.5a4.5 4.5 0 0 1 0-6M15.5 4.5a4.5 4.5 0 0 1 0 6M5.5 13a8.5 8.5 0 0 1 0-11M18.5 2a8.5 8.5 0 0 1 0 11"), "Equipment", status !== "connected" ? RADIO[status] : low ? "Battery low" : lost ? "One does not answer" : stats ? `${(stats.battery_mv / 1000).toFixed(2)} V` : RADIO[status], () => openPage("home"));
+  // In Advanced, the chats are beside Me. So its card says what is new there, also while another panel is open.
+  const fresh = ADVANCED ? freshChats().length : 0;
   const focused = focusedIn($(ADVANCED ? "cards" : "plain-cards"));
   $(ADVANCED ? "cards" : "plain-cards").replaceChildren(
-    card("me-row", badgeFor("people", myName() || "Me", "me"), "Me", myName() || "Add your name", chooseMe),
+    card("me-row", badgeFor("people", myName() || "Me", "me"), ADVANCED ? "Me & chats" : "Me", fresh ? `${fresh} new` : myName() || "Add your name", chooseMe),
     card(`circle-card${helping || circle?.mentioned_at || circle?.unread ? " new" : ""}`, make("div", { className: "ring" }, ...(circle ? [ringOf(circle)] : []), mine), "My circle", news, showCircle, chosen_.length ? circleNames() : ""),
     ...(ADVANCED ? [equipment()] : []));
   refocus($(ADVANCED ? "cards" : "plain-cards"), focused);
@@ -328,8 +330,8 @@ function drawStatusPanels() {
     if (box.dataset.key === key) continue; // so that it is read aloud only when it changes
     box.dataset.key = key;
     for (const [name_, on_] of [["ready", ready && !low], ["alarm", Boolean(helping)]]) box.classList.toggle(name_, on_);
-    // The way home from anywhere: beside the list, no other button is needed for it.
-    const words = make("button", { type: "button", className: "words", title: helping ? "Read it" : "Home", onclick: helping ? showCircle : goHome }, make("span", { role: "status" }, make("b", { textContent: word }), make("small", { textContent: detail })));
+    // Only a call for help can be pressed. It led home otherwise, and the cards do that (the owner's feedback).
+    const words = make(helping ? "button" : "div", { className: "words", ...(helping ? { type: "button", title: "Read it", onclick: showCircle } : {}) }, make("span", { role: "status" }, make("b", { textContent: word }), make("small", { textContent: detail })));
     const fix = offline ? make("button", { type: "button", className: "secondary", textContent: "Try to connect", onclick: () => {
       toast("Looking for the computer. Meshy also does that by itself.");
       connect();

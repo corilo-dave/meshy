@@ -34,7 +34,7 @@ processor, extract it, and run `./install.sh`. Meshy then starts with the comput
 root, and comes back after a crash or a power cut. [The steps](docs/download.md). It runs on a Raspberry Pi 3
 with the radio on USB. *Update now* works there, too.
 
-**Share it:** *Set up and share*, *Give a neighbour Meshy* (also under *Me*) shows [the page for newcomers](https://corilo-dave.github.io/meshy/) as a code to scan. Never give anyone
+**Share it:** *Set up and share*, *Give a neighbour Meshy* (also *Share Meshy* in *Help*) shows [the page for newcomers](https://corilo-dave.github.io/meshy/) as a code to scan. Never give anyone
 your own Meshy folder: it holds your messages and your access code.
 
 **New versions.** GitHub builds the downloads from the files in the repository, runs all tests, and
@@ -100,7 +100,7 @@ to be ready. *My circle* opens its page: what you write there goes to every grou
 top, *Your nest* has three eggs: somebody to reach, your circle, and a practice that worked. With all three you are ready, and there is room for more. *Practise* is a flock that flies out with your practice and is home once somebody answered. Press the name *My circle* at the top to add or remove some. *Add to my circle* on the page of a group or person does it, too. Open channels cannot be in a circle, because any stranger could then play a sound in your home. *Advanced* has the same page, with the one next thing to do
 on top and who got your message as a list, and a **chart** of your circle: each group or person is an arc around it, green once everybody there answered and dashed while some are missing. Inside are the people, green with a tick once they pressed *Got it*. The further out somebody is, the more repeaters are between you. Press one for their page.
 
-**The three cards of *Advanced*** each have a side panel of their own on a wide screen: *Me* has your code and *Share Meshy*, *My circle* the chart, and *Equipment* your radios and repeaters. *All chats* brings your chats back into that panel, and the page beside it stays; the card brings back its own. On a phone the chart is on the page, and *Me* has tabs.
+**The three cards of *Advanced*** each change the side panel on a wide screen: *Me & chats* has your chats, *My circle* the chart, and *Equipment* your radios and repeaters. The page beside it is about the same thing. *Me & chats* also says how many chats have something new. On a phone the chart is on the page.
 
 **Who has you in theirs.** Every home makes its own circle, so yours and theirs can differ. A practice and a sound only go to one's own circle, and *Got it* in a chat of your circle adds
 `(you are in my circle)`. From that, Meshy shows *Has you in their circle* beside a name, and how long ago it was. If somebody has you in theirs and is not in yours, it says so, and you can add them or leave it. No sign does not mean no: they may have an older Meshy.
@@ -284,7 +284,7 @@ internet.
 **What was really sent.** Meshy draws some messages in another way than they were sent: labels, hellos, invitations, how a message arrived, the name in front. A small pigeon below a message says so. Press it to see the exact words, as other apps show them. Where only a name was taken from the front, the pigeon shows under the mouse, or on a phone once you press the message.
 
 **Is their radio on?** On the page of a person, *Check their radio* asks it. It answers by itself, with its battery, and with its place if its owner shares that (MeshCore calls it a telemetry request). Radios only answer whom their owner allows. So no answer can mean that it is off, out of reach, or not allowed to answer you: it says nothing about the person.
-To let yours answer, open *My circle* and turn on **My circle can check my radio**. It is off at first. It tells your circle that the radio is on, and its battery, and never where you are. Somebody who leaves your circle can no longer ask.
+To let yours answer, open *My circle* and turn on **Allow my circle to check my radio**. *Advanced* calls it *Allow telemetry requests from my circle*. You are asked when you first choose your circle, with the box ticked. It tells your circle that the radio is on, and its battery, and never where you are. Somebody who leaves your circle can no longer ask.
 
 **People in a group.** The button with a number above a group lists everyone you invited and every name
 heard there. Press one for their messages in the group and what is known about them. MeshCore has no

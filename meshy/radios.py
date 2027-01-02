@@ -66,6 +66,7 @@ class Radios:
         self._looking: asyncio.Task | None = None  # ends the simulation
         # Entries whose radio has become another one of the list, from a backup
         self._replaced: set[int] = set()
+        self._links: dict[int, tuple[str, str] | None] = {}  # how the others are connected
         self.restoring: dict | None = None  # how far it is, or how the last one ended
         known = json.loads(self.home.get("radios") or "[]")
         self.known: dict[int, dict] = {entry["id"]: entry for entry in known}
@@ -516,7 +517,25 @@ class Radios:
             db.close()
 
     def _entry(self, id: int) -> dict:
-        return {**self.known[id], "now": id == self.now, "colour": self._colour(id)}
+        link, port = self._link(id)
+        facts = {"now": id == self.now, "colour": self._colour(id), "link": link, "port": port}
+        return {**self.known[id], **facts}
+
+    def _link(self, id: int) -> tuple[str | None, str]:
+        """How it is connected: "bluetooth", or "usb" with its port. The databases of the others
+        are only opened once for it."""
+        if self.config.transport == "fake" or id == PRETEND:
+            return None, ""
+        if id == self.now:
+            now = self.setup.current()
+            where = (now.transport, now.serial_port) if now else None
+        else:
+            if id not in self._links:
+                self._links[id] = self._where(id)
+            where = self._links[id]
+        if not where:
+            return None, ""
+        return ("usb", where[1]) if where[0] == "serial" else ("bluetooth", "")
 
     def _must_know(self, id: int) -> None:
         if id not in self.known:
@@ -580,6 +599,7 @@ class Radios:
             log.warning("Closing a radio failed", exc_info=True)
 
     async def _set_where(self, id: int, transport: str, where: str) -> None:
+        self._links.pop(id, None)
         if id == self.now:
             self.setup.choose(transport, where)
             return
@@ -748,6 +768,7 @@ class Radios:
         await self._leave()
         task, db = self._task, self.db
         self.service.stopping = True
+        self._links.clear()
         self._open(id)
         self._save()
         if task:

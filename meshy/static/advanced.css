@@ -120,7 +120,7 @@
 
 /* A repeater: whether it repeats comes first (devices.js) */
 .equipment-fold[open] > summary .needs-you { display: none; } /* then its card says it */
-.needs-you.fine { background: none; color: var(--good); box-shadow: inset 0 0 0 1.5px var(--good); }
+
 .needs-you { white-space: nowrap; }
 .device-card .needs-you { display: block; width: fit-content; margin-top: .3rem; }
 :is(.radio-card, .device-card) .link { display: block; color: var(--ink); text-decoration: none; }
@@ -163,22 +163,16 @@
 
 /* The side panel of each card (drawSides in chart.js) */
 .side-part { display: none; }
-/* As wide as the three cards, which also change this panel. But a line of its own, and never the chosen one: it leaves the page alone */
-.all-chats { display: flex; align-items: center; gap: .6rem; width: 100%; min-height: 2.75rem; padding: 0 .9rem; border: 1px solid var(--accent); border-radius: var(--round); background: var(--raised); color: var(--accent); font: 700 .9375rem/1.2 var(--label); letter-spacing: .04em; }
-.all-chats span { flex: 1; text-align: left; text-transform: uppercase; }
-.all-chats svg { flex: none; width: 1.3rem; height: 1.3rem; stroke-width: 1.8; }
-.all-chats svg:last-child { opacity: .55; }
-@media (hover: hover) { .all-chats:hover { background: var(--accent); color: var(--on-accent); } }
 @media (min-width: 48rem) {
-  [data-level=advanced] :is(.on-me:not(.side-chats) #side-me, .circling:not(.on-me, .side-chats) #side-circle) { display: grid; align-content: start; gap: .8rem; flex: 1; min-height: 0; overflow-y: auto; padding: .5rem .8rem 1.2rem; }
-  [data-level=advanced] :is(.on-me, .circling):not(.side-chats) :is(#side-list, #finder, #results) { display: none; }
+  [data-level=advanced] .circling:not(.on-me) #side-circle { display: grid; align-content: start; gap: .8rem; flex: 1; min-height: 0; overflow-y: auto; padding: .8rem .8rem 1.2rem; }
+  [data-level=advanced] .circling:not(.on-me) :is(#side-list, #finder, #results) { display: none; }
+  /* Beside Me are the chats, also when it was opened on top of another page */
   [data-level=advanced] .on-me #side-equipment { display: none; }
-  /* All chats, beside whatever page is open */
-  [data-level=advanced] .side-chats :is(#side-me, #side-circle, #side-equipment) { display: none; }
-  [data-level=advanced] .side-chats #list:not(.searching) #side-list { display: block; }
-  [data-level=advanced] .side-chats #finder { display: flex; }
+  [data-level=advanced] .on-me #list:not(.searching) #side-list { display: block; }
+  [data-level=advanced] .on-me #finder { display: flex; }
+  [data-level=advanced] .on-me #results:not([hidden]) { display: block; }
 }
-.side-part .qr { width: 100%; max-width: 15rem; margin: 0 auto; }
+
 
 /* One's circle as a chart (chart.js) */
 .circle-chart { display: block; width: 100%; max-width: 26rem; margin: 0 auto; fill: none; stroke: none; overflow: visible; font-family: var(--label); }

@@ -154,11 +154,23 @@ function recipients() {
   return box;
 }
 
-/** What our own radio tells the circle when theirs asks (checks.py). It is off until somebody wants it. */
+/** What our own radio tells the circle when theirs asks (checks.py). Advanced calls it what MeshCore does. */
+const LET_CHECK = ADVANCED ? "Allow telemetry requests from my circle" : "Allow my circle to check my radio";
+const WHAT_CHECK = ADVANCED ? "Battery and status, not location" : "The radio can report its battery and status, not its location";
+/** Asked once, where one chooses the circle, and ticked already (the owner's wish): one sees it, because it
+ *  changes what the radio tells others. Returns what to show, and what to do when one goes on. */
+function offerCheck() {
+  if (state.radio.circle_checks_chosen || state.radio.status !== "connected") return { parts: [], save() {} };
+  const input = make("input", { type: "checkbox", checked: true });
+  return {
+    parts: [make("label", { className: "switch let-check" }, input, make("span", {}, bold(LET_CHECK), make("small", { textContent: WHAT_CHECK })))],
+    save: () => void api("PUT", "/circle/checks", { marked: input.checked }).catch(toastFailed), // it can take a while, and nobody has to wait for it
+  };
+}
 function letThemCheck() {
   const { circle_checks: on, answers, status } = state.radio;
   const input = make("input", { type: "checkbox", checked: on, disabled: status !== "connected", data: { focus: "circle checks" } });
-  const words = make("small", { textContent: answers === 2 ? "Now everybody you have as a contact can. Turn this on to let only your circle" : "Your radio then tells them that it is on, and its battery. Not where you are" });
+  const words = make("small", { textContent: answers === 2 ? "Now everybody you have as a contact can. Turn this on to let only your circle" : WHAT_CHECK });
   input.onchange = async () => {
     input.disabled = true;
     words.textContent = "Saving it on your radio…";
@@ -171,7 +183,7 @@ function letThemCheck() {
     document.activeElement?.blur();
     await reload().catch(() => {});
   };
-  return make("label", { className: "switch let-check" }, input, make("span", {}, bold("My circle can check my radio"), words));
+  return make("label", { className: "switch let-check" }, input, make("span", {}, bold(LET_CHECK), words));
 }
 
 /** People who are in the circle one by one and have meanwhile written in a group of ours. There one
@@ -310,7 +322,7 @@ function showCircleHelp() {
     ...part("When you check in", "Your message goes to each group and person in your circle, one after the other. You write it once."),
     ...part("Who got it", "A person’s radio confirms by itself that a message arrived. That does not mean that anybody has read it.", "In a group, nothing is confirmed until somebody presses “Got it”. The list below the ring says who did.", "On the ring, grey means no sign yet. Dotted green means that there is a sign of somebody, but not everyone has answered. Solid green means that everyone Meshy knows of there pressed “Got it”."),
     ...part("Playing a sound", "Somebody can play a sound together with a message, so that you notice it. It is loud. Only people in your circle can do that in your home: a person you added, or anybody in a group you added.", "Yours plays in the homes that have you in their circle. That is their choice, so ask them. It is no warning system: they may not hear it."),
-    ...part("Checking a radio", "On the page of a person you can ask whether their radio is on, and how full its battery is. It answers by itself, if its owner allows that. No answer does not mean that something is wrong.", "“My circle can check my radio” lets everybody in your circle ask yours. It never says where you are."),
+    ...part("Checking a radio", "On the page of a person you can ask whether their radio is on, and how full its battery is. It answers by itself, if its owner allows that. No answer does not mean that something is wrong.", `“${LET_CHECK}” lets everybody in your circle ask yours. It never says where you are.`),
     ...part("Who has you in theirs", "Nobody is told whom you chose. But a practice only goes to one’s own circle, so when Ann practises with you, Meshy knows that you are in hers. And when you press “Got it” in a chat of your circle, your answer says so.", "Meshy shows this beside each name, with how long ago it was. If nothing is shown, that does not mean no: they may have an older Meshy, or not have answered yet."),
     ...part("Who is in a group", "The radio network keeps no list of members. Meshy shows who wrote there, and whom you invited. Somebody who only listens may be missing."),
     ...part("What to agree on", "Ask the people in your group to add it to their circles too, and practise once in a while."),

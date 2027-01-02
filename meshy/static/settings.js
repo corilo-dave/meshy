@@ -125,7 +125,7 @@ const REPOSITORY = "https://github.com/corilo-dave/meshy";
 const FLASHER = "https://flasher.meshcore.io";
 const outsideLink = (href) => make("a", { href, target: "_blank", rel: "noopener noreferrer", textContent: href.replace("https://", "") });
 
-const showShareMeshy = () => showMe("meshy");
+const showShareMeshy = () => openSheet("Share Meshy", ...shareMeshyParts());
 
 function shareMeshyParts() {
   return [
