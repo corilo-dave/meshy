@@ -102,7 +102,7 @@ const RADIO_STEPS = {
       say("A two-way radio (a transceiver) sends and receives your messages, without any phone network or internet. MeshCore is the software inside it."),
       make("h3", { textContent: "Which is true for you?" }),
       make("div", {},
-        choice("My two-way radio has MeshCore on it", "It worked before, or was sold with it", () => guideTo("plugged", trip(data))),
+        choice("My two-way radio has MeshCore on it", "It worked before, was sold with it, or you just put it on", () => guideTo("plugged", trip(data))),
         choice("My two-way radio is new, or ran something else", "Meshy leads you through it. This part needs the internet", () => guideTo("flash", { ...trip(data), fresh: true })),
         choice("I have no two-way radio yet", "What to look for", () => guideTo("buy", trip(data))),
         ...(data.restore ? [] : [choice("My radio broke, or is lost", "A new one can take its place", () => guideTo("broken", trip(data)))]),
@@ -199,7 +199,7 @@ const RADIO_STEPS = {
     },
     live({ news }) {
       const found = news?.ports.filter((p) => p.likely) ?? [];
-      if (found.length) return [make("p", { className: "all-good", role: "status", textContent: `Meshy sees it: ${found.map((p) => p.name).join(", ")}. The cable is fine.` })];
+      if (found.length) return [make("p", { className: "all-good", role: "status", textContent: `Meshy sees it: ${found.map((p) => p.name).join(", ")}. The cable is fine.` }), other("MeshCore is on it already", () => guideTo("find", trip(guide.data)))];
       return [looking("Waiting for it…"), quiet("Nothing happens? Try another cable first: many only charge. Then try another USB socket.")];
     },
   },
@@ -210,7 +210,7 @@ const RADIO_STEPS = {
       steps(
         ["Open ", outsideLink(FLASHER), " in Chrome or Edge, and keep this page open too."],
         ["Choose your radio in its list. The name is often on the radio or its box."],
-        ["Choose ", bold("Companion Bluetooth"), ". Not “Repeater” or “Room Server”: those work by themselves, and Meshy can’t use them."],
+        ["Choose ", bold("Companion Bluetooth"), ". Not “Repeater” or “Room Server”: those work by themselves, and Meshy can’t use them. For a computer without a screen, such as a Raspberry Pi, choose ", bold("Companion USB"), " and leave it on the cable."],
         ["Is it new, or did it run something else? Then tick ", bold("Erase device"), ". Some radios have two buttons instead: press ", bold("Enter DFU mode"), ", then ", bold("Erase Flash"), "."],
         ["Press ", bold("Flash!"), " The browser asks which device to use. Choose the one with “USB” or “CP210” in its name."],
         ["Wait for ", bold("Flashing complete!"), " Leave the cable in until then."]),
@@ -356,10 +356,12 @@ const RADIO_STEPS = {
       const form = async () => {
         const [now_] = await Promise.all([radio ? api("GET", `/radios/${radio.id}/settings`) : activeRadio(), loadRegions(), loadWorld().catch(() => {})]);
         if (!box.isConnected) return;
-        const unnamed = data.fresh && /^[0-9A-F]{8}$/i.test(now_.name); // its first name is a part of its key
+        // Its first name is a part of its key. So it is new, also if somebody put MeshCore on it themselves.
+        const unnamed = /^[0-9A-F]{8}$/i.test(now_.name);
+        const fresh = data.fresh || unnamed;
         const name = field("Your radio’s name", { value: unnamed ? "" : now_.name, required: true, maxLength: 31, autocomplete: "off", autocapitalize: "words", placeholder: "Oak Street 12" });
         const person = field("Your first name (optional)", { value: myName(), maxLength: 30, autocapitalize: "words" });
-        const region = regionPart(now_, data.fresh);
+        const region = regionPart(now_, fresh);
         const town = townPart((found) => {
           region.suggest(found);
           button.textContent = region.button();
@@ -395,6 +397,46 @@ const RADIO_STEPS = {
       setTimeout(() => form().catch((error) => box.replaceChildren(make("p", { className: "warning", textContent: error.message }), other("Try again", drawGuide))));
       return [box];
     },
+  },
+
+  /** While there is internet, which there is when one sets it up (the owner's wish). */
+  maps: {
+    title: "A map for your area",
+    draw: () => (!state.area ? [say("Say about where you live, and Meshy looks for a map with streets."), areaChooser(drawGuide)] : [
+      make("div", { className: "area-row" }, make("div", {}, make("small", { textContent: "Your area" }), bold(state.area.name)), other("Change", () => guideTo("area"))),
+      say("Download it now, while there is internet. From then on it works without."),
+      mapsPart(),
+    ]),
+    underWay: () => Boolean(state.maps.doing),
+    live: () => (state.area && (state.maps.doing || isDone.maps()) ? [big("Continue", guideOn)] : []),
+  },
+  area: {
+    part: "maps",
+    title: "About where do you live?",
+    draw: () => [areaChooser(guideBack)],
+  },
+  place: {
+    title: "Where is your radio?",
+    draw(data) {
+      const { area, radio } = state;
+      const chooser = placeChooser(data.pin ?? radio.position, () => {
+        data.pin = chooser.place();
+        save.firstChild.disabled = !data.pin;
+      }, { tap: true, near: area, size: !area ? 0 : hasStreets() ? 700000 : 200000 });
+      const save = doing(big("Save and continue", () => {}), async () => {
+        const [lat, lon] = chooser.place();
+        await api("PUT", `/radios/${activeRadio().id}/position`, { lat, lon, share: Boolean(radio.shares_position) });
+        await reload().catch(() => {});
+        guideOn();
+      });
+      save.firstChild.disabled = !chooser.place();
+      return [
+        say("Tap the place on the map. Then Meshy can say how far away others are."),
+        make("div", { className: "live" }), ...chooser.parts, save,
+        quiet(radio.shares_position ? "Your radio tells others its place when it announces itself. You can turn that off under Me." : "Others don’t see it. You can share it later, under Me."),
+      ];
+    },
+    live: () => (state.maps.doing ? [quiet(`The map with streets is still coming: ${Math.floor((state.maps.doing.done / state.maps.doing.total) * 100)}%. It appears here by itself.`)] : []),
   },
 
   /** Not a part of setting up: the printed sheet offers it. */

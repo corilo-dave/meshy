@@ -212,7 +212,7 @@ class Radios:
                 info = await other.read_info()
             except (radio.RadioError, radio.RadioLost) as error:
                 await self._leave()
-                message = "The radio did not do that. Try again."
+                message = radio.trouble(command, error)
                 raise Refused("radio_error", message, 502) from error
             self._visited = (id, other, info)
             if info.name != self.known[id]["name"]:
@@ -307,7 +307,7 @@ class Radios:
             raise
         except (radio.RadioError, radio.RadioLost) as error:
             await self._leave()
-            message = "The radio did not do that. Try again."
+            message = radio.trouble(command, error)
             raise Refused("radio_error", message, 502) from error
 
     async def _reach(self, id: int) -> radio.RadioInfo:

@@ -13,9 +13,16 @@ const headingWithTool = (kind, title = MANAGE[kind]) => make("div", { className:
   make("button", { type: "button", className: "icon tool", title: MANAGE_WORDS[kind], ariaLabel: MANAGE_WORDS[kind], data: { focus: `manage ${kind}` }, onclick: () => showManage(kind) }, lineIcon(kind === "people" ? "M12 5v14M5 12h14" : "M5 12v.01M12 12v.01M19 12v.01")));
 
 function showManage(kind) {
+  if (kind === "bulletins") return showBulletinsPage();
   managing = { kind, list: make("ul", { className: "managed" }) };
   openSheet(MANAGE[kind], ...{ people: addPeople, groups: addGroups, channels: addChannels }[kind](), make("h3", { textContent: { people: "Your people", groups: "Your groups", channels: "Your channels" }[kind] }), managing.list);
   drawManaged();
+}
+
+/** To add one, and what there is to choose from. How they work is the icon at the top (the owner's wish). */
+function showBulletinsPage() {
+  openSheet("Bulletins", make("div", { className: "bulletins-page" }, big("Add a bulletin", () => addBulletin()), reveal("Labels and pins to choose from", make("div", { className: "sign-page" }))));
+  drawSigns();
 }
 
 /** Called whenever something changed. What is being pressed or typed stays as it is. */

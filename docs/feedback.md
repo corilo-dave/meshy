@@ -13,6 +13,32 @@ The owner’s feedback reaches the coding agent here, and the agent answers here
 - New feedback goes on top, as a new dated section. This file is public: no names, places,
   radio names, codes or keys.
 
+## 1 January 2027: the first setup on a real Raspberry Pi
+
+A Raspberry Pi 3 Model B with the 64-bit system and a radio on USB. Installing worked, and Meshy found the radio.
+The owner’s points, summed up by the coding agent.
+
+1. “I simply skipped the next step telling it the flash completed.” No first answer fits a radio that one has just flashed oneself.
+    - **Status:** done
+    - **Reply:** The first answer now also says “or you just put it on”. Whoever takes the other way can press *MeshCore is on it already* once Meshy sees the cable. A radio that still has its first name counts as new, so its region is always asked for. The page also says to choose *Companion USB* for a computer without a screen.
+2. Offer to download the map while setting up: find the place, or type the town, and then put the radio on the map.
+    - **Status:** done
+    - **Reply:** Two short steps after the names, which can be skipped: *A map for your area*, and *Where is your radio?* One can go on while it downloads, and the streets appear by themselves. *Find where I am* only shows on the computer that runs Meshy: browsers don’t give the place to a page like Meshy’s on a phone, or from a Raspberry Pi. There one types the town.
+3. A small round picture of the pigeon as the icon of the page.
+    - **Status:** done
+    - **Reply:** `icon-round.png`, on every page. The home screen of a phone keeps the square one, because phones cut it themselves.
+
+4. The city or town field offers the same towns as the map does, and keeps anything else that one types. One’s own location, if one agrees.
+    - **Status:** done
+    - **Reply:** When setting up, under *Me* and in *Your neighbourhood*. A town from the list is also where the maps begin, so its map comes next. The browser asks before it gives the location. The limit of point 2 holds here, too.
+5. Saving the radio's settings failed with “The radio did not do that”. Show better that it is saving, and say what is wrong.
+    - **Status:** done
+    - **Reply:** The button now says *Saving…*, and after five seconds that it can take a minute. The message says whether the radio was silent, refused (with its own words) or dropped off, and the log has it too. After a silence, a setting is sent once more by itself. **Why it failed is not known yet:** the old version threw the reason away. With the new version it saved on the same Pi. If it comes back, the message and the log say why.
+
+6. On the page of the nest, choosing the circle needs a stronger call to action. With a new radio there is nobody to choose yet: “Maybe the nest has three eggs? Add a person or group, create a circle, practise.”
+    - **Status:** done
+    - **Reply:** Three eggs. The first person is the hardest step, because somebody else has to take part, so it counts. One large button names the next step. Whoever gets to the circle without people is led to adding somebody first, or to starting a group.
+
 ## 1 January 2027: a short film for the Help page
 
 The story from the slideshow is now a film: `meshy/static/story.mp4`, 90 seconds, 1280 × 720,
@@ -136,6 +162,21 @@ The owner’s own words, from trying preview 138, summed up by the coding agent.
 26. *They will see*, while writing, changes between how Meshy draws it and the plain words in the same way as a chat.
     - **Status:** done
     - **Reply:** The same small pigeon below it. *In other apps*, which unfolded the same words, is gone.
+27. No pencil in the title of *My circle*. Changing who is in it belongs to *Who gets it*.
+    - **Status:** done
+    - **Reply:** *Change who is in it* is at the end of that list.
+28. All controls for bulletins in *Advanced* behind three dots, with a page of their own.
+    - **Status:** done
+    - **Reply:** The page *Bulletins* has the help icon at the top right, *Add a bulletin*, and *Labels and pins to choose from*, which unfolds. This takes the place of the three icons of point 21.
+29. *Passed on by a repeater* is an icon below a sent message, dim until it happened, and pressing it shows more.
+    - **Status:** done
+    - **Reply:** A small mast, with a number for several repeaters. It opens *How it went out*: which repeaters, how well your radio heard them, and how far away they are. Nothing is sent for that. The signal is kept from now on, so older messages don’t have it.
+30. *Offline* in the panel: the time breaks in the middle of “33 s ago”.
+    - **Status:** done
+    - **Reply:** Two lines: when it was, and below it how long ago.
+31. Below a message there is either the pigeon or *As sent*, never both.
+    - **Status:** done
+    - **Reply:** In the chat and while writing.
 
 ## 1 January 2027: “Mom” in the slideshows
 
@@ -379,7 +420,7 @@ going back, and the buttons on the page. Windows must go on working exactly as n
 1. *Update now* works on a Raspberry Pi as it does on Windows: pressed on a phone, with no screen or keyboard on the Pi, and the old version comes back if the new one does not start.
     - **Done when:** a real update, a broken one, and going back from a preview to a release all work on a real Pi, each started from a phone. `config.toml` and `data` are untouched. See point 7.
     - **Status:** in progress
-    - **Reply:** Works on GitHub’s own Linux machines for both processors: a real update, a broken one, and back from a preview, each over the page. Left: a real Pi, from a phone.
+    - **Reply:** Works on GitHub’s own Linux machines for both processors: a real update, a broken one, and back from a preview, each over the page. On a real Pi 3, *Update now* from a release to a preview worked on 1 January 2027. Left there: a broken update, and going back to a release.
 2. A download for the Pi, built by GitHub beside the Windows one.
     - **Now:** `tools/package.py` stops unless it runs on Windows, and fetches the `win_amd64` packages and Python’s embeddable ZIP, which python.org makes for Windows only. `package.yml` builds and publishes one file.
     - **Claude’s suggestion:** a second build job on GitHub’s own ARM64 Linux machine (`ubuntu-24.04-arm`, free for public repositories), never a self-hosted one. For Python, a relocatable build with a fixed version and SHA-256, such as `python-build-standalone`. Then an update never depends on the Python of the system, and installs nothing from the internet by itself. Build for 64-bit Raspberry Pi OS, and say plainly that 32-bit is not supported.

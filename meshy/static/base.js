@@ -152,6 +152,7 @@ function sheetBack() {
 
 function sheetButtons() {
   $("sheet-back").hidden = !guide && !sheetsBelow.length;
+  $("sheet-help").hidden = !$("sheet-body").querySelector(".bulletins-page");
   $("close-sheet").hidden = Boolean(guide); // the way out is back to the guide
   markMe();
 }
@@ -256,6 +257,24 @@ function holdChoice(title, about, action) {
 }
 
 /** A form that shows what went wrong, and calls done() with the answer. */
+/** While the computer or the radio works on it, the button says so, and after some seconds that it can
+ *  take longer. Returns what ends it. A quick answer changes nothing, so that nothing flickers. */
+function atWork(button) {
+  const words = button.textContent;
+  const busy = /^Save/.test(words) ? "Saving…" : "One moment…";
+  const note = make("p", { className: "looking", role: "status", textContent: "Still waiting for an answer. This can take a minute." });
+  const timers = [setTimeout(() => {
+    if (!button.children.length) button.textContent = busy; // or its icon would go
+    button.ariaBusy = "true";
+  }, 300), setTimeout(() => button.after(note), 5000)];
+  return () => {
+    timers.forEach(clearTimeout);
+    note.remove();
+    button.ariaBusy = null;
+    if (button.textContent === busy) button.textContent = words;
+  };
+}
+
 function sheetForm(label, fields, action, done) {
   const error = make("p", { className: "error" });
   error.setAttribute("role", "alert");
@@ -265,11 +284,13 @@ function sheetForm(label, fields, action, done) {
     event.preventDefault();
     button.disabled = true;
     error.textContent = "";
+    const rest = atWork(button);
     try {
       done(await action());
     } catch (problem) {
       error.textContent = problem.message;
     } finally {
+      rest();
       button.disabled = false;
     }
   };

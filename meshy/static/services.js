@@ -515,7 +515,7 @@ function openBulletins() {
   if (!roomForHome.matches || equipmentOpen()) leaveHome();
   $("bulletins-fold").open = true;
   $("bulletins-fold").scrollIntoView({ block: "nearest" });
-  $("report-something").focus();
+  $("bulletins-fold").querySelector("summary").focus();
 }
 
 // Weather that a sensor shares by itself

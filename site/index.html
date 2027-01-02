@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Meshy: reach your people when phones and the internet are down</title>
+<meta name="description" content="Meshy sends short messages over a small two-way radio. No phone network, no monthly bill. Free, for Windows and Linux.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Meshy: reach your people when phones and the internet are down">
+<meta property="og:description" content="Short messages over a small two-way radio. No phone network, no monthly bill.">
+<meta property="og:image" content="https://corilo-dave.github.io/meshy/share.png">
+<meta property="og:url" content="https://corilo-dave.github.io/meshy/">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/static/icon-round.png">
+<link rel="stylesheet" href="site.css">
+<script src="site.js" defer></script>
+</head>
+<body>
+<!-- The page on the web for somebody who has neither Meshy nor a radio: python -m tools.make_site.
+     What has data-help is said in the same words on the Help page, and a test compares them. -->
+<header>
+  <b class="name"><img src="/static/icon.png" alt="">Meshy</b>
+  <a href="#get">Get Meshy</a>
+</header>
+
+<main>
+<section class="promise">
+  <div>
+    <h1 data-help>When phones and the internet go down, you can still reach your people.</h1>
+    <ul>
+      <li data-help>One message tells everyone you care about</li>
+      <li data-help>You see who answered, and who hasn’t yet</li>
+      <li data-help>Neighbours see who needs help, and who can give it</li>
+    </ul>
+    <p data-help>Each home needs a small two-way radio and Meshy. No phone network, no monthly bill.</p>
+    <p class="buttons"><a class="big" href="#get">Get Meshy, free</a> <a class="other" href="#need">What you need</a></p>
+  </div>
+  <div class="film">
+    <a id="film" class="cover night" href="/static/story.mp4"><span class="art"><img src="/static/help-cover-story.svg" alt=""><b data-help>The night the lights went out</b><i></i></span><small>One storm, one family, and a two-way radio. A film of a minute and a half, with sound</small></a>
+    <a class="plain" href="/story">Or look at it in pictures</a>
+  </div>
+</section>
+
+<p class="no911"><b>Meshy does not reach 911 or any emergency service.</b> If any phone works, call 911 first.</p>
+
+<section>
+  <h2 data-help>What are MeshCore and Meshy?</h2>
+  <div class="two">
+    <div class="card"><img src="/static/help-radio.svg" alt=""><h3 data-help>MeshCore is in the radio</h3><p data-help>Your two-way radio sends short messages through the air. It needs no phone network and no internet.</p></div>
+    <div class="card"><img src="/static/help-screens.svg" alt=""><h3 data-help>Meshy is on your screen</h3><p data-help>It is where you read and write them. It runs on your computer, and phones at home can join in.</p></div>
+  </div>
+  <figure class="card"><img src="/static/help-way.svg" alt=""><figcaption data-help>Radios on roofs and hills, called repeaters, pass a message on until it arrives.</figcaption></figure>
+</section>
+
+<section>
+  <h2 data-help>What makes Meshy different</h2>
+  <div class="features">
+    <article><img src="pictures/circle.svg" alt="A circle of four homes. Two parts are solid, one is dotted and one is grey."><div><h3 data-help>Your circle</h3><p data-help>Choose your people once: family, neighbours, a friend across town. From then on, one message tells them all.</p></div></article>
+    <article><div class="chat" role="img" aria-label="A message: I’m OK. All three of us are at home. Power is out. Got by Ann, Ben and Hiro."><p><span class="label">✓ I’m OK</span> <span class="typed" data-help>All three of us are at home. Power is out.</span></p><small>✓ Got by Ann, Ben and Hiro</small></div><div><h3 data-help>You know who got it</h3><p data-help>People press “Got it”, and you see their names. In your circle, a dotted line means that not everyone has answered yet, and a solid one that everyone has. So you know whom to look for.</p></div></article>
+    <article><img src="/static/help-alarm.svg" alt=""><div><h3 data-help>A sound, to help them notice</h3><p data-help>You can play one in the homes that have you in their circle. They may not hear it, so don’t count on it as a warning. Only people in your own circle can play one in yours. It does not reach 911.</p></div></article>
+    <article><img src="pictures/bulletins.svg" alt="A map with pins"><div><h3 data-help>What is going on nearby</h3><p data-help>A bulletin says what, where and until when. It stays in sight, and is gone when it is over.</p></div></article>
+    <article><img src="/static/help-street.svg" alt=""><div><h3 data-help>Neighbours help each other</h3><p data-help>One house has a generator, next door needs water. Labels such as “I can help” make that easy to see.</p></div></article>
+    <article><img src="pictures/practise.svg" alt=""><div><h3 data-help>Ready, because you practised</h3><p data-help>Meshy reminds you now and then. One press sends a test to your circle, and you see who answers.</p></div></article>
+  </div>
+</section>
+
+<section id="need">
+  <h2>What you need</h2>
+  <ol class="need">
+    <li><b>Two small two-way radios:</b> one for you, and one for somebody you care about. Any that MeshCore supports will do, and <a href="https://flasher.meshcore.io">MeshCore’s own page</a> lists them. Meshy was made with a Heltec V3.</li>
+    <li><b data-help>The kind for where you live.</b> <span data-help>Shops call it 868 MHz in Europe, and 915 MHz in the Americas, Australia and New Zealand. The wrong kind reaches almost nobody.</span></li>
+    <li><b data-help>A laptop with a good battery,</b> <span data-help>to run Meshy when the power is out. The two-way radio can get its power from the laptop.</span></li>
+  </ol>
+  <p>How far it reaches depends on hills, buildings, and who else nearby has a radio. So try it with your people before you need it.</p>
+</section>
+
+<section id="get">
+  <h2>Get Meshy</h2>
+  <p>It is free, and leads you through the rest one question at a time. You can try it with pretend people before you have a radio.</p>
+  <div class="two">
+    <div class="card get">
+      <h3>Windows 10 or 11</h3>
+      <a class="big" href="https://github.com/corilo-dave/meshy/releases/latest/download/Meshy-Setup.exe">Download for Windows</a>
+      <p>Windows warns you, because Meshy is not signed. <a href="https://github.com/corilo-dave/meshy/blob/main/docs/download.md#windows">See what it asks, and what to press</a>.</p>
+    </div>
+    <div class="card get">
+      <h3>Linux or a Raspberry Pi</h3>
+      <a class="big" href="https://github.com/corilo-dave/meshy/releases/latest/download/Meshy-Linux-x86_64.tar.gz">Download for a PC</a>
+      <a class="other" href="https://github.com/corilo-dave/meshy/releases/latest/download/Meshy-Linux-arm64.tar.gz">For a Raspberry Pi</a>
+      <p><a href="https://github.com/corilo-dave/meshy/blob/main/docs/download.md#linux-and-raspberry-pi">The steps for Linux</a>. It runs on a Raspberry Pi 3 with the radio on USB.</p>
+    </div>
+  </div>
+  <p class="quiet">On a phone now? Open this page on the computer that will run Meshy.</p>
+</section>
+
+<section>
+  <h2 data-help>To know more</h2>
+  <div class="two">
+    <a class="cover" href="/slides"><span class="art"><img src="/static/help-cover-pigeons.svg" alt=""><b data-help>When the pigeons fly</b><i></i></span><small data-help>How a message gets through when phones and the internet are down</small></a>
+    <a class="cover" href="/meshy"><span class="art"><img src="/static/help-cover-circle.svg" alt=""><b data-help>Meshy completes the circle</b><i></i></span><small data-help>What Meshy does for your family and your neighbours</small></a>
+  </div>
+</section>
+</main>
+
+<footer>
+  <p>Meshy is free and open. <a href="https://github.com/corilo-dave/meshy">Its code and instructions</a> · <a href="https://github.com/corilo-dave/meshy/issues">Ask, or report a problem</a></p>
+  <p>It uses <a href="https://github.com/meshcore-dev/MeshCore">MeshCore</a>, which is a project of its own.</p>
+</footer>
+</body>
+</html>

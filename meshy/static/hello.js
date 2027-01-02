@@ -18,20 +18,36 @@ function placeInWords(room = 99) {
 function placeFields() {
   const hood = field("Your neighbourhood", { value: state.place.hood, maxLength: 30, autocapitalize: "words" });
   const city = field("Your city or town", { value: state.place.city, maxLength: 30, autocapitalize: "words" });
+  // The same towns as when setting up. One of them is also where the maps begin. Any other words are fine.
+  let town = null;
+  const towns_ = make("div", { className: "towns" });
+  const pick = (found) => {
+    town = found;
+    city.input.value = town.name;
+    towns_.replaceChildren();
+    city.input.dispatchEvent(new Event("change"));
+  };
+  const find = () => {
+    town = null;
+    towns_.replaceChildren(...findTowns(city.input.value, 4).map((one) => choice(one.name, townWhere(one), () => pick(one))), ...(city.input.value ? [] : hereButton((at) => pick(townNear(at)))));
+  };
+  city.input.onfocus = () => loadWorld().then(() => city.input.value || find(), () => {});
+  city.input.addEventListener("input", find);
   const save = async () => {
+    if (town && town.name !== state.area?.name) await keepArea(town);
     const wanted = { hood: hood.input.value.trim(), city: city.input.value.trim() }; // now: one may type on meanwhile
     if (wanted.hood === state.place.hood && wanted.city === state.place.city) return;
     await api("PUT", "/place", wanted);
     state.place = wanted;
   };
-  return { hood, city, save };
+  return { hood, city, towns: towns_, save };
 }
 
 const WHY_PLACE = "When phones are down, neighbours are the ones who can help. Name your neighbourhood, not your address.";
 
 function showPlace(done = () => $("sheet").close()) {
-  const { hood, city, save } = placeFields();
-  openSheet("Your neighbourhood", say(WHY_PLACE), sheetForm("Save", [hood.row, city.row, quiet("It goes along when you say hello, and with a message when you choose it under Place. It is the same for everyone at home.")], save, () => {
+  const { hood, city, towns: found, save } = placeFields();
+  openSheet("Your neighbourhood", say(WHY_PLACE), sheetForm("Save", [hood.row, city.row, found, quiet("It goes along when you say hello, and with a message when you choose it under Place. It is the same for everyone at home.")], save, () => {
     toast("Saved.");
     fitTell();
     done();

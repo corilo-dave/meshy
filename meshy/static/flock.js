@@ -1,7 +1,7 @@
 "use strict";
 
 // The two cards on top of the basic screen: practising is a flock of pigeons that one sends out,
-// and being ready is a nest with two eggs, and room for more (the owner's idea). The words
+// and being ready is a nest with three eggs, and room for more (the owner's idea). The words
 // say the same without the pictures. Loaded before app.js, which provides the helpers used here.
 
 const FEATHERS = ["#9dbda4", "#b9a7c4", "#8fb3c4", "#d9b48f", "#a8b58a"];
@@ -19,9 +19,9 @@ function flockPicture(state_) {
   return sky(wire(), ...[0, 1, 2, 3, 4].map((n) => bird("sitting", 1 + n * 30.5, [34.6, 36.4, 37.2, 36.8, 35.2][n], 34, n, n === 3)));
 }
 
-// Where the eggs lie, how they are turned, and how large they are: first the two that it takes, and
+// Where the eggs lie, how they are turned, and how large they are: first the three that it takes, and
 // then room for more.
-const EGGS = [[69, 49, -16, 1.3], [93, 51, 14, 1.3], [82, 27, 78, 0.95], [60, 72, 42, 0.95], [100, 75, -48, 0.95]];
+const EGGS = [[64, 44, -16, 1.15], [85, 38, 8, 1.15], [78, 62, 74, 1.15], [104, 54, 24, 0.9], [56, 69, 42, 0.9], [99, 74, -48, 0.9]];
 
 /** The twigs of the nest. Always the same ones, so that it does not change while one looks. */
 const twigs = (() => {
@@ -39,7 +39,7 @@ const twigs = (() => {
   });
 })();
 
-/** From above: an outline for each of the two that are needed, and an egg once it is there. Only then
+/** From above: an outline for each of the three that are needed, and an egg once it is there. Only then
  *  the nest shows that there is room for more. */
 function nestPicture() {
   const ready = !eggsLeft().length;
@@ -72,7 +72,7 @@ function drawTwo() {
   if (!state.looking_around) {
     const [next] = eggsLeft();
     const more = eggsLeft(MORE_EGGS).length;
-    const words_ = next ? `Next: ${NEST[next][0].replace(/^(A|Your) /, (word) => word.toLowerCase())}` : !more ? "You’re ready, and it is full" : state.plan.includes("rest") ? "You’re ready" : "You’re ready. There is room for more eggs";
+    const words_ = next ? `Next: ${NEST[next][0].replace(/^(A|Your|Somebody) /, (word) => word.toLowerCase())}` : !more ? "You’re ready, and it is full" : state.plan.includes("rest") ? "You’re ready" : "You’re ready. There is room for more eggs";
     cards.push(homeCard("", nestPicture(), "Your nest", words_, () => showGuide("plan", { from: showCircle })));
   }
   box.replaceChildren(...cards);

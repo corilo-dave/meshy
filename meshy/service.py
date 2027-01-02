@@ -29,6 +29,8 @@ from .radio import (
     RadioFull,
     RadioInfo,
     RadioLost,
+    RadioSilent,
+    trouble,
 )
 
 log = logging.getLogger("meshy")
@@ -206,7 +208,7 @@ class ChatService:
         else:
             name, _, text = echo.text.partition(": ")
             id = self.db.sent_to_channel(text, echo.timestamp) if name == self.name else None
-        if id is not None and self.db.add_passed_on(id, echo.passed):
+        if id is not None and self.db.add_passed_on(id, echo.passed, echo.snr):
             self.publish("message_status", self.db.message(id))
 
     # “Got it”
@@ -950,8 +952,8 @@ class ChatService:
 
     # Channels and announcing
 
-    async def ask(self, name: str, *values):
-        """A command a person is waiting for."""
+    async def ask(self, name: str, *values, tries: int = 1):
+        """A command a person is waiting for. More tries only for what can safely be sent twice."""
         if not self.connected:
             raise Refused("offline", "The radio is offline. Try again when it is back.", 503)
         try:
@@ -959,7 +961,9 @@ class ChatService:
         except RadioFull:
             raise
         except (RadioError, RadioLost) as error:
-            raise Refused("radio_error", "The radio did not do that. Try again.", 502) from error
+            if isinstance(error, RadioSilent) and tries > 1:
+                return await self.ask(name, *values, tries=tries - 1)
+            raise Refused("radio_error", trouble(name, error), 502) from error
 
     async def _read_channels(self) -> None:
         self.slots: list[str | None] = []
@@ -1058,8 +1062,8 @@ class ChatService:
     async def configure(self, change: str, **values) -> None:
         """Change one setting of the radio in use, and read back what it took."""
         command, arguments = radio_change(change, values, self.info)
-        await self.ask(command, *arguments)
-        self.info = await self.ask("read_info")
+        await self.ask(command, *arguments, tries=2)
+        self.info = await self.ask("read_info", tries=2)
         self.db.set("radio_name", self.info.name)
         self.publish("radio", self.radio_state())
 

@@ -200,10 +200,10 @@ function drawnMark(m) {
   return [button];
 }
 
-/** From how Meshy draws something to what was sent, and back. Also for what one is writing (tell.js). */
+/** From how Meshy draws something to what was sent, and back: the pigeon or the words, never both. Also for what one is writing (tell.js). */
 function pigeonSwitch(text, focus, onclick) {
   const words = text ? "This is what was sent. Show it as Meshy draws it" : "Drawn by Meshy. View as text";
-  return make("button", { type: "button", className: `drawn${text ? " as-sent" : ""}`, title: words, ariaLabel: words, ariaPressed: String(text), data: { focus }, onclick }, draw("svg", { viewBox: "0 0 132 100", "aria-hidden": "true" }, draw("use", { href: "#pigeon" })), ...(text ? ["As sent"] : []));
+  return make("button", { type: "button", className: `drawn${text ? " as-sent" : ""}`, title: words, ariaLabel: words, ariaPressed: String(text), data: { focus }, onclick }, text ? "As sent" : draw("svg", { viewBox: "0 0 132 100", "aria-hidden": "true" }, draw("use", { href: "#pigeon" })));
 }
 
 /** What a card is, with its picture. */
@@ -231,8 +231,7 @@ function drawMessage(m, channel, room) {
     // "Not confirmed" would be wrong for a channel, which never confirms.
     const label = m.status === "failed" && channel ? "Not sent" : room && m.status === "delivered" ? "Posted" : STATUS[m.status];
     meta.append(` · ${label}`);
-    const passed = passedWords(m);
-    if (passed) meta.append(make("span", { className: "passed", title: "Your radio heard it being repeated, so it got out", textContent: ` · ${passed}` }));
+    meta.append(...passedMark(m));
     row.classList.toggle("failed", m.status === "failed");
     if (m.error) meta.title = m.error;
     // The reason matters more here: having left the group is not a radio problem.

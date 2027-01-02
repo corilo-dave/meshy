@@ -119,8 +119,9 @@ function awakeWords() {
   return holding ? "It stays awake while it is plugged in and Meshy runs. The screen can still turn off" : "Windows did not agree. Turn off sleep in the settings of Windows";
 }
 
-// The only two places outside. They are links to press: the page itself loads nothing from them.
-const DOWNLOAD = "https://github.com/corilo-dave/meshy/releases/latest";
+// The only places outside. They are links to press: the page itself loads nothing from them.
+const WEB_PAGE = "https://corilo-dave.github.io/meshy/"; // site/index.html, which leads to the download
+const REPOSITORY = "https://github.com/corilo-dave/meshy";
 const FLASHER = "https://flasher.meshcore.io";
 const outsideLink = (href) => make("a", { href, target: "_blank", rel: "noopener noreferrer", textContent: href.replace("https://", "") });
 
@@ -128,11 +129,10 @@ const showShareMeshy = () => showMe("meshy");
 
 function shareMeshyParts() {
   return [
-    make("p", { textContent: "Meshy is free. Each household needs its own computer, with Windows or Linux, and its own two-way radio. This page has the download, and the steps:" }),
-    qrPicture(DOWNLOAD, "QR code of the download page"),
-    ...linkRows(DOWNLOAD),
-    make("p", {}, make("b", { textContent: "On Windows: " }), "open Meshy-Setup.exe. Windows warns, because it doesn’t know Meshy. Press More info, then Run anyway."),
-    quiet("Do it while there is internet. For later, keep the downloaded file on a USB stick: it works without internet."),
+    make("p", { textContent: "Send them this page. It shows what Meshy is for, with a short film, what they need, and how to get it. It is free." }),
+    qrPicture(WEB_PAGE, "QR code of the page about Meshy"),
+    ...linkRows(WEB_PAGE),
+    quiet("The page needs the internet. For later, keep the downloaded file on a USB stick: it works without internet."),
     make("p", { className: "warning", textContent: "Don’t give anyone your own Meshy folder. It holds your messages and your access code." }),
   ];
 }

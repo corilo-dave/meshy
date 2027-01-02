@@ -1,5 +1,7 @@
 # Meshy
 
+**New here? [See what it is for, in pictures and a short film](https://corilo-dave.github.io/meshy/).** That page is also the one to share.
+
 An app for keeping in touch when phones and the internet are down. It uses a
 [MeshCore](https://github.com/meshcore-dev/MeshCore) two-way radio (a transceiver), which
 sends and receives short text messages with no network. Meshy runs on a PC beside the
@@ -29,10 +31,10 @@ get *Meshy-Setup.exe* and open it. It has everything inside, and puts Meshy in
 
 **On Linux or a Raspberry Pi** (64-bit Debian, Ubuntu, Mint or Raspberry Pi OS): get the *Meshy-Linux* file for its
 processor, extract it, and run `./install.sh`. Meshy then starts with the computer, as you and not as
-root, and comes back after a crash or a power cut. [The steps](docs/download.md). So far it was tried
-on GitHub's Linux machines, for both processors and without a radio, and not yet on a real Raspberry Pi.
+root, and comes back after a crash or a power cut. [The steps](docs/download.md). It runs on a Raspberry Pi 3
+with the radio on USB. *Update now* works there, too.
 
-**Share it:** *Set up and share*, *Give a neighbour Meshy* (also under *Me*) shows that page as a code to scan. Never give anyone
+**Share it:** *Set up and share*, *Give a neighbour Meshy* (also under *Me*) shows [the page for newcomers](https://corilo-dave.github.io/meshy/) as a code to scan. Never give anyone
 your own Meshy folder: it holds your messages and your access code.
 
 **New versions.** GitHub builds the downloads from the files in the repository, runs all tests, and
@@ -95,7 +97,7 @@ device, and never sent. Press yours under *Me* for another one. Those you tried 
 
 **My circle.** Your circle is your own list of the groups and people to tell first, in any mix. A group is shared by everyone in it; a circle is yours, and nobody is told whom you chose. Choose it once, and practise with it now and then: that is all it takes
 to be ready. *My circle* opens its page: what you write there goes to every group and person in your circle, one after the other, and each is a point on the ring. A part of the ring is grey without any sign, dotted green once somebody got it, and solid green once everyone that Meshy knows of there pressed *Got it*. A person is dotted while only their radio confirmed the message. The middle counts the people: *5 of 13 have answered*. *Who gets it*, below the ring, lists everybody and who answered. With a single group, the ring shows its people. The question mark at the top right explains it all. At its
-top, *Your nest* has two eggs: your circle, and a practice that worked. With both you are ready, and there is room for more. *Practise* is a flock that flies out with your practice and is home once somebody answered. Press the name *My circle* at the top to add or remove some. *Add to my circle* on the page of a group or person does it, too. Open channels cannot be in a circle, because any stranger could then play a sound in your home. *Advanced* has the same page, with the one next thing to do
+top, *Your nest* has three eggs: somebody to reach, your circle, and a practice that worked. With all three you are ready, and there is room for more. *Practise* is a flock that flies out with your practice and is home once somebody answered. Press the name *My circle* at the top to add or remove some. *Add to my circle* on the page of a group or person does it, too. Open channels cannot be in a circle, because any stranger could then play a sound in your home. *Advanced* has the same page, with the one next thing to do
 on top, and who got your message as a list.
 
 **Who has you in theirs.** Every home makes its own circle, so yours and theirs can differ. A practice and a sound only go to one's own circle, and *Got it* in a chat of your circle adds
@@ -108,7 +110,7 @@ no *Got it* button, so their part stays grey.
 **Set up and share** is the one place for all that is done once, in *Settings*. Setting up asks only what is needed to begin: the
 radio, its name, yours and your town, from which Meshy suggests the radio's region; your people; and *Who would you check on first?* Whoever you tick
 is in your circle at once. With two or more, Meshy offers to make a private group for them. Once they have written there, it asks whether your
-circle should use the group, so that nobody gets everything twice. Then comes a practice. That makes **two eggs in your nest**, and you are ready. More eggs are for
+circle should use the group, so that nobody gets everything twice. Then comes a practice. Somebody to reach, your circle and a practice: that makes **three eggs in your nest**, and you are ready. More eggs are for
 whoever wants to be better prepared: a backup, your phones and the printed sheet. Tick or untick each of these yourself, or press its name to be led through it. Below them, **bring others in**: invite someone, give a neighbour Meshy, help them choose a radio, find people nearby, and in
 *Advanced* put up a repeater or make a room. *Settings* only has how Meshy behaves.
 
@@ -341,8 +343,8 @@ the way drawn, and a line below the message that it is about. Others read:
 
     TELEMETRY - Stanley Park: heard @[Alice] at 15:26 (k3f9), 5 hops, SNR -5 dB, via 8e>a1>2c | 6h
 
-**Passed on by a repeater** means that your radio heard a repeater send your message on, so it got
-out. It costs nothing. It does not mean that anyone read it, and not hearing it proves nothing.
+**Passed on by a repeater.** The small mast below a message of yours lights up when your radio heard a repeater send it on, so it got
+out, with a number if there were several. It is dim until then. Press it for which ones, how well you heard them and how far away they are. It costs nothing. It does not mean that anyone read it, and not hearing it proves nothing.
 
 ## Finding a message
 
@@ -386,8 +388,8 @@ switching it off. Do those with a cable. This has only been tried with the simul
 ## Bulletins
 
 A bulletin is a name on a pin: *Road closed*, *Free soup*, *Power is out*. Press *Add a bulletin* on the
-map, or the plus beside *Bulletins* (*Advanced*), type the name, and send it. *Where is it?* opens a small map
-to tap the place on. You can choose another pin; the cog beside *Bulletins* says which there are. *Play a sound* is off until you turn it on. *More options* has a colour, how far it reaches, how
+map, or under the three dots beside *Bulletins* (*Advanced*), type the name, and send it. *Where is it?* opens a small map
+to tap the place on. You can choose another pin; the page behind those three dots also says which there are. *Play a sound* is off until you turn it on. *More options* has a colour, how far it reaches, how
 long it holds (a day, unless you change it), details and the place in words.
 
 **In *Basic* they are to read**, in a short list on the first screen: *Road closed, 1.2 km north-east of you, until

@@ -72,12 +72,6 @@ function receiptParts(m) {
   return [[], [...parts, ...telemetryParts(m)]];
 }
 
-/** The repeaters that we heard passing on a message of ours. */
-function passedWords(m) {
-  if (!m.passed?.length) return "";
-  return `passed on by ${m.passed.length === 1 ? "a repeater" : `${m.passed.length} repeaters`}`;
-}
-
 function drawPicked() {
   const keep = focusedIn($("messages"));
   const top = $("scroll").scrollTop;

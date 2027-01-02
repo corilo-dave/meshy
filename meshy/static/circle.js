@@ -149,7 +149,7 @@ function recipients() {
       ...(person || !node.people.length ? [] : [make("ul", {}, ...node.people.map((p) => line(node, p)))]));
   };
   const saved = localStorage.getItem("recipients");
-  const box = make("details", { className: "reveal recipients", open: saved ? saved === "open" : ADVANCED }, make("summary", { textContent: "Who gets it", data: { focus: "recipients" } }), make("div", {}, ...myNodes.map(part)));
+  const box = make("details", { className: "reveal recipients", open: saved ? saved === "open" : ADVANCED }, make("summary", { textContent: "Who gets it", data: { focus: "recipients" } }), make("div", {}, ...myNodes.map(part), ...(offline ? [] : [make("button", { type: "button", className: "plain change-circle", textContent: "Change who is in it", data: { focus: "change circle" }, onclick: showTargets })])));
   box.ontoggle = () => localStorage.setItem("recipients", box.open ? "open" : "closed");
   return box;
 }

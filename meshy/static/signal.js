@@ -141,6 +141,35 @@ function showArrived(m) {
       : [quiet("The way that it took is not known."), ...(canTell(m) ? [other("Tell them how it arrived", () => showTelemetry(m))] : [])]));
 }
 
+const MAST = "M12 9v12M8.5 21h7M8.5 10.5a4.5 4.5 0 0 1 0-6M15.5 4.5a4.5 4.5 0 0 1 0 6M5.5 13a8.5 8.5 0 0 1 0-11M18.5 2a8.5 8.5 0 0 1 0 11";
+
+/** Below a message of ours: lit once we heard a repeater pass it on, and dim until then (the owner's
+ *  wish). Pressing it shows which ones. */
+function passedMark(m) {
+  if (["queued", "sending"].includes(m.status) || conversation()?.device || (m.status === "failed" && conversation()?.kind === "channel")) return [];
+  const count = m.passed?.length ?? 0;
+  const words = count ? `Passed on by ${countWords(count, "repeater", "repeaters")}` : "No repeater heard passing it on yet";
+  return [make("button", { type: "button", className: `passed${count ? " lit" : ""}`, title: words, ariaLabel: `${words}. Show more`, data: { focus: `passed ${m.id}` }, onclick: () => showPassed(m) }, lineIcon(MAST), ...(count > 1 ? [String(count)] : []))];
+}
+
+/** What is known of the way of our own message: who passed it on, how well we heard them, and how far
+ *  away they are. Nobody tells us more than that. */
+function showPassed(m) {
+  const count = m.passed?.length ?? 0;
+  const home = me();
+  const repeater = (key) => {
+    const [stop] = key ? readPath(key) : [{ name: "A repeater that did not say which", lat: null, lon: null }];
+    const snr = m.passed_snr?.[key];
+    const [level, word] = snr === undefined ? [] : strength(snr);
+    const about = [stop.name === "Unknown repeater" ? `Its key begins with ${key}` : "", home && stop.lat !== null ? `${kilometres(distance(home, stop))} ${inFull[compass(bearing(home, stop))]} of you` : "", level ? `${word} signal, ${decibels(snr)}` : ""].filter(Boolean);
+    return make("li", {}, lineIcon(MAST), make("div", {}, bold(stop.name), make("small", { textContent: about.join(" · ") })), ...(level ? [bars(level)] : []));
+  };
+  openSheet("How it went out", make("div", { className: "at-a-glance" }, ...[["Time", clock(m.created_at)], ["State", STATUS[m.status]], ["Passed on by", count ? countWords(count, "repeater", "repeaters") : "None heard"]].map(([name, value]) => make("div", {}, make("span", { textContent: name }), make("b", { textContent: value })))),
+    ...(count ? [make("ul", { className: "passed-by" }, ...m.passed.map(repeater))] : []),
+    quiet(count ? "Your radio heard this, so your message got out. It does not mean that anybody read it." : `Your radio has not heard a repeater send it on. ${m.status === "delivered" ? "But their radio confirmed it, so it arrived." : "That proves nothing: it can arrive directly, or by a repeater that is too far away for you to hear."}`),
+    ...(count ? [quiet("Repeaters are named by the start of their key, so a name here is a close match, not a certainty.")] : []));
+}
+
 /** Below a message: how well it was heard and over how many hops, as one button. */
 function signalDetail(m) {
   if (!ADVANCED || (m.snr === null && m.hops === null)) return [];

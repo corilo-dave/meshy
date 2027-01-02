@@ -6,7 +6,7 @@ import re
 import secrets
 import sqlite3
 import time
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from pathlib import Path
 
 from . import bulletins, receipts
@@ -77,6 +77,10 @@ CREATE TABLE IF NOT EXISTS repeater_facts (
 );
 CREATE TABLE IF NOT EXISTS passed_on (
     message_id INTEGER NOT NULL, repeater TEXT NOT NULL, PRIMARY KEY (message_id, repeater)
+);
+CREATE TABLE IF NOT EXISTS echo_signals (
+    message_id INTEGER NOT NULL, repeater TEXT NOT NULL, snr REAL NOT NULL,
+    PRIMARY KEY (message_id, repeater)
 );
 CREATE TABLE IF NOT EXISTS readings (
     id INTEGER PRIMARY KEY, public_key TEXT NOT NULL, at INTEGER NOT NULL,
@@ -566,7 +570,8 @@ class Database:
         """All that is known about a channel that was left."""
         inside = "(SELECT id FROM messages WHERE conversation_id = ?)"
         with self.sql:
-            for table in ("ack_codes", "hidden_reports", "cleared_reports", "passed_on"):
+            tables = ("ack_codes", "hidden_reports", "cleared_reports", "passed_on")
+            for table in (*tables, "echo_signals"):
                 self.sql.execute(f"DELETE FROM {table} WHERE message_id IN {inside}", (id,))
             for table in ("messages", "group_people", "group_names", "automatic"):
                 self.sql.execute(f"DELETE FROM {table} WHERE conversation_id = ?", (id,))
@@ -639,6 +644,7 @@ class Database:
             row["service"] = bulletins.read(row["text"])
             row["receipt"] = receipts.read(row["text"])
             row["passed"] = self.passed_on(row["id"]) if row["direction"] == "out" else []
+            row["passed_snr"] = self.echo_signals(row["id"]) if row["passed"] else {}
             if row["author"]:
                 row["sender_name"] = self._author(row["author"])
         return rows
@@ -658,9 +664,20 @@ class Database:
         rows = self._all("SELECT repeater FROM passed_on WHERE message_id = ?", id)
         return [row["repeater"] for row in rows]
 
-    def add_passed_on(self, id: int, repeaters: Iterable[str]) -> bool:
-        """True if any of them is new."""
+    def echo_signals(self, id: int) -> dict[str, float]:
+        """How well we heard those of them that reached us themselves, at best."""
+        rows = self._all("SELECT repeater, snr FROM echo_signals WHERE message_id = ?", id)
+        return {row["repeater"]: row["snr"] for row in rows}
+
+    def add_passed_on(self, id: int, repeaters: Sequence[str], snr: float | None = None) -> bool:
+        """True if anything is new. The last one is the repeater that this radio heard."""
         before = self.sql.total_changes
+        if snr is not None and repeaters:
+            self.sql.execute(
+                "INSERT INTO echo_signals VALUES (?, ?, ?) ON CONFLICT DO UPDATE"
+                " SET snr = excluded.snr WHERE excluded.snr > snr",
+                (id, repeaters[-1], snr),
+            )
         for repeater in repeaters:
             self.sql.execute("INSERT OR IGNORE INTO passed_on VALUES (?, ?)", (id, repeater))
         return self.sql.total_changes > before

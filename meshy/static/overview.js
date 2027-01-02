@@ -9,6 +9,7 @@ function nextStep() {
   const { practice, mine } = emergency;
   const { last_try: last, last_success: success, due } = practice;
   if (mine?.status === "failed") return ["Your last check-in may not have arrived", mine.text, "Open it", () => openTarget(mine.parts.find((one) => one.status === "failed").conversation_id)];
+  if (!isDone.people()) return [NEXT_WORDS.people, "Somebody else with a two-way radio", "Add", () => showGuide("people", { then: "checkins" })];
   if (!isDone.checkins()) return ["Choose your circle", "The people you’d check on first", "Choose", () => showGuide("checkins")];
   if (last && !last.answer && now() - last.created_at < 2 * DAY) return last.status === "failed" ? ["Your practice was not sent", "", "Try again", () => showGuide("practice")] : null;
   if (due) return ["Practise with your circle", success ? `The last one worked ${daysAgo(success.at)}` : "A test message, to see that it finds them", "Practise", () => showGuide("practice")];

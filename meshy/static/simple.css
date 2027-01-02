@@ -15,7 +15,7 @@
 #app .status-panel.ready { background: var(--sky); }
 .status-panel .words { flex: 1; min-width: 0; min-height: 0; padding: 0; border-radius: 8px; text-align: left; }
 .status-panel .words :is(span, small) { display: block; }
-.status-panel small { font: 400 15px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; overflow-wrap: anywhere; }
+.status-panel small { font: 400 15px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; overflow-wrap: anywhere; white-space: pre-line; }
 .status-panel b { font: 700 24px/1.1 var(--panel-font); }
 .status-panel.alarm b { color: var(--bad); }
 .status-panel > .secondary { flex: 1 0 100%; margin-bottom: 5px; }
@@ -99,8 +99,6 @@
 #app .top-card.new { border-color: var(--pink); background: var(--blush); }
 
 /* The page of my circle: a page of its own on a phone, and the main area on a wide screen */
-.offline #change-circle { pointer-events: none; }
-#change-circle { font: inherit; }
 #circle-title { flex: 1; min-width: 0; }
 #circle-help { color: var(--quiet); }
 #plain-home > header { position: sticky; top: 0; z-index: 2; }
@@ -289,7 +287,7 @@
 
 /* Without the computer (offline.js): what needs it is gone */
 .kept-page { position: fixed; left: -2000px; top: 0; width: 800px; height: 600px; border: 0; visibility: hidden; }
-.offline :is(#plain-urgent, #plain-invites, #plain-news, #plain-rows, #plain-foot, #plain-two, #side-list, #side-equipment, #finder, #home-news, #home-body, #overview-state, #tell-box, #change-circle .pencil, #map, .write-tools, .ask-card, .me-row, .equipment-card, .sky-button, .last-told + .quiet) { display: none !important; }
+.offline :is(#plain-urgent, #plain-invites, #plain-news, #plain-rows, #plain-foot, #plain-two, #side-list, #side-equipment, #finder, #home-news, #home-body, #overview-state, #tell-box, #map, .write-tools, .ask-card, .me-row, .equipment-card, .sky-button, .last-told + .quiet) { display: none !important; }
 .offline #chat :is(#show-group, #open-filter, #chat-map, #open-channel, #chat-groups, #edit-name, #pinned, .got-it, .invite button, .act) { display: none !important; }
 .offline .pigeon-button { pointer-events: none; }
 .offline :is(#plain-cards, #cards) { grid-template-columns: minmax(0, 1fr); }
@@ -353,6 +351,10 @@
 #plain-start:not([hidden]) { display: grid; gap: .9rem; }
 #plain-start h2 { font: 700 1.5rem/1.15 var(--label); }
 .town-part, .region-part { display: grid; gap: .5rem; }
+/* The one thing to do next, on the page of the nest: it has to be seen before the list (the owner's wish) */
+.guide .next-egg { display: flex; align-items: center; justify-content: space-between; gap: 1rem; width: 100%; min-height: 4.75rem; padding: .8rem 1rem .8rem 1.3rem; text-align: left; font-size: 1.3rem; line-height: 1.2; }
+.next-egg small { display: block; font-size: .875rem; font-weight: 600; opacity: .8; }
+.next-egg svg { flex: none; width: 2.75rem; height: 2.75rem; padding: .6rem; border-radius: 50%; background: var(--accent); color: var(--on-accent); }
 .big-nest svg { display: block; stroke: none; fill: none; overflow: visible; width: min(15rem, 70%); margin: 0 auto; }
 .pick-rows { display: grid; gap: .3rem; }
 
@@ -619,14 +621,15 @@ li:has(> .circle-mark) { position: relative; }
 .where-fold[open] summary::after { margin-top: .25rem; transform: rotate(-135deg); }
 .where-fold > div { display: grid; gap: .6rem; padding: .2rem .8rem .8rem; }
 .where-buttons { display: flex; flex-wrap: wrap; gap: .8rem; }
-#bulletins-fold .tool + .tool { margin-left: -.3rem; }
 
 /* The sound, the label and the typed words of a message share one middle. */
 .bubble .sign { vertical-align: middle; }
 .typed { font: 700 1rem/1.5 "Courier New", Courier, "serif-monospace", monospace; vertical-align: middle; }
 .where-buttons .plain { padding-left: 0; }
-#bulletins-help { margin-right: -.3rem; }
 .film { display: grid; gap: .2rem; }
 .film .cover { width: 100%; }
 .film video { display: block; width: 100%; aspect-ratio: 16 / 9; border-radius: var(--round-large); background: #17211c; }
 .film .plain { justify-self: start; width: auto; padding-left: 0; }
+.change-circle { justify-self: start; width: auto; padding-left: 0; }
+.bulletins-page { display: grid; gap: 1.2rem; }
+#sheet-help { color: var(--quiet); }
