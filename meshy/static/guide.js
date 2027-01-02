@@ -18,16 +18,17 @@ const isDone = {
   names: () => localStorage.getItem("my name") !== null, // asked on this device: it may stay empty
   maps: () => Boolean(state.looking_around || state.maps.areas.length || state.maps.region),
   place: () => Boolean(state.looking_around || state.radio.position || !state.area), // without a town, one would search the whole world
-  people: () => state.people.contacts.length > 0,
+  people: () => state.people.contacts.length + privateGroups().length + myCircle().length > 0,
   checkins: () => myCircle().length > 0,
   practice: () => Boolean(emergency?.practice.last_success),
   backup: () => state.plan.includes("backup") || (state.radio.backed_up && !state.plan.includes("unsaved")),
   phones: () => state.plan.includes("phones"),
   paper: () => state.plan.includes("paper"),
 };
-/** The nest (the owner's idea): two eggs that it takes, and others for whoever wants to be better
+/** The nest (the owner's idea): three eggs that it takes, and others for whoever wants to be better
  *  prepared. Each with what it is called, why, and how it is once it is done. */
 const NEST = {
+  people: ["Somebody to reach", "A person with a two-way radio, or a group", () => listed.format([...state.people.contacts.map((p) => p.name), ...privateGroups().map((c) => c.title)].slice(0, 3))],
   checkins: ["Your circle", "The people you’d check on first", () => circleNames()],
   practice: ["A practice that worked", "A test message, to see that it finds them", () => `The last one was ${daysAgo(emergency.practice.last_success.at)}`],
 };
@@ -37,6 +38,8 @@ const MORE_EGGS = {
   paper: ["The printed sheet", "For whoever is at home when no screen works", () => "Print it again when something changes"],
 };
 const EGGS_OF = { ...NEST, ...MORE_EGGS };
+/** What the large button says: the one thing to do next. */
+const NEXT_WORDS = { radio: "Set up your two-way radio", names: "Say who is on the air", people: "Add your first person or group", checkins: "Choose your circle", practice: "Practise with your circle" };
 const eggsLeft = (eggs = NEST) => Object.keys(eggs).filter((part) => !isDone[part]());
 const MORE_WORDS = "Want to be even better prepared? Put more eggs in your nest.";
 const markPlan = (part, marked = true) => {
@@ -207,6 +210,13 @@ const practise = (button, data, clientId, to = null) => doing(button, async () =
   drawGuide();
 });
 
+function nextButton(part) {
+  const button = big("", () => showGuide(part, {}, true));
+  button.classList.add("next-egg");
+  button.append(make("span", {}, make("small", { textContent: "Next" }), NEXT_WORDS[part]), lineIcon("M5 12h14M13 6l6 6-6 6"));
+  return button;
+}
+
 const STEPS = {
   // Where to begin
 
@@ -227,11 +237,11 @@ const STEPS = {
       const row = (part) => {
         const [title, why, done] = EGGS_OF[part];
         const whole = isDone[part]();
-        const button = choice(title, whole ? done() : why, () => guideTo(part, { then: "plan" }));
+        const button = choice(title, whole ? done() : why, () => guideTo(whole || !(part in NEST) ? part : eggsLeft()[0], { then: "plan" })); // each needs the one before
         button.className += ` part${whole ? " is-done" : ""}${part === eggsLeft()[0] ? " is-next" : ""}`;
         button.prepend(make("i", { ariaHidden: "true" }));
         if (whole) button.ariaLabel = `${title}, done`;
-        if (part in NEST) return button; // these two show by themselves
+        if (part in NEST) return button; // these show by themselves
         button.firstChild.remove();
         const tick_ = make("button", { type: "button", className: "egg-tick", ariaLabel: `${title}: done`, title: whole ? "Mark as not done" : "Mark as done", data: { focus: `egg ${part}` }, onclick: () => markEgg(part, !whole) });
         tick_.setAttribute("role", "checkbox");
@@ -244,8 +254,8 @@ const STEPS = {
       const extras = make("div", {}, ...Object.keys(MORE_EGGS).map(row));
       return [
         make("div", { className: "big-nest" }, nestPicture()),
-        say(!complete ? "Two eggs make you ready: your circle, and a practice that worked." : more ? `You’re ready. ${MORE_WORDS}` : "You’re ready, and your nest is full. Practise now and then. Meshy reminds you."),
-        ...(next ? [big(isDone.checkins() || !noRadio() ? "Carry on" : "Start", () => showGuide(next, {}, true))] : []),
+        say(!complete ? "Three eggs make you ready, one after the other." : more ? `You’re ready. ${MORE_WORDS}` : "You’re ready, and your nest is full. Practise now and then. Meshy reminds you."),
+        ...(next ? [nextButton(next)] : []),
         make("div", {}, ...Object.keys(NEST).map(row)),
         ...(complete ? [make("h3", { textContent: "More eggs" }), extras] : [reveal("More eggs, for later", extras)]),
         make("h3", { textContent: "Bring others in" }),
@@ -367,7 +377,7 @@ const STEPS = {
             }))))]
           : [make("p", { className: data.called ? "looking" : "quiet", role: "status", textContent: data.called ? "Listening. It can take a minute…" : "Whoever your radio hears appears here." })]),
         ...(before > 0 ? [quiet(`Already in your contacts: ${state.people.contacts.filter((p) => !added.includes(p)).map((p) => p.name).slice(0, 6).join(", ")}${before > 6 ? ` and ${before - 6} more` : ""}.`)] : []),
-        ...(state.people.contacts.length ? [big("Continue", guideOn)] : []),
+        ...(isDone.people() ? [big("Continue", guideOn)] : guide.walk || guide.data.then ? [other("Start with a group instead", () => guideTo("group", { then: guide.data.then ?? "checkins" }))] : []),
       ];
     },
   },
@@ -490,6 +500,7 @@ const STEPS = {
   checkins: {
     title: "Who would you check on first?",
     draw(data) {
+      if (!isDone.people()) return [say("Your circle is made of people and groups, and there are none yet. So first add somebody who has a two-way radio, too."), big(NEXT_WORDS.people, () => guideTo("people", { then: "checkins" }))];
       const single = () => myCircle().filter((one) => one.kind === "dm").map((one) => one.id.slice(3));
       const before = single();
       const go = big("Continue", () => {

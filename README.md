@@ -97,7 +97,7 @@ device, and never sent. Press yours under *Me* for another one. Those you tried 
 
 **My circle.** Your circle is your own list of the groups and people to tell first, in any mix. A group is shared by everyone in it; a circle is yours, and nobody is told whom you chose. Choose it once, and practise with it now and then: that is all it takes
 to be ready. *My circle* opens its page: what you write there goes to every group and person in your circle, one after the other, and each is a point on the ring. A part of the ring is grey without any sign, dotted green once somebody got it, and solid green once everyone that Meshy knows of there pressed *Got it*. A person is dotted while only their radio confirmed the message. The middle counts the people: *5 of 13 have answered*. *Who gets it*, below the ring, lists everybody and who answered. With a single group, the ring shows its people. The question mark at the top right explains it all. At its
-top, *Your nest* has two eggs: your circle, and a practice that worked. With both you are ready, and there is room for more. *Practise* is a flock that flies out with your practice and is home once somebody answered. Press the name *My circle* at the top to add or remove some. *Add to my circle* on the page of a group or person does it, too. Open channels cannot be in a circle, because any stranger could then play a sound in your home. *Advanced* has the same page, with the one next thing to do
+top, *Your nest* has three eggs: somebody to reach, your circle, and a practice that worked. With all three you are ready, and there is room for more. *Practise* is a flock that flies out with your practice and is home once somebody answered. Press the name *My circle* at the top to add or remove some. *Add to my circle* on the page of a group or person does it, too. Open channels cannot be in a circle, because any stranger could then play a sound in your home. *Advanced* has the same page, with the one next thing to do
 on top, and who got your message as a list.
 
 **Who has you in theirs.** Every home makes its own circle, so yours and theirs can differ. A practice and a sound only go to one's own circle, and *Got it* in a chat of your circle adds
@@ -110,7 +110,7 @@ no *Got it* button, so their part stays grey.
 **Set up and share** is the one place for all that is done once, in *Settings*. Setting up asks only what is needed to begin: the
 radio, its name, yours and your town, from which Meshy suggests the radio's region; your people; and *Who would you check on first?* Whoever you tick
 is in your circle at once. With two or more, Meshy offers to make a private group for them. Once they have written there, it asks whether your
-circle should use the group, so that nobody gets everything twice. Then comes a practice. That makes **two eggs in your nest**, and you are ready. More eggs are for
+circle should use the group, so that nobody gets everything twice. Then comes a practice. Somebody to reach, your circle and a practice: that makes **three eggs in your nest**, and you are ready. More eggs are for
 whoever wants to be better prepared: a backup, your phones and the printed sheet. Tick or untick each of these yourself, or press its name to be led through it. Below them, **bring others in**: invite someone, give a neighbour Meshy, help them choose a radio, find people nearby, and in
 *Advanced* put up a repeater or make a room. *Settings* only has how Meshy behaves.
 

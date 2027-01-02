@@ -140,6 +140,10 @@ function daysAgo(seconds) {
 
 function showTargets() {
   if (offline) return toast(OFFLINE_WORDS);
+  if (!isDone.people()) { // there is nobody to choose yet
+    $("sheet").close();
+    return showGuide("checkins");
+  }
   const help = make("button", { type: "button", className: "plain", textContent: "How circles work", onclick: showCircleHelp });
   openSheet("Who is in your circle?",
     quiet("The people you check in with first: groups, single people, or some of each. Your check-ins go to all of them, and they can play a sound in your home."),

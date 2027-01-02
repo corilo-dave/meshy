@@ -35,6 +35,10 @@ The owner’s points, summed up by the coding agent.
     - **Status:** question
     - **Reply:** The button now says *Saving…*, and after five seconds that it can take a minute. The message says whether the radio was silent, refused (with its own words) or dropped off, and the log has it too. After a silence, a setting is sent once more by itself. **Why it failed is not known yet:** the old version threw the reason away. Please try again with the new one on the Pi.
 
+6. On the page of the nest, choosing the circle needs a stronger call to action. With a new radio there is nobody to choose yet: “Maybe the nest has three eggs? Add a person or group, create a circle, practise.”
+    - **Status:** done
+    - **Reply:** Three eggs. The first person is the hardest step, because somebody else has to take part, so it counts. One large button names the next step. Whoever gets to the circle without people is led to adding somebody first, or to starting a group.
+
 ## 1 January 2027: a short film for the Help page
 
 The story from the slideshow is now a film: `meshy/static/story.mp4`, 90 seconds, 1280 × 720,
